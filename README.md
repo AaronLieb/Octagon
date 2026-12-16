@@ -70,6 +70,35 @@ OBS_WS_PASS=
 
 ## Installation & Usage
 
+### Prerequisites
+
+The OCR package uses [gosseract](https://github.com/otiai10/gosseract),
+which needs the Tesseract and Leptonica C libraries at build time.
+Without them the build fails with
+`fatal error: 'leptonica/allheaders.h' file not found`.
+
+On macOS (Homebrew):
+
+```bash
+brew install tesseract   # also installs leptonica
+```
+
+On Apple Silicon, Homebrew installs to `/opt/homebrew`, which cgo doesn't
+search by default. Add this to your shell profile (e.g. `~/.zshrc`):
+
+```bash
+export CGO_CPPFLAGS="-I$(brew --prefix)/include"
+export CGO_LDFLAGS="-L$(brew --prefix)/lib"
+```
+
+On Debian/Ubuntu:
+
+```bash
+sudo apt install libtesseract-dev libleptonica-dev
+```
+
+### Install
+
 This will add the `octagon` command to your GOPATH,
 allowing the command to be run from anywhere.
 
