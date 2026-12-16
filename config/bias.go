@@ -1,8 +1,6 @@
 package config
 
 import (
-	"encoding/json"
-	"os"
 	"time"
 
 	"github.com/AaronLieb/octagon/startgg"
@@ -18,20 +16,28 @@ type Bias struct {
 	Expiration *time.Time `json:"expiration,omitempty"`
 }
 
+// GetBiases returns every saved bias, including expired ones.
 func GetBiases() []Bias {
-	return readBiasFile()
+	biases, err := readBiasFile()
+	if err != nil {
+		log.Error("ignoring rating biases", "err", err)
+	}
+	return biases
 }
 
+// SaveBias adds a bias and drops expired ones. It fails without writing if the
+// existing file can't be read, so that a typo in it doesn't erase every bias.
 func SaveBias(newBias Bias) error {
-	biases := readBiasFile()
-	biases = removeExpiredBiases(biases)
-	biases = append(biases, newBias)
-	return writeBiasFile(biases)
+	biases, err := readBiasFile()
+	if err != nil {
+		return err
+	}
+	return WriteJSON(BiasFile, append(removeExpiredBiases(biases), newBias))
 }
 
+// GetBiasForPlayer returns the player's active rating multiplier, or 1 if none.
 func GetBiasForPlayer(userID startgg.ID) float64 {
-	biases := readBiasFile()
-	biases = removeExpiredBiases(biases)
+	biases := removeExpiredBiases(GetBiases())
 
 	userIDStr := startgg.ToString(userID)
 	for _, bias := range biases {
@@ -42,34 +48,10 @@ func GetBiasForPlayer(userID startgg.ID) float64 {
 	return 1.0
 }
 
-func readBiasFile() []Bias {
+func readBiasFile() ([]Bias, error) {
 	var biases []Bias
-	path := GetConfigPath() + BiasFile
-
-	file, err := os.ReadFile(path)
-	if err != nil {
-		log.Warn("unable to read bias file: %v", err)
-		return biases
-	}
-
-	if err := json.Unmarshal(file, &biases); err != nil {
-		log.Errorf("unable to unmarshal bias file: %v", err)
-		return biases
-	}
-
-	log.Debug("Reading biases", "path", path, "n", len(biases))
-	return biases
-}
-
-func writeBiasFile(biases []Bias) error {
-	path := GetConfigPath() + BiasFile
-
-	data, err := json.MarshalIndent(biases, "", "  ")
-	if err != nil {
-		return err
-	}
-
-	return os.WriteFile(path, data, 0o644)
+	err := ReadJSON(BiasFile, &biases)
+	return biases, err
 }
 
 func removeExpiredBiases(biases []Bias) []Bias {

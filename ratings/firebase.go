@@ -20,6 +20,7 @@ var (
 	once     sync.Once
 )
 
+// Init connects to the ratings database. Only the first call does anything.
 func Init(ctx context.Context) {
 	once.Do(func() {
 		config := &firebase.Config{}
@@ -35,30 +36,28 @@ func Init(ctx context.Context) {
 	})
 }
 
+// Get returns a player's rating with any configured bias applied.
 func Get(ctx context.Context, userID startgg.ID) (float64, error) {
 	// Resolve alias to real ID
 	userID = config.ResolveAlias(userID)
 
 	log.Debug("Fetching rating", "userId", userID)
 
-	if database == nil {
-		Init(ctx)
-	}
-
 	cachedRating, found := checkCache(userID)
 	if found {
 		return applyBias(userID, cachedRating), nil
 	}
 
+	Init(ctx)
+
 	path := fmt.Sprintf("/players/%s/rating", startgg.ToString(userID))
 	ratingRef := database.NewRef(path)
 	var rating float64
 	err := ratingRef.Get(ctx, &rating)
-	// TODO: add some better error handling, custom message
-	log.Debug("rating", "value", rating)
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("failed to fetch rating for player %s: %w", startgg.ToString(userID), err)
 	}
+	log.Debug("rating", "value", rating)
 
 	updateCache(userID, rating)
 

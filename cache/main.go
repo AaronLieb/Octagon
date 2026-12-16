@@ -24,6 +24,14 @@ func Open() *badger.DB {
 	return db
 }
 
+// OpenInMemory opens an empty cache that is never written to disk. It exists so
+// that tests can't touch the real cache.
+func OpenInMemory() (*badger.DB, error) {
+	var err error
+	db, err = badger.Open(badger.DefaultOptions("").WithInMemory(true).WithLoggingLevel(badger.ERROR))
+	return db, err
+}
+
 func Set(key []byte, value []byte) error {
 	log.Debug("Setting key-pair in cache", "key", string(key), "value", value)
 	err := db.Update(func(txn *badger.Txn) error {

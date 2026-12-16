@@ -2,7 +2,6 @@ package ratings
 
 import (
 	"encoding/binary"
-	"fmt"
 	"math"
 
 	"github.com/AaronLieb/octagon/cache"
@@ -11,18 +10,26 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
-const KeyFmt = "rating-%d"
+// cacheKey formats the ID with ToString so that the same player gets the same key
+// whether the ID arrived as a float64 from start.gg or an int from the user.
+func cacheKey(userID startgg.ID) string {
+	return "rating-" + startgg.ToString(userID)
+}
 
 func checkCache(userID startgg.ID) (float64, bool) {
-	key := fmt.Sprintf(KeyFmt, userID)
+	key := cacheKey(userID)
 
 	log.Debugf("checking cache for '%s'", key)
 
 	bytes, err := cache.Get([]byte(key))
 	if err != nil {
 		if err != badger.ErrKeyNotFound {
-			log.Errorf("error while trying to read rating for '%d' from cache: %v", userID, err)
+			log.Errorf("error while trying to read rating for '%v' from cache: %v", userID, err)
 		}
+		return 0.0, false
+	}
+	if len(bytes) != 8 {
+		log.Warn("ignoring malformed cached rating", "key", key)
 		return 0.0, false
 	}
 	bits := binary.LittleEndian.Uint64(bytes)
@@ -34,7 +41,7 @@ func checkCache(userID startgg.ID) (float64, bool) {
 }
 
 func updateCache(userID startgg.ID, rating float64) {
-	key := fmt.Sprintf(KeyFmt, userID)
+	key := cacheKey(userID)
 
 	log.Debugf("updating cache for '%s'", key)
 
@@ -43,6 +50,6 @@ func updateCache(userID startgg.ID, rating float64) {
 	binary.LittleEndian.PutUint64(ratingBytes, ratingBits)
 	err := cache.Set([]byte(key), []byte(ratingBytes))
 	if err != nil {
-		log.Errorf("error while trying to update cache for '%d': %v", userID, err)
+		log.Errorf("error while trying to update cache for '%v': %v", userID, err)
 	}
 }
