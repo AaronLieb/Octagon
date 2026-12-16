@@ -101,6 +101,7 @@ var Characters = []Character{
 	{ID: 1795, Name: "Pyra/Mythra", Aliases: []string{"pyra", "mythra", "pythra", "aegis", "pyra mythra"}},
 	{ID: 1846, Name: "Kazuya", Aliases: []string{"kaz"}},
 	{ID: 1897, Name: "Sora", Aliases: []string{}},
+	{ID: 1746, Name: "Random", Aliases: []string{"random character"}},
 }
 
 var characterMap map[string]int
