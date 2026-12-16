@@ -8,17 +8,22 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-func CreateConflictsForSetsPlayed(ctx context.Context, eventSlug string) []conflict {
+// CreateConflictsForSetsPlayed returns a conflict for every pair of players who
+// played each other in an event, so that seeding avoids an immediate rematch.
+func CreateConflictsForSetsPlayed(ctx context.Context, eventSlug string) []Conflict {
 	log.Debug("create conflicts for set played")
 
-	var conflicts []conflict
+	var conflicts []Conflict
 
-	setsResp, err := startgg.GetSets(ctx, eventSlug)
-	if err != nil || len(setsResp.Event.Sets.Nodes) == 0 {
-		log.Errorf("unable to fetch sets for '%s'", eventSlug)
+	sets, err := startgg.AllSets(ctx, eventSlug)
+	if err != nil {
+		log.Error("unable to fetch previous sets: recent matchups won't be avoided", "event", eventSlug, "err", err)
 		return conflicts
 	}
-	sets := setsResp.Event.Sets.Nodes
+	if len(sets) == 0 {
+		log.Warn("no previous sets found: recent matchups won't be avoided", "event", eventSlug)
+		return conflicts
+	}
 	log.Debug("sets", "n", len(sets))
 
 	for _, set := range sets {
@@ -28,18 +33,15 @@ func CreateConflictsForSetsPlayed(ctx context.Context, eventSlug string) []confl
 			continue
 		}
 
-		if len(set.Slots[0].Entrant.Participants) == 0 {
+		if len(set.Slots) != 2 || len(set.Slots[0].Entrant.Participants) == 0 || len(set.Slots[1].Entrant.Participants) == 0 {
 			continue
 		}
 		p1 := set.Slots[0].Entrant.Participants[0].Player
-		if len(set.Slots[1].Entrant.Participants) == 0 {
-			continue
-		}
 		p2 := set.Slots[1].Entrant.Participants[0].Player
 		log.Debug("creating recently played conflict", "p1", p1.GamerTag, "p2", p2.GamerTag)
-		conflicts = append(conflicts, conflict{
+		conflicts = append(conflicts, Conflict{
 			Priority: 2,
-			Players: []player{
+			Players: []Player{
 				{
 					Name: p1.GamerTag,
 					ID:   p1.Id,

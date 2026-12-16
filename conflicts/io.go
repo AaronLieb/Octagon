@@ -1,8 +1,9 @@
 package conflicts
 
 import (
-	"encoding/json"
-	"os"
+	"fmt"
+	"slices"
+	"sync"
 	"time"
 
 	"github.com/AaronLieb/octagon/config"
@@ -11,79 +12,95 @@ import (
 
 const ConflictFile = "conflicts.json"
 
-// GetConflicts reads conflicts from files and removes expired ones
+// fileMu keeps concurrent API requests from overwriting each other's changes.
+var fileMu sync.Mutex
+
+// GetConflicts returns the active conflicts from the main conflict file plus any
+// extra files in the config directory. Expired conflicts are removed from the
+// main file; extra files are never modified or copied into it.
 func GetConflicts(conflictFiles []string) []Conflict {
-	conflicts := readConflictsFile(ConflictFile)
-	for _, file := range conflictFiles {
-		conflicts = append(conflicts, readConflictsFile(file)...)
-	}
+	fileMu.Lock()
+	defer fileMu.Unlock()
 
-	// Remove expired conflicts and update main file if needed
-	originalCount := len(conflicts)
-	conflicts = removeExpiredConflicts(conflicts)
-	if len(conflicts) < originalCount {
-		err := writeConflictsFile(ConflictFile, conflicts)
-		if err != nil {
-			log.Error("Unable to remove expired conflicts", "err", err)
-		}
-	}
-
-	return conflicts
-}
-
-// SaveConflict adds a new conflict to the file
-func SaveConflict(newConflict Conflict) error {
-	existingConflicts := readConflictsFile(ConflictFile)
-	existingConflicts = removeExpiredConflicts(existingConflicts)
-	existingConflicts = append(existingConflicts, newConflict)
-	return writeConflictsFile(ConflictFile, existingConflicts)
-}
-
-// WriteConflictsFile overwrites the conflicts file with the provided conflicts
-func WriteConflictsFile(conflicts []Conflict) error {
-	return writeConflictsFile(ConflictFile, conflicts)
-}
-
-// readConflictsFile reads conflicts from a JSON file
-func readConflictsFile(fileName string) []Conflict {
-	var conflicts []Conflict
-	path := config.GetConfigPath() + fileName
-
-	file, err := os.ReadFile(path)
+	conflicts, err := loadAndPrune()
 	if err != nil {
-		log.Warn("unable to read conflicts file: %v", err)
-		return conflicts
+		log.Error("Ignoring saved conflicts", "err", err)
 	}
-
-	if err := json.Unmarshal(file, &conflicts); err != nil {
-		log.Errorf("unable to unmarshal conflicts file: %v", err)
-		return conflicts
+	for _, file := range conflictFiles {
+		extra, err := readConflictsFile(file)
+		if err != nil {
+			log.Error("Ignoring conflict file", "file", file, "err", err)
+			continue
+		}
+		conflicts = append(conflicts, removeExpiredConflicts(extra)...)
 	}
-
-	log.Info("Reading conflicts", "path", path, "n", len(conflicts))
-	if len(conflicts) == 0 {
-		log.Warn("No conflicts found in conflict file")
-	}
-
 	return conflicts
 }
 
-// writeConflictsFile writes conflicts to a JSON file
-func writeConflictsFile(fileName string, conflicts []Conflict) error {
-	path := config.GetConfigPath() + fileName
+// SaveConflict adds a new conflict to the file. It fails without writing if the
+// existing file can't be read, so that a typo in it doesn't erase every conflict.
+func SaveConflict(newConflict Conflict) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
 
-	data, err := json.MarshalIndent(conflicts, "", "  ")
+	conflicts, err := readConflictsFile(ConflictFile)
 	if err != nil {
 		return err
 	}
+	return writeConflictsFile(ConflictFile, append(removeExpiredConflicts(conflicts), newConflict))
+}
 
-	return os.WriteFile(path, data, 0o644)
+// DeleteConflict removes the conflict at an index of the list GetConflicts
+// returns when it is called without extra files.
+func DeleteConflict(index int) error {
+	fileMu.Lock()
+	defer fileMu.Unlock()
+
+	conflicts, err := loadAndPrune()
+	if err != nil {
+		return err
+	}
+	if index < 0 || index >= len(conflicts) {
+		return ErrIndexOutOfRange
+	}
+	return writeConflictsFile(ConflictFile, slices.Delete(conflicts, index, index+1))
+}
+
+// ErrIndexOutOfRange is returned by DeleteConflict for an index with no conflict.
+var ErrIndexOutOfRange = fmt.Errorf("index out of range")
+
+// loadAndPrune reads the main file and rewrites it if any conflicts have expired.
+func loadAndPrune() ([]Conflict, error) {
+	all, err := readConflictsFile(ConflictFile)
+	if err != nil {
+		return nil, err
+	}
+	active := removeExpiredConflicts(all)
+	if len(active) < len(all) {
+		if err := writeConflictsFile(ConflictFile, active); err != nil {
+			log.Error("Unable to remove expired conflicts", "err", err)
+		}
+	}
+	return active, nil
+}
+
+func readConflictsFile(fileName string) ([]Conflict, error) {
+	var conflicts []Conflict
+	if err := config.ReadJSON(fileName, &conflicts); err != nil {
+		return nil, err
+	}
+	log.Debug("Read conflicts", "file", fileName, "n", len(conflicts))
+	return conflicts, nil
+}
+
+func writeConflictsFile(fileName string, conflicts []Conflict) error {
+	return config.WriteJSON(fileName, conflicts)
 }
 
 // removeExpiredConflicts filters out expired conflicts
 func removeExpiredConflicts(conflicts []Conflict) []Conflict {
 	now := time.Now()
-	var active []Conflict
+	active := []Conflict{}
 
 	for _, conflict := range conflicts {
 		if conflict.Expiration == nil || conflict.Expiration.After(now) {

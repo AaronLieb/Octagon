@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
 	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/urfave/cli/v3"
@@ -73,7 +75,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 
 	var expiration *time.Time
 	if expiresStr := cmd.String("expires"); expiresStr != "" {
-		duration, err := parseDuration(expiresStr)
+		duration, err := cliutil.ParseDuration(expiresStr)
 		if err != nil {
 			return fmt.Errorf("invalid expiration format: %v", err)
 		}
@@ -103,7 +105,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 
 func resolvePlayerInput(input string) (string, error) {
 	// Try to find player by name first
-	player, err := findPlayerByName(input)
+	player, err := cache.FindPlayer(input)
 	if err == nil {
 		return startgg.ToString(player.ID), nil
 	}
@@ -138,22 +140,4 @@ func listBiases(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	return nil
-}
-
-func parseDuration(s string) (time.Duration, error) {
-	if strings.HasSuffix(s, "d") {
-		days := strings.TrimSuffix(s, "d")
-		if d, err := time.ParseDuration(days + "h"); err == nil {
-			return d * 24, nil
-		}
-	}
-
-	if strings.HasSuffix(s, "w") {
-		weeks := strings.TrimSuffix(s, "w")
-		if d, err := time.ParseDuration(weeks + "h"); err == nil {
-			return d * 168, nil
-		}
-	}
-
-	return time.ParseDuration(s)
 }

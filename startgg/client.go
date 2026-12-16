@@ -4,7 +4,7 @@ package startgg
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -16,8 +16,9 @@ import (
 )
 
 var (
-	client graphql.Client
-	once   sync.Once
+	client    graphql.Client
+	clientErr error
+	once      sync.Once
 )
 
 const (
@@ -36,31 +37,45 @@ func (t *authedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.wrapped.RoundTrip(req)
 }
 
+// GetClient returns the shared start.gg client, creating it on first use.
+// If creation fails, every call returns the same error.
 func GetClient(ctx context.Context) (graphql.Client, error) {
-	var err error
 	once.Do(func() {
 		key := os.Getenv("STARTGG_API_KEY")
 		if key == "" {
-			err = fmt.Errorf("must set STARTGG_API_KEY=<startgg token>")
+			clientErr = errors.New("must set STARTGG_API_KEY=<startgg token>")
 			return
 		}
 		log.Debug("Found API Key")
-
-		httpClient := http.Client{
-			Transport: &authedTransport{
-				key: key,
-				wrapped: &http.Transport{
-					Dial: (&net.Dialer{
-						Timeout: 5 * time.Second,
-					}).Dial,
-					TLSHandshakeTimeout: 5 * time.Second,
-				},
-			},
-			Timeout: 10 * time.Second,
-		}
-
-		client = graphql.NewClient(URL, &httpClient)
+		client = newClient(URL, key)
 	})
 
-	return client, err
+	return client, clientErr
+}
+
+// SetClient replaces the shared client and returns a function that restores the
+// previous one. It exists for tests; see the startggtest package.
+func SetClient(c graphql.Client) (restore func()) {
+	once.Do(func() {}) // keep a later GetClient from overwriting c
+	prevClient, prevErr := client, clientErr
+	client, clientErr = c, nil
+	return func() {
+		client, clientErr = prevClient, prevErr
+		if prevClient == nil && prevErr == nil {
+			once = sync.Once{}
+		}
+	}
+}
+
+func newClient(url, key string) graphql.Client {
+	return graphql.NewClient(url, &http.Client{
+		Transport: &authedTransport{
+			key: key,
+			wrapped: &http.Transport{
+				DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+				TLSHandshakeTimeout: 5 * time.Second,
+			},
+		},
+		Timeout: 10 * time.Second,
+	})
 }

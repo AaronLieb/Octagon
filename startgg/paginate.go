@@ -1,0 +1,115 @@
+package startgg
+
+import (
+	"context"
+	"fmt"
+)
+
+// Short names for the generated node types returned by the All* functions.
+type (
+	Participant   = GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant
+	EventEntrant  = GetUsersForEventEventEntrantsEntrantConnectionNodesEntrant
+	StandingEntry = GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrant
+	EventSet      = GetSetsEventSetsSetConnectionNodesSet
+	ReportableSet = GetReportableSetsEventSetsSetConnectionNodesSet
+	Seed          = GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed
+)
+
+// maxPages stops a runaway loop if start.gg ever reports a nonsense page count.
+// At 100 nodes per page it is far beyond any real event.
+const maxPages = 100
+
+// collectPages calls fetch for page 1, 2, ... until it has read every page.
+func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err error)) ([]T, error) {
+	var all []T
+	for page := 1; page <= maxPages; page++ {
+		nodes, totalPages, err := fetch(page)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, nodes...)
+		if page >= totalPages || len(nodes) == 0 {
+			return all, nil
+		}
+	}
+	return nil, fmt.Errorf("start.gg returned more than %d pages", maxPages)
+}
+
+// AllParticipants returns a tournament's name and everyone registered for it.
+func AllParticipants(ctx context.Context, tournamentSlug string) (string, []Participant, error) {
+	var name string
+	nodes, err := collectPages(func(page int) ([]Participant, int, error) {
+		resp, err := GetParticipants(ctx, tournamentSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		name = resp.Tournament.Name
+		p := resp.Tournament.Participants
+		return p.Nodes, p.PageInfo.TotalPages, nil
+	})
+	return name, nodes, err
+}
+
+// AllEntrants returns every entrant in an event.
+func AllEntrants(ctx context.Context, eventSlug string) ([]EventEntrant, error) {
+	return collectPages(func(page int) ([]EventEntrant, int, error) {
+		resp, err := GetUsersForEvent(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		e := resp.Event.Entrants
+		return e.Nodes, e.PageInfo.TotalPages, nil
+	})
+}
+
+// AllStandings returns every entrant in an event with their current standing.
+func AllStandings(ctx context.Context, eventSlug string) ([]StandingEntry, error) {
+	return collectPages(func(page int) ([]StandingEntry, int, error) {
+		resp, err := GetEntrantsOut(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		e := resp.Event.Entrants
+		return e.Nodes, e.PageInfo.TotalPages, nil
+	})
+}
+
+// AllSets returns every set in an event.
+func AllSets(ctx context.Context, eventSlug string) ([]EventSet, error) {
+	return collectPages(func(page int) ([]EventSet, int, error) {
+		resp, err := GetSets(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		s := resp.Event.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+}
+
+// AllReportableSets returns every set in an event that is in one of the states.
+func AllReportableSets(ctx context.Context, eventSlug string, states []int) ([]ReportableSet, error) {
+	return collectPages(func(page int) ([]ReportableSet, int, error) {
+		resp, err := GetReportableSets(ctx, eventSlug, states, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		s := resp.Event.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+}
+
+// AllSeeds returns the ID and seeds of an event's first phase. The phase ID is
+// nil if the event has no phases.
+func AllSeeds(ctx context.Context, eventSlug string) (ID, []Seed, error) {
+	var phaseID ID
+	seeds, err := collectPages(func(page int) ([]Seed, int, error) {
+		resp, err := GetSeedsPaginated(ctx, eventSlug, page)
+		if err != nil || len(resp.Event.Phases) == 0 {
+			return nil, 0, err
+		}
+		phase := resp.Event.Phases[0]
+		phaseID = phase.Id
+		return phase.Seeds.Nodes, phase.Seeds.PageInfo.TotalPages, nil
+	})
+	return phaseID, seeds, err
+}

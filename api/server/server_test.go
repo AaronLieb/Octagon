@@ -1,0 +1,236 @@
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/conflicts"
+	"github.com/AaronLieb/octagon/startgg/startggtest"
+	"github.com/gin-gonic/gin"
+)
+
+type handlers = map[string]startggtest.Handler
+
+// setup isolates the config directory and cache and installs a fake start.gg.
+func setup(t *testing.T, h handlers) *startggtest.Fake {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	t.Setenv("HOME", t.TempDir())
+	db, err := cache.OpenInMemory()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	if h == nil {
+		h = handlers{}
+	}
+	if _, ok := h["GetTournament"]; !ok {
+		h["GetTournament"] = startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`)
+	}
+	return startggtest.Install(t, h)
+}
+
+// request sends a request and decodes the JSON response into out, if given.
+func request(t *testing.T, method, path, body string, wantStatus int, out any) string {
+	t.Helper()
+	w := httptest.NewRecorder()
+	New().ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+	if w.Code != wantStatus {
+		t.Fatalf("%s %s = %d, want %d: %s", method, path, w.Code, wantStatus, w.Body)
+	}
+	if out != nil {
+		if err := json.Unmarshal(w.Body.Bytes(), out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w.Body.String()
+}
+
+func setNode(id, state int) string {
+	return fmt.Sprintf(`{"id":%d,"round":1,"state":%d,"slots":[
+		{"entrant":{"id":11,"participants":[{"player":{"id":1,"gamerTag":"Alice"}}]}},
+		{"entrant":{"id":22,"participants":[{"player":{"id":2,"gamerTag":"Bob"}}]}}]}`, id, state)
+}
+
+func sets(nodes ...string) string {
+	return fmt.Sprintf(`{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[%s]}}}`, strings.Join(nodes, ","))
+}
+
+// perEvent answers with one document for the main event and one for redemption.
+func perEvent(main, redemption startggtest.Handler) startggtest.Handler {
+	return func(vars map[string]any) (string, error) {
+		if strings.Contains(vars["slug"].(string), "redemption") {
+			return redemption(vars)
+		}
+		return main(vars)
+	}
+}
+
+type setsBody struct{ Sets []setResponse }
+
+func TestGetSetsCombinesBothEvents(t *testing.T) {
+	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(setNode(100, 2))), startggtest.JSON(sets(setNode(200, 1))))})
+	if err := cache.SetPlayerCharacter(1, "Mario"); err != nil {
+		t.Fatal(err)
+	}
+
+	var body setsBody
+	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
+	if len(body.Sets) != 2 {
+		t.Fatalf("got %d sets, want 2", len(body.Sets))
+	}
+	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", Entrant1: 11, Entrant2: 22, P1Char: "Mario"}
+	if body.Sets[0] != want {
+		t.Errorf("got %+v, want %+v", body.Sets[0], want)
+	}
+	if !body.Sets[1].IsRedemption {
+		t.Error("second set should be marked as redemption")
+	}
+}
+
+func TestGetReadySetsOnlyListsUnstartedSets(t *testing.T) {
+	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(setNode(100, 2), setNode(101, 1))), startggtest.JSON(sets()))})
+	var body setsBody
+	request(t, "GET", "/api/sets/ready", "", http.StatusOK, &body)
+	if len(body.Sets) != 1 || body.Sets[0].ID != 101 {
+		t.Errorf("got %+v, want only set 101", body.Sets)
+	}
+}
+
+func TestGetSetsEmptyIsAnArray(t *testing.T) {
+	setup(t, handlers{"GetReportableSets": startggtest.JSON(sets())})
+	if got := request(t, "GET", "/api/sets", "", http.StatusOK, nil); got != `{"sets":[]}` {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestGetSetsOneEventFailing(t *testing.T) {
+	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(setNode(100, 1))), startggtest.Error(errors.New("boom")))})
+	var body setsBody
+	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
+	if len(body.Sets) != 1 {
+		t.Errorf("got %d sets, want the working event's 1", len(body.Sets))
+	}
+}
+
+// Regression: a start.gg outage used to look like an empty bracket.
+func TestGetSetsBothEventsFailing(t *testing.T) {
+	setup(t, handlers{"GetReportableSets": startggtest.Error(errors.New("boom"))})
+	request(t, "GET", "/api/sets", "", http.StatusInternalServerError, nil)
+}
+
+func TestUnknownTournament(t *testing.T) {
+	setup(t, handlers{"GetTournament": startggtest.JSON(`{"tournament":null}`)})
+	if got := request(t, "GET", "/api/sets?tournament=nope", "", http.StatusInternalServerError, nil); !strings.Contains(got, "nope") {
+		t.Errorf("error doesn't name the tournament: %s", got)
+	}
+}
+
+func TestReportSet(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSets": perEvent(startggtest.JSON(sets()), startggtest.JSON(sets(setNode(100, 2)))),
+		"ReportSet":         startggtest.JSON(`{}`),
+	})
+	request(t, "POST", "/api/sets/report",
+		`{"setId":100,"games":[{"winner":2,"p1Char":"Mario","p2Char":"Random"},{"winner":2,"p1Char":"Fox"}]}`, http.StatusOK, nil)
+
+	vars := fake.Calls("ReportSet")[0].Vars
+	if vars["setId"] != float64(100) || vars["winnerId"] != float64(22) {
+		t.Errorf("reported %v", vars)
+	}
+	if got := fmt.Sprint(vars["gameData"]); !strings.Contains(got, "1302") || !strings.Contains(got, "1746") || !strings.Contains(got, "1286") {
+		t.Errorf("character IDs missing from %s", got)
+	}
+	for id, want := range map[int]string{1: "Fox", 2: "Random"} {
+		if got, _ := cache.GetPlayerCharacter(id); got != want {
+			t.Errorf("remembered %q for player %d, want %q", got, id, want)
+		}
+	}
+}
+
+func TestReportSetRejects(t *testing.T) {
+	tests := []struct {
+		name, body string
+		want       int
+	}{
+		{"malformed JSON", `{`, http.StatusBadRequest},
+		{"unfinished set", `{"setId":100,"games":[{"winner":1}]}`, http.StatusBadRequest},
+		{"unknown set", `{"setId":999,"games":[{"winner":1},{"winner":1}]}`, http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := setup(t, handlers{"GetReportableSets": startggtest.JSON(sets(setNode(100, 2)))})
+			request(t, "POST", "/api/sets/report", tt.body, tt.want, nil)
+			if len(fake.Calls("ReportSet")) != 0 {
+				t.Error("reported anyway")
+			}
+		})
+	}
+}
+
+func TestConflictsRoundTrip(t *testing.T) {
+	setup(t, nil)
+	if got := request(t, "GET", "/api/conflicts", "", http.StatusOK, nil); got != `{"conflicts":[]}` {
+		t.Errorf("empty list = %s", got)
+	}
+
+	request(t, "POST", "/api/conflicts", `{"player1":"A","player2":"B","player1Id":"1","player2Id":"2","reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04"}`, http.StatusOK, nil)
+	request(t, "POST", "/api/conflicts", `{"player1":"C","player2":"D","player1Id":"3","player2Id":"4","priority":-1}`, http.StatusOK, nil)
+
+	want := `{"conflicts":[{"player1":"A","player2":"B","reason":"crew","priority":2,"expiration":"2999-01-02 15:04","round":"WR1"},` +
+		`{"player1":"C","player2":"D","reason":"","priority":-1,"expiration":"","round":null}]}`
+	if got := request(t, "GET", "/api/conflicts", "", http.StatusOK, nil); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+
+	request(t, "DELETE", "/api/conflicts/0", "", http.StatusOK, nil)
+	if left := conflicts.GetConflicts(nil); len(left) != 1 || left[0].Players[0].Name != "C" {
+		t.Errorf("left %+v, want only C vs D", left)
+	}
+}
+
+func TestConflictsReject(t *testing.T) {
+	setup(t, nil)
+	request(t, "POST", "/api/conflicts", `{"round":"finals"}`, http.StatusBadRequest, nil)
+	request(t, "POST", "/api/conflicts", `{"expiration":"tomorrow"}`, http.StatusBadRequest, nil)
+	request(t, "DELETE", "/api/conflicts/x", "", http.StatusBadRequest, nil)
+	request(t, "DELETE", "/api/conflicts/0", "", http.StatusBadRequest, nil)
+}
+
+func TestGetAttendees(t *testing.T) {
+	setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","participants":{"pageInfo":{"totalPages":1},
+		"nodes":[{"id":23456789,"gamerTag":"Alice","contactInfo":{"nameFirst":"Al","nameLast":"Ice"},"player":{"id":1234567}}]}}}`)})
+	// Regression: large IDs used to come back as "2.3456789e+07".
+	want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567"}],"tournament":"Octagon"}`
+	if got := request(t, "GET", "/api/attendees", "", http.StatusOK, nil); got != want {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestPublishSeeding(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetSeedsPaginated": startggtest.JSON(`{"event":{"phases":[{"id":7,"seeds":{"pageInfo":{"totalPages":1},"nodes":[{"id":501,"players":[{"id":1}]}]}}]}}`),
+		"UpdateSeeding":     startggtest.JSON(`{}`),
+	})
+	request(t, "POST", "/api/seed/publish", `{"redemption":true,"players":[{"name":"A","id":"1"}]}`, http.StatusOK, nil)
+	if got := fake.Calls("GetSeedsPaginated")[0].Vars["slug"]; got != "tournament/octagon-136/event/redemption-bracket" {
+		t.Errorf("published to %v", got)
+	}
+	if len(fake.Calls("UpdateSeeding")) != 1 {
+		t.Error("nothing was published")
+	}
+	request(t, "POST", "/api/seed/publish", `{"players":[]}`, http.StatusBadRequest, nil)
+}
+
+func TestGetCharacters(t *testing.T) {
+	setup(t, nil)
+	if got := request(t, "GET", "/api/characters", "", http.StatusOK, nil); !strings.Contains(got, `"name":"Random"`) {
+		t.Error("Random is missing")
+	}
+}

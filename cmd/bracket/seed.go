@@ -3,7 +3,9 @@ package bracket
 import (
 	"context"
 	"fmt"
+	"os"
 
+	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
 	"github.com/AaronLieb/octagon/seeding"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/charmbracelet/log"
@@ -66,14 +68,11 @@ func seed(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	var input string
-	fmt.Println("Publish seeding? (y/N)")
-	_, err = fmt.Scanln(&input)
+	ok, err := cliutil.Confirm(os.Stdin, os.Stdout, "Publish seeding?")
 	if err != nil {
-		return fmt.Errorf("invalid input: %v", err)
+		return err
 	}
-
-	if input != "y" && input != "Y" {
+	if !ok {
 		log.Info("Cancelling seeding...")
 		return nil
 	}
@@ -83,10 +82,7 @@ func seed(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	event := startgg.EventUltimateSingles
-	if redemption {
-		event = startgg.EventRedemptionBracket
-	}
+	event := startgg.EventName(redemption)
 
 	if len(cmd.String("event")) > 0 {
 		event = cmd.String("event")

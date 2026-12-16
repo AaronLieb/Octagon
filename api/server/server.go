@@ -1,0 +1,65 @@
+// Package server implements the HTTP API used by the web frontend.
+//
+// It does no authentication of its own: whatever exposes it to the internet must.
+package server
+
+import (
+	"net/http"
+
+	"github.com/AaronLieb/octagon/startgg"
+	"github.com/charmbracelet/log"
+	"github.com/gin-contrib/cors"
+	"github.com/gin-gonic/gin"
+)
+
+const defaultTournament = "octagon"
+
+// New returns a router serving every API endpoint.
+func New() *gin.Engine {
+	r := gin.Default()
+
+	// Enable CORS for React frontend
+	r.Use(cors.New(cors.Config{
+		AllowOrigins:     []string{"http://localhost:3000", "http://localhost:3001", "http://localhost:8080"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
+		AllowCredentials: true,
+	}))
+
+	r.GET("/api/attendees", getAttendees)
+	r.POST("/api/seed", runSeeding)
+	r.POST("/api/seed/publish", publishSeeding)
+	r.GET("/api/conflicts", getConflicts)
+	r.POST("/api/conflicts", addConflict)
+	r.DELETE("/api/conflicts/:index", deleteConflict)
+	r.GET("/api/sets", getSets)
+	r.GET("/api/sets/ready", getReadySets)
+	r.POST("/api/sets/report", reportSet)
+	r.GET("/api/characters", getCharacters)
+	return r
+}
+
+// badRequest reports a problem with what the client sent.
+func badRequest(c *gin.Context, message string) {
+	c.JSON(http.StatusBadRequest, gin.H{"error": message})
+}
+
+// serverError logs a failure and reports it to the client.
+func serverError(c *gin.Context, action string, err error) {
+	log.Error("request failed", "path", c.FullPath(), "action", action, "err", err)
+	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+}
+
+// resolveTournament returns the full slug for a short one, or for the default
+// tournament if short is empty. If it fails it responds and returns false.
+func resolveTournament(c *gin.Context, short string) (string, bool) {
+	if short == "" {
+		short = defaultTournament
+	}
+	slug, err := startgg.GetTournamentSlug(c.Request.Context(), short)
+	if err != nil {
+		serverError(c, "resolve tournament", err)
+		return "", false
+	}
+	return slug, true
+}

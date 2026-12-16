@@ -3,15 +3,14 @@ package conflicts
 import (
 	"context"
 	"fmt"
-	"sort"
-	"strings"
+	"os"
 	"time"
 
 	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
 	"github.com/AaronLieb/octagon/conflicts"
 	"github.com/AaronLieb/octagon/startgg"
-	"github.com/agnivade/levenshtein"
 	"github.com/urfave/cli/v3"
 )
 
@@ -77,7 +76,7 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	// Parse expiration if provided
 	var expiration *time.Time
 	if expiresStr := cmd.String("expires"); expiresStr != "" {
-		duration, err := parseDuration(expiresStr)
+		duration, err := cliutil.ParseDuration(expiresStr)
 		if err != nil {
 			return fmt.Errorf("invalid expiration format: %v", err)
 		}
@@ -86,12 +85,12 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	// Find player IDs
-	player1, err := findPlayer(player1Name)
+	player1, err := cache.FindPlayer(player1Name)
 	if err != nil {
 		return fmt.Errorf("could not find player '%s': %v", player1Name, err)
 	}
 
-	player2, err := findPlayer(player2Name)
+	player2, err := cache.FindPlayer(player2Name)
 	if err != nil {
 		return fmt.Errorf("could not find player '%s': %v", player2Name, err)
 	}
@@ -107,14 +106,12 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	if reason != "" {
 		fmt.Printf("  Reason: %s\n", reason)
 	}
-	fmt.Print("Confirm? (y/N): ")
 
-	var input string
-	_, err = fmt.Scanln(&input)
+	ok, err := cliutil.Confirm(os.Stdin, os.Stdout, "Confirm?")
 	if err != nil {
-		return fmt.Errorf("failed to parse input")
+		return err
 	}
-	if input != "y" && input != "Y" {
+	if !ok {
 		fmt.Println("Cancelled")
 		return nil
 	}
@@ -138,78 +135,4 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 
 	fmt.Printf("%s created successfully\n", label)
 	return nil
-}
-
-func findPlayer(name string) (*startgg.CachedPlayer, error) {
-	// Try exact match first
-	cacheKey := []byte("player_name:" + strings.ToLower(name))
-	if cached, err := cache.Get(cacheKey); err == nil {
-		var player startgg.CachedPlayer
-		if err := startgg.UnmarshalJSON(cached, &player); err == nil {
-			return &player, nil
-		}
-	}
-
-	// Get all cached players for similarity search
-	allPlayers, err := cache.GetAllCachedPlayers()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get cached players: %v", err)
-	}
-
-	if len(allPlayers) == 0 {
-		return nil, fmt.Errorf("no players in cache - run 'octagon cache populate' first")
-	}
-
-	// Find best match using Levenshtein distance
-	type match struct {
-		player   startgg.CachedPlayer
-		distance int
-	}
-
-	var matches []match
-	searchName := strings.ToLower(name)
-
-	for _, player := range allPlayers {
-		playerName := strings.ToLower(player.Name)
-		distance := levenshtein.ComputeDistance(searchName, playerName)
-
-		// Only consider matches within reasonable edit distance
-		maxDistance := max(len(name)/2, 2)
-
-		if distance <= maxDistance {
-			matches = append(matches, match{player, distance})
-		}
-	}
-
-	if len(matches) == 0 {
-		return nil, fmt.Errorf("no matches found for '%s'", name)
-	}
-
-	// Sort by distance (best matches first)
-	sort.Slice(matches, func(i, j int) bool {
-		return matches[i].distance < matches[j].distance
-	})
-
-	return &matches[0].player, nil
-}
-
-func parseDuration(s string) (time.Duration, error) {
-	// Handle days
-	if strings.HasSuffix(s, "d") {
-		days := strings.TrimSuffix(s, "d")
-		if d, err := time.ParseDuration(days + "h"); err == nil {
-			return d * 24, nil
-		}
-	}
-
-	// Handle weeks
-	if strings.HasSuffix(s, "w") {
-		weeks := strings.TrimSuffix(s, "w")
-		if d, err := time.ParseDuration(weeks + "h"); err == nil {
-			return d * 168, nil // 24 * 7
-		}
-	}
-
-	// Standard Go duration parsing for h, m, s
-	return time.ParseDuration(s)
 }

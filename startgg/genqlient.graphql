@@ -21,17 +21,17 @@ query GetEvent($slug: String) {
   }
 }
 
-query GetParticipants($slug: String) {
+query GetParticipants($slug: String, $page: Int) {
   tournament(slug: $slug) {
     id
     name
     shortSlug
     participants(query: {
-        page: 0
+        page: $page
         perPage: 100
       }) {
       pageInfo {
-        total
+        totalPages
       }
       nodes {
         id
@@ -48,12 +48,15 @@ query GetParticipants($slug: String) {
   }
 }
 
-query GetUsersForEvent($slug: String) {
+query GetUsersForEvent($slug: String, $page: Int) {
   event(slug: $slug) {
     entrants(query: {
-        page: 0
+        page: $page
         perPage: 100
       }) {
+      pageInfo {
+        totalPages
+      }
       nodes {
         id
         participants {
@@ -71,12 +74,15 @@ query GetUsersForEvent($slug: String) {
   }
 }
 
-query GetEntrantsOut($slug: String) {
+query GetEntrantsOut($slug: String, $page: Int) {
   event(slug: $slug) {
     entrants(query: {
-        page: 0
+        page: $page
         perPage: 100
       }) {
+      pageInfo {
+        totalPages
+      }
       nodes {
         name
         standing {
@@ -129,9 +135,12 @@ query GetSetsForEntrant($slug: String, $entrantId: ID) {
   }
 }
 
-query GetSets($slug: String) {
+query GetSets($slug: String, $page: Int) {
   event(slug: $slug) {
-    sets(page: 0, perPage: 100, sortType: CALL_ORDER) {
+    sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
+      pageInfo {
+        totalPages
+      }
       nodes {
         id
         round
@@ -153,13 +162,16 @@ query GetSets($slug: String) {
   }
 }
 
-query GetReportableSets($slug: String, $states: [Int]) {
+query GetReportableSets($slug: String, $states: [Int], $page: Int) {
   event(slug: $slug) {
-    sets(page: 0, perPage: 500, sortType: CALL_ORDER, filters: {
+    sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {
         hideEmpty: true,
         showByes: false,
         state: $states
       }) {
+      pageInfo {
+        totalPages
+      }
       nodes {
         id
         round
@@ -182,27 +194,6 @@ query GetReportableSets($slug: String, $states: [Int]) {
 
 
 
-query GetSeeds($slug: String) {
-  event(slug: $slug) {
-    phases {
-      id
-      seeds(query: {
-          page: 0
-          perPage: 100
-      }) {
-        nodes {
-          id
-          seedNum
-          players {
-            id
-            gamerTag
-          }
-        }
-      }
-    }
-  }
-}
-
 query GetSeedsPaginated($slug: String, $page: Int) {
   event(slug: $slug) {
     phases {
@@ -211,6 +202,9 @@ query GetSeedsPaginated($slug: String, $page: Int) {
           page: $page
           perPage: 100
       }) {
+        pageInfo {
+          totalPages
+        }
         nodes {
           id
           seedNum

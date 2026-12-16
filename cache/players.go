@@ -13,12 +13,29 @@ import (
 	badger "github.com/dgraph-io/badger/v4"
 )
 
+const playerKeyPrefix = "player_name:"
+
+func playerKey(name string) []byte {
+	return []byte(playerKeyPrefix + strings.ToLower(name))
+}
+
+var numberedSlug = regexp.MustCompile(`([\w-]+)-(\d+)$`)
+
+// PopulatePlayerCache caches the players of a tournament and the ones before it
+// in its series, history tournaments in total. The tournament is a numbered slug
+// like "octagon-136", or a short slug like "octagon" for the current one.
 func PopulatePlayerCache(ctx context.Context, tournament string, history int) error {
-	// Extract tournament number from slug like "octagon-136"
-	re := regexp.MustCompile(`(\w+)-(\d+)`)
-	matches := re.FindStringSubmatch(tournament)
-	if len(matches) != 3 {
-		return fmt.Errorf("invalid tournament format: %s", tournament)
+	if !numberedSlug.MatchString(tournament) {
+		slug, err := startgg.GetTournamentSlug(ctx, tournament)
+		if err != nil {
+			return err
+		}
+		tournament = slug
+	}
+
+	matches := numberedSlug.FindStringSubmatch(tournament)
+	if matches == nil {
+		return fmt.Errorf("tournament %q has no number: use a slug like octagon-136", tournament)
 	}
 
 	baseName := matches[1]
@@ -48,12 +65,11 @@ func PopulatePlayerCache(ctx context.Context, tournament string, history int) er
 }
 
 func cachePlayersFromTournament(ctx context.Context, tournamentSlug string) error {
-	resp, err := startgg.GetParticipants(ctx, tournamentSlug)
+	_, participants, err := startgg.AllParticipants(ctx, tournamentSlug)
 	if err != nil {
 		return err
 	}
 
-	participants := resp.Tournament.Participants.GetNodes()
 	for _, participant := range participants {
 		player := startgg.CachedPlayer{
 			Name: participant.GamerTag,
@@ -66,7 +82,7 @@ func cachePlayersFromTournament(ctx context.Context, tournamentSlug string) erro
 			continue
 		}
 
-		cacheKey := []byte("player_name:" + strings.ToLower(player.Name))
+		cacheKey := playerKey(player.Name)
 		err = Set(cacheKey, data)
 		if err != nil {
 			log.Errorf("Failed to cache player %s: %v", player.Name, err)
@@ -75,6 +91,8 @@ func cachePlayersFromTournament(ctx context.Context, tournamentSlug string) erro
 
 	return nil
 }
+
+// GetAllCachedPlayers returns every player in the cache, ordered by name.
 func GetAllCachedPlayers() ([]startgg.CachedPlayer, error) {
 	var players []startgg.CachedPlayer
 
@@ -84,7 +102,7 @@ func GetAllCachedPlayers() ([]startgg.CachedPlayer, error) {
 		it := txn.NewIterator(opts)
 		defer it.Close()
 
-		prefix := []byte("player_name:")
+		prefix := []byte(playerKeyPrefix)
 		for it.Seek(prefix); it.ValidForPrefix(prefix); it.Next() {
 			item := it.Item()
 			err := item.Value(func(val []byte) error {

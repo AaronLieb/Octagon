@@ -45,13 +45,13 @@ func printBracket(ctx context.Context, cmd *cli.Command) error {
 }
 
 func printDetailedSets(ctx context.Context, eventSlug string) error {
-	setsResp, err := startgg.GetSets(ctx, eventSlug)
+	sets, err := startgg.AllSets(ctx, eventSlug)
 	if err != nil {
-		return fmt.Errorf("unable to fetch sets: %v", err)
+		return fmt.Errorf("unable to fetch sets: %w", err)
 	}
 
 	fmt.Println("=== DETAILED SET INFORMATION ===")
-	for i, set := range setsResp.Event.Sets.Nodes {
+	for i, set := range sets {
 		fmt.Printf("\n--- Set %d ---\n", i+1)
 		fmt.Printf("ID: %v\n", set.Id)
 		fmt.Printf("Round: %d (%s)\n", set.Round, brackets.RoundFromStartGG(set.Round))

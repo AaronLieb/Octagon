@@ -47,21 +47,20 @@ func RedemptionInfo(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	redEventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, startgg.EventRedemptionBracket)
-	redEntrantsResp, err := startgg.GetEntrantsOut(ctx, redEventSlug)
+	redEntrants, err := startgg.AllStandings(ctx, redEventSlug)
 	if err != nil {
 		return err
 	}
 	var redemptionNames []string
-	for _, entrant := range redEntrantsResp.Event.Entrants.Nodes {
+	for _, entrant := range redEntrants {
 		redemptionNames = append(redemptionNames, entrant.Name)
 	}
 
 	eventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, startgg.EventUltimateSingles)
-	entrantsResp, err := startgg.GetEntrantsOut(ctx, eventSlug)
+	entrants, err := startgg.AllStandings(ctx, eventSlug)
 	if err != nil {
 		return err
 	}
-	entrants := entrantsResp.Event.Entrants.Nodes
 
 	if len(entrants) == 0 {
 		log.Error("there are no entrants that are out of main bracket and not in redemption")

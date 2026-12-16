@@ -157,7 +157,13 @@ func (v *GetEntrantsOutEvent) GetEntrants() GetEntrantsOutEventEntrantsEntrantCo
 
 // GetEntrantsOutEventEntrantsEntrantConnection includes the requested fields of the GraphQL type EntrantConnection.
 type GetEntrantsOutEventEntrantsEntrantConnection struct {
-	Nodes []GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrant `json:"nodes"`
+	PageInfo GetEntrantsOutEventEntrantsEntrantConnectionPageInfo       `json:"pageInfo"`
+	Nodes    []GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrant `json:"nodes"`
+}
+
+// GetPageInfo returns GetEntrantsOutEventEntrantsEntrantConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetEntrantsOutEventEntrantsEntrantConnection) GetPageInfo() GetEntrantsOutEventEntrantsEntrantConnectionPageInfo {
+	return v.PageInfo
 }
 
 // GetNodes returns GetEntrantsOutEventEntrantsEntrantConnection.Nodes, and is useful for accessing the field via an interface.
@@ -239,6 +245,16 @@ func (v *GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrantStanding) GetIs
 // GetPlacement returns GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrantStanding.Placement, and is useful for accessing the field via an interface.
 func (v *GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrantStanding) GetPlacement() int {
 	return v.Placement
+}
+
+// GetEntrantsOutEventEntrantsEntrantConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetEntrantsOutEventEntrantsEntrantConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetEntrantsOutEventEntrantsEntrantConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetEntrantsOutEventEntrantsEntrantConnectionPageInfo) GetTotalPages() int {
+	return v.TotalPages
 }
 
 // GetEntrantsOutResponse is returned by GetEntrantsOut on success.
@@ -400,12 +416,12 @@ func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticip
 
 // GetParticipantsTournamentParticipantsParticipantConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
 type GetParticipantsTournamentParticipantsParticipantConnectionPageInfo struct {
-	Total int `json:"total"`
+	TotalPages int `json:"totalPages"`
 }
 
-// GetTotal returns GetParticipantsTournamentParticipantsParticipantConnectionPageInfo.Total, and is useful for accessing the field via an interface.
-func (v *GetParticipantsTournamentParticipantsParticipantConnectionPageInfo) GetTotal() int {
-	return v.Total
+// GetTotalPages returns GetParticipantsTournamentParticipantsParticipantConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentParticipantsParticipantConnectionPageInfo) GetTotalPages() int {
+	return v.TotalPages
 }
 
 // GetReportableSetsEvent includes the requested fields of the GraphQL type Event.
@@ -422,7 +438,13 @@ func (v *GetReportableSetsEvent) GetSets() GetReportableSetsEventSetsSetConnecti
 
 // GetReportableSetsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
 type GetReportableSetsEventSetsSetConnection struct {
-	Nodes []GetReportableSetsEventSetsSetConnectionNodesSet `json:"nodes"`
+	PageInfo GetReportableSetsEventSetsSetConnectionPageInfo   `json:"pageInfo"`
+	Nodes    []GetReportableSetsEventSetsSetConnectionNodesSet `json:"nodes"`
+}
+
+// GetPageInfo returns GetReportableSetsEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEventSetsSetConnection) GetPageInfo() GetReportableSetsEventSetsSetConnectionPageInfo {
+	return v.PageInfo
 }
 
 // GetNodes returns GetReportableSetsEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
@@ -521,6 +543,14 @@ func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParti
 	return v.Id
 }
 
+// GetReportableSetsEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetReportableSetsEventSetsSetConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetReportableSetsEventSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEventSetsSetConnectionPageInfo) GetTotalPages() int { return v.TotalPages }
+
 // GetReportableSetsResponse is returned by GetReportableSets on success.
 type GetReportableSetsResponse struct {
 	// Returns an event given its id or slug
@@ -529,87 +559,6 @@ type GetReportableSetsResponse struct {
 
 // GetEvent returns GetReportableSetsResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsResponse) GetEvent() GetReportableSetsEvent { return v.Event }
-
-// GetSeedsEvent includes the requested fields of the GraphQL type Event.
-// The GraphQL type's documentation follows.
-//
-// An event in a tournament
-type GetSeedsEvent struct {
-	// The phases that belong to an event.
-	Phases []GetSeedsEventPhasesPhase `json:"phases"`
-}
-
-// GetPhases returns GetSeedsEvent.Phases, and is useful for accessing the field via an interface.
-func (v *GetSeedsEvent) GetPhases() []GetSeedsEventPhasesPhase { return v.Phases }
-
-// GetSeedsEventPhasesPhase includes the requested fields of the GraphQL type Phase.
-// The GraphQL type's documentation follows.
-//
-// A phase in an event
-type GetSeedsEventPhasesPhase struct {
-	Id interface{} `json:"id"`
-	// Paginated seeds for this phase
-	Seeds GetSeedsEventPhasesPhaseSeedsSeedConnection `json:"seeds"`
-}
-
-// GetId returns GetSeedsEventPhasesPhase.Id, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhase) GetId() interface{} { return v.Id }
-
-// GetSeeds returns GetSeedsEventPhasesPhase.Seeds, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhase) GetSeeds() GetSeedsEventPhasesPhaseSeedsSeedConnection {
-	return v.Seeds
-}
-
-// GetSeedsEventPhasesPhaseSeedsSeedConnection includes the requested fields of the GraphQL type SeedConnection.
-type GetSeedsEventPhasesPhaseSeedsSeedConnection struct {
-	Nodes []GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed `json:"nodes"`
-}
-
-// GetNodes returns GetSeedsEventPhasesPhaseSeedsSeedConnection.Nodes, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnection) GetNodes() []GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed {
-	return v.Nodes
-}
-
-// GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed includes the requested fields of the GraphQL type Seed.
-// The GraphQL type's documentation follows.
-//
-// A seed for an entrant
-type GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed struct {
-	Id      interface{} `json:"id"`
-	SeedNum int         `json:"seedNum"`
-	// The player(s) associated with this seed's entrant
-	Players []GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer `json:"players"`
-}
-
-// GetId returns GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.Id, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetId() interface{} { return v.Id }
-
-// GetSeedNum returns GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.SeedNum, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetSeedNum() int { return v.SeedNum }
-
-// GetPlayers returns GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.Players, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetPlayers() []GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer {
-	return v.Players
-}
-
-// GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer includes the requested fields of the GraphQL type Player.
-// The GraphQL type's documentation follows.
-//
-// A player
-type GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer struct {
-	Id       interface{} `json:"id"`
-	GamerTag string      `json:"gamerTag"`
-}
-
-// GetId returns GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer.Id, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer) GetId() interface{} {
-	return v.Id
-}
-
-// GetGamerTag returns GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer.GamerTag, and is useful for accessing the field via an interface.
-func (v *GetSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPlayer) GetGamerTag() string {
-	return v.GamerTag
-}
 
 // GetSeedsPaginatedEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
@@ -643,7 +592,13 @@ func (v *GetSeedsPaginatedEventPhasesPhase) GetSeeds() GetSeedsPaginatedEventPha
 
 // GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnection includes the requested fields of the GraphQL type SeedConnection.
 type GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnection struct {
-	Nodes []GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed `json:"nodes"`
+	PageInfo GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo    `json:"pageInfo"`
+	Nodes    []GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed `json:"nodes"`
+}
+
+// GetPageInfo returns GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnection) GetPageInfo() GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo {
+	return v.PageInfo
 }
 
 // GetNodes returns GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnection.Nodes, and is useful for accessing the field via an interface.
@@ -696,6 +651,16 @@ func (v *GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeedPlayersPla
 	return v.GamerTag
 }
 
+// GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionPageInfo) GetTotalPages() int {
+	return v.TotalPages
+}
+
 // GetSeedsPaginatedResponse is returned by GetSeedsPaginated on success.
 type GetSeedsPaginatedResponse struct {
 	// Returns an event given its id or slug
@@ -704,15 +669,6 @@ type GetSeedsPaginatedResponse struct {
 
 // GetEvent returns GetSeedsPaginatedResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetSeedsPaginatedResponse) GetEvent() GetSeedsPaginatedEvent { return v.Event }
-
-// GetSeedsResponse is returned by GetSeeds on success.
-type GetSeedsResponse struct {
-	// Returns an event given its id or slug
-	Event GetSeedsEvent `json:"event"`
-}
-
-// GetEvent returns GetSeedsResponse.Event, and is useful for accessing the field via an interface.
-func (v *GetSeedsResponse) GetEvent() GetSeedsEvent { return v.Event }
 
 // GetSetsEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
@@ -728,7 +684,13 @@ func (v *GetSetsEvent) GetSets() GetSetsEventSetsSetConnection { return v.Sets }
 
 // GetSetsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
 type GetSetsEventSetsSetConnection struct {
-	Nodes []GetSetsEventSetsSetConnectionNodesSet `json:"nodes"`
+	PageInfo GetSetsEventSetsSetConnectionPageInfo   `json:"pageInfo"`
+	Nodes    []GetSetsEventSetsSetConnectionNodesSet `json:"nodes"`
+}
+
+// GetPageInfo returns GetSetsEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetSetsEventSetsSetConnection) GetPageInfo() GetSetsEventSetsSetConnectionPageInfo {
+	return v.PageInfo
 }
 
 // GetNodes returns GetSetsEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
@@ -828,6 +790,14 @@ func (v *GetSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsPar
 func (v *GetSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetId() interface{} {
 	return v.Id
 }
+
+// GetSetsEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetSetsEventSetsSetConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetSetsEventSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetSetsEventSetsSetConnectionPageInfo) GetTotalPages() int { return v.TotalPages }
 
 // GetSetsForEntrantEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
@@ -1132,7 +1102,13 @@ func (v *GetUsersForEventEvent) GetEntrants() GetUsersForEventEventEntrantsEntra
 
 // GetUsersForEventEventEntrantsEntrantConnection includes the requested fields of the GraphQL type EntrantConnection.
 type GetUsersForEventEventEntrantsEntrantConnection struct {
-	Nodes []GetUsersForEventEventEntrantsEntrantConnectionNodesEntrant `json:"nodes"`
+	PageInfo GetUsersForEventEventEntrantsEntrantConnectionPageInfo       `json:"pageInfo"`
+	Nodes    []GetUsersForEventEventEntrantsEntrantConnectionNodesEntrant `json:"nodes"`
+}
+
+// GetPageInfo returns GetUsersForEventEventEntrantsEntrantConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetUsersForEventEventEntrantsEntrantConnection) GetPageInfo() GetUsersForEventEventEntrantsEntrantConnectionPageInfo {
+	return v.PageInfo
 }
 
 // GetNodes returns GetUsersForEventEventEntrantsEntrantConnection.Nodes, and is useful for accessing the field via an interface.
@@ -1214,6 +1190,16 @@ type GetUsersForEventEventEntrantsEntrantConnectionNodesEntrantParticipantsParti
 // GetId returns GetUsersForEventEventEntrantsEntrantConnectionNodesEntrantParticipantsParticipantUser.Id, and is useful for accessing the field via an interface.
 func (v *GetUsersForEventEventEntrantsEntrantConnectionNodesEntrantParticipantsParticipantUser) GetId() interface{} {
 	return v.Id
+}
+
+// GetUsersForEventEventEntrantsEntrantConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetUsersForEventEventEntrantsEntrantConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetUsersForEventEventEntrantsEntrantConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetUsersForEventEventEntrantsEntrantConnectionPageInfo) GetTotalPages() int {
+	return v.TotalPages
 }
 
 // GetUsersForEventResponse is returned by GetUsersForEvent on success.
@@ -1363,10 +1349,14 @@ func (v *__GetEntrantByNameInput) GetName() string { return v.Name }
 // __GetEntrantsOutInput is used internally by genqlient
 type __GetEntrantsOutInput struct {
 	Slug string `json:"slug"`
+	Page int    `json:"page"`
 }
 
 // GetSlug returns __GetEntrantsOutInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetEntrantsOutInput) GetSlug() string { return v.Slug }
+
+// GetPage returns __GetEntrantsOutInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetEntrantsOutInput) GetPage() int { return v.Page }
 
 // __GetEventInput is used internally by genqlient
 type __GetEventInput struct {
@@ -1379,15 +1369,20 @@ func (v *__GetEventInput) GetSlug() string { return v.Slug }
 // __GetParticipantsInput is used internally by genqlient
 type __GetParticipantsInput struct {
 	Slug string `json:"slug"`
+	Page int    `json:"page"`
 }
 
 // GetSlug returns __GetParticipantsInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetParticipantsInput) GetSlug() string { return v.Slug }
 
+// GetPage returns __GetParticipantsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetParticipantsInput) GetPage() int { return v.Page }
+
 // __GetReportableSetsInput is used internally by genqlient
 type __GetReportableSetsInput struct {
 	Slug   string `json:"slug"`
 	States []int  `json:"states"`
+	Page   int    `json:"page"`
 }
 
 // GetSlug returns __GetReportableSetsInput.Slug, and is useful for accessing the field via an interface.
@@ -1396,13 +1391,8 @@ func (v *__GetReportableSetsInput) GetSlug() string { return v.Slug }
 // GetStates returns __GetReportableSetsInput.States, and is useful for accessing the field via an interface.
 func (v *__GetReportableSetsInput) GetStates() []int { return v.States }
 
-// __GetSeedsInput is used internally by genqlient
-type __GetSeedsInput struct {
-	Slug string `json:"slug"`
-}
-
-// GetSlug returns __GetSeedsInput.Slug, and is useful for accessing the field via an interface.
-func (v *__GetSeedsInput) GetSlug() string { return v.Slug }
+// GetPage returns __GetReportableSetsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetReportableSetsInput) GetPage() int { return v.Page }
 
 // __GetSeedsPaginatedInput is used internally by genqlient
 type __GetSeedsPaginatedInput struct {
@@ -1431,10 +1421,14 @@ func (v *__GetSetsForEntrantInput) GetEntrantId() interface{} { return v.Entrant
 // __GetSetsInput is used internally by genqlient
 type __GetSetsInput struct {
 	Slug string `json:"slug"`
+	Page int    `json:"page"`
 }
 
 // GetSlug returns __GetSetsInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetSetsInput) GetSlug() string { return v.Slug }
+
+// GetPage returns __GetSetsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetSetsInput) GetPage() int { return v.Page }
 
 // __GetStreamQueueInput is used internally by genqlient
 type __GetStreamQueueInput struct {
@@ -1455,10 +1449,14 @@ func (v *__GetTournamentInput) GetSlug() string { return v.Slug }
 // __GetUsersForEventInput is used internally by genqlient
 type __GetUsersForEventInput struct {
 	Slug string `json:"slug"`
+	Page int    `json:"page"`
 }
 
 // GetSlug returns __GetUsersForEventInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetUsersForEventInput) GetSlug() string { return v.Slug }
+
+// GetPage returns __GetUsersForEventInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetUsersForEventInput) GetPage() int { return v.Page }
 
 // __RegisterForTournamentInput is used internally by genqlient
 type __RegisterForTournamentInput struct {
@@ -1631,9 +1629,12 @@ func GetEntrantByName(
 
 // The query executed by GetEntrantsOut.
 const GetEntrantsOut_Operation = `
-query GetEntrantsOut ($slug: String) {
+query GetEntrantsOut ($slug: String, $page: Int) {
 	event(slug: $slug) {
-		entrants(query: {page:0,perPage:100}) {
+		entrants(query: {page:$page,perPage:100}) {
+			pageInfo {
+				totalPages
+			}
 			nodes {
 				name
 				standing {
@@ -1655,12 +1656,14 @@ query GetEntrantsOut ($slug: String) {
 func GetEntrantsOut(
 	ctx_ context.Context,
 	slug string,
+	page int,
 ) (data_ *GetEntrantsOutResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetEntrantsOut",
 		Query:  GetEntrantsOut_Operation,
 		Variables: &__GetEntrantsOutInput{
 			Slug: slug,
+			Page: page,
 		},
 	}
 	var client_ graphql.Client
@@ -1724,14 +1727,14 @@ func GetEvent(
 
 // The query executed by GetParticipants.
 const GetParticipants_Operation = `
-query GetParticipants ($slug: String) {
+query GetParticipants ($slug: String, $page: Int) {
 	tournament(slug: $slug) {
 		id
 		name
 		shortSlug
-		participants(query: {page:0,perPage:100}) {
+		participants(query: {page:$page,perPage:100}) {
 			pageInfo {
-				total
+				totalPages
 			}
 			nodes {
 				id
@@ -1752,12 +1755,14 @@ query GetParticipants ($slug: String) {
 func GetParticipants(
 	ctx_ context.Context,
 	slug string,
+	page int,
 ) (data_ *GetParticipantsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetParticipants",
 		Query:  GetParticipants_Operation,
 		Variables: &__GetParticipantsInput{
 			Slug: slug,
+			Page: page,
 		},
 	}
 	var client_ graphql.Client
@@ -1781,9 +1786,12 @@ func GetParticipants(
 
 // The query executed by GetReportableSets.
 const GetReportableSets_Operation = `
-query GetReportableSets ($slug: String, $states: [Int]) {
+query GetReportableSets ($slug: String, $states: [Int], $page: Int) {
 	event(slug: $slug) {
-		sets(page: 0, perPage: 500, sortType: CALL_ORDER, filters: {hideEmpty:true,showByes:false,state:$states}) {
+		sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {hideEmpty:true,showByes:false,state:$states}) {
+			pageInfo {
+				totalPages
+			}
 			nodes {
 				id
 				round
@@ -1809,6 +1817,7 @@ func GetReportableSets(
 	ctx_ context.Context,
 	slug string,
 	states []int,
+	page int,
 ) (data_ *GetReportableSetsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetReportableSets",
@@ -1816,6 +1825,7 @@ func GetReportableSets(
 		Variables: &__GetReportableSetsInput{
 			Slug:   slug,
 			States: states,
+			Page:   page,
 		},
 	}
 	var client_ graphql.Client
@@ -1837,57 +1847,6 @@ func GetReportableSets(
 	return data_, err_
 }
 
-// The query executed by GetSeeds.
-const GetSeeds_Operation = `
-query GetSeeds ($slug: String) {
-	event(slug: $slug) {
-		phases {
-			id
-			seeds(query: {page:0,perPage:100}) {
-				nodes {
-					id
-					seedNum
-					players {
-						id
-						gamerTag
-					}
-				}
-			}
-		}
-	}
-}
-`
-
-func GetSeeds(
-	ctx_ context.Context,
-	slug string,
-) (data_ *GetSeedsResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "GetSeeds",
-		Query:  GetSeeds_Operation,
-		Variables: &__GetSeedsInput{
-			Slug: slug,
-		},
-	}
-	var client_ graphql.Client
-
-	client_, err_ = GetClient(ctx_)
-	if err_ != nil {
-		return nil, err_
-	}
-
-	data_ = &GetSeedsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by GetSeedsPaginated.
 const GetSeedsPaginated_Operation = `
 query GetSeedsPaginated ($slug: String, $page: Int) {
@@ -1895,6 +1854,9 @@ query GetSeedsPaginated ($slug: String, $page: Int) {
 		phases {
 			id
 			seeds(query: {page:$page,perPage:100}) {
+				pageInfo {
+					totalPages
+				}
 				nodes {
 					id
 					seedNum
@@ -1943,9 +1905,12 @@ func GetSeedsPaginated(
 
 // The query executed by GetSets.
 const GetSets_Operation = `
-query GetSets ($slug: String) {
+query GetSets ($slug: String, $page: Int) {
 	event(slug: $slug) {
-		sets(page: 0, perPage: 100, sortType: CALL_ORDER) {
+		sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
+			pageInfo {
+				totalPages
+			}
 			nodes {
 				id
 				round
@@ -1971,12 +1936,14 @@ query GetSets ($slug: String) {
 func GetSets(
 	ctx_ context.Context,
 	slug string,
+	page int,
 ) (data_ *GetSetsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetSets",
 		Query:  GetSets_Operation,
 		Variables: &__GetSetsInput{
 			Slug: slug,
+			Page: page,
 		},
 	}
 	var client_ graphql.Client
@@ -2155,9 +2122,12 @@ func GetTournament(
 
 // The query executed by GetUsersForEvent.
 const GetUsersForEvent_Operation = `
-query GetUsersForEvent ($slug: String) {
+query GetUsersForEvent ($slug: String, $page: Int) {
 	event(slug: $slug) {
-		entrants(query: {page:0,perPage:100}) {
+		entrants(query: {page:$page,perPage:100}) {
+			pageInfo {
+				totalPages
+			}
 			nodes {
 				id
 				participants {
@@ -2179,12 +2149,14 @@ query GetUsersForEvent ($slug: String) {
 func GetUsersForEvent(
 	ctx_ context.Context,
 	slug string,
+	page int,
 ) (data_ *GetUsersForEventResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetUsersForEvent",
 		Query:  GetUsersForEvent_Operation,
 		Variables: &__GetUsersForEventInput{
 			Slug: slug,
+			Page: page,
 		},
 	}
 	var client_ graphql.Client

@@ -47,26 +47,9 @@ func listSeeds(ctx context.Context, cmd *cli.Command) error {
 	slug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, event)
 	log.Debug(slug)
 
-	var allSeeds []startgg.GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed
-	page := 1
-
-	for {
-		seedsResp, err := startgg.GetSeedsPaginated(ctx, slug, page)
-		if err != nil {
-			return err
-		}
-
-		if len(seedsResp.Event.Phases) == 0 {
-			break
-		}
-
-		seeds := seedsResp.Event.Phases[0].Seeds.Nodes
-		if len(seeds) == 0 {
-			break
-		}
-
-		allSeeds = append(allSeeds, seeds...)
-		page++
+	_, allSeeds, err := startgg.AllSeeds(ctx, slug)
+	if err != nil {
+		return err
 	}
 
 	sort.Slice(allSeeds, func(i, j int) bool {

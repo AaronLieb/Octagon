@@ -3,12 +3,20 @@ package tournament
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/charmbracelet/log"
+)
+
+// Set states used by start.gg.
+const (
+	StateNotStarted = 1
+	StateInProgress = 2
+	StateCompleted  = 3
 )
 
 type Set struct {
@@ -18,7 +26,7 @@ type Set struct {
 	Round        string
 	Entrant1     int
 	Entrant2     int
-	State        int // 1 = not started, 2 = in progress, 3 = completed
+	State        int // one of the State constants
 	IsRedemption bool
 }
 
@@ -35,88 +43,67 @@ type GameResult struct {
 	P2CharID int
 }
 
+// FetchReportableSets returns the sets in an event that have two known players
+// and haven't finished, plus the finished ones if includeCompleted is set.
 func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted bool) ([]Set, error) {
-	// State 1 = not started, State 2 = in progress, State 3 = completed
-	states := []int{1, 2}
+	states := []int{StateNotStarted, StateInProgress}
 	if includeCompleted {
-		states = append(states, 3)
+		states = append(states, StateCompleted)
 	}
 
-	isRedemption := strings.Contains(eventSlug, startgg.EventRedemptionBracket)
-
-	// Note: The current GraphQL query only fetches 500 sets from page 0
-	resp, err := startgg.GetReportableSets(ctx, eventSlug, states)
+	nodes, err := startgg.AllReportableSets(ctx, eventSlug, states)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch sets: %w", err)
 	}
 
+	isRedemption := strings.Contains(eventSlug, startgg.EventRedemptionBracket)
+
 	var sets []Set
-	for _, setNode := range resp.Event.Sets.Nodes {
-		if len(setNode.Slots) != 2 {
-			continue
+	for _, node := range nodes {
+		if set, ok := parseSet(node); ok {
+			set.IsRedemption = isRedemption
+			sets = append(sets, set)
 		}
-
-		slot1 := setNode.Slots[0]
-		slot2 := setNode.Slots[1]
-
-		if slot1.Entrant.Id == nil || slot2.Entrant.Id == nil ||
-			len(slot1.Entrant.Participants) == 0 || len(slot2.Entrant.Participants) == 0 {
-			continue
-		}
-
-		p1 := slot1.Entrant.Participants[0].Player
-		p2 := slot2.Entrant.Participants[0].Player
-
-		// Convert interface{} to int
-		setID, ok := setNode.Id.(float64)
-		if !ok {
-			continue
-		}
-		entrant1Id, ok := slot1.Entrant.Id.(float64)
-		if !ok {
-			continue
-		}
-		entrant2Id, ok := slot2.Entrant.Id.(float64)
-		if !ok {
-			continue
-		}
-		player1Id, ok := p1.Id.(float64)
-		if !ok {
-			continue
-		}
-		player2Id, ok := p2.Id.(float64)
-		if !ok {
-			continue
-		}
-
-		sets = append(sets, Set{
-			ID: int(setID),
-			Player1: Player{
-				Name: p1.GamerTag,
-				ID:   int(player1Id),
-			},
-			Player2: Player{
-				Name: p2.GamerTag,
-				ID:   int(player2Id),
-			},
-			Round:        brackets.RoundFromStartGG(setNode.Round).String(),
-			Entrant1:     int(entrant1Id),
-			Entrant2:     int(entrant2Id),
-			State:        setNode.State,
-			IsRedemption: isRedemption,
-		})
 	}
 
-	log.Debugf("Found %d reportable sets (limited to first 500 due to pagination)", len(sets))
-	if len(resp.Event.Sets.Nodes) == 500 {
-		log.Warnf("Fetched exactly 500 sets - there may be more sets available that aren't shown")
-	}
+	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets))
 	return sets, nil
 }
 
-func ValidateSetScore(gameResults []GameResult) error {
-	p1Wins := 0
-	p2Wins := 0
+// parseSet converts a start.gg set, reporting false if it can't be reported on:
+// it is missing a player, or has a preview ID because the bracket hasn't started.
+func parseSet(node startgg.ReportableSet) (Set, bool) {
+	if len(node.Slots) != 2 {
+		return Set{}, false
+	}
+	e1, e2 := node.Slots[0].Entrant, node.Slots[1].Entrant
+	if len(e1.Participants) == 0 || len(e2.Participants) == 0 {
+		return Set{}, false
+	}
+	p1, p2 := e1.Participants[0].Player, e2.Participants[0].Player
+
+	var ids [5]int
+	for i, id := range []startgg.ID{node.Id, e1.Id, e2.Id, p1.Id, p2.Id} {
+		f, ok := id.(float64)
+		if !ok {
+			log.Debug("Skipping set with a non-numeric ID", "set", node.Id, "id", id)
+			return Set{}, false
+		}
+		ids[i] = int(f)
+	}
+
+	return Set{
+		ID:       ids[0],
+		Entrant1: ids[1],
+		Entrant2: ids[2],
+		Player1:  Player{Name: p1.GamerTag, ID: ids[3]},
+		Player2:  Player{Name: p2.GamerTag, ID: ids[4]},
+		Round:    brackets.RoundFromStartGG(node.Round).String(),
+		State:    node.State,
+	}, true
+}
+
+func countWins(gameResults []GameResult) (p1Wins, p2Wins int) {
 	for _, result := range gameResults {
 		switch result.Winner {
 		case 1:
@@ -125,79 +112,71 @@ func ValidateSetScore(gameResults []GameResult) error {
 			p2Wins++
 		}
 	}
-
-	// Validate best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)
-	if (p1Wins != 2 || p2Wins > 1) && (p2Wins != 2 || p1Wins > 1) &&
-		(p1Wins != 3 || p2Wins > 2) && (p2Wins != 3 || p1Wins > 2) {
-		return fmt.Errorf("invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)")
-	}
-
-	return nil
+	return p1Wins, p2Wins
 }
 
+// ValidateSetScore checks that the games add up to a finished best-of-3 or
+// best-of-5. Results with no winner are ignored.
+func ValidateSetScore(gameResults []GameResult) error {
+	p1Wins, p2Wins := countWins(gameResults)
+	winner, loser := max(p1Wins, p2Wins), min(p1Wins, p2Wins)
+	if (winner == 2 || winner == 3) && loser < winner {
+		return nil
+	}
+	return errors.New("invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)")
+}
+
+// ReportSet reports a set's result to start.gg. A completed set is reset first
+// so that its result can be replaced.
 func ReportSet(ctx context.Context, set Set, gameResults []GameResult) error {
-	// If set is already completed (state 3), reset it first
-	if set.State == 3 {
+	// Validate before resetting, so a bad score can't wipe an existing result.
+	if err := ValidateSetScore(gameResults); err != nil {
+		return err
+	}
+
+	if set.State == StateCompleted {
 		log.Infof("Set %d is already completed, resetting before reporting", set.ID)
-		_, err := startgg.ResetSet(ctx, set.ID)
-		if err != nil {
-			log.Errorf("Failed to reset set: %v", err)
+		if _, err := startgg.ResetSet(ctx, set.ID); err != nil {
 			return fmt.Errorf("failed to reset set: %w", err)
 		}
 	}
 
-	p1Wins := 0
-	p2Wins := 0
-	for _, result := range gameResults {
-		switch result.Winner {
-		case 1:
-			p1Wins++
-		case 2:
-			p2Wins++
-		}
-	}
-
-	var winnerID int
-	if p1Wins > p2Wins {
+	winnerID := set.Entrant2
+	if p1Wins, p2Wins := countWins(gameResults); p1Wins > p2Wins {
 		winnerID = set.Entrant1
-	} else {
-		winnerID = set.Entrant2
 	}
 
-	var gameData []startgg.BracketSetGameDataInput
+	if _, err := startgg.ReportSet(ctx, set.ID, winnerID, gameData(set, gameResults)); err != nil {
+		return fmt.Errorf("failed to report set: %w", err)
+	}
+	return nil
+}
+
+func gameData(set Set, gameResults []GameResult) []startgg.BracketSetGameDataInput {
+	var games []startgg.BracketSetGameDataInput
 	for i, result := range gameResults {
-		if result.Winner != 0 {
-			var selections []startgg.BracketSetGameSelectionInput
-
-			if result.P1CharID != 0 {
-				selections = append(selections, startgg.BracketSetGameSelectionInput{
-					EntrantId:   set.Entrant1,
-					CharacterId: result.P1CharID,
-				})
-			}
-			if result.P2CharID != 0 {
-				selections = append(selections, startgg.BracketSetGameSelectionInput{
-					EntrantId:   set.Entrant2,
-					CharacterId: result.P2CharID,
-				})
-			}
-
-			gameData = append(gameData, startgg.BracketSetGameDataInput{
-				GameNum: i + 1,
-				WinnerId: func() int {
-					if result.Winner == 1 {
-						return set.Entrant1
-					}
-					return set.Entrant2
-				}(),
-				Selections: selections,
-			})
+		if result.Winner == 0 {
+			continue
 		}
-	}
 
-	_, err := startgg.ReportSet(ctx, set.ID, winnerID, gameData)
-	if err != nil {
-		log.Errorf("Failed to report set: %v", err)
+		winnerID := set.Entrant2
+		if result.Winner == 1 {
+			winnerID = set.Entrant1
+		}
+
+		var selections []startgg.BracketSetGameSelectionInput
+		if result.P1CharID != 0 {
+			selections = append(selections, startgg.BracketSetGameSelectionInput{EntrantId: set.Entrant1, CharacterId: result.P1CharID})
+		}
+		if result.P2CharID != 0 {
+			selections = append(selections, startgg.BracketSetGameSelectionInput{EntrantId: set.Entrant2, CharacterId: result.P2CharID})
+		}
+
+		games = append(games, startgg.BracketSetGameDataInput{
+			GameNum:    i + 1,
+			WinnerId:   winnerID,
+			Selections: selections,
+		})
 	}
-	return err
+	return games
 }

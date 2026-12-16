@@ -1,12 +1,12 @@
-// Package rating is responsibel for fetching and manipulating SchuStats ratings
+// Package rating is responsible for fetching and manipulating SchuStats ratings
 package rating
 
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	"github.com/AaronLieb/octagon/ratings"
+	"github.com/AaronLieb/octagon/startgg"
 	"github.com/charmbracelet/log"
 	"github.com/urfave/cli/v3"
 )
@@ -36,27 +36,12 @@ func GetRating(ctx context.Context, cmd *cli.Command) error {
 	}
 	userInput := cmd.Args().First()
 
-	// Try to resolve as player name first, then as ID
-	var userID int
-	player, err := findPlayerByName(userInput)
-	if err == nil {
-		// Convert ID to int
-		if id, ok := player.ID.(float64); ok {
-			userID = int(id)
-		} else if id, ok := player.ID.(int); ok {
-			userID = id
-		} else {
-			return fmt.Errorf("invalid player ID type")
-		}
-	} else {
-		// Try as direct ID
-		userID, err = strconv.Atoi(userInput)
-		if err != nil {
-			return fmt.Errorf("could not resolve '%s' as player name or ID: %v", userInput, err)
-		}
+	playerID, err := resolvePlayerInput(userInput)
+	if err != nil {
+		return fmt.Errorf("could not resolve '%s': %w", userInput, err)
 	}
 
-	rating, err := ratings.Get(ctx, userID)
+	rating, err := ratings.Get(ctx, startgg.ToID(playerID))
 	if err != nil {
 		return err
 	}

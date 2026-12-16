@@ -1,0 +1,172 @@
+package tournament
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/AaronLieb/octagon/startgg/startggtest"
+)
+
+const readySet = `{"id":100,"round":-2,"state":1,"slots":[
+	{"entrant":{"id":11,"participants":[{"player":{"id":1,"gamerTag":"Alice"}}]}},
+	{"entrant":{"id":22,"participants":[{"player":{"id":2,"gamerTag":"Bob"}}]}}]}`
+
+func setsPage(totalPages int, nodes ...string) string {
+	return fmt.Sprintf(`{"event":{"sets":{"pageInfo":{"totalPages":%d},"nodes":[%s]}}}`, totalPages, strings.Join(nodes, ","))
+}
+
+func results(winners ...int) []GameResult {
+	games := make([]GameResult, len(winners))
+	for i, w := range winners {
+		games[i].Winner = w
+	}
+	return games
+}
+
+func TestFetchReportableSets(t *testing.T) {
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1, readySet))})
+
+	sets, err := FetchReportableSets(context.Background(), "tournament/octagon-1/event/redemption-bracket", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Set{
+		ID: 100, Player1: Player{"Alice", 1}, Player2: Player{"Bob", 2}, Round: "LR2",
+		Entrant1: 11, Entrant2: 22, State: StateNotStarted, IsRedemption: true,
+	}
+	if len(sets) != 1 || sets[0] != want {
+		t.Errorf("got %+v, want %+v", sets, want)
+	}
+}
+
+func TestFetchReportableSetsReadsEveryPage(t *testing.T) {
+	startggtest.Install(t, map[string]startggtest.Handler{
+		"GetReportableSets": startggtest.Pages(setsPage(2, readySet), setsPage(2, readySet)),
+	})
+	sets, err := FetchReportableSets(context.Background(), "e", false)
+	if err != nil || len(sets) != 2 {
+		t.Errorf("got %d sets, err %v; want 2", len(sets), err)
+	}
+}
+
+func TestFetchReportableSetsStates(t *testing.T) {
+	for includeCompleted, want := range map[bool]string{false: "[1 2]", true: "[1 2 3]"} {
+		fake := startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1))})
+		if _, err := FetchReportableSets(context.Background(), "e", includeCompleted); err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(fake.Calls("GetReportableSets")[0].Vars["states"]); got != want {
+			t.Errorf("includeCompleted=%v: states = %s, want %s", includeCompleted, got, want)
+		}
+	}
+}
+
+func TestFetchReportableSetsSkipsUnusable(t *testing.T) {
+	tests := map[string]string{
+		"preview ID":      strings.Replace(readySet, `"id":100`, `"id":"preview_1_2"`, 1),
+		"no slots":        `{"id":1,"slots":[]}`,
+		"missing entrant": `{"id":1,"slots":[{"entrant":null},{"entrant":null}]}`,
+		"null player ID":  strings.Replace(readySet, `"id":2,`, `"id":null,`, 1),
+	}
+	for name, node := range tests {
+		t.Run(name, func(t *testing.T) {
+			startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1, node, readySet))})
+			sets, err := FetchReportableSets(context.Background(), "e", false)
+			if err != nil || len(sets) != 1 || sets[0].ID != 100 {
+				t.Errorf("got %+v, err %v; want only set 100", sets, err)
+			}
+		})
+	}
+}
+
+func TestValidateSetScore(t *testing.T) {
+	// Every score reachable in five games; only these are finished sets.
+	valid := map[[2]int]bool{
+		{2, 0}: true, {2, 1}: true, {0, 2}: true, {1, 2}: true,
+		{3, 0}: true, {3, 1}: true, {3, 2}: true, {0, 3}: true, {1, 3}: true, {2, 3}: true,
+	}
+	for p1 := range 6 {
+		for p2 := range 6 {
+			var games []GameResult
+			for range p1 {
+				games = append(games, GameResult{Winner: 1})
+			}
+			for range p2 {
+				games = append(games, GameResult{Winner: 2})
+			}
+			games = append(games, GameResult{}) // unplayed games are ignored
+			if err := ValidateSetScore(games); (err == nil) != valid[[2]int{p1, p2}] {
+				t.Errorf("%d-%d: err = %v", p1, p2, err)
+			}
+		}
+	}
+}
+
+func TestReportSet(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{"ReportSet": startggtest.JSON(`{}`)})
+	set := Set{ID: 100, Entrant1: 11, Entrant2: 22, State: StateInProgress}
+	games := results(1, 2, 2, 0, 0)
+	games[0].P1CharID = 1302
+	games[2].P2CharID = 1746
+
+	if err := ReportSet(context.Background(), set, games); err != nil {
+		t.Fatal(err)
+	}
+
+	vars, _ := json.Marshal(fake.Calls("ReportSet")[0].Vars)
+	var got struct {
+		SetID    int `json:"setId"`
+		WinnerID int `json:"winnerId"`
+		GameData []struct {
+			GameNum, WinnerID int
+			Selections        []struct{ EntrantID, CharacterID int }
+		} `json:"gameData"`
+	}
+	if err := json.Unmarshal(vars, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.SetID != 100 || got.WinnerID != 22 {
+		t.Errorf("reported set %d won by %d, want set 100 won by 22", got.SetID, got.WinnerID)
+	}
+	if s := fmt.Sprint(got.GameData); s != "[{1 11 [{11 1302}]} {2 22 []} {3 22 [{22 1746}]}]" {
+		t.Errorf("game data = %s", s)
+	}
+}
+
+func TestReportSetResetsCompletedSets(t *testing.T) {
+	for _, state := range []int{StateInProgress, StateCompleted} {
+		fake := startggtest.Install(t, map[string]startggtest.Handler{
+			"ReportSet": startggtest.JSON(`{}`), "ResetSet": startggtest.JSON(`{}`),
+		})
+		if err := ReportSet(context.Background(), Set{ID: 1, State: state}, results(1, 1)); err != nil {
+			t.Fatal(err)
+		}
+		if reset := len(fake.Calls("ResetSet")) == 1; reset != (state == StateCompleted) {
+			t.Errorf("state %d: reset = %v", state, reset)
+		}
+	}
+}
+
+func TestReportSetInvalidScoreTouchesNothing(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{"ResetSet": startggtest.JSON(`{}`)})
+	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1)); err == nil {
+		t.Error("expected an error for a 1-0 score")
+	}
+	if len(fake.Calls("ResetSet")) != 0 {
+		t.Error("an invalid score must not reset the existing result")
+	}
+}
+
+func TestReportSetStopsIfResetFails(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{"ResetSet": startggtest.Error(errors.New("boom"))})
+	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1, 1)); err == nil {
+		t.Error("expected an error")
+	}
+	if len(fake.Calls("ReportSet")) != 0 {
+		t.Error("reported after a failed reset")
+	}
+}
