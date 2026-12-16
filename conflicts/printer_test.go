@@ -169,8 +169,8 @@ func TestPrintUnresolved_NoDoubleCounting(t *testing.T) {
 
 	// Mix: one unresolvable regular conflict and one unfulfilled set request.
 	cons := []Conflict{
-		{Priority: 3, Players: []Player{{ID: int64(1)}, {ID: int64(8)}}},                   // P1 vs P8 meet in WR1, so this regular conflict is unresolved
-		{Priority: -3, Round: wr(1), Players: []Player{{ID: int64(2)}, {ID: int64(3)}}},    // P2 and P3 are in different WR1 sets, so this request is unresolved
+		{Priority: 3, Players: []Player{{ID: int64(1)}, {ID: int64(8)}}},                // P1 vs P8 meet in WR1, so this regular conflict is unresolved
+		{Priority: -3, Round: wr(1), Players: []Player{{ID: int64(2)}, {ID: int64(3)}}}, // P2 and P3 are in different WR1 sets, so this request is unresolved
 	}
 
 	out := captureLog(t, func() {

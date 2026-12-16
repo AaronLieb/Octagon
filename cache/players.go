@@ -77,13 +77,13 @@ func cachePlayersFromTournament(ctx context.Context, tournamentSlug string) erro
 }
 func GetAllCachedPlayers() ([]startgg.CachedPlayer, error) {
 	var players []startgg.CachedPlayer
-	
+
 	err := db.View(func(txn *badger.Txn) error {
 		opts := badger.DefaultIteratorOptions
 		opts.PrefetchSize = 10
 		it := txn.NewIterator(opts)
 		defer it.Close()
-		
+
 		prefix := []byte("player_name:")
 		for it.Seek(prefix); it.ValidForPrefix(prefix); it.Next() {
 			item := it.Item()
@@ -100,6 +100,6 @@ func GetAllCachedPlayers() ([]startgg.CachedPlayer, error) {
 		}
 		return nil
 	})
-	
+
 	return players, err
 }

@@ -122,13 +122,13 @@ func printSetRequests(bracket *brackets.Bracket, requests []Conflict, players []
 func printSeeds(before, after []brackets.Player) {
 	log.Printf("%-5s %-6s %25s %6s %-7s", "Seed", "Rating", "Name", "Change", "ID")
 	log.Print("---------------------------------------------------------")
-	
+
 	for i, p := range after {
 		for j, q := range before {
 			if p == q {
 				diff := j - i
 				seed := i + 1
-				
+
 				switch {
 				case diff > 0:
 					log.Printf("%-5d %-6.1f %25s %1s%-6d%s %s", seed, p.Rating, p.Name, "\033[32m↑", diff, "\033[0m", startgg.ToString(p.ID))

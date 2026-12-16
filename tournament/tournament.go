@@ -12,13 +12,13 @@ import (
 )
 
 type Set struct {
-	ID          int
-	Player1     Player
-	Player2     Player
-	Round       string
-	Entrant1    int
-	Entrant2    int
-	State       int // 1 = not started, 2 = in progress, 3 = completed
+	ID           int
+	Player1      Player
+	Player2      Player
+	Round        string
+	Entrant1     int
+	Entrant2     int
+	State        int // 1 = not started, 2 = in progress, 3 = completed
 	IsRedemption bool
 }
 

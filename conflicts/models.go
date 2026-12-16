@@ -13,9 +13,9 @@ type Player struct {
 }
 
 type Conflict struct {
-	Priority   int              `json:"priority"`
-	Reason     string           `json:"reason"`
-	Players    []Player         `json:"players"`
-	Expiration *time.Time       `json:"expiration,omitempty"`
-	Round      *brackets.Round  `json:"round,omitempty"`
+	Priority   int             `json:"priority"`
+	Reason     string          `json:"reason"`
+	Players    []Player        `json:"players"`
+	Expiration *time.Time      `json:"expiration,omitempty"`
+	Round      *brackets.Round `json:"round,omitempty"`
 }

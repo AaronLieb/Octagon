@@ -40,12 +40,12 @@ type PublishRequest struct {
 }
 
 type ConflictRequest struct {
-	Player1   string  `json:"player1"`
-	Player2   string  `json:"player2"`
-	Player1ID string  `json:"player1Id"`
-	Player2ID string  `json:"player2Id"`
-	Reason    string  `json:"reason"`
-	Priority  int     `json:"priority"`
+	Player1    string  `json:"player1"`
+	Player2    string  `json:"player2"`
+	Player1ID  string  `json:"player1Id"`
+	Player2ID  string  `json:"player2Id"`
+	Reason     string  `json:"reason"`
+	Priority   int     `json:"priority"`
 	Expiration *string `json:"expiration"`
 	Round      *string `json:"round"`
 }

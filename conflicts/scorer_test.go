@@ -14,12 +14,12 @@ func TestCalculateImportance(t *testing.T) {
 			t.Errorf("calculateImportance(%d) = %.2f, should be between 0.25 and 1.0", i, result)
 		}
 	}
-	
+
 	// Test that top seeds have higher importance than lower seeds
 	top := calculateImportance(0)
 	mid := calculateImportance(15)
 	low := calculateImportance(31)
-	
+
 	if top <= mid || mid <= low {
 		t.Error("Expected decreasing importance for lower seeds")
 	}
