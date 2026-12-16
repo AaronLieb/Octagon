@@ -1,9 +1,51 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>
+  );
+
+const originalFetch = global.fetch;
+
+beforeEach(() => {
+  localStorage.clear();
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      attendees: [{ id: '1', gamerTag: 'Player One', firstName: 'Test', lastName: 'User', playerId: '1' }],
+      sets: [],
+    }),
+  });
+});
+
+afterEach(() => {
+  global.fetch = originalFetch;
+});
+
+describe('App', () => {
+  test('redirects / to the report page', async () => {
+    renderAt('/');
+    expect(await screen.findByRole('heading', { name: 'Ready to Call' })).toBeInTheDocument();
+  });
+
+  test('shows attendees for the default tournament', async () => {
+    renderAt('/attendees');
+    expect(await screen.findByText('Player One')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/attendees?tournament=octagon'),
+      expect.anything()
+    );
+  });
+
+  test('shows the login form', () => {
+    renderAt('/login');
+    expect(screen.getByLabelText('Username')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+  });
 });
