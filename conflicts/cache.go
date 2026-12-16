@@ -17,7 +17,7 @@ func newConflictCache(players []brackets.Player, bracket *brackets.Bracket) *con
 	cache := &conflictCache{
 		playerIndexMap: make(map[startgg.ID]int, len(players)),
 		stringCache:    make(map[startgg.ID]string, len(players)),
-		setRoundMap:    make(map[*brackets.Set]brackets.Round),
+		setRoundMap:    buildRoundMap(bracket),
 	}
 
 	// Pre-compute player index lookups
@@ -33,18 +33,31 @@ func newConflictCache(players []brackets.Player, bracket *brackets.Bracket) *con
 		}
 	}
 
-	// Map sets to their round (1-indexed to match ParseRound / Round.String /
-	// RoundFromStartGG).
+	return cache
+}
+
+// idString formats an ID, reusing the cached string if there is one.
+func (c *conflictCache) idString(id any) string {
+	if s, ok := c.stringCache[id]; ok {
+		return s
+	}
+	return startgg.ToString(id)
+}
+
+// buildRoundMap creates a set-to-round mapping from a bracket.
+// Round numbers are 1-indexed to match brackets.ParseRound, Round.String,
+// and brackets.RoundFromStartGG — so the first winners round is WR1, not WR0.
+func buildRoundMap(bracket *brackets.Bracket) map[*brackets.Set]brackets.Round {
+	roundMap := make(map[*brackets.Set]brackets.Round)
 	for i, sets := range bracket.WinnersRounds {
-		for _, set := range sets {
-			cache.setRoundMap[set] = brackets.Round{Number: i + 1}
+		for _, s := range sets {
+			roundMap[s] = brackets.Round{Number: i + 1}
 		}
 	}
 	for i, sets := range bracket.LosersRounds {
-		for _, set := range sets {
-			cache.setRoundMap[set] = brackets.Round{Losers: true, Number: i + 1}
+		for _, s := range sets {
+			roundMap[s] = brackets.Round{Losers: true, Number: i + 1}
 		}
 	}
-
-	return cache
+	return roundMap
 }

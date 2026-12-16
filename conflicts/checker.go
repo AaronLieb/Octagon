@@ -7,40 +7,25 @@ import (
 	"github.com/AaronLieb/octagon/startgg"
 )
 
-// check returns true if p1 and p2 are in the conflict
+// check returns true if p1 and p2 are the players in the conflict
 func (con *Conflict) check(p1, p2 startgg.ID) bool {
-	flag := true
-	for _, p := range con.Players {
-		if startgg.ToString(p.ID) == startgg.ToString(p1) || startgg.ToString(p.ID) == startgg.ToString(p2) {
-			if flag {
-				flag = false
-			} else {
-				return true
-			}
-		}
-	}
-	return false
+	return con.matches(startgg.ToString(p1), startgg.ToString(p2), startgg.ToString)
 }
 
-// checkCached is optimized version using cached string lookups
+// checkCached is check for the Monte Carlo hot path. It looks up formatted IDs
+// instead of building them, and never matches a player outside the cache.
 func (con *Conflict) checkCached(p1, p2 startgg.ID, cache *conflictCache) bool {
-	p1Str := cache.stringCache[p1]
-	p2Str := cache.stringCache[p2]
+	return con.matches(cache.stringCache[p1], cache.stringCache[p2], cache.idString)
+}
 
-	flag := true
+func (con *Conflict) matches(p1, p2 string, toString func(any) string) bool {
+	found := false
 	for _, p := range con.Players {
-		pStr := cache.stringCache[p.ID]
-		// Fallback to ToString if not in cache
-		if pStr == "" {
-			pStr = startgg.ToString(p.ID)
-		}
-
-		if pStr == p1Str || pStr == p2Str {
-			if flag {
-				flag = false
-			} else {
+		if id := toString(p.ID); id == p1 || id == p2 {
+			if found {
 				return true
 			}
+			found = true
 		}
 	}
 	return false
@@ -51,203 +36,59 @@ func (con *Conflict) isRequest() bool {
 	return con.Priority < 0
 }
 
-// setMatchesRound checks if a set is in the conflict's target round.
-// Returns true if the conflict has no round restriction.
-func setMatchesRound(s *brackets.Set, roundMap map[*brackets.Set]brackets.Round, con *Conflict) bool {
-	if con.Round == nil {
-		return true
-	}
-	if r, ok := roundMap[s]; ok {
-		return r == *con.Round
-	}
-	return false
+// penalty is the cost of leaving this conflict or request unresolved.
+func (con *Conflict) penalty() float64 {
+	return 2 + math.Abs(float64(con.Priority))
 }
 
-// setsForRound returns the subset of sets that match the conflict's round.
-// If Round is nil, returns all sets.
-func setsForRound(sets []*brackets.Set, roundMap map[*brackets.Set]brackets.Round, con *Conflict) []*brackets.Set {
-	if con.Round == nil {
-		return sets
-	}
-	var filtered []*brackets.Set
-	for _, s := range sets {
-		if r, ok := roundMap[s]; ok && r == *con.Round {
-			filtered = append(filtered, s)
+// violations returns how many times a seeding goes against a conflict. For a
+// regular conflict that is the number of sets its players would meet in. For a
+// request it is 1 if they would never meet. Only sets in the conflict's round
+// count, if it has one.
+func (c *conflictCache) violations(con *Conflict, players []brackets.Player) int {
+	meetings := 0
+	for _, s := range c.conflictSets {
+		if con.Round != nil {
+			if r, ok := c.setRoundMap[s]; !ok || r != *con.Round {
+				continue
+			}
+		}
+		if con.checkCached(players[s.Player1-1].ID, players[s.Player2-1].ID, c) {
+			if con.isRequest() {
+				return 0
+			}
+			meetings++
 		}
 	}
-	return filtered
-}
-
-// buildRoundMap creates a set-to-round mapping from a bracket.
-// Round numbers are 1-indexed to match brackets.ParseRound, Round.String,
-// and brackets.RoundFromStartGG — so the first winners round is WR1, not WR0.
-func buildRoundMap(bracket *brackets.Bracket) map[*brackets.Set]brackets.Round {
-	roundMap := make(map[*brackets.Set]brackets.Round)
-	for i, sets := range bracket.WinnersRounds {
-		for _, s := range sets {
-			roundMap[s] = brackets.Round{Number: i + 1}
-		}
+	if con.isRequest() {
+		return 1
 	}
-	for i, sets := range bracket.LosersRounds {
-		for _, s := range sets {
-			roundMap[s] = brackets.Round{Losers: true, Number: i + 1}
-		}
-	}
-	return roundMap
+	return meetings
 }
 
 // checkConflict returns the conflict sum and count for a bracket
 func checkConflict(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) (float64, int) {
-	roundMap := buildRoundMap(bracket)
-
-	conflictScore := 0.0
-	conflictSum := 0
-
-	// Score regular conflicts: penalize when pair IS found
-	for _, s := range bracket.Sets {
-		if s == nil {
-			continue
-		}
-		for _, con := range conflicts {
-			if con.isRequest() {
-				continue
-			}
-			if !setMatchesRound(s, roundMap, &con) {
-				continue
-			}
-			p1 := players[s.Player1-1].ID
-			p2 := players[s.Player2-1].ID
-			if con.check(p1, p2) {
-				conflictScore += float64(2 + con.Priority)
-				conflictSum++
-			}
-		}
-	}
-
-	// Score set requests: penalize when pair is NOT found
-	for i := range conflicts {
-		con := &conflicts[i]
-		if !con.isRequest() {
-			continue
-		}
-		found := false
-		for _, s := range setsForRound(bracket.Sets, roundMap, con) {
-			if s == nil {
-				continue
-			}
-			p1 := players[s.Player1-1].ID
-			p2 := players[s.Player2-1].ID
-			if con.check(p1, p2) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			conflictScore += 2 + math.Abs(float64(con.Priority))
-			conflictSum++
-		}
-	}
-
-	return conflictScore, conflictSum
+	return checkConflictCached(newConflictCache(players, bracket), conflicts, players)
 }
 
-// checkConflictCached is an optimized version of checkConflict that reuses
-// pre-computed caches. It must return the same (score, count) as checkConflict
-// for the same inputs — the cache only speeds up ID-string lookups and
-// set-to-round lookups.
-func checkConflictCached(cache *conflictCache, conflicts []Conflict, players []brackets.Player) (float64, int) {
-	conflictScore := 0.0
-	conflictSum := 0
-
-	// Score regular conflicts: penalize when the pair IS found in a matching round.
-	for _, s := range cache.conflictSets {
-		for i := range conflicts {
-			con := &conflicts[i]
-			if con.isRequest() {
-				continue
-			}
-			if !setMatchesRound(s, cache.setRoundMap, con) {
-				continue
-			}
-			p1 := players[s.Player1-1].ID
-			p2 := players[s.Player2-1].ID
-			if con.checkCached(p1, p2, cache) {
-				conflictScore += float64(2 + con.Priority)
-				conflictSum++
-			}
-		}
-	}
-
-	// Score set requests: penalize (once per request) when the pair is NOT found
-	// in any set matching the request's round (if any).
+// checkConflictCached is checkConflict for callers that already have a cache.
+func checkConflictCached(cache *conflictCache, conflicts []Conflict, players []brackets.Player) (score float64, count int) {
 	for i := range conflicts {
-		con := &conflicts[i]
-		if !con.isRequest() {
-			continue
-		}
-		found := false
-		for _, s := range cache.conflictSets {
-			if !setMatchesRound(s, cache.setRoundMap, con) {
-				continue
-			}
-			p1 := players[s.Player1-1].ID
-			p2 := players[s.Player2-1].ID
-			if con.checkCached(p1, p2, cache) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			conflictScore += 2 + math.Abs(float64(con.Priority))
-			conflictSum++
-		}
+		n := cache.violations(&conflicts[i], players)
+		score += float64(n) * conflicts[i].penalty()
+		count += n
 	}
-
-	return conflictScore, conflictSum
+	return score, count
 }
 
 // listUnresolvedConflicts returns conflicts and unfulfilled requests
 func listUnresolvedConflicts(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []Conflict {
-	roundMap := buildRoundMap(bracket)
+	cache := newConflictCache(players, bracket)
 	var unresolved []Conflict
-
 	for i := range conflicts {
-		con := &conflicts[i]
-		if con.isRequest() {
-			// Request is unresolved if pair is NOT found in matching sets
-			found := false
-			for _, s := range setsForRound(bracket.Sets, roundMap, con) {
-				if s == nil {
-					continue
-				}
-				p1 := players[s.Player1-1].ID
-				p2 := players[s.Player2-1].ID
-				if con.check(p1, p2) {
-					found = true
-					break
-				}
-			}
-			if !found {
-				unresolved = append(unresolved, *con)
-			}
-		} else {
-			// Conflict is unresolved if pair IS found in matching sets
-			for _, s := range bracket.Sets {
-				if s == nil {
-					continue
-				}
-				if !setMatchesRound(s, roundMap, con) {
-					continue
-				}
-				p1 := players[s.Player1-1].ID
-				p2 := players[s.Player2-1].ID
-				if con.check(p1, p2) {
-					unresolved = append(unresolved, *con)
-					break
-				}
-			}
+		if cache.violations(&conflicts[i], players) > 0 {
+			unresolved = append(unresolved, conflicts[i])
 		}
 	}
-
 	return unresolved
 }

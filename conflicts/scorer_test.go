@@ -39,7 +39,8 @@ func TestCalculateSeedDiffScore(t *testing.T) {
 		{ID: int64(3), Name: "Player3"},
 	}
 
-	score := calculateSeedDiffScore(original, same)
+	cache := newConflictCache(original, &brackets.Bracket{})
+	score := calculateSeedDiffScoreCached(cache, same)
 	if score != 0.0 {
 		t.Errorf("Expected 0 score for identical seeding, got %.2f", score)
 	}
@@ -51,7 +52,7 @@ func TestCalculateSeedDiffScore(t *testing.T) {
 		{ID: int64(3), Name: "Player3"},
 	}
 
-	score = calculateSeedDiffScore(original, swapped)
+	score = calculateSeedDiffScoreCached(cache, swapped)
 	if score <= 0.0 {
 		t.Error("Expected positive score for swapped seeding")
 	}

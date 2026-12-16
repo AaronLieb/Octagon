@@ -32,46 +32,13 @@ const (
 // reporting should use checkConflict/checkConflictCached instead.
 func calculateConflictScoreCached(cache *conflictCache, conflicts []Conflict, newPlayers []brackets.Player) float64 {
 	cost := 0.0
-
-	// Regular conflicts: pair found in a matching round → natural penalty.
-	for _, s := range cache.conflictSets {
-		for i := range conflicts {
-			con := &conflicts[i]
-			if con.isRequest() {
-				continue
-			}
-			if !setMatchesRound(s, cache.setRoundMap, con) {
-				continue
-			}
-			p1 := newPlayers[s.Player1-1].ID
-			p2 := newPlayers[s.Player2-1].ID
-			if con.checkCached(p1, p2, cache) {
-				cost += float64(2 + con.Priority)
-			}
-		}
-	}
-
-	// Set requests: pair NOT found in any matching set → weighted penalty.
 	for i := range conflicts {
 		con := &conflicts[i]
-		if !con.isRequest() {
-			continue
+		penalty := float64(cache.violations(con, newPlayers)) * con.penalty()
+		if con.isRequest() {
+			penalty *= mcRequestWeight
 		}
-		found := false
-		for _, s := range cache.conflictSets {
-			if !setMatchesRound(s, cache.setRoundMap, con) {
-				continue
-			}
-			p1 := newPlayers[s.Player1-1].ID
-			p2 := newPlayers[s.Player2-1].ID
-			if con.checkCached(p1, p2, cache) {
-				found = true
-				break
-			}
-		}
-		if !found {
-			cost += (2 + math.Abs(float64(con.Priority))) * mcRequestWeight
-		}
+		cost += penalty
 	}
 
 	if cost > pruningThreshold {
@@ -81,22 +48,8 @@ func calculateConflictScoreCached(cache *conflictCache, conflicts []Conflict, ne
 	return cost + calculateSeedDiffScoreCached(cache, newPlayers)
 }
 
-// calculateSeedDiffScore computes penalty for seed position changes
-func calculateSeedDiffScore(players, newPlayers []brackets.Player) float64 {
-	seedDiffScore := 0.0
-	for i, p := range newPlayers {
-		for j, q := range players {
-			if p.ID == q.ID {
-				importance := calculateImportance(j)
-				seedDiff := math.Abs(float64(i-j)) * importance
-				seedDiffScore += math.Pow(seedDiff, 1.5)
-			}
-		}
-	}
-	return seedDiffScore / 2
-}
-
-// calculateSeedDiffScoreCached is optimized version using index map
+// calculateSeedDiffScoreCached computes the penalty for moving players from
+// the seeds they had when the cache was built
 func calculateSeedDiffScoreCached(cache *conflictCache, newPlayers []brackets.Player) float64 {
 	seedDiffScore := 0.0
 	for i, p := range newPlayers {
