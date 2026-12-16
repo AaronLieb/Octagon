@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { levenshteinDistance } from '../../utils/levenshtein';
+import { rankSearch } from '../../utils/rankSearch';
 
 interface ListSearchProps<T> {
   items: T[];
@@ -14,37 +14,7 @@ export function ListSearch<T>({ items, getLabel, onSelect, filterFn, placeholder
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filtered = filterFn 
-    ? filterFn(query, items, getLabel)
-    : query
-    ? items
-        .map(item => {
-          const label = getLabel(item).toLowerCase();
-          const q = query.toLowerCase();
-          const startsWithMatch = label.startsWith(q);
-          const includesMatch = label.includes(q);
-          
-          // Check aliases if available
-          const aliases = (item as any).aliases || [];
-          const aliasStartsWith = aliases.some((a: string) => a.toLowerCase().startsWith(q));
-          const aliasIncludes = aliases.some((a: string) => a.toLowerCase().includes(q));
-          
-          const distance = levenshteinDistance(q, label);
-          return { item, startsWithMatch, includesMatch, aliasStartsWith, aliasIncludes, distance };
-        })
-        .sort((a, b) => {
-          if (a.aliasStartsWith && !b.aliasStartsWith) return -1;
-          if (!a.aliasStartsWith && b.aliasStartsWith) return 1;
-          if (a.startsWithMatch && !b.startsWithMatch) return -1;
-          if (!a.startsWithMatch && b.startsWithMatch) return 1;
-          if (a.aliasIncludes && !b.aliasIncludes) return -1;
-          if (!a.aliasIncludes && b.aliasIncludes) return 1;
-          if (a.includesMatch && !b.includesMatch) return -1;
-          if (!a.includesMatch && b.includesMatch) return 1;
-          return a.distance - b.distance;
-        })
-        .map(({ item }) => item)
-    : items;
+  const filtered = (filterFn || rankSearch)(query, items, getLabel);
 
   useEffect(() => {
     setSelectedIndex(0);
