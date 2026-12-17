@@ -31,6 +31,7 @@ const renderReporter = (props: Partial<Set> = {}, streams: Stream[] = []) => {
 };
 
 beforeEach(() => {
+  localStorage.clear();
   report = jest.fn().mockResolvedValue(ok({}));
   savedGames = jest.fn().mockResolvedValue(ok({ games: [] }));
   assignStream = jest.fn().mockResolvedValue(ok({}));
@@ -302,5 +303,63 @@ describe('stream sets', () => {
     shiftEnter();
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('the Submit button', () => {
+  const submit = () => screen.getByRole('button', { name: /^Submit/ });
+
+  test.each([
+    ['', false], ['j', false], ['jj', true], ['jkj', true], ['jkjk', false], ['jkjkj', true], ['jjj', true], ['kkk', true],
+  ])('after %p: enabled %p', (keys, enabled) => {
+    renderReporter();
+    keys.split('').filter(Boolean).forEach(key);
+    expect(submit()).toHaveProperty('disabled', !enabled);
+  });
+
+  test('is enabled for a DQ whatever the games', () => {
+    renderReporter();
+    key('j');
+    fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
+    expect(submit()).toBeEnabled();
+  });
+
+  test('Enter on an unfinished score still says why', () => {
+    renderReporter();
+    key('j');
+    key('Enter');
+    expect(screen.getByRole('alert')).toHaveTextContent(/Invalid score/);
+    expect(report).not.toHaveBeenCalled();
+  });
+});
+
+describe('keyboard shortcuts', () => {
+  const toggle = () => screen.getByRole('button', { name: /keyboard shortcuts/ });
+  const shown = () => document.getElementById('shortcuts') !== null;
+
+  test('are hidden until asked for, and that is remembered', () => {
+    const { unmount } = render(<SetReporter set={set} onBack={jest.fn()} onReported={jest.fn()} />);
+    expect(shown()).toBe(false);
+    expect(toggle()).toHaveTextContent('Show keyboard shortcuts');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggle());
+    expect(shown()).toBe(true);
+    expect(document.getElementById('shortcuts')).toHaveTextContent('A/J P1 Win');
+    expect(toggle()).toHaveTextContent('Hide keyboard shortcuts');
+
+    unmount();
+    renderReporter();
+    expect(shown()).toBe(true);
+    fireEvent.click(toggle());
+    expect(shown()).toBe(false);
+  });
+
+  test('work while hidden', async () => {
+    const onReported = renderReporter();
+    key('j');
+    key('j');
+    key('Enter');
+    await waitFor(() => expect(onReported).toHaveBeenCalled());
   });
 });

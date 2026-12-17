@@ -18,6 +18,14 @@ interface SetReporterProps {
 }
 
 const MAX_GAMES = 5;
+/** Remembers whether the TO wants the keyboard shortcuts shown. */
+const SHORTCUTS_KEY = 'showShortcuts';
+
+/** Whether a score finishes a best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2). */
+export const isFinished = (p1Wins: number, p2Wins: number) => {
+  const [winner, loser] = [Math.max(p1Wins, p2Wins), Math.min(p1Wins, p2Wins)];
+  return (winner === 2 || winner === 3) && loser < winner;
+};
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
@@ -34,6 +42,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const [selectingChar, setSelectingChar] = useState<{ player: 1 | 2; gameIndex: number } | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(() => localStorage.getItem(SHORTCUTS_KEY) === 'true');
   // State is stale inside the keydown listener, so a ref is what stops a second
   // Enter from reporting the set twice.
   const submittingRef = useRef(false);
@@ -155,8 +164,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
 
   const submitSet = async () => {
     if (submittingRef.current) return;
-    const [winner, loser] = [Math.max(p1Wins, p2Wins), Math.min(p1Wins, p2Wins)];
-    if (!dq && ((winner !== 2 && winner !== 3) || loser >= winner)) {
+    if (!dq && !isFinished(p1Wins, p2Wins)) {
       setError('Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)');
       return;
     }
@@ -291,7 +299,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       </div>
 
       <div className="controls">
-        <div className="hotkeys">
+        {showShortcuts && <div className="hotkeys" id="shortcuts">
           <span><kbd>A</kbd>/<kbd>J</kbd> P1 Win</span>
           <span><kbd>D</kbd>/<kbd>K</kbd> P2 Win</span>
           <span><kbd>Shift+A</kbd>/<kbd>Q</kbd>/<kbd>Shift+J</kbd> P1 Char</span>
@@ -299,7 +307,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
           {stream && <span><kbd>Shift+Enter</kbd> Save progress</span>}
-        </div>
+        </div>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="actions">
           {/* Not taking focus keeps Enter submitting after a click. */}
@@ -324,10 +332,29 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
               Save Progress
             </button>
           )}
-          <button type="button" onClick={submitSet} className="submit-btn" disabled={submitting}>
+          <button
+            type="button"
+            onClick={submitSet}
+            className="submit-btn"
+            disabled={submitting || (!dq && !isFinished(p1Wins, p2Wins))}
+            title={dq || isFinished(p1Wins, p2Wins) ? undefined : 'Enter a best-of-3 or best-of-5 win to submit'}
+          >
             {submitting ? 'Submitting...' : dq ? `Submit DQ: ${playerName(dq === 1 ? 2 : 1)} wins` : 'Submit Set'}
           </button>
         </div>
+        <button
+          type="button"
+          className="shortcuts-toggle"
+          aria-expanded={showShortcuts}
+          aria-controls="shortcuts"
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => {
+            localStorage.setItem(SHORTCUTS_KEY, String(!showShortcuts));
+            setShowShortcuts(!showShortcuts);
+          }}
+        >
+          {showShortcuts ? 'Hide keyboard shortcuts' : 'Show keyboard shortcuts'}
+        </button>
       </div>
     </div>
   );
