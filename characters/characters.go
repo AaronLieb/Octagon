@@ -146,3 +146,13 @@ func GetCharacterID(name string) (int, bool) {
 	}
 	return 0, false
 }
+
+// Name returns the name of the character with a start.gg ID.
+func Name(id int) (string, bool) {
+	for _, char := range Characters {
+		if char.ID == id {
+			return char.Name, true
+		}
+	}
+	return "", false
+}

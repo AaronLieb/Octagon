@@ -178,6 +178,8 @@ Always run `go test ./...` before declaring a task complete.
 - `GET /api/startgg/session` asks start.gg whether the login still works, at most once a minute (`sessionTTL`), and reports `expired`. Clear that memo when start.gg refuses the login.
 - `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
 - To change a query, edit `startgg/genqlient.graphql` and run `go tool genqlient` inside `startgg/`. Never edit `generated.go` by hand.
+- `startgg/schema.graphql` is start.gg's public schema, printed from an introspection query. If a field start.gg documents is missing from it, download it again rather than working around it.
+- Stream sets: `reportBracketSet` without a winner saves a set's games so far (`tournament.SaveProgress`), replacing the ones saved before, and leaves the set in progress. An empty game list is ignored, so 0 - 0 is saved as one game with no winner. `assignStream` with stream `0` takes a set off stream.
 
 ### Firebase (SchuStats ratings)
 

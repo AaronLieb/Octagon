@@ -123,10 +123,10 @@ enum SocialConnectionType {
   DISCORD
 
   """"""
-  MIXER
+  XBOX
 
   """"""
-  XBOX
+  MIXER
 }
 
 """An OAuth ProfileAuthorization object"""
@@ -171,9 +171,6 @@ enum StreamType {
   TWITCH
 
   """"""
-  MIXER
-
-  """"""
   YOUTUBE
 }
 
@@ -201,13 +198,16 @@ enum AuthorizationType {
   BATTLENET
 
   """"""
+  RIOT
+
+  """"""
   MIXER
 }
 
 input UserEventsPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: UserEventsPaginationFilter
@@ -285,6 +285,9 @@ type Event {
 
   """The entrants that belong to an event, paginated by filter criteria"""
   entrants(query: EventEntrantPageQuery): EntrantConnection
+
+  """How much it costs to enter this event"""
+  entryFee: Float
 
   """Whether the event has decks"""
   hasDecks: Boolean
@@ -579,12 +582,23 @@ type SetConnection {
 type Set {
   id: ID
 
+  """
+  If setGamesType is in best of mode, this is the number of games one must win a majority out of to win the set.
+  """
+  bestOf: Int
+
   """The time this set was marked as completed"""
   completedAt: Timestamp
 
   """The time this set was created"""
   createdAt: Timestamp
   displayScore(mainEntrantId: ID): String
+
+  """The source of the first entrant in this set"""
+  entrant1Source: SetEntrantSource
+
+  """The source of the second entrant in this set"""
+  entrant2Source: SetEntrantSource
 
   """Event that this set belongs to."""
   event: Event
@@ -603,6 +617,11 @@ type Set {
   identifier: String
   images(type: String): [Image]
   lPlacement: Int
+
+  """
+  The progression seed that the loser of this set will be placed into (if applicable)
+  """
+  loserProgressionSeed: Seed
 
   """Phase group that this Set belongs to."""
   phaseGroup: PhaseGroup
@@ -642,10 +661,38 @@ type Set {
   """
   totalGames: Int
 
+  """The time this set was last updated"""
+  updatedAt: Timestamp
+
   """Url of a VOD for this set"""
   vodUrl: String
   wPlacement: Int
   winnerId: Int
+
+  """
+  The progression seed that the winner of this set will be placed into (if applicable)
+  """
+  winnerProgressionSeed: Seed
+}
+
+"""
+Describes a source for an entrant in a set. Generally the source is either from
+a winner/loser of a set in this phase group, or a seed if this is a progression
+"""
+type SetEntrantSource {
+  """The type of this source. e.g. set, seed"""
+  type: String!
+
+  """The ID of the type of this source. e.g. set ID, seed ID, etc."""
+  typeId: ID
+
+  """The condition of this source. e.g. winner, loser, etc."""
+  condition: String
+
+  """
+  Human readable string for the condition. e.g. "Winner of Set #1234" or "Seed #1"
+  """
+  conditionString: String
 }
 
 """A game represents a single game within a set."""
@@ -675,7 +722,12 @@ type Image {
   height: Float
   ratio: Float
   type: String
-  url: String
+  url(
+    """
+    Widest the image will be drawn, in device pixels. Banners get a smaller copy when one covers it.
+    """
+    width: Int
+  ): String
   width: Float
 }
 
@@ -721,10 +773,9 @@ type Participant {
   connectedAccounts: JSON
 
   """
-  Contact Info selected during registration. Falls back to User.location and/or
-  User.name if necessary. These fields are for admin use only. If you are not a
-  tournament admin or the participant being queried, these fields will be null.
-  Do not display this information publicly.
+  Contact info for the user associated with this participant. These fields are
+  for admin use only. If you are not a tournament admin or the participant being
+  queried, these fields will be null. Do not display this information publicly.
   """
   contactInfo: ContactInfo
 
@@ -779,6 +830,9 @@ type ContactInfo {
   """Last Name"""
   nameLast: String
 
+  """Phone number"""
+  phoneNumber: String
+
   """Participant State Name"""
   state: String
 
@@ -795,7 +849,9 @@ type Player {
   gamerTag: String
   prefix: String
 
-  """Most recent active & published rankings"""
+  """
+  Published rankings from the last 3 years, at most one per ranking series
+  """
   rankings(limit: Int, videogameId: ID): [PlayerRank]
 
   """Recent sets for this player."""
@@ -812,12 +868,41 @@ type Player {
     Number of recent standings to fetch. Default value is 3. Maximum value is 20.
     """
     limit: Int
+
+    """
+    When set with endAt, only standings from tournaments within this window are
+    returned (instead of all tournaments before now).
+    """
+    startAt: Timestamp
+
+    """
+    When set with startAt, only standings from tournaments within this window
+    are returned (instead of all tournaments before now).
+    """
+    endAt: Timestamp
+
+    """When true, standings from online events are excluded."""
+    excludeOnlineEvents: Boolean
+
+    """When true, only standings from singles events are returned."""
+    onlySinglesEvents: Boolean
+
+    """When true, standings from offline events are excluded."""
+    excludeOfflineEvents: Boolean
   ): [Standing]
 
   """Set history for this player."""
   sets(
     page: Int
     perPage: Int
+
+    """
+    Only return Sets where this player and the given opponent player were on
+    opposing entrants (head-to-head history), most recent first. Only completed
+    Sets unless the state filter is set. Only the eventIds, tournamentIds,
+    phaseGroupIds and state filters can be combined with this argument
+    """
+    opponentId: ID
 
     """Supported filter options to filter down set results."""
     filters: SetFilters
@@ -828,6 +913,7 @@ type Player {
 """A player's ranks"""
 type PlayerRank {
   id: ID
+  images(type: String): [Image]
 
   """The player's placement on the ranking"""
   rank: Int
@@ -836,14 +922,13 @@ type PlayerRank {
 
 """A standing indicates the placement of something within a container."""
 type Standing {
-  id: ID
-
   """
   The containing entity that contextualizes this standing. Event standings, for
   example, represent an entrant's standing in the entire event vs. Set standings
   which is an entrant's standing in only a single set within an event.
   """
   container: StandingContainer
+  id: ID
 
   """
   If the entity this standing is assigned to can be resolved into an entrant, this will provide the entrant.
@@ -859,6 +944,9 @@ type Standing {
 
   """The player(s) tied to this standing's entity"""
   player: Player
+
+  """Entrant's win/loss record for this standing"""
+  setRecordWithoutByes: JSON
   standing: Int @deprecated(reason: "The \"placement\" field is identical and will eventually replace \"standing\"")
   stats: StandingStats
   totalPoints: Float
@@ -997,7 +1085,7 @@ type TournamentLinks {
 input ParticipantPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: ParticipantPageFilter
@@ -1040,28 +1128,21 @@ type Stations {
   queue: JSON
   queueDepth: Int
   state: Int
-  updatedAt: Timestamp
-}
 
-"""A Stream queue object"""
-type StreamQueue {
-  id: String
-
-  """The sets on the stream"""
-  sets: [Set]
-
-  """The stream on the queue"""
+  """Tournament event stream for a station"""
   stream: Streams
+  updatedAt: Timestamp
 }
 
 """Tournament Stream"""
 type Streams {
-  id: ID
   enabled: Boolean
+  id: ID
   followerCount: Int
   isOnline: Boolean
   numSetups: Int
   parentStreamId: Int
+  shortName: String
   streamGame: String
   streamId: String
   streamLogo: String
@@ -1083,17 +1164,25 @@ enum StreamSource {
   """Stream is on a stream.me channel"""
   STREAMME
 
-  """Stream is on a mixer.com channel"""
-  MIXER
-
   """Stream is on a youtube.com channel"""
   YOUTUBE
+}
+
+"""A Stream queue object"""
+type StreamQueue {
+  id: String
+
+  """The sets on the stream"""
+  sets: [Set]
+
+  """The stream on the queue"""
+  stream: Streams
 }
 
 input TeamPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: TeamPaginationFilter
@@ -1324,7 +1413,7 @@ enum BracketType {
 input SeedPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: SeedPageFilter
@@ -1378,6 +1467,7 @@ type Seed {
     """
     containerType: String
   ): [Standing]
+  updatedAt: Timestamp
 }
 
 """A phase in an event"""
@@ -1406,8 +1496,16 @@ type Phase {
   """Phase groups under this phase, paginated"""
   phaseGroups(query: PhaseGroupPageQuery): PhaseGroupConnection
 
-  """The relative order of this phase within an event"""
+  """
+  The order of this phase within its event, following progressions: a phase comes before the phases it progresses into
+  """
   phaseOrder: Int
+
+  """Information about the progressions into this phase"""
+  progressingInData: [ProgressionData]
+
+  """Information about the progressions out of this phase"""
+  progressions: [Progression]
 
   """Paginated seeds for this phase"""
   seeds(query: SeedPaginationQuery!, eventId: ID): SeedConnection
@@ -1447,6 +1545,15 @@ type PhaseGroupConnection {
   nodes: [PhaseGroup]
 }
 
+"""Data on phase progression, keyed on destination PhaseId"""
+type ProgressionData {
+  """Origin phase ID that is the source of this progression."""
+  origin: Int
+
+  """Amount of seeds per phase group that are progressing."""
+  numProgressing: Int
+}
+
 """
 A connection between a placement in an origin phase group to a destination seed.
 """
@@ -1456,6 +1563,7 @@ type Progression {
   originPhase: Phase
   originPhaseGroup: PhaseGroup
   originPlacement: Int
+  placeholderName: String
 }
 
 """A round within a phase group"""
@@ -1664,7 +1772,7 @@ type League {
 input EventOwnersQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
 }
@@ -1685,7 +1793,7 @@ type EventOwner {
 input LeagueEventsQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: LeagueEventsFilter
@@ -1726,7 +1834,7 @@ type Videogame {
 input StandingPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: StandingPageFilter
@@ -1754,7 +1862,7 @@ type TeamRosterSize {
 input UserLeaguesPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: UserLeaguesPaginationFilter
@@ -1785,7 +1893,7 @@ type Address {
 input UserTournamentsPaginationQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: UserTournamentsPaginationFilter
@@ -1808,7 +1916,7 @@ type TournamentConnection {
 input LeagueQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: LeaguePageFilter
@@ -1862,7 +1970,7 @@ type Shop {
 input ShopLevelsQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
 }
@@ -1878,14 +1986,14 @@ type ShopLevel {
   currAmount: Float
   description: String
   goalAmount: Float
-  images(type: String): [Image]
+  images: JSON
   name: String
 }
 
 input ShopOrderMessagesQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
 }
@@ -1918,7 +2026,7 @@ type ShopOrderMessage {
 input TournamentQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: TournamentPageFilter
@@ -1978,7 +2086,7 @@ input TopGameFilter {
 input VideogameQuery {
   page: Int = 1
 
-  """How many nodes to return for the page. Maximum value of 500"""
+  """How many nodes to return for the page. Maximum value of 512"""
   perPage: Int = 25
   sortBy: String
   filter: VideogamePageFilter
@@ -1996,6 +2104,14 @@ type VideogameConnection {
 }
 
 type Mutation {
+  """
+  Assign a station to a set. If there is a stream attached to the station, the set will be assigned to the stream as well.
+  """
+  assignStation(setId: ID!, stationId: ID!): Set
+
+  """Assign a stream to a set"""
+  assignStream(setId: ID!, streamId: ID!): Set
+
   """Delete a phase by id"""
   deletePhase(phaseId: ID!): Boolean
 
@@ -2020,9 +2136,30 @@ type Mutation {
   """
   Report set winner or game stats for a H2H bracket set. If winnerId is
   supplied, mark set as complete. gameData parameter will overwrite any existing
-  reported game data.
+  reported game data. To report only the set score (games won by each entrant)
+  without per-game data, pass winnerId with entrant1Score and entrant2Score.
   """
-  reportBracketSet(setId: ID!, winnerId: ID, isDQ: Boolean, gameData: [BracketSetGameDataInput]): [Set]
+  reportBracketSet(
+    setId: ID!
+    winnerId: ID
+    isDQ: Boolean
+    gameData: [BracketSetGameDataInput]
+
+    """
+    Number of games won by the entrant in slotIndex 0 of the set. Reports a
+    set-level score without per-game data (H2H sets only). Requires winnerId and
+    entrant2Score, must be 0 or more, and the winner must have the strictly
+    higher score: ties are not supported. Cannot be combined with gameData or
+    isDQ. Any games already reported on the set are removed. A completed set
+    must be reset with resetSet before it can be reported again.
+    """
+    entrant1Score: Int
+
+    """
+    Number of games won by the entrant in slotIndex 1 of the set. See entrant1Score.
+    """
+    entrant2Score: Int
+  ): [Set]
 
   """Resets set to initial state, can affect other sets and phase groups"""
   resetSet(setId: ID!, resetDependentSets: Boolean): Set
@@ -2046,6 +2183,9 @@ type Mutation {
 
   """Update the seeding for a phase"""
   updatePhaseSeeding(phaseId: ID!, seedMapping: [UpdatePhaseSeedInfo]!, options: UpdatePhaseSeedingOptions): Phase
+
+  """Update a set's vodUrl"""
+  updateVodUrl(setId: ID!, vodUrl: String): Set
 
   """Create or update a Phase"""
   upsertPhase(phaseId: ID, eventId: ID, payload: PhaseUpsertInput!): Phase
@@ -2238,9 +2378,6 @@ enum MatchConfigVerificationMethod {
   ANY
 
   """"""
-  MIXER
-
-  """"""
   YOUTUBE
 }
 
@@ -2297,4 +2434,3 @@ type RaceMatchConfig implements MatchConfig {
 type TeamActionSet implements ActionSet {
   id: ID
 }
-

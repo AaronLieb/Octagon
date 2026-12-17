@@ -23,6 +23,9 @@ const (
 	// slugTTL bounds how long the page shows last week's tournament after the
 	// "octagon" slug moves to the next one.
 	slugTTL = time.Minute
+	// streamsTTL is how long a change to the tournament's streams on start.gg
+	// takes to show; they're set up before the tournament.
+	streamsTTL = time.Minute
 )
 
 type setResponse struct {
@@ -40,6 +43,8 @@ type setResponse struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	// Players already in a later set, waiting on this one.
 	Waiting []string `json:"waiting,omitempty"`
+	// The stream the set is on, if any.
+	Stream *tournament.Stream `json:"stream,omitempty"`
 }
 
 type player struct {
@@ -59,8 +64,9 @@ type reportSetRequest struct {
 	SetID    int          `json:"setId"`
 	Entrant1 int          `json:"entrant1"`
 	Entrant2 int          `json:"entrant2"`
-	Replace  bool         `json:"replace"` // overwrite the result of a completed set
-	DQ       int          `json:"dq"`      // disqualified player, 1 or 2; Games is then ignored
+	Replace  bool         `json:"replace"`  // overwrite the result of a completed set
+	DQ       int          `json:"dq"`       // disqualified player, 1 or 2; Games is then ignored
+	Progress bool         `json:"progress"` // save the games so far, without finishing the set
 	Games    []gameResult `json:"games"`
 }
 
@@ -68,11 +74,17 @@ type reportSetRequest struct {
 type setsHandler struct {
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
+	streams *memo[[]tournament.Stream]
 	session *sessionHandler
 }
 
 func newSetsHandler(session *sessionHandler) *setsHandler {
-	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[tournament.EventSets](setsTTL), session: session}
+	return &setsHandler{
+		slugs:   newMemo[string](slugTTL),
+		sets:    newMemo[tournament.EventSets](setsTTL),
+		streams: newMemo[[]tournament.Stream](streamsTTL),
+		session: session,
+	}
 }
 
 // eventRef names one of a tournament's events for the report page.
@@ -177,9 +189,15 @@ func (h *setsHandler) list(c *gin.Context) {
 		if !set.StartedAt.IsZero() {
 			responses[i].StartedAt = &set.StartedAt
 		}
+		if set.Stream.ID != 0 {
+			responses[i].Stream = &set.Stream
+		}
 	}
 
 	body := gin.H{"sets": responses}
+	if streams := h.tournamentStreams(c.Request.Context(), tournamentSlug); len(streams) > 0 {
+		body["streams"] = streams
+	}
 	if result.warning != "" {
 		body["warning"] = result.warning
 	}
@@ -220,7 +238,16 @@ func (h *setsHandler) report(c *gin.Context) {
 		badRequest(c, "dq must be 1 or 2")
 		return
 	}
-	if req.DQ == 0 {
+	if req.Progress {
+		if req.DQ != 0 || req.Replace {
+			badRequest(c, "progress can't be saved with dq or replace")
+			return
+		}
+		if err := tournament.ValidateProgress(games); err != nil {
+			badRequest(c, err.Error())
+			return
+		}
+	} else if req.DQ == 0 {
 		if err := tournament.ValidateSetScore(games); err != nil {
 			badRequest(c, err.Error())
 			return
@@ -240,6 +267,11 @@ func (h *setsHandler) report(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Reload the page and pick it again"})
 		return
 	}
+	if set.State == tournament.StateCompleted && req.Progress {
+		h.sets.clear()
+		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported, so its score can't be saved as in progress"})
+		return
+	}
 	if set.State == tournament.StateCompleted && !req.Replace {
 		h.sets.clear()
 		c.JSON(http.StatusConflict, gin.H{"error": `this set has already been reported. To change the result, go back and open it from "Include completed sets"`})
@@ -249,9 +281,12 @@ func (h *setsHandler) report(c *gin.Context) {
 	// Finish reporting even if the browser disconnects, so that a completed set
 	// can't be left reset with no result.
 	ctx := context.WithoutCancel(c.Request.Context())
-	if req.DQ != 0 {
+	switch {
+	case req.Progress:
+		err = tournament.SaveProgress(ctx, set, games)
+	case req.DQ != 0:
 		err = tournament.ReportDQ(ctx, set, req.DQ)
-	} else {
+	default:
 		err = tournament.ReportSet(ctx, set, games)
 	}
 	h.sets.clear()
@@ -261,6 +296,10 @@ func (h *setsHandler) report(c *gin.Context) {
 	}
 	if req.DQ == 0 {
 		rememberCharacters(set, games)
+	}
+	if req.Progress {
+		c.JSON(http.StatusOK, gin.H{"message": "Progress saved"})
+		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
 }

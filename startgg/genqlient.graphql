@@ -188,6 +188,10 @@ query GetReportableSets($slug: String, $page: Int) {
         fullRoundText
         state
         startedAt
+        stream {
+          id
+          streamName
+        }
         slots {
           # The set (or seed) this slot's player comes from.
           prereqId
@@ -215,6 +219,10 @@ query GetReportableSet($setId: ID!) {
     fullRoundText
     state
     startedAt
+    stream {
+      id
+      streamName
+    }
     slots {
       # The set (or seed) this slot's player comes from.
       prereqId
@@ -284,6 +292,22 @@ mutation ReportDQ($setId: ID!, $winnerId: ID!) {
   }
 }
 
+# Saves a set's games so far without finishing it: no winner. The games replace
+# any saved before.
+mutation SaveSetProgress($setId: ID!, $gameData: [BracketSetGameDataInput]) {
+  reportBracketSet(setId: $setId, gameData: $gameData) {
+    id
+    state
+  }
+}
+
+# Puts a set on one of the tournament's streams, or takes it off with stream 0.
+mutation AssignStream($setId: ID!, $streamId: ID!) {
+  assignStream(setId: $setId, streamId: $streamId) {
+    id
+  }
+}
+
 mutation StartSet($setId: ID!) {
   markSetInProgress(setId: $setId) {
     id
@@ -345,6 +369,34 @@ query GetEventPhaseGroups($slug: String) {
           state
         }
       }
+    }
+  }
+}
+
+# The games saved on a set so far.
+query GetSetGames($setId: ID!) {
+  set(id: $setId) {
+    games {
+      orderNum
+      winnerId
+      selections {
+        entrant {
+          id
+        }
+        character {
+          id
+        }
+      }
+    }
+  }
+}
+
+query GetTournamentStreams($slug: String) {
+  tournament(slug: $slug) {
+    streams {
+      id
+      streamName
+      enabled
     }
   }
 }

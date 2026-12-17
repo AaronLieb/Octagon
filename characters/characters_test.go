@@ -46,3 +46,11 @@ func TestEveryCharacterHasAnIcon(t *testing.T) {
 		}
 	}
 }
+
+func TestName(t *testing.T) {
+	for id, want := range map[int]string{1302: "Mario", 1286: "Fox", 1: ""} {
+		if got, ok := Name(id); got != want || ok != (want != "") {
+			t.Errorf("Name(%d) = %q, %v; want %q", id, got, ok, want)
+		}
+	}
+}

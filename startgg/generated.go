@@ -38,6 +38,26 @@ var AllActivityState = []ActivityState{
 	ActivityStateQueued,
 }
 
+// AssignStreamAssignStreamSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type AssignStreamAssignStreamSet struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns AssignStreamAssignStreamSet.Id, and is useful for accessing the field via an interface.
+func (v *AssignStreamAssignStreamSet) GetId() interface{} { return v.Id }
+
+// AssignStreamResponse is returned by AssignStream on success.
+type AssignStreamResponse struct {
+	// Assign a stream to a set
+	AssignStream AssignStreamAssignStreamSet `json:"assignStream"`
+}
+
+// GetAssignStream returns AssignStreamResponse.AssignStream, and is useful for accessing the field via an interface.
+func (v *AssignStreamResponse) GetAssignStream() AssignStreamAssignStreamSet { return v.AssignStream }
+
 // Game specific H2H set data such as character, stage, and stock info
 type BracketSetGameDataInput struct {
 	// Entrant ID of game winner
@@ -482,10 +502,9 @@ type GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant 
 	Id interface{} `json:"id"`
 	// The tag that was used when the participant registered, e.g. Mang0
 	GamerTag string `json:"gamerTag"`
-	// Contact Info selected during registration. Falls back to User.location and/or
-	// User.name if necessary. These fields are for admin use only. If you are not a
-	// tournament admin or the participant being queried, these fields will be null.
-	// Do not display this information publicly.
+	// Contact info for the user associated with this participant. These fields are
+	// for admin use only. If you are not a tournament admin or the participant being
+	// queried, these fields will be null. Do not display this information publicly.
 	ContactInfo GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantContactInfo `json:"contactInfo"`
 	Player      GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer      `json:"player"`
 	// The events this participant registered for within a Tournament.
@@ -747,6 +766,91 @@ type GetSeedsPaginatedResponse struct {
 
 // GetEvent returns GetSeedsPaginatedResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetSeedsPaginatedResponse) GetEvent() GetSeedsPaginatedEvent { return v.Event }
+
+// GetSetGamesResponse is returned by GetSetGames on success.
+type GetSetGamesResponse struct {
+	// Returns a set given its id
+	Set GetSetGamesSet `json:"set"`
+}
+
+// GetSet returns GetSetGamesResponse.Set, and is useful for accessing the field via an interface.
+func (v *GetSetGamesResponse) GetSet() GetSetGamesSet { return v.Set }
+
+// GetSetGamesSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type GetSetGamesSet struct {
+	Games []GetSetGamesSetGamesGame `json:"games"`
+}
+
+// GetGames returns GetSetGamesSet.Games, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSet) GetGames() []GetSetGamesSetGamesGame { return v.Games }
+
+// GetSetGamesSetGamesGame includes the requested fields of the GraphQL type Game.
+// The GraphQL type's documentation follows.
+//
+// A game represents a single game within a set.
+type GetSetGamesSetGamesGame struct {
+	OrderNum int `json:"orderNum"`
+	WinnerId int `json:"winnerId"`
+	// Selections for this game such as character, etc.
+	Selections []GetSetGamesSetGamesGameSelectionsGameSelection `json:"selections"`
+}
+
+// GetOrderNum returns GetSetGamesSetGamesGame.OrderNum, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGame) GetOrderNum() int { return v.OrderNum }
+
+// GetWinnerId returns GetSetGamesSetGamesGame.WinnerId, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGame) GetWinnerId() int { return v.WinnerId }
+
+// GetSelections returns GetSetGamesSetGamesGame.Selections, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGame) GetSelections() []GetSetGamesSetGamesGameSelectionsGameSelection {
+	return v.Selections
+}
+
+// GetSetGamesSetGamesGameSelectionsGameSelection includes the requested fields of the GraphQL type GameSelection.
+// The GraphQL type's documentation follows.
+//
+// A selection for this game. i.e. character/stage selection, etc
+type GetSetGamesSetGamesGameSelectionsGameSelection struct {
+	// The entrant who this selection is for
+	Entrant GetSetGamesSetGamesGameSelectionsGameSelectionEntrant `json:"entrant"`
+	// If this is a character selection, returns the selected character.
+	Character GetSetGamesSetGamesGameSelectionsGameSelectionCharacter `json:"character"`
+}
+
+// GetEntrant returns GetSetGamesSetGamesGameSelectionsGameSelection.Entrant, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGameSelectionsGameSelection) GetEntrant() GetSetGamesSetGamesGameSelectionsGameSelectionEntrant {
+	return v.Entrant
+}
+
+// GetCharacter returns GetSetGamesSetGamesGameSelectionsGameSelection.Character, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGameSelectionsGameSelection) GetCharacter() GetSetGamesSetGamesGameSelectionsGameSelectionCharacter {
+	return v.Character
+}
+
+// GetSetGamesSetGamesGameSelectionsGameSelectionCharacter includes the requested fields of the GraphQL type Character.
+// The GraphQL type's documentation follows.
+//
+// A character in a videogame
+type GetSetGamesSetGamesGameSelectionsGameSelectionCharacter struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetSetGamesSetGamesGameSelectionsGameSelectionCharacter.Id, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGameSelectionsGameSelectionCharacter) GetId() interface{} { return v.Id }
+
+// GetSetGamesSetGamesGameSelectionsGameSelectionEntrant includes the requested fields of the GraphQL type Entrant.
+// The GraphQL type's documentation follows.
+//
+// An entrant in an event
+type GetSetGamesSetGamesGameSelectionsGameSelectionEntrant struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetSetGamesSetGamesGameSelectionsGameSelectionEntrant.Id, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGameSelectionsGameSelectionEntrant) GetId() interface{} { return v.Id }
 
 // GetSetsEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
@@ -1138,6 +1242,49 @@ type GetTournamentResponse struct {
 // GetTournament returns GetTournamentResponse.Tournament, and is useful for accessing the field via an interface.
 func (v *GetTournamentResponse) GetTournament() GetTournamentTournament { return v.Tournament }
 
+// GetTournamentStreamsResponse is returned by GetTournamentStreams on success.
+type GetTournamentStreamsResponse struct {
+	// Returns a tournament given its id or slug
+	Tournament GetTournamentStreamsTournament `json:"tournament"`
+}
+
+// GetTournament returns GetTournamentStreamsResponse.Tournament, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsResponse) GetTournament() GetTournamentStreamsTournament {
+	return v.Tournament
+}
+
+// GetTournamentStreamsTournament includes the requested fields of the GraphQL type Tournament.
+// The GraphQL type's documentation follows.
+//
+// A tournament
+type GetTournamentStreamsTournament struct {
+	Streams []GetTournamentStreamsTournamentStreams `json:"streams"`
+}
+
+// GetStreams returns GetTournamentStreamsTournament.Streams, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsTournament) GetStreams() []GetTournamentStreamsTournamentStreams {
+	return v.Streams
+}
+
+// GetTournamentStreamsTournamentStreams includes the requested fields of the GraphQL type Streams.
+// The GraphQL type's documentation follows.
+//
+// Tournament Stream
+type GetTournamentStreamsTournamentStreams struct {
+	Id         interface{} `json:"id"`
+	StreamName string      `json:"streamName"`
+	Enabled    bool        `json:"enabled"`
+}
+
+// GetId returns GetTournamentStreamsTournamentStreams.Id, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsTournamentStreams) GetId() interface{} { return v.Id }
+
+// GetStreamName returns GetTournamentStreamsTournamentStreams.StreamName, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsTournamentStreams) GetStreamName() string { return v.StreamName }
+
+// GetEnabled returns GetTournamentStreamsTournamentStreams.Enabled, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsTournamentStreams) GetEnabled() bool { return v.Enabled }
+
 // GetTournamentTournament includes the requested fields of the GraphQL type Tournament.
 // The GraphQL type's documentation follows.
 //
@@ -1330,7 +1477,8 @@ func (v *ReportDQReportBracketSet) GetState() int { return v.State }
 type ReportDQResponse struct {
 	// Report set winner or game stats for a H2H bracket set. If winnerId is
 	// supplied, mark set as complete. gameData parameter will overwrite any existing
-	// reported game data.
+	// reported game data. To report only the set score (games won by each entrant)
+	// without per-game data, pass winnerId with entrant1Score and entrant2Score.
 	ReportBracketSet []ReportDQReportBracketSet `json:"reportBracketSet"`
 }
 
@@ -1358,7 +1506,8 @@ func (v *ReportSetReportBracketSet) GetState() int { return v.State }
 type ReportSetResponse struct {
 	// Report set winner or game stats for a H2H bracket set. If winnerId is
 	// supplied, mark set as complete. gameData parameter will overwrite any existing
-	// reported game data.
+	// reported game data. To report only the set score (games won by each entrant)
+	// without per-game data, pass winnerId with entrant1Score and entrant2Score.
 	ReportBracketSet []ReportSetReportBracketSet `json:"reportBracketSet"`
 }
 
@@ -1379,6 +1528,8 @@ type ReportableSet struct {
 	FullRoundText string      `json:"fullRoundText"`
 	State         int         `json:"state"`
 	StartedAt     interface{} `json:"startedAt"`
+	// Tournament event stream for a set
+	Stream ReportableSetStreamStreams `json:"stream"`
 	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
 	Slots []ReportableSetSlotsSetSlot `json:"slots"`
 }
@@ -1397,6 +1548,9 @@ func (v *ReportableSet) GetState() int { return v.State }
 
 // GetStartedAt returns ReportableSet.StartedAt, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetStartedAt() interface{} { return v.StartedAt }
+
+// GetStream returns ReportableSet.Stream, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetStream() ReportableSetStreamStreams { return v.Stream }
 
 // GetSlots returns ReportableSet.Slots, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetSlots() []ReportableSetSlotsSetSlot { return v.Slots }
@@ -1471,6 +1625,21 @@ func (v *ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetId() 
 	return v.Id
 }
 
+// ReportableSetStreamStreams includes the requested fields of the GraphQL type Streams.
+// The GraphQL type's documentation follows.
+//
+// Tournament Stream
+type ReportableSetStreamStreams struct {
+	Id         interface{} `json:"id"`
+	StreamName string      `json:"streamName"`
+}
+
+// GetId returns ReportableSetStreamStreams.Id, and is useful for accessing the field via an interface.
+func (v *ReportableSetStreamStreams) GetId() interface{} { return v.Id }
+
+// GetStreamName returns ReportableSetStreamStreams.StreamName, and is useful for accessing the field via an interface.
+func (v *ReportableSetStreamStreams) GetStreamName() string { return v.StreamName }
+
 // ResetSetResetSet includes the requested fields of the GraphQL type Set.
 // The GraphQL type's documentation follows.
 //
@@ -1494,6 +1663,35 @@ type ResetSetResponse struct {
 
 // GetResetSet returns ResetSetResponse.ResetSet, and is useful for accessing the field via an interface.
 func (v *ResetSetResponse) GetResetSet() ResetSetResetSet { return v.ResetSet }
+
+// SaveSetProgressReportBracketSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type SaveSetProgressReportBracketSet struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns SaveSetProgressReportBracketSet.Id, and is useful for accessing the field via an interface.
+func (v *SaveSetProgressReportBracketSet) GetId() interface{} { return v.Id }
+
+// GetState returns SaveSetProgressReportBracketSet.State, and is useful for accessing the field via an interface.
+func (v *SaveSetProgressReportBracketSet) GetState() int { return v.State }
+
+// SaveSetProgressResponse is returned by SaveSetProgress on success.
+type SaveSetProgressResponse struct {
+	// Report set winner or game stats for a H2H bracket set. If winnerId is
+	// supplied, mark set as complete. gameData parameter will overwrite any existing
+	// reported game data. To report only the set score (games won by each entrant)
+	// without per-game data, pass winnerId with entrant1Score and entrant2Score.
+	ReportBracketSet []SaveSetProgressReportBracketSet `json:"reportBracketSet"`
+}
+
+// GetReportBracketSet returns SaveSetProgressResponse.ReportBracketSet, and is useful for accessing the field via an interface.
+func (v *SaveSetProgressResponse) GetReportBracketSet() []SaveSetProgressReportBracketSet {
+	return v.ReportBracketSet
+}
 
 // StartSetMarkSetInProgressSet includes the requested fields of the GraphQL type Set.
 // The GraphQL type's documentation follows.
@@ -1557,6 +1755,18 @@ type UpdateSeedingUpdatePhaseSeedingPhase struct {
 
 // GetId returns UpdateSeedingUpdatePhaseSeedingPhase.Id, and is useful for accessing the field via an interface.
 func (v *UpdateSeedingUpdatePhaseSeedingPhase) GetId() interface{} { return v.Id }
+
+// __AssignStreamInput is used internally by genqlient
+type __AssignStreamInput struct {
+	SetId    interface{} `json:"setId"`
+	StreamId interface{} `json:"streamId"`
+}
+
+// GetSetId returns __AssignStreamInput.SetId, and is useful for accessing the field via an interface.
+func (v *__AssignStreamInput) GetSetId() interface{} { return v.SetId }
+
+// GetStreamId returns __AssignStreamInput.StreamId, and is useful for accessing the field via an interface.
+func (v *__AssignStreamInput) GetStreamId() interface{} { return v.StreamId }
 
 // __GenerateRegistrationTokenInput is used internally by genqlient
 type __GenerateRegistrationTokenInput struct {
@@ -1654,6 +1864,14 @@ func (v *__GetSeedsPaginatedInput) GetSlug() string { return v.Slug }
 // GetPage returns __GetSeedsPaginatedInput.Page, and is useful for accessing the field via an interface.
 func (v *__GetSeedsPaginatedInput) GetPage() int { return v.Page }
 
+// __GetSetGamesInput is used internally by genqlient
+type __GetSetGamesInput struct {
+	SetId interface{} `json:"setId"`
+}
+
+// GetSetId returns __GetSetGamesInput.SetId, and is useful for accessing the field via an interface.
+func (v *__GetSetGamesInput) GetSetId() interface{} { return v.SetId }
+
 // __GetSetsForEntrantInput is used internally by genqlient
 type __GetSetsForEntrantInput struct {
 	Slug      string      `json:"slug"`
@@ -1693,6 +1911,14 @@ type __GetTournamentInput struct {
 
 // GetSlug returns __GetTournamentInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetTournamentInput) GetSlug() string { return v.Slug }
+
+// __GetTournamentStreamsInput is used internally by genqlient
+type __GetTournamentStreamsInput struct {
+	Slug string `json:"slug"`
+}
+
+// GetSlug returns __GetTournamentStreamsInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetTournamentStreamsInput) GetSlug() string { return v.Slug }
 
 // __GetUsersForEventInput is used internally by genqlient
 type __GetUsersForEventInput struct {
@@ -1754,6 +1980,18 @@ type __ResetSetInput struct {
 // GetSetId returns __ResetSetInput.SetId, and is useful for accessing the field via an interface.
 func (v *__ResetSetInput) GetSetId() interface{} { return v.SetId }
 
+// __SaveSetProgressInput is used internally by genqlient
+type __SaveSetProgressInput struct {
+	SetId    interface{}               `json:"setId"`
+	GameData []BracketSetGameDataInput `json:"gameData"`
+}
+
+// GetSetId returns __SaveSetProgressInput.SetId, and is useful for accessing the field via an interface.
+func (v *__SaveSetProgressInput) GetSetId() interface{} { return v.SetId }
+
+// GetGameData returns __SaveSetProgressInput.GameData, and is useful for accessing the field via an interface.
+func (v *__SaveSetProgressInput) GetGameData() []BracketSetGameDataInput { return v.GameData }
+
 // __StartSetInput is used internally by genqlient
 type __StartSetInput struct {
 	SetId interface{} `json:"setId"`
@@ -1773,6 +2011,48 @@ func (v *__UpdateSeedingInput) GetPhaseId() interface{} { return v.PhaseId }
 
 // GetSeedMapping returns __UpdateSeedingInput.SeedMapping, and is useful for accessing the field via an interface.
 func (v *__UpdateSeedingInput) GetSeedMapping() []UpdatePhaseSeedInfo { return v.SeedMapping }
+
+// The mutation executed by AssignStream.
+const AssignStream_Operation = `
+mutation AssignStream ($setId: ID!, $streamId: ID!) {
+	assignStream(setId: $setId, streamId: $streamId) {
+		id
+	}
+}
+`
+
+// Puts a set on one of the tournament's streams, or takes it off with stream 0.
+func AssignStream(
+	ctx_ context.Context,
+	setId interface{},
+	streamId interface{},
+) (data_ *AssignStreamResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "AssignStream",
+		Query:  AssignStream_Operation,
+		Variables: &__AssignStreamInput{
+			SetId:    setId,
+			StreamId: streamId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &AssignStreamResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
 
 // The mutation executed by GenerateRegistrationToken.
 const GenerateRegistrationToken_Operation = `
@@ -2119,6 +2399,10 @@ query GetReportableSet ($setId: ID!) {
 		fullRoundText
 		state
 		startedAt
+		stream {
+			id
+			streamName
+		}
 		slots {
 			prereqId
 			prereqType
@@ -2181,6 +2465,10 @@ query GetReportableSets ($slug: String, $page: Int) {
 				fullRoundText
 				state
 				startedAt
+				stream {
+					id
+					streamName
+				}
 				slots {
 					prereqId
 					prereqType
@@ -2280,6 +2568,57 @@ func GetSeedsPaginated(
 	}
 
 	data_ = &GetSeedsPaginatedResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetSetGames.
+const GetSetGames_Operation = `
+query GetSetGames ($setId: ID!) {
+	set(id: $setId) {
+		games {
+			orderNum
+			winnerId
+			selections {
+				entrant {
+					id
+				}
+				character {
+					id
+				}
+			}
+		}
+	}
+}
+`
+
+// The games saved on a set so far.
+func GetSetGames(
+	ctx_ context.Context,
+	setId interface{},
+) (data_ *GetSetGamesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetSetGames",
+		Query:  GetSetGames_Operation,
+		Variables: &__GetSetGamesInput{
+			SetId: setId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetSetGamesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -2508,6 +2847,49 @@ func GetTournament(
 	return data_, err_
 }
 
+// The query executed by GetTournamentStreams.
+const GetTournamentStreams_Operation = `
+query GetTournamentStreams ($slug: String) {
+	tournament(slug: $slug) {
+		streams {
+			id
+			streamName
+			enabled
+		}
+	}
+}
+`
+
+func GetTournamentStreams(
+	ctx_ context.Context,
+	slug string,
+) (data_ *GetTournamentStreamsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetTournamentStreams",
+		Query:  GetTournamentStreams_Operation,
+		Variables: &__GetTournamentStreamsInput{
+			Slug: slug,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetTournamentStreamsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by GetUsersForEvent.
 const GetUsersForEvent_Operation = `
 query GetUsersForEvent ($slug: String, $page: Int) {
@@ -2722,6 +3104,50 @@ func ResetSet(
 	}
 
 	data_ = &ResetSetResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by SaveSetProgress.
+const SaveSetProgress_Operation = `
+mutation SaveSetProgress ($setId: ID!, $gameData: [BracketSetGameDataInput]) {
+	reportBracketSet(setId: $setId, gameData: $gameData) {
+		id
+		state
+	}
+}
+`
+
+// Saves a set's games so far without finishing it: no winner. The games replace
+// any saved before.
+func SaveSetProgress(
+	ctx_ context.Context,
+	setId interface{},
+	gameData []BracketSetGameDataInput,
+) (data_ *SaveSetProgressResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SaveSetProgress",
+		Query:  SaveSetProgress_Operation,
+		Variables: &__SaveSetProgressInput{
+			SetId:    setId,
+			GameData: gameData,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &SaveSetProgressResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

@@ -44,6 +44,7 @@ type Set struct {
 	State        int // one of the State constants
 	IsRedemption bool
 	StartedAt    time.Time // zero until the set is started
+	Stream       Stream    // the stream it's on, if any
 	// Waiting names the players already in a later set who are waiting on
 	// this one's result.
 	Waiting []string
@@ -207,7 +208,17 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 		State:     node.State,
 		StartedAt: unixTime(node.StartedAt),
 		round:     node.Round,
+		Stream:    parseStream(node.Stream),
 	}, true
+}
+
+// parseStream reads the stream a set is on: the zero Stream if none.
+func parseStream(s startgg.ReportableSetStreamStreams) Stream {
+	id, err := strconv.Atoi(startgg.ToString(s.Id))
+	if err != nil || id == 0 {
+		return Stream{}
+	}
+	return Stream{ID: id, Name: s.StreamName}
 }
 
 // unixTime reads one of start.gg's timestamps, which are seconds since 1970.
