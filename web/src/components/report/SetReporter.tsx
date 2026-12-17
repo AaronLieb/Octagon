@@ -68,8 +68,10 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         D: () => selectChar(2, games.length),
         K: () => selectChar(2, games.length),
         e: () => selectChar(2, games.length),
+        s: saveProgress,
         Backspace: undo,
-        Enter: e.shiftKey ? saveProgress : submitSet,
+        // Shift+Enter once saved progress: don't let it submit the set.
+        Enter: e.shiftKey ? undefined : submitSet,
         Escape: onBack,
       }[e.key];
       if (action) {
@@ -306,7 +308,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           <span><kbd>Shift+D</kbd>/<kbd>Shift+K</kbd> P2 Char</span>
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
-          {stream && <span><kbd>Shift+Enter</kbd> Save progress</span>}
+          {stream && <span><kbd>S</kbd> Save progress</span>}
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="actions">

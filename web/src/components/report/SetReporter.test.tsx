@@ -195,27 +195,27 @@ describe('stream sets', () => {
   const neturtle = { id: 1453784, name: 'neturtle' };
   const saveButton = () => screen.queryByRole('button', { name: 'Save Progress' });
   const unsaved = () => saveButton()!.classList.contains('unsaved');
-  const shiftEnter = () => fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
+  const save = () => key('s');
 
-  test('a set not on stream has no Save Progress, and Shift+Enter does nothing', async () => {
+  test('a set not on stream has no Save Progress, and S does nothing', async () => {
     const onReported = renderReporter({}, [satellite]);
     expect(saveButton()).not.toBeInTheDocument();
     key('j');
     key('j');
-    shiftEnter();
+    save();
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     expect(report).not.toHaveBeenCalled();
     expect(onReported).not.toHaveBeenCalled();
   });
 
-  test('Save Progress, or Shift+Enter, saves the score without finishing the set', async () => {
+  test('Save Progress, or S, saves the score without finishing the set', async () => {
     const onReported = renderReporter({ stream: satellite }, [satellite]);
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     expect(unsaved()).toBe(false); // 0 - 0, nothing to save
 
     key('j');
     expect(unsaved()).toBe(true);
-    shiftEnter();
+    save();
     await waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     expect(JSON.parse(report.mock.calls[0][1].body)).toEqual({
       setId: 100, entrant1: 11, entrant2: 22, progress: true, games: [{ winner: 1, p1Char: 'Mario', p2Char: '' }],
@@ -242,7 +242,7 @@ describe('stream sets', () => {
     await waitFor(() => expect(unsaved()).toBe(false));
     key('Backspace');
     expect(unsaved()).toBe(true);
-    shiftEnter();
+    save();
     await waitFor(() => expect(report).toHaveBeenCalled());
     expect(JSON.parse(report.mock.calls[0][1].body).games).toEqual([]);
   });
@@ -300,7 +300,7 @@ describe('stream sets', () => {
     renderReporter({ stream: satellite }, [satellite]);
     fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
     expect(saveButton()).toBeDisabled();
-    shiftEnter();
+    save();
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     expect(report).not.toHaveBeenCalled();
   });
@@ -365,4 +365,14 @@ describe('keyboard shortcuts', () => {
     key('Enter');
     await waitFor(() => expect(onReported).toHaveBeenCalled());
   });
+});
+
+test('Shift+Enter neither saves nor submits', async () => {
+  const onReported = renderReporter({ stream: { id: 5, name: 'satellitesmash' } }, [{ id: 5, name: 'satellitesmash' }]);
+  key('j');
+  key('j');
+  fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
+  await waitFor(() => expect(savedGames).toHaveBeenCalled());
+  expect(report).not.toHaveBeenCalled();
+  expect(onReported).not.toHaveBeenCalled();
 });
