@@ -400,3 +400,29 @@ describe('where an unstarted bracket is offered', () => {
     expect(within(footer).getByRole('button', { name: 'Start bracket' })).toHaveClass('btn-secondary');
   });
 });
+
+describe('order', () => {
+  test('in progress: longest-running first', async () => {
+    getSets.mockResolvedValue(ok({ sets: [
+      makeSet(1, 'New', 'Set', { startedAt: '2026-12-16T22:30:00-08:00' }),
+      makeSet(2, 'No', 'Time', { state: 6 }),
+      makeSet(3, 'Old', 'Set', { startedAt: '2026-12-16T21:50:00-08:00' }),
+    ] }));
+    renderReport();
+    await tick(0);
+    expect(options()).toEqual(['Old vs Set', 'New vs Set', 'No vs Time']);
+  });
+
+  test('ready: as the server sends them, saying who is waiting', async () => {
+    getSets.mockResolvedValue(ok({ sets: [
+      makeSet(1, 'Losers', 'Set', { state: 1, round: 'LR2', waiting: ['Carol'] }),
+      makeSet(2, 'Winners', 'Set', { state: 1 }),
+    ] }));
+    renderReport();
+    await tick(0);
+    expect(options()).toEqual(['Losers vs Set', 'Winners vs Set']);
+    const ready = column(/Ready to call/);
+    expect(within(ready).getByText('Carol waiting')).toBeInTheDocument();
+    expect(within(ready).getAllByText(/waiting/)).toHaveLength(1);
+  });
+});

@@ -303,6 +303,17 @@
   gap: 4px;
 }
 
+.waiting {
+  max-width: 14em;
+  margin-right: 4px;
+  overflow: hidden;
+  color: #fbbf24;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .started-for {
   margin-right: 4px;
   color: var(--accent-green);

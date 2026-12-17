@@ -52,6 +52,13 @@ function useNow(everyMs = 15_000) {
   return now;
 }
 
+/** Longest-running first; sets start.gg hasn't given a start time to go last. */
+const byStartTime = (a: Set, b: Set) =>
+  (a.startedAt ? Date.parse(a.startedAt) : Infinity) - (b.startedAt ? Date.parse(b.startedAt) : Infinity);
+
+/** Who a set holds up, e.g. "Alice waiting" or "Alice, Bob waiting". */
+const waitingLabel = (names: string[]) => `${names.join(', ')} waiting`;
+
 const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /**
@@ -148,6 +155,11 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
           <span className="player">{set.player2.name}</span>
         </span>
         <span className="set-tags">
+          {onCall && set.waiting && set.waiting.length > 0 && (
+            <span className="waiting" title="Already in their next set, waiting on this one">
+              {waitingLabel(set.waiting)}
+            </span>
+          )}
           {set.startedAt && STARTED_STATES.includes(set.state) && (
             <span
               className="started-for"
@@ -192,7 +204,8 @@ export function SetList({
 
   const shown = (sets ?? []).filter(matches(query));
   const ready = shown.filter(s => READY_STATES.includes(s.state));
-  const playing = shown.filter(s => STARTED_STATES.includes(s.state));
+  // Ready sets come from the server in the order to call them.
+  const playing = shown.filter(s => STARTED_STATES.includes(s.state)).sort(byStartTime);
   const done = includeCompleted ? shown.filter(s => s.state === COMPLETED) : [];
   const ordered = [...ready, ...playing, ...done];
   const highlightedIndex = ordered.findIndex(s => s.id === highlightedId);
