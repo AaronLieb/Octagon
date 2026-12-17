@@ -2,7 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
-import { FOLLOW_UP_MS, REFRESH_MS } from './useSets';
+import { FOLLOW_UP_MS, REFRESH_MS, SETTING_UP_MS } from './useSets';
 import { MIN_SPIN_MS, elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
@@ -299,11 +299,12 @@ test('says when start.gg is still setting up a bracket', async () => {
   getSets.mockResolvedValue(ok({ sets: [], building: ['Redemption Bracket'] }));
   renderReport();
   await tick(0);
-  expect(screen.getByText(/is being set up by start.gg/)).toHaveTextContent('Redemption Bracket is being set up by start.gg');
+  expect(screen.getByText(/Setting up/)).toHaveTextContent('Setting up Redemption Bracket…');
+  expect(document.querySelector('.spinner')).toBeInTheDocument();
   expect(screen.queryByText(/No open sets/)).not.toBeInTheDocument();
   getSets.mockResolvedValue(ok({ sets: [carol] }));
   await tick(REFRESH_MS);
-  expect(screen.queryByText(/being set up/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
 });
 
 test('says when there is nothing to report', async () => {
@@ -330,12 +331,13 @@ describe('starting a bracket', () => {
     fireEvent.click(button('Cancel'));
     expect(startBracket).not.toHaveBeenCalled();
 
-    getSets.mockResolvedValue(ok({ sets: [alice, carol] }));
+    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true }] }));
     fireEvent.click(button('Start bracket'));
     await act(async () => { fireEvent.click(button('Start now')); });
     expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'redemption-bracket' });
     await tick(0);
-    expect(screen.queryByLabelText('Brackets')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start bracket' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
     expect(count(/Ready to call/)).toBe('1');
     expect(confirm).not.toHaveBeenCalled(); // no browser pop-ups
     confirm.mockRestore();
@@ -424,5 +426,55 @@ describe('order', () => {
     const ready = column(/Ready to call/);
     expect(within(ready).getByText('Carol waiting')).toBeInTheDocument();
     expect(within(ready).getAllByText(/waiting/)).toHaveLength(1);
+  });
+});
+
+describe('a bracket just started', () => {
+  const redemption = { event: 'redemption-bracket', title: 'Redemption Bracket' };
+  const start = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Start bracket' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Start now' })); });
+    await tick(0);
+  };
+
+  test('shows a spinner until its sets arrive, even while start.gg still calls it unstarted', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice], startable: [redemption] }));
+    renderReport();
+    await tick(0);
+    await start(); // start.gg hasn't caught up: still unstarted
+
+    expect(screen.getByText(/Setting up/)).toHaveTextContent('Setting up Redemption Bracket…');
+    expect(screen.queryByRole('button', { name: 'Start bracket' })).not.toBeInTheDocument();
+
+    getSets.mockResolvedValue(ok({ sets: [alice] })); // started, no sets yet
+    await tick(REFRESH_MS);
+    expect(screen.getByText(/Setting up/)).toBeInTheDocument();
+
+    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true }] }));
+    await tick(REFRESH_MS);
+    expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
+    expect(count(/Ready to call/)).toBe('1');
+  });
+
+  test('stops waiting after a few minutes', async () => {
+    getSets.mockResolvedValue(ok({ sets: [], startable: [redemption] }));
+    renderReport();
+    await tick(0);
+    getSets.mockResolvedValue(ok({ sets: [] }));
+    await start();
+    expect(screen.getByText(/Setting up/)).toBeInTheDocument();
+    await tick(SETTING_UP_MS + REFRESH_MS);
+    expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
+    expect(screen.getByText(/No open sets/)).toBeInTheDocument();
+  });
+
+  test('a failed start leaves the button', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice], startable: [redemption] }));
+    startBracket.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'no' }) });
+    renderReport();
+    await tick(0);
+    await start();
+    expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start bracket' })).toBeInTheDocument();
   });
 });

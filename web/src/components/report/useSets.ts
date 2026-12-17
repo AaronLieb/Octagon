@@ -9,6 +9,8 @@ export const REFRESH_MS = 5_000;
 export const FOLLOW_UP_MS = 4_000;
 /** How long this page's own changes cover refreshes that don't show them yet. */
 const PENDING_MS = 6 * REFRESH_MS;
+/** How long a bracket started from this page shows as being set up, at most. */
+export const SETTING_UP_MS = 3 * 60_000;
 
 /** An event whose bracket can be started from the report page. */
 export interface StartableEvent {
@@ -25,6 +27,8 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
   const started = useRef(new Map<number, number>());
+  // Brackets started from this page, by event, until start.gg shows their sets.
+  const startedBrackets = useRef(new Map<string, { title: string; at: number }>());
   const followUp = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(followUp.current), []);
@@ -58,9 +62,10 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   }, [refreshAfterChange, update]);
 
   /** Start an event's bracket on start.gg. Throws if that fails. */
-  const startBracket = useCallback(async (event: string) => {
+  const startBracket = useCallback(async ({ event, title }: StartableEvent) => {
     try {
       await post('/api/brackets/start', { tournament, event });
+      startedBrackets.current.set(event, { title, at: Date.now() });
     } finally {
       refreshAfterChange();
     }
@@ -71,12 +76,25 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     .filter(set => set.state === COMPLETED || !recent(reported.current, set.id))
     .map(set => (recent(started.current, set.id) && set.state !== COMPLETED ? { ...set, state: IN_PROGRESS, startedAt: set.startedAt ?? new Date(started.current.get(set.id)!).toISOString() } : set));
 
+  // A bracket just started may still look unstarted, or have no sets yet, for a
+  // minute or so: show it as being set up until its sets arrive.
+  const settingUp: string[] = [];
+  startedBrackets.current.forEach(({ title, at }, event) => {
+    const redemption = event === 'redemption-bracket';
+    if (Date.now() - at > SETTING_UP_MS || sets?.some(s => s.isRedemption === redemption)) {
+      startedBrackets.current.delete(event);
+    } else {
+      settingUp.push(title);
+    }
+  });
+  const building = [...(value?.building ?? []), ...settingUp].filter((title, i, all) => all.indexOf(title) === i);
+
   return {
     ...status,
     sets,
     warning: value?.warning ?? '',
-    building: value?.building ?? [],
-    startable: value?.startable ?? [],
+    building,
+    startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(e.event)),
     refresh,
     markReported,
     startSet,

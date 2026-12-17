@@ -297,10 +297,10 @@ export function SetList({
         <div className="bracket-status" aria-label="Brackets">
           {nothingOpen && startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} />)}
           {building.map(title => (
-            <div className="bracket-row" key={title}>
-              <span className="status-dot building" aria-hidden="true" />
+            <div className="bracket-row" key={title} role="status">
+              <span className="spinner" aria-hidden="true" />
               <span className="bracket-text">
-                <strong>{title}</strong> is being set up by start.gg. Its sets usually appear within a minute.
+                Setting up <strong>{title}</strong>… Its sets appear here once start.gg has made them, usually within a minute.
               </span>
             </div>
           ))}

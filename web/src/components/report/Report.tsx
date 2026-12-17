@@ -51,7 +51,7 @@ export function Report() {
   const start = async (event: StartableEvent) => {
     setNotice('');
     try {
-      await startBracket(event.event);
+      await startBracket(event);
     } catch (err) {
       setNotice(`${event.title} not started: ${errorMessage(err)}`);
     }

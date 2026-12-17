@@ -187,15 +187,14 @@
   background-color: var(--text-muted);
 }
 
-.status-dot.building {
-  background-color: var(--accent-blue);
-  animation: status-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes status-pulse {
-  50% {
-    opacity: 0.3;
-  }
+.spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: refresh-spin 0.8s linear infinite;
 }
 
 /* The sets, by what the TO does with them next. */
@@ -402,7 +401,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .refresh-icon.spinning,
-  .status-dot.building {
+  .spinner {
     animation: none;
   }
 }
