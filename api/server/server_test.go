@@ -168,7 +168,7 @@ func TestStartBracket(t *testing.T) {
 }
 
 func TestGetSetsSaysWhichBracketsCanStart(t *testing.T) {
-	preview := `{"id":"preview_1","round":1,"state":1,"slots":[]}`
+	preview := strings.Replace(setNode(1, 1), `"id":1,`, `"id":"preview_1",`, 1)
 	setup(t, handlers{"GetReportableSets": perEvent(
 		startggtest.JSON(`{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[`+preview+`]}}}`),
 		startggtest.JSON(`{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`),

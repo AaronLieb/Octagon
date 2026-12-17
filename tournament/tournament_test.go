@@ -104,6 +104,8 @@ func TestFetchEventSetsBuilding(t *testing.T) {
 
 func TestFetchEventSetsStartable(t *testing.T) {
 	preview := strings.Replace(readySet, `"id":100`, `"id":"preview_1_2"`, 1)
+	noPlayers := `{"id":"preview_1_1","round":1,"state":1,"slots":[{"entrant":null},{"entrant":null}]}`
+	onePlayer := `{"id":"preview_1_3","round":1,"state":1,"slots":[{"entrant":{"id":7,"participants":[{"player":{"id":1,"gamerTag":"Alice"}}]}},{"entrant":null}]}`
 	tests := []struct {
 		name, page string
 		want       bool
@@ -111,6 +113,9 @@ func TestFetchEventSetsStartable(t *testing.T) {
 		{"laid out", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + preview + `]}}}`, true},
 		// Redemption, before anyone is in it.
 		{"empty", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":0},"nodes":[]}}}`, false},
+		// Regression: start.gg lays out some brackets before anyone is in them.
+		{"laid out, nobody in it", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + noPlayers + `]}}}`, false},
+		{"laid out, one player", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + onePlayer + `]}}}`, false},
 		{"started", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `]}}}`, false},
 	}
 	for _, tt := range tests {

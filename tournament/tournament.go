@@ -106,9 +106,15 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		Sets: sets,
 		// start.gg takes up to a minute to make the sets of a started bracket.
 		Building: state == startgg.ActivityStateActive && len(nodes) == 0,
-		// An event nobody is in yet has no sets, and isn't worth starting.
-		Startable: state == startgg.ActivityStateCreated && len(nodes) > 0,
+		// start.gg lays out some brackets before anyone is in them, so it takes
+		// a set with two players for there to be anything to call once started.
+		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers),
 	}, nil
+}
+
+// hasTwoPlayers reports whether both of a set's players are known.
+func hasTwoPlayers(node startgg.ReportableSet) bool {
+	return len(node.Slots) == 2 && len(node.Slots[0].Entrant.Participants) > 0 && len(node.Slots[1].Entrant.Participants) > 0
 }
 
 // StartBracket starts an event's bracket on start.gg without calling any set, so
