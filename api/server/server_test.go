@@ -99,6 +99,31 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 }
 
 // Several open report pages must not multiply the requests to start.gg.
+// Regression: for a minute after a bracket starts, start.gg has no sets for it,
+// and the report page looked broken.
+func TestGetSetsSaysWhenStartGGIsBuildingTheBracket(t *testing.T) {
+	building := `{"event":{"state":"ACTIVE","allSets":{"pageInfo":{"total":0}},"sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
+	notStarted := `{"event":{"state":"CREATED","allSets":{"pageInfo":{"total":0}},"sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
+	running := `{"event":{"state":"ACTIVE","allSets":{"pageInfo":{"total":3}},"sets":{"pageInfo":{"totalPages":1},"nodes":[` + setNode(100, 1) + `]}}}`
+	tests := []struct {
+		name, main, redemption, want string
+	}{
+		{"singles just started", building, notStarted, `"building":["Ultimate Singles"]`},
+		{"redemption just started", running, building, `"building":["Redemption Bracket"]`},
+		{"nothing started", notStarted, notStarted, ""},
+		{"running", running, notStarted, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(tt.main), startggtest.JSON(tt.redemption))})
+			got := request(t, "GET", "/api/sets", "", http.StatusOK, nil)
+			if tt.want == "" && strings.Contains(got, "building") || tt.want != "" && !strings.Contains(got, tt.want) {
+				t.Errorf("got %s, want %s", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	fake := setup(t, handlers{
 		"GetReportableSets": startggtest.JSON(sets(setNode(100, 2))),

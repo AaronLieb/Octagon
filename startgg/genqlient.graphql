@@ -173,6 +173,14 @@ query GetSets($slug: String, $page: Int) {
 
 query GetReportableSets($slug: String, $states: [Int], $page: Int) {
   event(slug: $slug) {
+    state
+    # Whether the bracket has any sets at all, which it doesn't for a while after
+    # it is started, while start.gg builds it.
+    allSets: sets(perPage: 1, filters: { hideEmpty: false, showByes: true }) {
+      pageInfo {
+        total
+      }
+    }
     sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {
         hideEmpty: true,
         showByes: false,

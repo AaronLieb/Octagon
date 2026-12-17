@@ -62,21 +62,22 @@ type reportSetRequest struct {
 // setsHandler serves the report page.
 type setsHandler struct {
 	slugs *memo[string]
-	sets  *memo[[]tournament.Set]
+	sets  *memo[tournament.EventSets]
 }
 
 func newSetsHandler() *setsHandler {
-	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[[]tournament.Set](setsTTL)}
+	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[tournament.EventSets](setsTTL)}
 }
 
 // fetch returns the sets from both of a tournament's events. If only one event
 // fails, the other's sets are returned with a warning to show the TO.
-func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (sets []tournament.Set, warning string, err error) {
+// building lists the events that start.gg is still making the sets of.
+func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (sets []tournament.Set, building []string, warning string, err error) {
 	events := []struct{ name, title string }{
 		{startgg.EventUltimateSingles, "Ultimate Singles"},
 		{startgg.EventRedemptionBracket, "Redemption Bracket"},
 	}
-	results := make([][]tournament.Set, len(events))
+	results := make([]tournament.EventSets, len(events))
 	errs := make([]error, len(events))
 
 	var wg sync.WaitGroup
@@ -89,8 +90,8 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			if includeCompleted {
 				key += " with completed"
 			}
-			results[i], errs[i] = h.sets.get(ctx, key, func(ctx context.Context) ([]tournament.Set, error) {
-				return tournament.FetchReportableSets(ctx, slug, includeCompleted)
+			results[i], errs[i] = h.sets.get(ctx, key, func(ctx context.Context) (tournament.EventSets, error) {
+				return tournament.FetchEventSets(ctx, slug, includeCompleted)
 			})
 		}()
 	}
@@ -103,12 +104,15 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			warning = "Couldn't load the " + event.title + " sets, so they're missing from this list."
 			failed++
 		}
-		sets = append(sets, results[i]...)
+		sets = append(sets, results[i].Sets...)
+		if results[i].Building {
+			building = append(building, event.title)
+		}
 	}
 	if failed == len(events) {
-		return nil, "", errors.Join(errs...)
+		return nil, nil, "", errors.Join(errs...)
 	}
-	return sets, warning, nil
+	return sets, building, warning, nil
 }
 
 // list returns the sets that can be reported on.
@@ -121,7 +125,7 @@ func (h *setsHandler) list(c *gin.Context) {
 		serverError(c, "resolve tournament", err)
 		return
 	}
-	sets, warning, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
+	sets, building, warning, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
 	if err != nil {
 		serverError(c, "fetch sets", err)
 		return
@@ -149,6 +153,9 @@ func (h *setsHandler) list(c *gin.Context) {
 	body := gin.H{"sets": responses}
 	if warning != "" {
 		body["warning"] = warning
+	}
+	if len(building) > 0 {
+		body["building"] = building
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, body)

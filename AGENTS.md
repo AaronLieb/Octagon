@@ -218,6 +218,7 @@ perf: cached getTournament responses
 
 - Use the `startgg.All*` functions in `startgg/paginate.go` for lists. The generated query functions return a single page of at most 100 rows.
 - Before a bracket starts, set IDs are strings like `preview_123`. `tournament.FetchReportableSets` skips those sets.
+- After a bracket is started, start.gg takes up to a minute to make its sets; until then the event is `ACTIVE` with no sets, through every API. `GET /api/sets` reports such events in `building`. Later changes (reports, calls) show up within a second, despite the `max-age=60` header start.gg sends.
 - start.gg answers an unknown slug with `null` and no error. `GetTournamentSlug` turns that into an error; other queries return empty results.
 - `cmd/attendees add` does not work (the dev API does not permit it) and is explicitly stubbed with a warning. Moving registered players between events works through `startgg/prod`.
 

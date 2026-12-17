@@ -8,6 +8,36 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
+// Represents the state of an activity
+type ActivityState string
+
+const (
+	// Activity is created
+	ActivityStateCreated ActivityState = "CREATED"
+	// Activity is active or in progress
+	ActivityStateActive ActivityState = "ACTIVE"
+	// Activity is done
+	ActivityStateCompleted ActivityState = "COMPLETED"
+	// Activity is ready to be started
+	ActivityStateReady ActivityState = "READY"
+	// Activity is invalid
+	ActivityStateInvalid ActivityState = "INVALID"
+	// Activity, like a set, has been called to start
+	ActivityStateCalled ActivityState = "CALLED"
+	// Activity is queued to run
+	ActivityStateQueued ActivityState = "QUEUED"
+)
+
+var AllActivityState = []ActivityState{
+	ActivityStateCreated,
+	ActivityStateActive,
+	ActivityStateCompleted,
+	ActivityStateReady,
+	ActivityStateInvalid,
+	ActivityStateCalled,
+	ActivityStateQueued,
+}
+
 // Game specific H2H set data such as character, stage, and stock info
 type BracketSetGameDataInput struct {
 	// Entrant ID of game winner
@@ -492,12 +522,42 @@ func (v *GetReportableSetResponse) GetSet() ReportableSet { return v.Set }
 //
 // An event in a tournament
 type GetReportableSetsEvent struct {
+	// The state of the Event.
+	State ActivityState `json:"state"`
+	// Paginated sets for this Event
+	AllSets GetReportableSetsEventAllSetsSetConnection `json:"allSets"`
 	// Paginated sets for this Event
 	Sets GetReportableSetsEventSetsSetConnection `json:"sets"`
 }
 
+// GetState returns GetReportableSetsEvent.State, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEvent) GetState() ActivityState { return v.State }
+
+// GetAllSets returns GetReportableSetsEvent.AllSets, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEvent) GetAllSets() GetReportableSetsEventAllSetsSetConnection {
+	return v.AllSets
+}
+
 // GetSets returns GetReportableSetsEvent.Sets, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsEvent) GetSets() GetReportableSetsEventSetsSetConnection { return v.Sets }
+
+// GetReportableSetsEventAllSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
+type GetReportableSetsEventAllSetsSetConnection struct {
+	PageInfo GetReportableSetsEventAllSetsSetConnectionPageInfo `json:"pageInfo"`
+}
+
+// GetPageInfo returns GetReportableSetsEventAllSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEventAllSetsSetConnection) GetPageInfo() GetReportableSetsEventAllSetsSetConnectionPageInfo {
+	return v.PageInfo
+}
+
+// GetReportableSetsEventAllSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetReportableSetsEventAllSetsSetConnectionPageInfo struct {
+	Total int `json:"total"`
+}
+
+// GetTotal returns GetReportableSetsEventAllSetsSetConnectionPageInfo.Total, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEventAllSetsSetConnectionPageInfo) GetTotal() int { return v.Total }
 
 // GetReportableSetsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
 type GetReportableSetsEventSetsSetConnection struct {
@@ -1992,6 +2052,12 @@ func GetReportableSet(
 const GetReportableSets_Operation = `
 query GetReportableSets ($slug: String, $states: [Int], $page: Int) {
 	event(slug: $slug) {
+		state
+		allSets: sets(perPage: 1, filters: {hideEmpty:false,showByes:true}) {
+			pageInfo {
+				total
+			}
+		}
 		sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {hideEmpty:true,showByes:false,state:$states}) {
 			pageInfo {
 				totalPages

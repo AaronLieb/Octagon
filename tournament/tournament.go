@@ -50,17 +50,31 @@ type GameResult struct {
 	P2CharID int
 }
 
+// EventSets are an event's reportable sets.
+type EventSets struct {
+	Sets []Set
+	// Building means the event has started, but start.gg is still making its sets.
+	Building bool
+}
+
 // FetchReportableSets returns the sets in an event that have two known players
 // and haven't finished, plus the finished ones if includeCompleted is set.
 func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted bool) ([]Set, error) {
+	sets, err := FetchEventSets(ctx, eventSlug, includeCompleted)
+	return sets.Sets, err
+}
+
+// FetchEventSets is FetchReportableSets, also saying whether start.gg is still
+// building the bracket.
+func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool) (EventSets, error) {
 	states := []int{StateNotStarted, StateInProgress, StateReady, StateCalled, StateQueued}
 	if includeCompleted {
 		states = append(states, StateCompleted)
 	}
 
-	nodes, err := startgg.AllReportableSets(ctx, eventSlug, states)
+	nodes, building, err := startgg.AllReportableSets(ctx, eventSlug, states)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch sets: %w", err)
+		return EventSets{}, fmt.Errorf("failed to fetch sets: %w", err)
 	}
 
 	isRedemption := strings.Contains(eventSlug, startgg.EventRedemptionBracket)
@@ -73,8 +87,8 @@ func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted
 		}
 	}
 
-	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets))
-	return sets, nil
+	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets), "building", building)
+	return EventSets{Sets: sets, Building: building}, nil
 }
 
 // FetchSet returns the current state of one set. IsRedemption is not filled in.
