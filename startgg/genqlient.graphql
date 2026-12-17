@@ -189,6 +189,9 @@ query GetReportableSets($slug: String, $page: Int) {
         state
         startedAt
         slots {
+          # The set (or seed) this slot's player comes from.
+          prereqId
+          prereqType
           entrant {
             id
             participants {
@@ -213,6 +216,9 @@ query GetReportableSet($setId: ID!) {
     state
     startedAt
     slots {
+      # The set (or seed) this slot's player comes from.
+      prereqId
+      prereqType
       entrant {
         id
         participants {

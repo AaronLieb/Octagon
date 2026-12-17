@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -40,9 +41,9 @@ func TestFetchReportableSets(t *testing.T) {
 	}
 	want := Set{
 		ID: 100, Player1: Player{"Alice", 1}, Player2: Player{"Bob", 2}, Round: "LR2",
-		Entrant1: 11, Entrant2: 22, State: StateNotStarted, IsRedemption: true,
+		Entrant1: 11, Entrant2: 22, State: StateNotStarted, IsRedemption: true, round: -2,
 	}
-	if len(sets) != 1 || sets[0] != want {
+	if len(sets) != 1 || !reflect.DeepEqual(sets[0], want) {
 		t.Errorf("got %+v, want %+v", sets, want)
 	}
 }

@@ -1406,8 +1406,18 @@ func (v *ReportableSet) GetSlots() []ReportableSetSlotsSetSlot { return v.Slots 
 //
 // A slot in a set where a seed currently or will eventually exist in order to participate in the set.
 type ReportableSetSlotsSetSlot struct {
-	Entrant ReportableSetSlotsSetSlotEntrant `json:"entrant"`
+	// Pairs with prereqType, is the ID of the prereq.
+	PrereqId string `json:"prereqId"`
+	// Describes where the entity in this slot comes from.
+	PrereqType string                           `json:"prereqType"`
+	Entrant    ReportableSetSlotsSetSlotEntrant `json:"entrant"`
 }
+
+// GetPrereqId returns ReportableSetSlotsSetSlot.PrereqId, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlot) GetPrereqId() string { return v.PrereqId }
+
+// GetPrereqType returns ReportableSetSlotsSetSlot.PrereqType, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlot) GetPrereqType() string { return v.PrereqType }
 
 // GetEntrant returns ReportableSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
 func (v *ReportableSetSlotsSetSlot) GetEntrant() ReportableSetSlotsSetSlotEntrant { return v.Entrant }
@@ -2110,6 +2120,8 @@ query GetReportableSet ($setId: ID!) {
 		state
 		startedAt
 		slots {
+			prereqId
+			prereqType
 			entrant {
 				id
 				participants {
@@ -2170,6 +2182,8 @@ query GetReportableSets ($slug: String, $page: Int) {
 				state
 				startedAt
 				slots {
+					prereqId
+					prereqType
 					entrant {
 						id
 						participants {

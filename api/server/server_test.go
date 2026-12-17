@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -92,7 +93,7 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 		t.Fatalf("got %d sets, want 2", len(body.Sets))
 	}
 	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario"}
-	if body.Sets[0] != want {
+	if !reflect.DeepEqual(body.Sets[0], want) {
 		t.Errorf("got %+v, want %+v", body.Sets[0], want)
 	}
 	if !body.Sets[1].IsRedemption {
@@ -636,5 +637,35 @@ func TestGetSetsSaysWhenEachSetStarted(t *testing.T) {
 	}
 	if s := body.Sets[1]; s.StartedAt != nil {
 		t.Errorf("set not started: startedAt = %v, want none", s.StartedAt)
+	}
+}
+
+func TestGetSetsListsSetsInCallingOrder(t *testing.T) {
+	losers := func(id int) string { return strings.Replace(setNode(id, 1), `"round":1`, `"round":-1`, 1) }
+	// Carol is in the Redemption grand final, waiting on set 200.
+	waiting := `{"id":201,"round":2,"state":1,"slots":[
+		{"prereqType":"set","prereqId":"200","entrant":null},
+		{"prereqType":"set","prereqId":"199","entrant":{"id":33,"participants":[{"player":{"id":3,"gamerTag":"Carol"}}]}}]}`
+	setup(t, handlers{"GetReportableSets": perEvent(
+		startggtest.JSON(sets(setNode(100, 1), losers(101))),
+		startggtest.JSON(sets(losers(200), waiting)),
+	)})
+	var body struct {
+		Sets []struct {
+			ID      int      `json:"id"`
+			Waiting []string `json:"waiting"`
+		} `json:"sets"`
+	}
+	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
+	var ids []int
+	for _, s := range body.Sets {
+		ids = append(ids, s.ID)
+	}
+	// Main losers first, then Redemption's set that Carol waits on, then main winners.
+	if fmt.Sprint(ids) != "[101 200 100]" {
+		t.Fatalf("order %v, want [101 200 100]", ids)
+	}
+	if fmt.Sprint(body.Sets[1].Waiting) != "[Carol]" {
+		t.Errorf("waiting on 200: %v, want [Carol]", body.Sets[1].Waiting)
 	}
 }

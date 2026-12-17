@@ -44,6 +44,11 @@ type Set struct {
 	State        int // one of the State constants
 	IsRedemption bool
 	StartedAt    time.Time // zero until the set is started
+	// Waiting names the players already in a later set who are waiting on
+	// this one's result.
+	Waiting []string
+
+	round int // start.gg's round number: negative in losers
 }
 
 type Player struct {
@@ -90,6 +95,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 
 	isRedemption := strings.Contains(eventSlug, startgg.EventRedemptionBracket)
 
+	waiting := waitingPlayers(nodes)
 	var sets []Set
 	for _, node := range nodes {
 		if !slices.Contains(states, node.State) {
@@ -97,9 +103,11 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		}
 		if set, ok := parseSet(node); ok {
 			set.IsRedemption = isRedemption
+			set.Waiting = waiting[setKey(set.ID)]
 			sets = append(sets, set)
 		}
 	}
+	SortForCalling(sets)
 
 	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets), "state", state)
 	return EventSets{
@@ -198,6 +206,7 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 		Round:     brackets.RoundLabel(node.FullRoundText, node.Round),
 		State:     node.State,
 		StartedAt: unixTime(node.StartedAt),
+		round:     node.Round,
 	}, true
 }
 

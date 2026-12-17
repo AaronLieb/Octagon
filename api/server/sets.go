@@ -38,6 +38,8 @@ type setResponse struct {
 	IsRedemption bool   `json:"isRedemption"`
 	// When the set was started, in RFC 3339; missing until it is.
 	StartedAt *time.Time `json:"startedAt,omitempty"`
+	// Players already in a later set, waiting on this one.
+	Waiting []string `json:"waiting,omitempty"`
 }
 
 type player struct {
@@ -133,6 +135,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	if failed == len(events) {
 		return tournamentSets{}, errors.Join(errs...)
 	}
+	tournament.SortForCalling(out.sets) // both events together
 	return out, nil
 }
 
@@ -169,6 +172,7 @@ func (h *setsHandler) list(c *gin.Context) {
 			P1Char:       p1Char,
 			P2Char:       p2Char,
 			IsRedemption: set.IsRedemption,
+			Waiting:      set.Waiting,
 		}
 		if !set.StartedAt.IsZero() {
 			responses[i].StartedAt = &set.StartedAt
