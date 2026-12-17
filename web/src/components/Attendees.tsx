@@ -13,9 +13,12 @@ export const REFRESH_MS = 15_000;
 // The server asks start.gg at most once a minute anyway.
 export const SESSION_REFRESH_MS = 60_000;
 
+// The usual payments get buttons. The rest are in a menu beside them.
 const PAYMENTS: { value: Payment; label: string }[] = [
   { value: '10', label: '$10' },
   { value: '15', label: '$15' },
+];
+const OTHER_PAYMENTS: { value: Payment; label: string }[] = [
   { value: 'free', label: 'Free' },
   { value: 'unpaid', label: 'Unpaid' },
 ];
@@ -193,6 +196,23 @@ const Attendees: React.FC = () => {
                     </button>
                   );
                 })}
+                {(() => {
+                  const other = OTHER_PAYMENTS.some(p => p.value === a.payment) ? a.payment : '';
+                  return (
+                    <select
+                      className={`input payment-other ${other ? `chosen payment-${other}` : ''}`}
+                      aria-label={`Other payment for ${a.gamerTag}`}
+                      value={other}
+                      disabled={a.playerId in saving}
+                      onChange={e => savePayment(a, e.target.value as Payment)}
+                    >
+                      <option value="">{other ? 'Clear' : 'More'}</option>
+                      {OTHER_PAYMENTS.map(({ value: payment, label }) => (
+                        <option key={payment} value={payment}>{label}</option>
+                      ))}
+                    </select>
+                  );
+                })()}
               </div>
             )
           },

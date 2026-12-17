@@ -47,7 +47,22 @@
   color: var(--bg-primary);
 }
 
-.payment-options .btn.payment-unpaid.chosen {
+.payment-options .payment-other {
+  /* The same for every choice, so rows line up. */
+  width: 84px;
+  padding: 3px 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.payment-options .payment-other.chosen {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+  color: var(--bg-primary);
+  font-weight: 600;
+}
+
+.payment-options .payment-other.payment-unpaid {
   background-color: var(--error-text);
   border-color: var(--error-text);
 }
@@ -292,6 +307,13 @@
     min-width: 40px;
     height: 36px;
     padding: 0 6px;
+    font-size: 12px;
+  }
+
+  .payment-options .payment-other {
+    width: 72px;
+    height: 36px;
+    padding: 0 4px;
     font-size: 12px;
   }
 

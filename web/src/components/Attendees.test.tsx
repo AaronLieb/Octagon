@@ -21,6 +21,8 @@ let expired: boolean;
 
 const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
+const other = (tag: string) => screen.getByRole('combobox', { name: `Other payment for ${tag}` }) as HTMLSelectElement;
+const choose = (tag: string, value: string) => act(async () => { fireEvent.change(other(tag), { target: { value } }); });
 const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const breakdown = () => screen.getByRole('region', { name: 'Payment breakdown' });
@@ -82,7 +84,8 @@ test('checks people in, changes how they paid, and undoes it', async () => {
   await click(payment('Alice', '$15'));
   expect(JSON.parse(put.mock.calls[0][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', payment: '15' });
   expect(payment('Alice', '$15')).toHaveAttribute('aria-pressed', 'true');
-  await click(payment('Bob', 'Unpaid'));
+  await choose('Bob', 'unpaid');
+  expect(other('Bob')).toHaveValue('unpaid');
   await click(payment('Cat', '$10'));
 
   expect(breakdown()).toHaveTextContent('3 of 3 checked in: 1 paid $10, 1 paid $15, 0 free, 1 unpaid');
@@ -90,10 +93,19 @@ test('checks people in, changes how they paid, and undoes it', async () => {
   expect(breakdown()).toHaveTextContent('TOs take home$10');
   expect(breakdown()).toHaveTextContent('Once the 1 unpaid pay$20');
 
-  await click(payment('Bob', 'Free'));
-  expect(payment('Bob', 'Unpaid')).toHaveAttribute('aria-pressed', 'false');
-  await click(payment('Bob', 'Free'));
+  await choose('Bob', 'free');
+  expect(server[1].payment).toBe('free');
+  expect(other('Bob')).toHaveValue('free');
+  expect(within(other('Bob')).getByRole('option', { name: 'Clear' })).toBeInTheDocument();
+  await choose('Bob', '');
   expect(server[1].payment).toBe('');
+  expect(within(other('Bob')).getByRole('option', { name: 'More' })).toBeInTheDocument();
+
+  // A button replaces a choice from the menu, and the other way around.
+  await choose('Alice', 'free');
+  expect(payment('Alice', '$15')).toHaveAttribute('aria-pressed', 'false');
+  await click(payment('Alice', '$10'));
+  expect(other('Alice')).toHaveValue('');
   expect(breakdown()).toHaveTextContent('2 of 3 checked in');
 });
 
