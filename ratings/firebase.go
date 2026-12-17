@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"sync"
+	"time"
 
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/db"
@@ -36,31 +37,40 @@ func Init(ctx context.Context) {
 	})
 }
 
-// Get returns a player's rating with any configured bias applied.
+// fetch reads a rating from the ratings database. Tests replace it.
+var fetch = func(ctx context.Context, userID startgg.ID) (float64, error) {
+	Init(ctx)
+
+	var rating float64
+	path := fmt.Sprintf("/players/%s/rating", startgg.ToString(userID))
+	if err := database.NewRef(path).Get(ctx, &rating); err != nil {
+		return 0, err
+	}
+	return rating, nil
+}
+
+// Get returns a player's rating with any configured bias applied. Ratings are
+// refreshed daily. If that fails, the last known rating is used.
 func Get(ctx context.Context, userID startgg.ID) (float64, error) {
 	// Resolve alias to real ID
 	userID = config.ResolveAlias(userID)
 
-	log.Debug("Fetching rating", "userId", userID)
-
-	cachedRating, found := checkCache(userID)
-	if found {
-		return applyBias(userID, cachedRating), nil
+	cached, found := checkCache(userID)
+	if found && cached.fresh() {
+		return applyBias(userID, cached.value), nil
 	}
 
-	Init(ctx)
-
-	path := fmt.Sprintf("/players/%s/rating", startgg.ToString(userID))
-	ratingRef := database.NewRef(path)
-	var rating float64
-	err := ratingRef.Get(ctx, &rating)
+	rating, err := fetch(ctx, userID)
 	if err != nil {
+		if found {
+			log.Warn("couldn't refresh a rating, using the last known one", "player", startgg.ToString(userID), "rating", cached.value, "err", err)
+			return applyBias(userID, cached.value), nil
+		}
 		return 0, fmt.Errorf("failed to fetch rating for player %s: %w", startgg.ToString(userID), err)
 	}
-	log.Debug("rating", "value", rating)
+	log.Debug("Fetched rating", "player", userID, "rating", rating)
 
-	updateCache(userID, rating)
-
+	updateCache(userID, rating, time.Now())
 	return applyBias(userID, rating), nil
 }
 

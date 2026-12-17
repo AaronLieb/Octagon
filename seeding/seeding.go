@@ -22,14 +22,14 @@ import (
 var firstNumber = regexp.MustCompile("[0-9]+")
 
 // previousEventSlug returns the main event whose matchups should not be repeated:
-// last week's for the main bracket, or tonight's for redemption. It reports false
+// tonight's for the redemption bracket, or last week's for any other event. It reports false
 // if the tournament isn't numbered or is the first in its series.
-func previousEventSlug(tournamentSlug string, redemption bool) (string, bool) {
+func previousEventSlug(tournamentSlug, event string) (string, bool) {
 	number, err := strconv.Atoi(firstNumber.FindString(tournamentSlug))
 	if err != nil {
 		return "", false
 	}
-	if !redemption {
+	if event != startgg.EventRedemptionBracket {
 		number--
 	}
 	if number < 1 {
@@ -38,22 +38,22 @@ func previousEventSlug(tournamentSlug string, redemption bool) (string, bool) {
 	return fmt.Sprintf(startgg.TournamentEventSlugFormat, fmt.Sprintf("octagon-%d", number), startgg.EventUltimateSingles), true
 }
 
-// GenerateSeeding creates the seeding order with conflict resolution
-func GenerateSeeding(ctx context.Context, tournamentSlug string, redemption bool, conflictFiles []string) ([]brackets.Player, error) {
+// GenerateSeeding creates the seeding order for an event with conflict resolution
+func GenerateSeeding(ctx context.Context, tournamentSlug, event string, conflictFiles []string) ([]brackets.Player, error) {
 	fullTournamentSlug, err := startgg.GetTournamentSlug(ctx, tournamentSlug)
 	if err != nil {
 		return nil, err
 	}
 
 	var cons []conflicts.Conflict
-	if previous, ok := previousEventSlug(fullTournamentSlug, redemption); ok {
+	if previous, ok := previousEventSlug(fullTournamentSlug, event); ok {
 		cons = conflicts.CreateConflictsForSetsPlayed(ctx, previous)
 	} else {
 		log.Warn("can't tell which tournament came before this one: recent matchups won't be avoided", "tournament", fullTournamentSlug)
 	}
 	cons = append(cons, conflicts.GetConflicts(conflictFiles)...)
 
-	eventSlug := startgg.EventSlug(fullTournamentSlug, startgg.EventName(redemption))
+	eventSlug := startgg.EventSlug(fullTournamentSlug, event)
 	entrants, err := startgg.AllEntrants(ctx, eventSlug)
 	if err != nil {
 		return nil, err

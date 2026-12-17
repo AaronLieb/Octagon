@@ -2,6 +2,7 @@ package bracket
 
 import (
 	"context"
+	"fmt"
 	"os"
 
 	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
@@ -51,23 +52,37 @@ func seedCommand() *cli.Command {
 	}
 }
 
+// eventToSeed picks the event from the --event and --redemption flags.
+func eventToSeed(event string, redemption bool) (string, error) {
+	if event == "" {
+		return startgg.EventName(redemption), nil
+	}
+	if redemption && event != startgg.EventRedemptionBracket {
+		return "", fmt.Errorf("--redemption and --event=%s ask for different events: use only one", event)
+	}
+	return event, nil
+}
+
 func seed(ctx context.Context, cmd *cli.Command) error {
 	log.Debug("seed")
 
 	tournamentShortSlug := cmd.String("tournament")
-	redemption := cmd.Bool("redemption")
+	event, err := eventToSeed(cmd.String("event"), cmd.Bool("redemption"))
+	if err != nil {
+		return err
+	}
 
 	var conflictFiles []string
 	if cmd.String("file") != "" {
 		conflictFiles = append(conflictFiles, cmd.String("file"))
 	}
 
-	players, err := seeding.GenerateSeeding(ctx, tournamentShortSlug, redemption, conflictFiles)
+	players, err := seeding.GenerateSeeding(ctx, tournamentShortSlug, event, conflictFiles)
 	if err != nil {
 		return err
 	}
 
-	ok, err := cliutil.Confirm(os.Stdin, os.Stdout, "Publish seeding?")
+	ok, err := cliutil.Confirm(os.Stdin, os.Stdout, "Publish seeding to "+event+"?")
 	if err != nil {
 		return err
 	}
@@ -79,12 +94,6 @@ func seed(ctx context.Context, cmd *cli.Command) error {
 	tournamentSlug, err := startgg.GetTournamentSlug(ctx, tournamentShortSlug)
 	if err != nil {
 		return err
-	}
-
-	event := startgg.EventName(redemption)
-
-	if len(cmd.String("event")) > 0 {
-		event = cmd.String("event")
 	}
 
 	slug := startgg.EventSlug(tournamentSlug, event)

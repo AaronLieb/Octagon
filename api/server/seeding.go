@@ -40,7 +40,8 @@ func runSeeding(c *gin.Context) {
 		return
 	}
 
-	players, err := seeding.GenerateSeeding(c.Request.Context(), tournamentSlug, req.Redemption, nil)
+	event := startgg.EventName(req.Redemption)
+	players, err := seeding.GenerateSeeding(c.Request.Context(), tournamentSlug, event, nil)
 	if err != nil {
 		serverError(c, "generate seeding", err)
 		return
@@ -58,7 +59,7 @@ func runSeeding(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"tournament": tournamentSlug,
-		"event":      startgg.EventName(req.Redemption),
+		"event":      event,
 		"seeds":      results,
 	})
 }

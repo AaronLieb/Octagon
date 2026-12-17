@@ -7,9 +7,11 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/startgg"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
@@ -25,6 +27,7 @@ func setup(t *testing.T, ratings ...float64) {
 	t.Cleanup(func() { _ = db.Close() })
 	for i, r := range ratings {
 		value := binary.LittleEndian.AppendUint64(nil, math.Float64bits(r))
+		value = binary.LittleEndian.AppendUint64(value, uint64(time.Now().Unix()))
 		if err := cache.Set(fmt.Appendf(nil, "rating-%d", i+1), value); err != nil {
 			t.Fatal(err)
 		}
@@ -50,21 +53,19 @@ func names(players []brackets.Player) string {
 const noSets = `{"event":{"sets":{"nodes":[]}}}`
 
 func TestPreviousEventSlug(t *testing.T) {
-	tests := []struct {
-		slug       string
-		redemption bool
-		want       string
-	}{
-		{"tournament/octagon-136", false, "tournament/octagon-135/event/ultimate-singles"},
-		{"tournament/octagon-136", true, "tournament/octagon-136/event/ultimate-singles"},
-		{"tournament/octagon-1", false, ""},
-		{"tournament/one-off", false, ""},
-		{"tournament/one-off", true, ""},
+	const main, redemption = startgg.EventUltimateSingles, startgg.EventRedemptionBracket
+	tests := []struct{ slug, event, want string }{
+		{"tournament/octagon-136", main, "tournament/octagon-135/event/ultimate-singles"},
+		{"tournament/octagon-136", "squad-strike", "tournament/octagon-135/event/ultimate-singles"},
+		{"tournament/octagon-136", redemption, "tournament/octagon-136/event/ultimate-singles"},
+		{"tournament/octagon-1", main, ""},
+		{"tournament/one-off", main, ""},
+		{"tournament/one-off", redemption, ""},
 	}
 	for _, tt := range tests {
-		got, ok := previousEventSlug(tt.slug, tt.redemption)
+		got, ok := previousEventSlug(tt.slug, tt.event)
 		if got != tt.want || ok != (tt.want != "") {
-			t.Errorf("previousEventSlug(%q, %v) = %q, %v; want %q", tt.slug, tt.redemption, got, ok, tt.want)
+			t.Errorf("previousEventSlug(%q, %q) = %q, %v; want %q", tt.slug, tt.event, got, ok, tt.want)
 		}
 	}
 }
@@ -77,7 +78,7 @@ func TestGenerateSeedingOrdersByRating(t *testing.T) {
 		"GetUsersForEvent": startggtest.JSON(entrants(4)),
 	})
 
-	players, err := GenerateSeeding(context.Background(), "octagon", false, nil)
+	players, err := GenerateSeeding(context.Background(), "octagon", startgg.EventUltimateSingles, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestGenerateSeedingAvoidsLastWeeksMatchups(t *testing.T) {
 		"GetUsersForEvent": startggtest.JSON(entrants(8)),
 	})
 
-	players, err := GenerateSeeding(context.Background(), "octagon", false, nil)
+	players, err := GenerateSeeding(context.Background(), "octagon", startgg.EventUltimateSingles, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +127,7 @@ func TestGenerateSeedingNoEntrants(t *testing.T) {
 		"GetSets":          startggtest.JSON(noSets),
 		"GetUsersForEvent": startggtest.JSON(`{"event":null}`),
 	})
-	if _, err := GenerateSeeding(context.Background(), "octagon", true, nil); err == nil || !strings.Contains(err.Error(), "redemption-bracket") {
+	if _, err := GenerateSeeding(context.Background(), "octagon", startgg.EventRedemptionBracket, nil); err == nil || !strings.Contains(err.Error(), "redemption-bracket") {
 		t.Errorf("err = %v, want one naming the empty event", err)
 	}
 }

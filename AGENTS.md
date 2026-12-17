@@ -159,6 +159,7 @@ Always run `go test ./...` before declaring a task complete.
 
 - Backed by **Badger v4** at `/tmp/octagon-cache`. Ephemeral — wiped on system reboot.
 - Default TTL is 90 days. Use `cache.Set` / `cache.Get` from `cache/`.
+- Ratings are refreshed after 24 hours (`maxAge` in `ratings/cache.go`). Older ones are only used if Firebase can't be reached.
 - Cache anything slow and deterministic (tournament metadata, player data). Do not cache anything with per-request auth state or PII beyond public tournament data.
 - `octagon cache clear` drops the whole cache.
 

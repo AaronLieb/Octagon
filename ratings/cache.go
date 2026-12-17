@@ -2,7 +2,9 @@ package ratings
 
 import (
 	"encoding/binary"
+	"errors"
 	"math"
+	"time"
 
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/startgg"
@@ -10,46 +12,56 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
+// maxAge is how long a cached rating is used without checking for a newer one.
+// It covers one tournament night. Older ratings are kept as a fallback for when
+// the ratings database can't be reached.
+const maxAge = 24 * time.Hour
+
 // cacheKey formats the ID with ToString so that the same player gets the same key
 // whether the ID arrived as a float64 from start.gg or an int from the user.
 func cacheKey(userID startgg.ID) string {
 	return "rating-" + startgg.ToString(userID)
 }
 
-func checkCache(userID startgg.ID) (float64, bool) {
-	key := cacheKey(userID)
-
-	log.Debugf("checking cache for '%s'", key)
-
-	bytes, err := cache.Get([]byte(key))
-	if err != nil {
-		if err != badger.ErrKeyNotFound {
-			log.Errorf("error while trying to read rating for '%v' from cache: %v", userID, err)
-		}
-		return 0.0, false
-	}
-	if len(bytes) != 8 {
-		log.Warn("ignoring malformed cached rating", "key", key)
-		return 0.0, false
-	}
-	bits := binary.LittleEndian.Uint64(bytes)
-	val := math.Float64frombits(bits)
-
-	log.Debugf("found cached value for '%s': %f", key, val)
-
-	return val, true
+type cachedRating struct {
+	value     float64
+	fetchedAt time.Time
 }
 
-func updateCache(userID startgg.ID, rating float64) {
+func (r cachedRating) fresh() bool {
+	return time.Since(r.fetchedAt) < maxAge
+}
+
+// checkCache returns the cached rating, however old it is. Entries hold the rating
+// and the Unix time it was fetched, 8 bytes each. Entries from older versions have
+// no time and are treated as stale.
+func checkCache(userID startgg.ID) (cachedRating, bool) {
 	key := cacheKey(userID)
-
-	log.Debugf("updating cache for '%s'", key)
-
-	ratingBits := math.Float64bits(rating)
-	ratingBytes := make([]byte, 8)
-	binary.LittleEndian.PutUint64(ratingBytes, ratingBits)
-	err := cache.Set([]byte(key), []byte(ratingBytes))
+	data, err := cache.Get([]byte(key))
 	if err != nil {
-		log.Errorf("error while trying to update cache for '%v': %v", userID, err)
+		if !errors.Is(err, badger.ErrKeyNotFound) {
+			log.Error("failed to read cached rating", "key", key, "err", err)
+		}
+		return cachedRating{}, false
+	}
+
+	var rating cachedRating
+	switch len(data) {
+	case 16:
+		rating.fetchedAt = time.Unix(int64(binary.LittleEndian.Uint64(data[8:])), 0)
+	case 8:
+	default:
+		log.Warn("ignoring malformed cached rating", "key", key)
+		return cachedRating{}, false
+	}
+	rating.value = math.Float64frombits(binary.LittleEndian.Uint64(data))
+	return rating, true
+}
+
+func updateCache(userID startgg.ID, rating float64, fetchedAt time.Time) {
+	data := binary.LittleEndian.AppendUint64(nil, math.Float64bits(rating))
+	data = binary.LittleEndian.AppendUint64(data, uint64(fetchedAt.Unix()))
+	if err := cache.Set([]byte(cacheKey(userID)), data); err != nil {
+		log.Error("failed to cache rating", "player", userID, "err", err)
 	}
 }
