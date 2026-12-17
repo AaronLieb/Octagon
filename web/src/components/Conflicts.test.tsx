@@ -1,60 +1,124 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import Conflicts from './Conflicts';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import Conflicts, { EXPIRIES } from './Conflicts';
 
 const originalFetch = global.fetch;
 const attendees = [
-  { id: '1', gamerTag: 'Alice', firstName: '', lastName: '', playerId: '11' },
-  { id: '2', gamerTag: 'Bob', firstName: '', lastName: '', playerId: '22' },
+  { id: '1', gamerTag: 'Cat', firstName: '', lastName: '', playerId: '33' },
+  { id: '2', gamerTag: 'Alice', firstName: '', lastName: '', playerId: '11' },
+  { id: '3', gamerTag: 'Bob', firstName: '', lastName: '', playerId: '22' },
 ];
 let conflicts: any[];
+let biases: any[];
 
 const requests = (method: string) =>
   (global.fetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === method);
+const body = (method: string, i = 0) => JSON.parse(requests(method)[i][1].body);
+const settle = () => act(async () => {});
+const click = async (el: HTMLElement) => { fireEvent.click(el); await settle(); };
+const addForm = () => within(screen.getByRole('region', { name: 'Add a conflict' }));
+const biasForm = () => within(screen.getByRole('region', { name: 'Add a rating bias' }));
+const pick = (name: string) => fireEvent.change(addForm().getByRole('combobox', { name: 'Players' }), {
+  target: { value: attendees.find(a => a.gamerTag === name)!.playerId },
+});
 
-beforeEach(() => {
+beforeEach(async () => {
   conflicts = [];
-  global.fetch = jest.fn(async (url: any) => ({
-    ok: true,
-    json: async () => (String(url).includes('/attendees') ? { attendees } : { conflicts }),
-  })) as any;
+  biases = [];
+  global.fetch = jest.fn(async (url: any) => {
+    const u = String(url);
+    const data = u.includes('/attendees') ? { attendees } : u.includes('/biases') ? { biases } : { conflicts };
+    return { ok: true, json: async () => data };
+  }) as any;
 });
 
 afterEach(() => {
   global.fetch = originalFetch;
 });
 
-test('sends and shows expirations in the local time zone', async () => {
-  const local = '2999-01-02T15:04';
-  const instant = new Date(2999, 0, 2, 15, 4);
-  conflicts = [
-    { id: 'a', player1: 'X', player2: 'Y', reason: '', priority: 1, expiration: instant.toISOString(), round: null },
-  ];
+const renderPage = async () => {
   render(<Conflicts />);
+  await settle();
+};
 
-  expect(await screen.findByText(/Jan 2, 2999.*3:04/)).toBeInTheDocument();
+test('keeps a group of players apart', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2999, 0, 1));
+  await renderPage();
+  expect(addForm().getByRole('button', { name: 'Add conflict' })).toBeDisabled();
+  pick('Alice');
+  pick('Bob');
+  pick('Cat');
+  // Players are listed alphabetically, and only once.
+  expect(within(addForm().getByRole('combobox', { name: 'Players' })).getAllByRole('option')).toHaveLength(1);
+  await click(addForm().getByRole('button', { name: 'P3' }));
+  fireEvent.change(addForm().getByLabelText('Round'), { target: { value: 'LR1' } });
+  fireEvent.change(addForm().getByLabelText('Expires'), { target: { value: String(EXPIRIES[2].ms) } });
+  fireEvent.change(addForm().getByLabelText('Reason'), { target: { value: ' crew ' } });
+  await click(addForm().getByRole('button', { name: 'Add conflict' }));
 
-  await screen.findAllByRole('option', { name: 'Alice' });
-  const [player1, player2] = screen.getAllByRole('combobox');
-  fireEvent.change(player1, { target: { value: '11' } });
-  fireEvent.change(player2, { target: { value: '22' } });
-  fireEvent.change(screen.getByTitle(/no expiration/), { target: { value: local } });
-  fireEvent.click(screen.getByText('Add Conflict'));
-
-  await waitFor(() => expect(requests('POST')).toHaveLength(1));
-  const body = JSON.parse(requests('POST')[0][1].body);
-  expect(body).toMatchObject({ player1: 'Alice', player2Id: '22', expiration: instant.toISOString() });
-  await screen.findByText('Add Conflict');
+  expect(body('POST')).toEqual({
+    players: [{ id: '11', name: 'Alice' }, { id: '22', name: 'Bob' }, { id: '33', name: 'Cat' }],
+    priority: 3, reason: 'crew', round: 'LR1', expiration: new Date(Date.UTC(2999, 0, 8)).toISOString(),
+  });
+  // The form empties for the next one.
+  expect(addForm().queryByRole('button', { name: 'Remove Alice' })).not.toBeInTheDocument();
+  (Date.now as jest.Mock).mockRestore();
 });
 
-test('deletes a conflict by its ID', async () => {
-  conflicts = ['a', 'b'].map(id => ({
-    id, player1: `${id}1`, player2: `${id}2`, reason: '', priority: 1, expiration: '', round: null,
-  }));
-  render(<Conflicts />);
-  fireEvent.click((await screen.findAllByText('Delete'))[1]);
+test('makes two players play, as a set request', async () => {
+  await renderPage();
+  await click(addForm().getByRole('button', { name: 'Must play' }));
+  pick('Alice');
+  pick('Bob');
+  expect(addForm().getByRole('combobox', { name: 'Players' })).toBeDisabled();
+  await click(addForm().getByRole('button', { name: 'R1' }));
+  await click(addForm().getByRole('button', { name: 'Add set request' }));
+  expect(body('POST')).toMatchObject({ priority: -1, expiration: null, round: null });
+});
 
-  await waitFor(() => expect(requests('DELETE')).toHaveLength(1));
-  expect(requests('DELETE')[0][0]).toMatch(/\/api\/conflicts\/b$/);
-  await screen.findAllByText('Delete');
+test('explains strictness', async () => {
+  await renderPage();
+  expect(addForm().getByText(/Higher is stricter: P3 is almost always kept/)).toBeInTheDocument();
+});
+
+test('lists conflicts as the server orders them, newest first, and deletes by ID', async () => {
+  conflicts = [
+    { id: 'b', players: [{ id: '1', name: 'X' }, { id: '2', name: 'Y' }], reason: 'rivals', priority: -2, expiration: '', created: '2999-01-03T10:00:00Z', round: 'WR2' },
+    { id: 'a', players: [{ id: '3', name: 'P' }, { id: '4', name: 'Q' }, { id: '5', name: 'R' }], reason: 'crew', priority: 3, expiration: '', created: '', round: null },
+  ];
+  await renderPage();
+  const rows = screen.getAllByRole('row').slice(1);
+  expect(rows[0]).toHaveTextContent('X & YMust play R2WR2rivals');
+  expect(rows[1]).toHaveTextContent('P, Q, RKeep apart P3AnycrewNever');
+
+  await click(screen.getByRole('button', { name: 'Delete P, Q, R' }));
+  expect(requests('DELETE')[0][0]).toMatch(/\/api\/conflicts\/a$/);
+});
+
+test('saves, lists and deletes rating biases', async () => {
+  biases = [{ playerId: '22', name: 'Bob', ratio: 0.8, reason: 'sandbagging' }];
+  await renderPage();
+  expect(screen.getByText('×0.8')).toBeInTheDocument();
+
+  fireEvent.change(biasForm().getByLabelText('Player'), { target: { value: '11' } });
+  fireEvent.change(biasForm().getByLabelText('Multiplier'), { target: { value: '0' } });
+  expect(biasForm().getByRole('button', { name: 'Save bias' })).toBeDisabled();
+  fireEvent.change(biasForm().getByLabelText('Multiplier'), { target: { value: '1.25' } });
+  fireEvent.change(biasForm().getByLabelText('Reason'), { target: { value: 'won a regional' } });
+  await click(biasForm().getByRole('button', { name: 'Save bias' }));
+  expect(body('POST')).toEqual({ playerId: '11', name: 'Alice', ratio: 1.25, reason: 'won a regional', expiration: null });
+
+  await click(screen.getByRole('button', { name: "Delete Bob's bias" }));
+  expect(requests('DELETE')[0][0]).toMatch(/\/api\/biases\/22$/);
+});
+
+test('says what failed', async () => {
+  await renderPage();
+  (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
+  pick('Alice');
+  pick('Bob');
+  await click(addForm().getByRole('button', { name: 'Add conflict' }));
+  expect(screen.getByText(/Conflict not saved: disk full/)).toBeInTheDocument();
+  // What was entered is kept, to try again.
+  expect(addForm().getByRole('button', { name: 'Remove Alice' })).toBeInTheDocument();
 });

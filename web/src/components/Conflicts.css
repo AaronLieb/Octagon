@@ -1,0 +1,255 @@
+.conflicts-page.page-container {
+  padding-top: 10px;
+  max-width: 1100px;
+}
+
+.conflicts-page h1 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.conflicts-page h2 {
+  margin: 18px 0 8px;
+  font-size: 16px;
+}
+
+.conflicts-page h2.biases-title {
+  margin-top: 32px;
+}
+
+.conflicts-page .panel {
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+}
+
+.conflicts-page .form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+
+.conflicts-page .form-row + .hint,
+.conflicts-page .hint + .form-row {
+  margin-top: 8px;
+}
+
+.conflicts-page label,
+.conflicts-page .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.conflicts-page label.grow {
+  flex: 1 1 200px;
+}
+
+.conflicts-page .input {
+  padding: 5px 8px;
+  font-size: 14px;
+}
+
+.conflicts-page .input.ratio {
+  width: 90px;
+}
+
+.conflicts-page .hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.conflicts-page .empty {
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.segmented {
+  display: flex;
+}
+
+.segmented .btn {
+  padding: 5px 12px;
+  font-size: 13px;
+  border-radius: 0;
+}
+
+.segmented .btn:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.segmented .btn:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.segmented .btn.chosen {
+  background-color: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--bg-primary);
+}
+
+.segmented .btn.apart.chosen {
+  background-color: var(--error-text);
+  border-color: var(--error-text);
+}
+
+.segmented .btn.play.chosen {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+.player-picker {
+  display: flex;
+  flex: 1 1 300px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-picker select {
+  width: auto;
+  min-width: 170px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 14px;
+  background-color: var(--bg-tertiary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.chip button {
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip button:hover {
+  color: var(--error-text);
+}
+
+.saved-table th {
+  padding: 4px 10px;
+}
+
+.saved-table td {
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.saved-table .col-players {
+  font-weight: 600;
+}
+
+.saved-table .col-reason {
+  color: var(--text-secondary);
+}
+
+.saved-table .col-date {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.conflicts-page .tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.conflicts-page .tag.apart,
+.conflicts-page .tag.down {
+  background-color: rgba(248, 113, 113, 0.15);
+  color: var(--error-text);
+}
+
+.conflicts-page .tag.play,
+.conflicts-page .tag.up {
+  background-color: rgba(134, 239, 172, 0.15);
+  color: var(--accent-green);
+}
+
+.saved-table .delete {
+  padding: 2px 9px;
+  font-size: 15px;
+  line-height: 1.2;
+  color: var(--text-muted);
+}
+
+.saved-table .delete:hover {
+  color: var(--error-text);
+}
+
+@media (max-width: 768px) {
+  .conflicts-page.page-container {
+    padding: 8px;
+  }
+
+  .saved-table thead {
+    display: none;
+  }
+
+  /* One card per entry: the players and the delete button, then the details. */
+  .saved-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .saved-table td {
+    order: 1;
+    padding: 0;
+    border: none;
+  }
+
+  /* Only the delete button fits beside the players. */
+  .saved-table td.col-players {
+    order: 0;
+    flex: 1 1 calc(100% - 60px);
+  }
+
+  .saved-table td:last-child {
+    order: 0;
+  }
+
+  .saved-table td.col-reason {
+    flex-basis: 100%;
+  }
+
+  .saved-table td.col-reason:empty,
+  .saved-table td.col-date:empty {
+    display: none;
+  }
+
+  .saved-table td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--text-muted);
+  }
+
+  .saved-table td.col-round {
+    font-size: 13px;
+  }
+
+  .saved-table td.col-date {
+    font-size: 13px;
+  }
+}

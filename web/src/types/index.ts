@@ -85,12 +85,24 @@ export interface UnresolvedConflict {
 
 export interface Conflict {
   id: string;
-  player1: string;
-  player2: string;
+  players: { id: string; name: string }[];
   reason: string;
+  /** 1 to 3 keeps the players apart; -1 to -3 makes two of them play. */
   priority: number;
-  expiration: string | null;
+  /** RFC 3339, or empty for never. */
+  expiration: string;
+  /** RFC 3339, or empty for conflicts saved before it was recorded. */
+  created: string;
   round: string | null;
+}
+
+/** A TO's multiplier on a player's rating when seeding. */
+export interface Bias {
+  playerId: string;
+  name: string;
+  ratio: number;
+  reason: string;
+  expiration?: string;
 }
 
 export interface ConflictsResponse {
