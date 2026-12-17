@@ -72,7 +72,10 @@ func perEvent(main, redemption startggtest.Handler) startggtest.Handler {
 	}
 }
 
-type setsBody struct{ Sets []setResponse }
+type setsBody struct {
+	Sets    []setResponse
+	Warning string
+}
 
 func TestGetSetsCombinesBothEvents(t *testing.T) {
 	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(setNode(100, 2))), startggtest.JSON(sets(setNode(200, 1))))})
@@ -85,7 +88,7 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 	if len(body.Sets) != 2 {
 		t.Fatalf("got %d sets, want 2", len(body.Sets))
 	}
-	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", Entrant1: 11, Entrant2: 22, P1Char: "Mario"}
+	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario"}
 	if body.Sets[0] != want {
 		t.Errorf("got %+v, want %+v", body.Sets[0], want)
 	}
@@ -94,13 +97,40 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 	}
 }
 
-func TestGetReadySetsOnlyListsUnstartedSets(t *testing.T) {
-	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(setNode(100, 2), setNode(101, 1))), startggtest.JSON(sets()))})
-	var body setsBody
-	request(t, "GET", "/api/sets/ready", "", http.StatusOK, &body)
-	if len(body.Sets) != 1 || body.Sets[0].ID != 101 {
-		t.Errorf("got %+v, want only set 101", body.Sets)
+// Several open report pages must not multiply the requests to start.gg.
+func TestGetSetsSharesStartGGRequests(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSets": startggtest.JSON(sets(setNode(100, 2))),
+		"GetReportableSet":  startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
+		"ReportSet":         startggtest.JSON(`{}`),
+	})
+	router := New()
+	send := func(method, path, body string) {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s %s = %d: %s", method, path, w.Code, w.Body)
+		}
 	}
+	expect := func(when string, slugs, events int) {
+		t.Helper()
+		if s, e := len(fake.Calls("GetTournament")), len(fake.Calls("GetReportableSets")); s != slugs || e != events {
+			t.Errorf("%s: %d tournament and %d set requests, want %d and %d", when, s, e, slugs, events)
+		}
+	}
+
+	for range 3 {
+		send("GET", "/api/sets", "")
+	}
+	expect("three page loads", 1, 2)
+
+	send("GET", "/api/sets?includeCompleted=true", "")
+	expect("with completed sets", 1, 4)
+
+	// Reporting must not leave the old list in use.
+	send("POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":1},{"winner":1}]}`)
+	send("GET", "/api/sets", "")
+	expect("after a report", 1, 6)
 }
 
 func TestGetSetsEmptyIsAnArray(t *testing.T) {
@@ -116,6 +146,9 @@ func TestGetSetsOneEventFailing(t *testing.T) {
 	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
 	if len(body.Sets) != 1 {
 		t.Errorf("got %d sets, want the working event's 1", len(body.Sets))
+	}
+	if !strings.Contains(body.Warning, "Redemption Bracket") {
+		t.Errorf("warning = %q, want it to name the failed event", body.Warning)
 	}
 }
 
@@ -134,11 +167,11 @@ func TestUnknownTournament(t *testing.T) {
 
 func TestReportSet(t *testing.T) {
 	fake := setup(t, handlers{
-		"GetReportableSets": perEvent(startggtest.JSON(sets()), startggtest.JSON(sets(setNode(100, 2)))),
-		"ReportSet":         startggtest.JSON(`{}`),
+		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
+		"ReportSet":        startggtest.JSON(`{}`),
 	})
 	request(t, "POST", "/api/sets/report",
-		`{"setId":100,"games":[{"winner":2,"p1Char":"Mario","p2Char":"Random"},{"winner":2,"p1Char":"Fox"}]}`, http.StatusOK, nil)
+		`{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":2,"p1Char":"Mario","p2Char":"Random"},{"winner":2,"p1Char":"Fox"}]}`, http.StatusOK, nil)
 
 	vars := fake.Calls("ReportSet")[0].Vars
 	if vars["setId"] != float64(100) || vars["winnerId"] != float64(22) {
@@ -155,22 +188,41 @@ func TestReportSet(t *testing.T) {
 }
 
 func TestReportSetRejects(t *testing.T) {
+	const games = `"games":[{"winner":1},{"winner":1}]`
+	open, completed := `{"set":`+setNode(100, 2)+`}`, `{"set":`+setNode(100, 3)+`}`
 	tests := []struct {
-		name, body string
-		want       int
+		name, set, body string
+		want            int
 	}{
-		{"malformed JSON", `{`, http.StatusBadRequest},
-		{"unfinished set", `{"setId":100,"games":[{"winner":1}]}`, http.StatusBadRequest},
-		{"unknown set", `{"setId":999,"games":[{"winner":1},{"winner":1}]}`, http.StatusNotFound},
+		{"malformed JSON", open, `{`, http.StatusBadRequest},
+		{"unfinished set", open, `{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":1}]}`, http.StatusBadRequest},
+		{"unknown set", `{"set":null}`, `{"setId":999,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusNotFound},
+		// Regression: an out-of-date page silently replaced a result someone else reported.
+		{"already reported", completed, `{"setId":100,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusConflict},
+		{"players changed", open, `{"setId":100,"entrant1":11,"entrant2":33,` + games + `}`, http.StatusConflict},
+		{"players swapped", open, `{"setId":100,"entrant1":22,"entrant2":11,` + games + `}`, http.StatusConflict},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake := setup(t, handlers{"GetReportableSets": startggtest.JSON(sets(setNode(100, 2)))})
+			fake := setup(t, handlers{"GetReportableSet": startggtest.JSON(tt.set)})
 			request(t, "POST", "/api/sets/report", tt.body, tt.want, nil)
-			if len(fake.Calls("ReportSet")) != 0 {
-				t.Error("reported anyway")
+			if len(fake.Calls("ReportSet"))+len(fake.Calls("ResetSet")) != 0 {
+				t.Error("changed the set anyway")
 			}
 		})
+	}
+}
+
+func TestReportSetReplacesACompletedSetWhenAsked(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 3) + `}`),
+		"ResetSet":         startggtest.JSON(`{}`),
+		"ReportSet":        startggtest.JSON(`{}`),
+	})
+	request(t, "POST", "/api/sets/report",
+		`{"setId":100,"entrant1":11,"entrant2":22,"replace":true,"games":[{"winner":1},{"winner":1}]}`, http.StatusOK, nil)
+	if len(fake.Calls("ResetSet")) != 1 || len(fake.Calls("ReportSet")) != 1 {
+		t.Error("the result wasn't replaced")
 	}
 }
 

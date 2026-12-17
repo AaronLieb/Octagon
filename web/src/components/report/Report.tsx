@@ -1,34 +1,74 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { loadCharacters } from '../../utils/characters';
 import { useTournament } from '../../utils/tournament';
 import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
-import { Set } from '../../types';
+import { useSets } from './useSets';
+import { COMPLETED, Set } from '../../types';
 
 export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
-  const setIdParam = searchParams.get('set');
-  const [selectedSet, setSelectedSet] = useState<Set | null>(null);
+  const [includeCompleted, setIncludeCompleted] = useState(false);
+  const { sets, markReported, ...status } = useSets(tournament, includeCompleted);
+  const [notice, setNotice] = useState('');
+  // The set being reported is kept as it was when opened, so that a refresh can't
+  // change or close it halfway through.
+  const [opened, setOpened] = useState<{ set: Set; tournament: string } | null>(null);
+
+  const setId = searchParams.get('set');
+  const latest = sets?.find(s => String(s.id) === setId);
+  const pinned = opened && String(opened.set.id) === setId && opened.tournament === tournament ? opened.set : null;
+  const selected = pinned ?? latest;
 
   useEffect(() => {
-    if (!setIdParam) {
-      setSelectedSet(null);
-    }
-  }, [setIdParam]);
+    // Opened from the URL, e.g. after reloading the page.
+    if (latest && !pinned) setOpened({ set: latest, tournament });
+  }, [latest, pinned, tournament]);
 
-  const handleSelectSet = (set: Set) => {
-    setSelectedSet(set);
-    setSearchParams({ set: set.id.toString() });
+  useEffect(() => {
+    // Have the list ready for when a character is picked, which retries if this fails.
+    loadCharacters().catch(() => {});
+  }, []);
+
+  const openSet = (set: Set) => {
+    setNotice('');
+    setOpened({ set, tournament });
+    setSearchParams({ set: String(set.id) });
   };
 
-  const handleBack = () => {
-    setSearchParams({});
+  const close = () => {
+    setOpened(null);
+    setSearchParams({}, { replace: true });
   };
 
-  if (selectedSet) {
-    return <SetReporter set={selectedSet} tournament={tournament} onBack={handleBack} />;
+  if (selected) {
+    const gone = sets !== null && (!latest || (latest.state === COMPLETED && selected.state !== COMPLETED));
+    return (
+      <SetReporter
+        key={selected.id}
+        set={selected}
+        noLongerOpen={gone}
+        onBack={close}
+        onReported={summary => {
+          setNotice(summary);
+          markReported(selected.id);
+          close();
+        }}
+      />
+    );
   }
 
-  return <SetList tournament={tournament} onSelectSet={handleSelectSet} />;
+  const missing = setId && sets ? 'That set is no longer open. If it was already reported, include completed sets to find it.' : '';
+  return (
+    <SetList
+      {...status}
+      sets={sets}
+      notice={notice || missing}
+      includeCompleted={includeCompleted}
+      onIncludeCompletedChange={setIncludeCompleted}
+      onSelectSet={openSet}
+    />
+  );
 }

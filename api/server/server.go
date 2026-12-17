@@ -32,9 +32,9 @@ func New() *gin.Engine {
 	r.GET("/api/conflicts", getConflicts)
 	r.POST("/api/conflicts", addConflict)
 	r.DELETE("/api/conflicts/:id", deleteConflict)
-	r.GET("/api/sets", getSets)
-	r.GET("/api/sets/ready", getReadySets)
-	r.POST("/api/sets/report", reportSet)
+	sets := newSetsHandler()
+	r.GET("/api/sets", sets.list)
+	r.POST("/api/sets/report", sets.report)
 	r.GET("/api/characters", getCharacters)
 	return r
 }

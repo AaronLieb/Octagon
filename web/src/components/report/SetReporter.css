@@ -2,10 +2,6 @@
   padding: 20px;
   max-width: 900px;
   margin: 0 auto;
-  max-height: 100vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
 .header {
@@ -47,6 +43,8 @@
 }
 
 .player-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 20px;
   font-weight: 600;
   color: var(--text-primary);
@@ -57,6 +55,7 @@
 }
 
 .score {
+  white-space: nowrap;
   font-size: 28px;
   font-weight: 700;
   color: var(--accent-blue);
@@ -67,13 +66,11 @@
   flex-direction: column;
   gap: 8px;
   margin-bottom: 20px;
-  flex: 1;
-  min-height: 0;
 }
 
 .game-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -82,8 +79,9 @@
   border: 1px solid var(--border-color);
   border-radius: 8px;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   cursor: pointer;
+  touch-action: manipulation;
   transition: all 0.1s;
   padding: 0;
   background-color: var(--bg-secondary);
@@ -93,7 +91,8 @@
 
 .game-click-area {
   flex: 1;
-  height: 100%;
+  min-width: 0;
+  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -103,27 +102,33 @@
   font-size: 14px;
   font-weight: 500;
   color: var(--text-primary);
-  opacity: 0.4;
+  opacity: 0.7;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .char-icon-btn {
-  width: 60px;
-  height: 100%;
+  width: 76px;
+  flex-shrink: 0;
+  font: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   background-color: var(--bg-tertiary);
-  border-left: 1px solid var(--border-color);
+  border: none;
+  border-right: 1px solid var(--border-color);
   cursor: pointer;
   transition: background-color 0.2s;
-  padding: 8px;
+  padding: 6px 4px;
 }
 
-.game-cell:first-child .char-icon-btn {
-  order: -1;
-  border-left: none;
-  border-right: 1px solid var(--border-color);
+/* Player 2's character is on the outside edge, mirroring player 1. */
+.game-cell:last-child .char-icon-btn {
+  order: 1;
+  border-right: none;
+  border-left: 1px solid var(--border-color);
 }
 
 .char-icon-btn:hover {
@@ -151,7 +156,7 @@
 }
 
 .game-cell.pending {
-  opacity: 0.4;
+  opacity: 0.6;
 }
 
 .char-icon {
@@ -160,7 +165,9 @@
 }
 
 .char-name {
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -198,7 +205,14 @@
   font-size: 13px;
 }
 
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
 .submit-btn {
+  flex: 1;
+  touch-action: manipulation;
   padding: 10px 20px;
   background: var(--accent-green);
   color: var(--bg-primary);
@@ -217,4 +231,38 @@
   background: var(--secondary);
   cursor: not-allowed;
   opacity: 0.7;
+}
+
+@media (max-width: 768px) {
+  .set-reporter {
+    padding: 12px;
+  }
+
+  .players-header {
+    gap: 10px;
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+
+  .player-name {
+    font-size: 16px;
+  }
+
+  /* Keep Undo and Submit in reach without scrolling. */
+  .controls {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    background-color: var(--bg-primary);
+  }
+
+  .actions button {
+    min-height: 48px;
+  }
+}
+
+@media (pointer: coarse) {
+  .hotkeys {
+    display: none;
+  }
 }

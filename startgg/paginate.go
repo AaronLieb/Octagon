@@ -11,7 +11,6 @@ type (
 	EventEntrant  = GetUsersForEventEventEntrantsEntrantConnectionNodesEntrant
 	StandingEntry = GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrant
 	EventSet      = GetSetsEventSetsSetConnectionNodesSet
-	ReportableSet = GetReportableSetsEventSetsSetConnectionNodesSet
 	Seed          = GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed
 )
 

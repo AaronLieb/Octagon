@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/characters"
@@ -13,11 +15,21 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+const (
+	// setsTTL is shorter than the report page's refresh interval, so each refresh
+	// gets new data, but several open pages don't multiply the start.gg requests.
+	setsTTL = 5 * time.Second
+	// slugTTL bounds how long the page shows last week's tournament after the
+	// "octagon" slug moves to the next one.
+	slugTTL = time.Minute
+)
+
 type setResponse struct {
 	ID           int    `json:"id"`
 	Player1      player `json:"player1"`
 	Player2      player `json:"player2"`
 	Round        string `json:"round"`
+	State        int    `json:"state"`
 	Entrant1     int    `json:"entrant1"`
 	Entrant2     int    `json:"entrant2"`
 	P1Char       string `json:"p1Char,omitempty"`
@@ -36,79 +48,117 @@ type gameResult struct {
 	P2Char string `json:"p2Char"`
 }
 
+// reportSetRequest carries the entrants the client saw, because game winners are
+// given as player 1 or 2.
 type reportSetRequest struct {
-	SetID int          `json:"setId"`
-	Games []gameResult `json:"games"`
+	SetID    int          `json:"setId"`
+	Entrant1 int          `json:"entrant1"`
+	Entrant2 int          `json:"entrant2"`
+	Replace  bool         `json:"replace"` // overwrite the result of a completed set
+	Games    []gameResult `json:"games"`
 }
 
-// fetchSets returns the sets from both of a tournament's events. One event
-// failing is only logged, so that the other stays usable; it is an error if
-// both fail.
-func fetchSets(ctx context.Context, tournamentSlug string, includeCompleted bool) ([]tournament.Set, error) {
-	var sets []tournament.Set
-	var errs []error
-	events := []string{startgg.EventUltimateSingles, startgg.EventRedemptionBracket}
-	for _, event := range events {
-		eventSets, err := tournament.FetchReportableSets(ctx, startgg.EventSlug(tournamentSlug, event), includeCompleted)
-		if err != nil {
-			log.Error("failed to fetch sets", "event", event, "err", err)
-			errs = append(errs, err)
-			continue
+// setsHandler serves the report page.
+type setsHandler struct {
+	slugs *memo[string]
+	sets  *memo[[]tournament.Set]
+}
+
+func newSetsHandler() *setsHandler {
+	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[[]tournament.Set](setsTTL)}
+}
+
+// fetch returns the sets from both of a tournament's events. If only one event
+// fails, the other's sets are returned with a warning to show the TO.
+func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (sets []tournament.Set, warning string, err error) {
+	events := []struct{ name, title string }{
+		{startgg.EventUltimateSingles, "Ultimate Singles"},
+		{startgg.EventRedemptionBracket, "Redemption Bracket"},
+	}
+	results := make([][]tournament.Set, len(events))
+	errs := make([]error, len(events))
+
+	var wg sync.WaitGroup
+	for i, event := range events {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slug := startgg.EventSlug(tournamentSlug, event.name)
+			key := slug
+			if includeCompleted {
+				key += " with completed"
+			}
+			results[i], errs[i] = h.sets.get(ctx, key, func(ctx context.Context) ([]tournament.Set, error) {
+				return tournament.FetchReportableSets(ctx, slug, includeCompleted)
+			})
+		}()
+	}
+	wg.Wait()
+
+	failed := 0
+	for i, event := range events {
+		if errs[i] != nil {
+			log.Error("failed to fetch sets", "event", event.name, "err", errs[i])
+			warning = "Couldn't load the " + event.title + " sets, so they're missing from this list."
+			failed++
 		}
-		sets = append(sets, eventSets...)
+		sets = append(sets, results[i]...)
 	}
-	if len(errs) == len(events) {
-		return nil, errors.Join(errs...)
+	if failed == len(events) {
+		return nil, "", errors.Join(errs...)
 	}
-	return sets, nil
+	return sets, warning, nil
 }
 
-func getSets(c *gin.Context) {
-	respondWithSets(c, c.Query("includeCompleted") == "true", func(tournament.Set) bool { return true })
-}
-
-// getReadySets lists the sets that can be called: both players are known, and
-// it hasn't started.
-func getReadySets(c *gin.Context) {
-	respondWithSets(c, false, func(s tournament.Set) bool { return s.State == tournament.StateNotStarted })
-}
-
-func respondWithSets(c *gin.Context, includeCompleted bool, keep func(tournament.Set) bool) {
-	tournamentSlug, ok := resolveTournament(c, c.Query("tournament"))
-	if !ok {
+// list returns the sets that can be reported on.
+func (h *setsHandler) list(c *gin.Context) {
+	short := c.Query("tournament")
+	if short == "" {
+		short = defaultTournament
+	}
+	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {
+		return startgg.GetTournamentSlug(ctx, short)
+	})
+	if err != nil {
+		serverError(c, "resolve tournament", err)
 		return
 	}
-	sets, err := fetchSets(c.Request.Context(), tournamentSlug, includeCompleted)
+	sets, warning, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
 	if err != nil {
 		serverError(c, "fetch sets", err)
 		return
 	}
 
-	responses := []setResponse{}
-	for _, set := range sets {
-		if !keep(set) {
-			continue
-		}
+	responses := make([]setResponse, len(sets))
+	for i, set := range sets {
 		// Missing from the cache just means no character to suggest.
 		p1Char, _ := cache.GetPlayerCharacter(set.Player1.ID)
 		p2Char, _ := cache.GetPlayerCharacter(set.Player2.ID)
-		responses = append(responses, setResponse{
+		responses[i] = setResponse{
 			ID:           set.ID,
 			Player1:      player{Name: set.Player1.Name, ID: set.Player1.ID},
 			Player2:      player{Name: set.Player2.Name, ID: set.Player2.ID},
 			Round:        set.Round,
+			State:        set.State,
 			Entrant1:     set.Entrant1,
 			Entrant2:     set.Entrant2,
 			P1Char:       p1Char,
 			P2Char:       p2Char,
 			IsRedemption: set.IsRedemption,
-		})
+		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{"sets": responses})
+	body := gin.H{"sets": responses}
+	if warning != "" {
+		body["warning"] = warning
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, body)
 }
 
-func reportSet(c *gin.Context) {
+// report submits a set's result. It checks the set's current state first, because
+// the page it came from may be out of date.
+func (h *setsHandler) report(c *gin.Context) {
 	var req reportSetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err.Error())
@@ -134,32 +184,35 @@ func reportSet(c *gin.Context) {
 		return
 	}
 
-	tournamentSlug, ok := resolveTournament(c, c.Query("tournament"))
-	if !ok {
+	set, err := tournament.FetchSet(c.Request.Context(), req.SetID)
+	if errors.Is(err, tournament.ErrSetNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "this set no longer exists or is missing a player. Go back and pick it again"})
 		return
 	}
-	sets, err := fetchSets(c.Request.Context(), tournamentSlug, true)
 	if err != nil {
-		serverError(c, "fetch sets", err)
+		serverError(c, "fetch set", err)
+		return
+	}
+	if set.Entrant1 != req.Entrant1 || set.Entrant2 != req.Entrant2 {
+		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Reload the page and pick it again"})
+		return
+	}
+	if set.State == tournament.StateCompleted && !req.Replace {
+		h.sets.clear()
+		c.JSON(http.StatusConflict, gin.H{"error": `this set has already been reported. To change the result, go back and open it from "Include completed sets"`})
 		return
 	}
 
-	for _, set := range sets {
-		if set.ID != req.SetID {
-			continue
-		}
-		// Finish reporting even if the browser disconnects, so that a completed
-		// set can't be left reset with no result.
-		if err := tournament.ReportSet(context.WithoutCancel(c.Request.Context()), set, games); err != nil {
-			serverError(c, "report set", err)
-			return
-		}
-		rememberCharacters(set, games)
-		c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
+	// Finish reporting even if the browser disconnects, so that a completed set
+	// can't be left reset with no result.
+	err = tournament.ReportSet(context.WithoutCancel(c.Request.Context()), set, games)
+	h.sets.clear()
+	if err != nil {
+		serverError(c, "report set", err)
 		return
 	}
-
-	c.JSON(http.StatusNotFound, gin.H{"error": "Set not found"})
+	rememberCharacters(set, games)
+	c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
 }
 
 // rememberCharacters caches the last character each player used, so that it can

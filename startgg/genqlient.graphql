@@ -172,6 +172,7 @@ query GetReportableSets($slug: String, $states: [Int], $page: Int) {
       pageInfo {
         totalPages
       }
+      # @genqlient(typename: "ReportableSet")
       nodes {
         id
         round
@@ -192,7 +193,25 @@ query GetReportableSets($slug: String, $states: [Int], $page: Int) {
   }
 }
 
-
+query GetReportableSet($setId: ID!) {
+  # @genqlient(typename: "ReportableSet")
+  set(id: $setId) {
+    id
+    round
+    state
+    slots {
+      entrant {
+        id
+        participants {
+          player {
+            gamerTag
+            id
+          }
+        }
+      }
+    }
+  }
+}
 
 query GetSeedsPaginated($slug: String, $page: Int) {
   event(slug: $slug) {

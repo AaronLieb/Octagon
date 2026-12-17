@@ -54,7 +54,7 @@ func TestFetchReportableSetsReadsEveryPage(t *testing.T) {
 }
 
 func TestFetchReportableSetsStates(t *testing.T) {
-	for includeCompleted, want := range map[bool]string{false: "[1 2]", true: "[1 2 3]"} {
+	for includeCompleted, want := range map[bool]string{false: "[1 2 4 6 7]", true: "[1 2 4 6 7 3]"} {
 		fake := startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1))})
 		if _, err := FetchReportableSets(context.Background(), "e", includeCompleted); err != nil {
 			t.Fatal(err)
@@ -80,6 +80,22 @@ func TestFetchReportableSetsSkipsUnusable(t *testing.T) {
 				t.Errorf("got %+v, err %v; want only set 100", sets, err)
 			}
 		})
+	}
+}
+
+func TestFetchSet(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSet": startggtest.JSON(`{"set":` + readySet + `}`)})
+	set, err := FetchSet(context.Background(), 100)
+	if err != nil || set.ID != 100 || set.Entrant1 != 11 || set.Player2.Name != "Bob" {
+		t.Errorf("got %+v, %v", set, err)
+	}
+	if got := fmt.Sprint(fake.Calls("GetReportableSet")[0].Vars["setId"]); got != "100" {
+		t.Errorf("asked for set %s", got)
+	}
+
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSet": startggtest.JSON(`{"set":null}`)})
+	if _, err := FetchSet(context.Background(), 100); !errors.Is(err, ErrSetNotFound) {
+		t.Errorf("unknown set: err = %v", err)
 	}
 }
 

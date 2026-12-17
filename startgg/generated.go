@@ -424,6 +424,15 @@ func (v *GetParticipantsTournamentParticipantsParticipantConnectionPageInfo) Get
 	return v.TotalPages
 }
 
+// GetReportableSetResponse is returned by GetReportableSet on success.
+type GetReportableSetResponse struct {
+	// Returns a set given its id
+	Set ReportableSet `json:"set"`
+}
+
+// GetSet returns GetReportableSetResponse.Set, and is useful for accessing the field via an interface.
+func (v *GetReportableSetResponse) GetSet() ReportableSet { return v.Set }
+
 // GetReportableSetsEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
 //
@@ -438,8 +447,8 @@ func (v *GetReportableSetsEvent) GetSets() GetReportableSetsEventSetsSetConnecti
 
 // GetReportableSetsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
 type GetReportableSetsEventSetsSetConnection struct {
-	PageInfo GetReportableSetsEventSetsSetConnectionPageInfo   `json:"pageInfo"`
-	Nodes    []GetReportableSetsEventSetsSetConnectionNodesSet `json:"nodes"`
+	PageInfo GetReportableSetsEventSetsSetConnectionPageInfo `json:"pageInfo"`
+	Nodes    []ReportableSet                                 `json:"nodes"`
 }
 
 // GetPageInfo returns GetReportableSetsEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
@@ -448,100 +457,7 @@ func (v *GetReportableSetsEventSetsSetConnection) GetPageInfo() GetReportableSet
 }
 
 // GetNodes returns GetReportableSetsEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnection) GetNodes() []GetReportableSetsEventSetsSetConnectionNodesSet {
-	return v.Nodes
-}
-
-// GetReportableSetsEventSetsSetConnectionNodesSet includes the requested fields of the GraphQL type Set.
-// The GraphQL type's documentation follows.
-//
-// A set
-type GetReportableSetsEventSetsSetConnectionNodesSet struct {
-	Id interface{} `json:"id"`
-	// The round number of the set. Negative numbers are losers bracket
-	Round int `json:"round"`
-	State int `json:"state"`
-	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
-	Slots []GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot `json:"slots"`
-}
-
-// GetId returns GetReportableSetsEventSetsSetConnectionNodesSet.Id, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSet) GetId() interface{} { return v.Id }
-
-// GetRound returns GetReportableSetsEventSetsSetConnectionNodesSet.Round, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSet) GetRound() int { return v.Round }
-
-// GetState returns GetReportableSetsEventSetsSetConnectionNodesSet.State, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSet) GetState() int { return v.State }
-
-// GetSlots returns GetReportableSetsEventSetsSetConnectionNodesSet.Slots, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSet) GetSlots() []GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot {
-	return v.Slots
-}
-
-// GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
-// The GraphQL type's documentation follows.
-//
-// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
-type GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot struct {
-	Entrant GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant `json:"entrant"`
-}
-
-// GetEntrant returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlot) GetEntrant() GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant {
-	return v.Entrant
-}
-
-// GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant includes the requested fields of the GraphQL type Entrant.
-// The GraphQL type's documentation follows.
-//
-// An entrant in an event
-type GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant struct {
-	Id           interface{}                                                                                 `json:"id"`
-	Participants []GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant `json:"participants"`
-}
-
-// GetId returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant.Id, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant) GetId() interface{} {
-	return v.Id
-}
-
-// GetParticipants returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant.Participants, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrant) GetParticipants() []GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant {
-	return v.Participants
-}
-
-// GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant includes the requested fields of the GraphQL type Participant.
-// The GraphQL type's documentation follows.
-//
-// A participant of a tournament; either a spectator or competitor
-type GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant struct {
-	Player GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer `json:"player"`
-}
-
-// GetPlayer returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant.Player, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant) GetPlayer() GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer {
-	return v.Player
-}
-
-// GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer includes the requested fields of the GraphQL type Player.
-// The GraphQL type's documentation follows.
-//
-// A player
-type GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer struct {
-	GamerTag string      `json:"gamerTag"`
-	Id       interface{} `json:"id"`
-}
-
-// GetGamerTag returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer.GamerTag, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetGamerTag() string {
-	return v.GamerTag
-}
-
-// GetId returns GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer.Id, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetId() interface{} {
-	return v.Id
-}
+func (v *GetReportableSetsEventSetsSetConnection) GetNodes() []ReportableSet { return v.Nodes }
 
 // GetReportableSetsEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
 type GetReportableSetsEventSetsSetConnectionPageInfo struct {
@@ -1261,6 +1177,91 @@ func (v *ReportSetResponse) GetReportBracketSet() []ReportSetReportBracketSet {
 	return v.ReportBracketSet
 }
 
+// ReportableSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type ReportableSet struct {
+	Id interface{} `json:"id"`
+	// The round number of the set. Negative numbers are losers bracket
+	Round int `json:"round"`
+	State int `json:"state"`
+	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
+	Slots []ReportableSetSlotsSetSlot `json:"slots"`
+}
+
+// GetId returns ReportableSet.Id, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetId() interface{} { return v.Id }
+
+// GetRound returns ReportableSet.Round, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetRound() int { return v.Round }
+
+// GetState returns ReportableSet.State, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetState() int { return v.State }
+
+// GetSlots returns ReportableSet.Slots, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetSlots() []ReportableSetSlotsSetSlot { return v.Slots }
+
+// ReportableSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
+// The GraphQL type's documentation follows.
+//
+// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
+type ReportableSetSlotsSetSlot struct {
+	Entrant ReportableSetSlotsSetSlotEntrant `json:"entrant"`
+}
+
+// GetEntrant returns ReportableSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlot) GetEntrant() ReportableSetSlotsSetSlotEntrant { return v.Entrant }
+
+// ReportableSetSlotsSetSlotEntrant includes the requested fields of the GraphQL type Entrant.
+// The GraphQL type's documentation follows.
+//
+// An entrant in an event
+type ReportableSetSlotsSetSlotEntrant struct {
+	Id           interface{}                                               `json:"id"`
+	Participants []ReportableSetSlotsSetSlotEntrantParticipantsParticipant `json:"participants"`
+}
+
+// GetId returns ReportableSetSlotsSetSlotEntrant.Id, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlotEntrant) GetId() interface{} { return v.Id }
+
+// GetParticipants returns ReportableSetSlotsSetSlotEntrant.Participants, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlotEntrant) GetParticipants() []ReportableSetSlotsSetSlotEntrantParticipantsParticipant {
+	return v.Participants
+}
+
+// ReportableSetSlotsSetSlotEntrantParticipantsParticipant includes the requested fields of the GraphQL type Participant.
+// The GraphQL type's documentation follows.
+//
+// A participant of a tournament; either a spectator or competitor
+type ReportableSetSlotsSetSlotEntrantParticipantsParticipant struct {
+	Player ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer `json:"player"`
+}
+
+// GetPlayer returns ReportableSetSlotsSetSlotEntrantParticipantsParticipant.Player, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlotEntrantParticipantsParticipant) GetPlayer() ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer {
+	return v.Player
+}
+
+// ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer includes the requested fields of the GraphQL type Player.
+// The GraphQL type's documentation follows.
+//
+// A player
+type ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer struct {
+	GamerTag string      `json:"gamerTag"`
+	Id       interface{} `json:"id"`
+}
+
+// GetGamerTag returns ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetGamerTag() string {
+	return v.GamerTag
+}
+
+// GetId returns ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer.Id, and is useful for accessing the field via an interface.
+func (v *ReportableSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetId() interface{} {
+	return v.Id
+}
+
 // ResetSetResetSet includes the requested fields of the GraphQL type Set.
 // The GraphQL type's documentation follows.
 //
@@ -1377,6 +1378,14 @@ func (v *__GetParticipantsInput) GetSlug() string { return v.Slug }
 
 // GetPage returns __GetParticipantsInput.Page, and is useful for accessing the field via an interface.
 func (v *__GetParticipantsInput) GetPage() int { return v.Page }
+
+// __GetReportableSetInput is used internally by genqlient
+type __GetReportableSetInput struct {
+	SetId interface{} `json:"setId"`
+}
+
+// GetSetId returns __GetReportableSetInput.SetId, and is useful for accessing the field via an interface.
+func (v *__GetReportableSetInput) GetSetId() interface{} { return v.SetId }
 
 // __GetReportableSetsInput is used internally by genqlient
 type __GetReportableSetsInput struct {
@@ -1773,6 +1782,58 @@ func GetParticipants(
 	}
 
 	data_ = &GetParticipantsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetReportableSet.
+const GetReportableSet_Operation = `
+query GetReportableSet ($setId: ID!) {
+	set(id: $setId) {
+		id
+		round
+		state
+		slots {
+			entrant {
+				id
+				participants {
+					player {
+						gamerTag
+						id
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+func GetReportableSet(
+	ctx_ context.Context,
+	setId interface{},
+) (data_ *GetReportableSetResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetReportableSet",
+		Query:  GetReportableSet_Operation,
+		Variables: &__GetReportableSetInput{
+			SetId: setId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetReportableSetResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

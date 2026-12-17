@@ -219,6 +219,8 @@ perf: cached getTournament responses
 
 - The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
 - Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
+- `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
+- Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.
 - Times cross the API in RFC 3339 with an offset. The server and the TO are not in the same time zone.
 
 ### Config and cache

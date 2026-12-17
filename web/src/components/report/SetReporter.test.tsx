@@ -8,6 +8,7 @@ const set: Set = {
   player1: { name: 'Alice', id: 1 },
   player2: { name: 'Bob', id: 2 },
   round: 'WR1',
+  state: 2,
   entrant1: 11,
   entrant2: 22,
   p1Char: 'Mario',
@@ -20,11 +21,10 @@ const key = (k: string) => fireEvent.keyDown(window, { key: k });
 const originalFetch = global.fetch;
 let report: jest.Mock;
 
-const renderReporter = async () => {
-  const onBack = jest.fn();
-  render(<SetReporter set={set} tournament="octagon" onBack={onBack} />);
-  await screen.findAllByText('Mario'); // characters have loaded
-  return onBack;
+const renderReporter = (props: Partial<Set> = {}) => {
+  const onReported = jest.fn();
+  render(<SetReporter set={{ ...set, ...props }} onBack={jest.fn()} onReported={onReported} />);
+  return onReported;
 };
 
 beforeEach(() => {
@@ -41,34 +41,37 @@ afterEach(() => {
 });
 
 test('reports games with the characters in use', async () => {
-  const onBack = await renderReporter();
+  const onReported = renderReporter();
   key('j');
   key('k');
   key('j');
   key('Enter');
 
-  await waitFor(() => expect(onBack).toHaveBeenCalled());
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
   const [url, init] = report.mock.calls[0];
-  expect(url).toContain('/api/sets/report?tournament=octagon');
+  expect(url).toMatch(/\/api\/sets\/report$/);
   expect(JSON.parse(init.body)).toEqual({
     setId: 100,
+    entrant1: 11,
+    entrant2: 22,
+    replace: false,
     games: [1, 2, 1].map(winner => ({ winner, p1Char: 'Mario', p2Char: '' })),
   });
 });
 
 test('pressing Enter twice reports once', async () => {
-  const onBack = await renderReporter();
+  const onReported = renderReporter();
   key('j');
   key('j');
   key('Enter');
   key('Enter');
 
-  await waitFor(() => expect(onBack).toHaveBeenCalled());
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
   expect(report).toHaveBeenCalledTimes(1);
 });
 
 test('does not report an unfinished set', async () => {
-  await renderReporter();
+  renderReporter();
   key('j');
   key('Enter');
 
@@ -78,22 +81,65 @@ test('does not report an unfinished set', async () => {
 
 test('shows why reporting failed and allows another try', async () => {
   report.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'start.gg is down' }) });
-  const onBack = await renderReporter();
+  const onReported = renderReporter();
   key('j');
   key('j');
   key('Enter');
   expect(await screen.findByText(/start.gg is down/)).toBeInTheDocument();
-  expect(onBack).not.toHaveBeenCalled();
+  expect(onReported).not.toHaveBeenCalled();
 
   key('Enter');
-  await waitFor(() => expect(onBack).toHaveBeenCalled());
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
 });
 
 test('Backspace undoes the last game', async () => {
-  await renderReporter();
+  renderReporter();
   key('j');
   key('j');
   expect(screen.getByText('2 - 0')).toBeInTheDocument();
   key('Backspace');
   expect(screen.getByText('1 - 0')).toBeInTheDocument();
+});
+
+test('replaces the result only of a set opened as completed', async () => {
+  const onReported = renderReporter({ state: 3 });
+  key('k');
+  key('k');
+  key('Enter');
+  await waitFor(() => expect(onReported).toHaveBeenCalledWith('Reported Alice 0 - 2 Bob'));
+  expect(JSON.parse(report.mock.calls[0][1].body).replace).toBe(true);
+});
+
+test('can be used without a keyboard', async () => {
+  const onReported = renderReporter();
+  const win = (name: string) => fireEvent.click(screen.getAllByText(name, { selector: '.player-label' })[0]);
+  win('Alice');
+  win('Bob');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(screen.getByText('1 - 0')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText('Game 1 character for Bob'));
+  fireEvent.click(screen.getByText('← Cancel'));
+  fireEvent.click(screen.getByLabelText('Game 1 character for Bob'));
+  fireEvent.click(await screen.findByText('Random'));
+
+  win('Alice');
+  fireEvent.click(screen.getByText('Submit Set'));
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
+  expect(JSON.parse(report.mock.calls[0][1].body).games).toEqual(
+    [1, 1].map(winner => ({ winner, p1Char: 'Mario', p2Char: 'Random' }))
+  );
+});
+
+// Regression: typing a tournament name or pressing Cmd+A entered games.
+test('ignores keys meant for something else', () => {
+  renderReporter();
+  const input = document.body.appendChild(document.createElement('input'));
+  fireEvent.keyDown(input, { key: 'a' });
+  input.remove();
+  fireEvent.keyDown(window, { key: 'a', metaKey: true });
+  fireEvent.keyDown(window, { key: 'j', repeat: true });
+  fireEvent.keyDown(screen.getByText('← Back'), { key: 'Enter' });
+  expect(screen.getByText('0 - 0')).toBeInTheDocument();
+  expect(screen.queryByText(/invalid score/i)).not.toBeInTheDocument();
 });

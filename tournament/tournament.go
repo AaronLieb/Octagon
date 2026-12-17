@@ -12,12 +12,19 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-// Set states used by start.gg.
+// Set states used by start.gg. These are its ActivityState values in order; 5 is
+// "invalid".
 const (
 	StateNotStarted = 1
 	StateInProgress = 2
 	StateCompleted  = 3
+	StateReady      = 4
+	StateCalled     = 6
+	StateQueued     = 7
 )
+
+// ErrSetNotFound means a set doesn't exist or can't be reported on.
+var ErrSetNotFound = errors.New("set not found")
 
 type Set struct {
 	ID           int
@@ -46,7 +53,7 @@ type GameResult struct {
 // FetchReportableSets returns the sets in an event that have two known players
 // and haven't finished, plus the finished ones if includeCompleted is set.
 func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted bool) ([]Set, error) {
-	states := []int{StateNotStarted, StateInProgress}
+	states := []int{StateNotStarted, StateInProgress, StateReady, StateCalled, StateQueued}
 	if includeCompleted {
 		states = append(states, StateCompleted)
 	}
@@ -68,6 +75,20 @@ func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted
 
 	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets))
 	return sets, nil
+}
+
+// FetchSet returns the current state of one set. IsRedemption is not filled in.
+func FetchSet(ctx context.Context, setID int) (Set, error) {
+	resp, err := startgg.GetReportableSet(ctx, setID)
+	if err != nil {
+		return Set{}, fmt.Errorf("failed to fetch set: %w", err)
+	}
+	// start.gg answers an unknown ID with a null set, not an error.
+	set, ok := parseSet(resp.Set)
+	if !ok {
+		return Set{}, ErrSetNotFound
+	}
+	return set, nil
 }
 
 // parseSet converts a start.gg set, reporting false if it can't be reported on:

@@ -1,8 +1,13 @@
+// Set states used by start.gg.
+export const COMPLETED = 3;
+export const READY_STATES = [1, 4]; // not started, ready
+
 export interface Set {
   id: number;
   player1: Player;
   player2: Player;
   round: string;
+  state: number;
   entrant1: number;
   entrant2: number;
   p1Char?: string;
@@ -16,7 +21,7 @@ export interface Player {
 }
 
 export interface GameResult {
-  winner: number;
+  winner: 1 | 2;
   p1Char: string;
   p2Char: string;
 }
@@ -25,12 +30,6 @@ export interface Character {
   id: number;
   name: string;
   aliases?: string[];
-}
-
-export interface Game {
-  winner: number;
-  p1Char?: Character;
-  p2Char?: Character;
 }
 
 export interface Attendee {

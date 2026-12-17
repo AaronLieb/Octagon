@@ -223,3 +223,40 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+@media (max-width: 768px) {
+  .navbar {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .nav-container {
+    flex-basis: 100%;
+    gap: 8px;
+  }
+
+  .nav-links {
+    flex: 1;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .nav-links .btn {
+    display: inline-block;
+    padding: 8px;
+    font-size: 13px;
+  }
+
+  .tournament-selector,
+  .tournament-selector input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* iOS zooms into inputs with smaller text. */
+  .tournament-selector input,
+  .input {
+    font-size: 16px;
+  }
+}

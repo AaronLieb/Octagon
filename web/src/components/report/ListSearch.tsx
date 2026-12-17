@@ -1,45 +1,55 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { rankSearch } from '../../utils/rankSearch';
 
+type Key = string | number;
+
 interface ListSearchProps<T> {
   items: T[];
+  getKey: (item: T) => Key;
   getLabel: (item: T) => string;
   onSelect: (item: T) => void;
   filterFn?: (query: string, items: T[], getLabel: (item: T) => string) => T[];
   placeholder?: string;
+  emptyMessage?: string;
+  /** Focus the search box even where that opens an on-screen keyboard. */
+  alwaysFocus?: boolean;
 }
 
-export function ListSearch<T>({ items, getLabel, onSelect, filterFn, placeholder }: ListSearchProps<T>) {
+const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+export function ListSearch<T>({
+  items, getKey, getLabel, onSelect, filterFn, placeholder, emptyMessage, alwaysFocus,
+}: ListSearchProps<T>) {
   const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  // Highlight an item rather than a position, because the list can change while
+  // it is open. Null highlights the first one.
+  const [selectedKey, setSelectedKey] = useState<Key | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectedRef = useRef<HTMLButtonElement>(null);
 
   const filtered = (filterFn || rankSearch)(query, items, getLabel);
+  const selectedIndex = Math.max(0, filtered.findIndex(item => getKey(item) === selectedKey));
 
   useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
+    if (alwaysFocus || !hasTouchScreen()) inputRef.current?.focus();
+  }, [alwaysFocus]);
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    if (selectedKey !== null) selectedRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedKey]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (filtered.length === 0) return;
+
     if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      e.stopPropagation();
-      setSelectedIndex(i => Math.min(i + 1, filtered.length - 1));
+      setSelectedKey(getKey(filtered[Math.min(selectedIndex + 1, filtered.length - 1)]));
     } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      e.stopPropagation();
-      setSelectedIndex(i => Math.max(i - 1, 0));
-    } else if (e.key === 'Enter' && filtered.length > 0) {
-      e.preventDefault();
-      e.stopPropagation();
+      setSelectedKey(getKey(filtered[Math.max(selectedIndex - 1, 0)]));
+    } else if (e.key === 'Enter') {
       onSelect(filtered[selectedIndex]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
     }
   };
 
@@ -49,20 +59,30 @@ export function ListSearch<T>({ items, getLabel, onSelect, filterFn, placeholder
         ref={inputRef}
         type="text"
         value={query}
-        onChange={e => setQuery(e.target.value)}
+        onChange={e => {
+          setQuery(e.target.value);
+          setSelectedKey(null);
+        }}
         onKeyDown={handleKeyDown}
         placeholder={placeholder || 'Search...'}
+        aria-label={placeholder || 'Search'}
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
       />
       <div className="list-search-results">
         {filtered.map((item, i) => (
-          <div
-            key={i}
+          <button
+            type="button"
+            key={getKey(item)}
+            ref={i === selectedIndex ? selectedRef : undefined}
             className={`list-search-item ${i === selectedIndex ? 'selected' : ''}`}
             onClick={() => onSelect(item)}
           >
             {getLabel(item)}
-          </div>
+          </button>
         ))}
+        {filtered.length === 0 && <div className="empty">{emptyMessage || 'No matches'}</div>}
       </div>
     </div>
   );

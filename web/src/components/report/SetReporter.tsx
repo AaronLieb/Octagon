@@ -1,169 +1,116 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Set, Character, Game } from '../../types';
+import { COMPLETED, Set, Character, GameResult } from '../../types';
 import { ListSearch } from './ListSearch';
-import { api, errorMessage, post } from '../../utils/api';
+import { roundLabel } from './SetList';
+import { errorMessage, post } from '../../utils/api';
+import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
 
 interface SetReporterProps {
   set: Set;
-  tournament: string;
+  /** The set was reported or changed on start.gg since it was opened. */
+  noLongerOpen?: boolean;
   onBack: () => void;
+  onReported: (summary: string) => void;
 }
 
-export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
-  const [games, setGames] = useState<Game[]>([]);
-  const [p1DefaultChar, setP1DefaultChar] = useState<Character | undefined>();
-  const [p2DefaultChar, setP2DefaultChar] = useState<Character | undefined>();
+const MAX_GAMES = 5;
+const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
+
+export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReporterProps) {
+  const [games, setGames] = useState<GameResult[]>([]);
+  // The characters for games that haven't been entered, by name. They start as
+  // the ones each player was last seen using.
+  const [defaults, setDefaults] = useState({ p1Char: set.p1Char || '', p2Char: set.p2Char || '' });
   const [selectingChar, setSelectingChar] = useState<{ player: 1 | 2; gameIndex: number } | null>(null);
-  const [error, setError] = useState<string>('');
-  const [characters, setCharacters] = useState<Character[]>([]);
+  const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   // State is stale inside the keydown listener, so a ref is what stops a second
   // Enter from reporting the set twice.
   const submittingRef = useRef(false);
 
-  useEffect(() => {
-    setError('');
-    api<{ characters: Character[] }>('/api/characters')
-      .then(data => {
-        const chars = data.characters || [];
-        setCharacters(chars);
-        
-        // Set default characters from cached data if available
-        if (set.p1Char) {
-          const char = chars.find((c: Character) => c.name === set.p1Char);
-          if (char) setP1DefaultChar(char);
-        }
-        if (set.p2Char) {
-          const char = chars.find((c: Character) => c.name === set.p2Char);
-          if (char) setP2DefaultChar(char);
-        }
-      })
-      .catch(err => setError(errorMessage(err)));
-  }, [set]);
-
+  // No dependency list: the listener must always see the latest games.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (selectingChar) {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          setSelectingChar(null);
-        }
-        return;
-      }
+      // Leave browser shortcuts alone, and don't enter games from a held key.
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (selectingChar) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (target?.closest('input, textarea')) return; // typing, e.g. a tournament name
+      if (e.key === 'Enter' && target?.closest('button, a')) return; // pressing that button
 
-      if ((e.key === 'a' || e.key === 'j') && !e.shiftKey) {
+      const action = {
+        a: () => addGame(1),
+        j: () => addGame(1),
+        d: () => addGame(2),
+        k: () => addGame(2),
+        A: () => selectChar(1, games.length),
+        J: () => selectChar(1, games.length),
+        q: () => selectChar(1, games.length),
+        D: () => selectChar(2, games.length),
+        K: () => selectChar(2, games.length),
+        e: () => selectChar(2, games.length),
+        Backspace: undo,
+        Enter: submitSet,
+        Escape: onBack,
+      }[e.key];
+      if (action) {
         e.preventDefault();
-        addGame(1);
-      } else if ((e.key === 'd' || e.key === 'k') && !e.shiftKey) {
-        e.preventDefault();
-        addGame(2);
-      } else if (e.key === 'A' || e.key === 'q' || e.key === 'J') {
-        e.preventDefault();
-        setSelectingChar({ player: 1, gameIndex: games.length });
-      } else if (e.key === 'D' || e.key === 'e' || e.key === 'K') {
-        e.preventDefault();
-        setSelectingChar({ player: 2, gameIndex: games.length });
-      } else if (e.key === 'Backspace') {
-        e.preventDefault();
-        if (games.length > 0) {
-          setGames(games.slice(0, -1));
-          setError('');
-        }
-      } else if (e.key === 'Enter') {
-        e.preventDefault();
-        submitSet();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        onBack();
+        action();
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [games, selectingChar, p1DefaultChar, p2DefaultChar]);
-
-  useEffect(() => {
-    if (selectingChar) {
-      const handleEscape = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          e.stopPropagation();
-          setSelectingChar(null);
-        }
-      };
-      window.addEventListener('keydown', handleEscape, true);
-      return () => window.removeEventListener('keydown', handleEscape, true);
-    }
-  }, [selectingChar]);
+  });
 
   const addGame = (winner: 1 | 2) => {
-    if (games.length >= 5) return;
-    
-    const newGame: Game = {
-      winner,
-      p1Char: p1DefaultChar,
-      p2Char: p2DefaultChar,
-    };
-    
-    setGames([...games, newGame]);
+    if (games.length >= MAX_GAMES || submittingRef.current) return;
+    setGames([...games, { winner, ...defaults }]);
     setError('');
+  };
+
+  const undo = () => {
+    if (submittingRef.current) return;
+    setGames(games.slice(0, -1));
+    setError('');
+  };
+
+  const selectChar = (player: 1 | 2, gameIndex: number) => {
+    if (!submittingRef.current) setSelectingChar({ player, gameIndex });
   };
 
   const handleCharSelect = (char: Character) => {
     if (!selectingChar) return;
-
-    const { player, gameIndex } = selectingChar;
-    
-    if (player === 1) {
-      setP1DefaultChar(char);
-      setGames(games.map((g, i) => 
-        i === gameIndex ? { ...g, p1Char: char } : (!g.p1Char ? { ...g, p1Char: char } : g)
-      ));
-    } else {
-      setP2DefaultChar(char);
-      setGames(games.map((g, i) => 
-        i === gameIndex ? { ...g, p2Char: char } : (!g.p2Char ? { ...g, p2Char: char } : g)
-      ));
-    }
-    
+    const field = charField(selectingChar.player);
+    setDefaults({ ...defaults, [field]: char.name });
+    setGames(games.map((g, i) => (i === selectingChar.gameIndex || !g[field] ? { ...g, [field]: char.name } : g)));
     setSelectingChar(null);
   };
 
-  const handleGameClick = (gameIndex: number, player: 1 | 2) => {
-    addGame(player);
-  };
-
-  const validateSet = (): boolean => {
-    const p1Wins = games.filter(g => g.winner === 1).length;
-    const p2Wins = games.filter(g => g.winner === 2).length;
-
-    const validBo3 = (p1Wins === 2 && p2Wins <= 1) || (p2Wins === 2 && p1Wins <= 1);
-    const validBo5 = (p1Wins === 3 && p2Wins <= 2) || (p2Wins === 3 && p1Wins <= 2);
-
-    if (!validBo3 && !validBo5) {
-      setError('Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)');
-      return false;
-    }
-
-    setError('');
-    return true;
-  };
+  const p1Wins = games.filter(g => g.winner === 1).length;
+  const p2Wins = games.length - p1Wins;
 
   const submitSet = async () => {
-    if (submittingRef.current || !validateSet()) return;
+    if (submittingRef.current) return;
+    const [winner, loser] = [Math.max(p1Wins, p2Wins), Math.min(p1Wins, p2Wins)];
+    if ((winner !== 2 && winner !== 3) || loser >= winner) {
+      setError('Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)');
+      return;
+    }
 
     submittingRef.current = true;
     setSubmitting(true);
-    const gameResults: { winner: number; p1Char: string; p2Char: string }[] = games.map(g => ({
-      winner: g.winner,
-      p1Char: g.p1Char?.name || '',
-      p2Char: g.p2Char?.name || '',
-    }));
-
+    setError('');
     try {
-      await post(`/api/sets/report?tournament=${tournament}`, { setId: set.id, games: gameResults });
-      onBack();
+      await post('/api/sets/report', {
+        setId: set.id,
+        entrant1: set.entrant1,
+        entrant2: set.entrant2,
+        replace: set.state === COMPLETED,
+        games,
+      });
+      onReported(`Reported ${set.player1.name} ${p1Wins} - ${p2Wins} ${set.player2.name}`);
     } catch (err) {
       setError(`Failed to report set: ${errorMessage(err)}`);
     } finally {
@@ -174,27 +121,55 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
 
   if (selectingChar) {
     return (
-      <div className="set-reporter">
-        <h3>Select Character for {selectingChar.player === 1 ? set.player1.name : set.player2.name}</h3>
-        <ListSearch
-          items={characters}
-          getLabel={char => char.name}
-          onSelect={handleCharSelect}
-          placeholder="Search character..."
-        />
-      </div>
+      <CharacterPicker
+        playerName={selectingChar.player === 1 ? set.player1.name : set.player2.name}
+        onSelect={handleCharSelect}
+        onCancel={() => setSelectingChar(null)}
+      />
     );
   }
 
-  const p1Wins = games.filter(g => g.winner === 1).length;
-  const p2Wins = games.filter(g => g.winner === 2).length;
+  const renderCell = (i: number, player: 1 | 2) => {
+    const game = games[i];
+    const char = (game || defaults)[charField(player)];
+    const name = player === 1 ? set.player1.name : set.player2.name;
+    const status = game ? (game.winner === player ? 'win' : 'loss') : defaults.p1Char || defaults.p2Char ? 'pending' : '';
+    return (
+      <div className={`game-cell ${status}`}>
+        <button
+          type="button"
+          className="char-icon-btn"
+          aria-label={`Game ${i + 1} character for ${name}`}
+          onClick={() => selectChar(player, i)}
+        >
+          {char ? (
+            <>
+              <div className="char-icon">🎮</div>
+              <div className="char-name">{char}</div>
+            </>
+          ) : (
+            <div className="char-placeholder">?</div>
+          )}
+        </button>
+        <div className="game-click-area" onClick={() => addGame(player)}>
+          <div className="player-label">{name}</div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="set-reporter">
       <div className="header">
-        <button onClick={onBack}>← Back</button>
-        <h2>{set.round}</h2>
+        <button type="button" onClick={onBack}>← Back</button>
+        <h2>{roundLabel(set)}</h2>
       </div>
+
+      {noLongerOpen && (
+        <div className="notice" role="status">
+          This set is no longer open on start.gg. Someone may have already reported it.
+        </div>
+      )}
 
       <div className="players-header">
         <div className="player-name">{set.player1.name}</div>
@@ -203,48 +178,10 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
       </div>
 
       <div className="games-grid">
-        {Array.from({ length: 5 }).map((_, i) => (
+        {Array.from({ length: MAX_GAMES }, (_, i) => (
           <div key={i} className="game-row">
-            <div
-              className={`game-cell ${games[i]?.winner === 1 ? 'win' : games[i] ? 'loss' : ''} ${!games[i] && (p1DefaultChar || p2DefaultChar) ? 'pending' : ''}`}
-            >
-              <div className="char-icon-btn" onClick={(e) => {
-                e.stopPropagation();
-                setSelectingChar({ player: 1, gameIndex: i });
-              }}>
-                {(games[i]?.p1Char || (!games[i] && p1DefaultChar)) ? (
-                  <>
-                    <div className="char-icon">🎮</div>
-                    <div className="char-name">{games[i]?.p1Char?.name || p1DefaultChar?.name}</div>
-                  </>
-                ) : (
-                  <div className="char-placeholder">?</div>
-                )}
-              </div>
-              <div className="game-click-area" onClick={() => handleGameClick(i, 1)}>
-                <div className="player-label">{set.player1.name}</div>
-              </div>
-            </div>
-            <div
-              className={`game-cell ${games[i]?.winner === 2 ? 'win' : games[i] ? 'loss' : ''} ${!games[i] && (p1DefaultChar || p2DefaultChar) ? 'pending' : ''}`}
-            >
-              <div className="game-click-area" onClick={() => handleGameClick(i, 2)}>
-                <div className="player-label">{set.player2.name}</div>
-              </div>
-              <div className="char-icon-btn" onClick={(e) => {
-                e.stopPropagation();
-                setSelectingChar({ player: 2, gameIndex: i });
-              }}>
-                {(games[i]?.p2Char || (!games[i] && p2DefaultChar)) ? (
-                  <>
-                    <div className="char-icon">🎮</div>
-                    <div className="char-name">{games[i]?.p2Char?.name || p2DefaultChar?.name}</div>
-                  </>
-                ) : (
-                  <div className="char-placeholder">?</div>
-                )}
-              </div>
-            </div>
+            {renderCell(i, 1)}
+            {renderCell(i, 2)}
           </div>
         ))}
       </div>
@@ -258,11 +195,75 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
         </div>
-        {error && <div className="error">{error}</div>}
-        <button onClick={submitSet} className="submit-btn" disabled={submitting}>
-          {submitting ? 'Submitting...' : 'Submit Set'}
-        </button>
+        {error && <div className="error" role="alert">{error}</div>}
+        <div className="actions">
+          {/* Not taking focus keeps Enter submitting after a click. */}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onMouseDown={e => e.preventDefault()}
+            onClick={undo}
+            disabled={submitting || games.length === 0}
+          >
+            Undo
+          </button>
+          <button type="button" onClick={submitSet} className="submit-btn" disabled={submitting}>
+            {submitting ? 'Submitting...' : 'Submit Set'}
+          </button>
+        </div>
       </div>
+    </div>
+  );
+}
+
+interface CharacterPickerProps {
+  playerName: string;
+  onSelect: (char: Character) => void;
+  onCancel: () => void;
+}
+
+function CharacterPicker({ playerName, onSelect, onCancel }: CharacterPickerProps) {
+  const [characters, setCharacters] = useState<Character[] | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    loadCharacters().then(
+      chars => active && setCharacters(chars),
+      err => active && setError(errorMessage(err))
+    );
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    // Capture, because the search box stops Escape from reaching the window.
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      onCancel();
+    };
+    window.addEventListener('keydown', handleEscape, true);
+    return () => window.removeEventListener('keydown', handleEscape, true);
+  });
+
+  return (
+    <div className="set-reporter">
+      <div className="header">
+        <button type="button" onClick={onCancel}>← Cancel</button>
+        <h3>Select Character for {playerName}</h3>
+      </div>
+      {error && <div className="error" role="alert">Couldn't load characters: {error}</div>}
+      {characters && (
+        <ListSearch
+          items={characters}
+          getKey={char => char.id}
+          getLabel={char => char.name}
+          onSelect={onSelect}
+          placeholder="Search character..."
+          alwaysFocus
+        />
+      )}
     </div>
   );
 }

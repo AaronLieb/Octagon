@@ -1,99 +1,83 @@
-import React, { useState, useEffect } from 'react';
-import { Set } from '../../types';
+import React from 'react';
+import { Set, READY_STATES, COMPLETED } from '../../types';
 import { ListSearch } from './ListSearch';
-import { api, errorMessage } from '../../utils/api';
 import { ErrorMessage } from '../common/LoadingError';
 import './SetList.css';
 
 interface SetListProps {
-  tournament: string;
+  sets: Set[] | null; // null until the first load finishes
+  error: string;
+  warning: string;
+  notice: string;
+  updatedAt: Date | null;
+  refreshing: boolean;
+  refresh: () => void;
+  includeCompleted: boolean;
+  onIncludeCompletedChange: (include: boolean) => void;
   onSelectSet: (set: Set) => void;
 }
 
-export function SetList({ tournament, onSelectSet }: SetListProps) {
-  const [sets, setSets] = useState<Set[]>([]);
-  const [readyToCallSets, setReadyToCallSets] = useState<Set[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [includeCompleted, setIncludeCompleted] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/** Both events have the same round names, so say which one a set is from. */
+export const roundLabel = (set: Set) => (set.isRedemption ? `Redemption ${set.round}` : set.round);
 
-  useEffect(() => {
-    setLoading(true);
-    fetchSets();
-  }, [tournament, includeCompleted]);
+const setLabel = (set: Set) =>
+  `${set.player1.name} vs ${set.player2.name} (${roundLabel(set)})${set.state === COMPLETED ? ' ✓' : ''}`;
 
-  useEffect(() => {
-    fetchReadyToCall();
-  }, [tournament]);
+const filterByPlayer = (query: string, sets: Set[]) => {
+  const q = query.trim().toLowerCase();
+  return sets.filter(s => s.player1.name.toLowerCase().includes(q) || s.player2.name.toLowerCase().includes(q));
+};
 
-  const fetchSets = async () => {
-    setError(null);
-    try {
-      const data = await api<{ sets: Set[] }>(`/api/sets?tournament=${tournament}&includeCompleted=${includeCompleted}`);
-      setSets(data.sets || []);
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchReadyToCall = async () => {
-    try {
-      const data = await api<{ sets: Set[] }>(`/api/sets/ready?tournament=${tournament}`);
-      setReadyToCallSets(data.sets || []);
-    } catch (err) {
-      console.error('Failed to fetch ready sets:', err);
-    }
-  };
-
-  const fuzzyFilter = (query: string, items: Set[], getLabel: (item: Set) => string) => {
-    if (!query) return items;
-    const lowerQuery = query.toLowerCase();
-    return items.filter(item => 
-      item.player1.name.toLowerCase().includes(lowerQuery) ||
-      item.player2.name.toLowerCase().includes(lowerQuery)
-    );
-  };
-
-  if (loading) return <div className="set-list">Loading...</div>;
+export function SetList({
+  sets, error, warning, notice, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet,
+}: SetListProps) {
+  const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
 
   return (
     <div className="set-list-container">
       <div className="set-list-main">
-        {error && <ErrorMessage message={error} />}
-        <div style={{ marginBottom: '10px' }}>
+        {notice && <div className="notice" role="status">{notice}</div>}
+        {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
+        {warning && <ErrorMessage message={warning} />}
+        <div className="set-list-toolbar">
           <label>
             <input
               type="checkbox"
               checked={includeCompleted}
-              onChange={e => setIncludeCompleted(e.target.checked)}
+              onChange={e => onIncludeCompletedChange(e.target.checked)}
             />
             {' '}Include completed sets
           </label>
+          <span className="updated-at">{updatedAt && `Updated ${updatedAt.toLocaleTimeString()}`}</span>
+          <button type="button" className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
+            Refresh
+          </button>
         </div>
-        <ListSearch
-          items={sets}
-          getLabel={set => `${set.player1.name} vs ${set.player2.name} (${set.round})`}
-          onSelect={onSelectSet}
-          filterFn={fuzzyFilter}
-          placeholder="Search players..."
-        />
+        {sets ? (
+          <ListSearch
+            items={sets}
+            getKey={set => set.id}
+            getLabel={setLabel}
+            onSelect={onSelectSet}
+            filterFn={filterByPlayer}
+            placeholder="Search players..."
+            emptyMessage={sets.length ? 'No matching sets' : 'No open sets. They appear here once the bracket has started.'}
+          />
+        ) : (
+          !error && <div className="loading">Loading...</div>
+        )}
       </div>
       <div className="ready-to-call">
-        <h3>Ready to Call</h3>
-        {readyToCallSets.length > 0 ? (
-          readyToCallSets.slice(0, 10).map(set => (
-            <div key={set.id} className="ready-set" onClick={() => onSelectSet(set)}>
-              <div className="ready-players">
-                {set.player1.name} vs {set.player2.name}
-              </div>
-              <div className="ready-round">{set.round}</div>
+        <h3>Ready to Call{ready.length > 0 && ` (${ready.length})`}</h3>
+        {ready.map(set => (
+          <button type="button" key={set.id} className="ready-set" onClick={() => onSelectSet(set)}>
+            <div className="ready-players">
+              {set.player1.name} vs {set.player2.name}
             </div>
-          ))
-        ) : (
-          <div style={{ color: '#666', fontSize: '14px' }}>No sets ready</div>
-        )}
+            <div className="ready-round">{roundLabel(set)}</div>
+          </button>
+        ))}
+        {sets && ready.length === 0 && <div className="empty">No sets ready</div>}
       </div>
     </div>
   );
