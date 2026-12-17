@@ -37,15 +37,21 @@ func SaveBias(newBias Bias) error {
 
 // GetBiasForPlayer returns the player's active rating multiplier, or 1 if none.
 func GetBiasForPlayer(userID startgg.ID) float64 {
-	biases := removeExpiredBiases(GetBiases())
-
-	userIDStr := startgg.ToString(userID)
-	for _, bias := range biases {
-		if bias.PlayerID == userIDStr {
-			return bias.Ratio
-		}
+	if bias, ok := ActiveBias(userID); ok {
+		return bias.Ratio
 	}
 	return 1.0
+}
+
+// ActiveBias returns the player's unexpired bias, if they have one.
+func ActiveBias(userID startgg.ID) (Bias, bool) {
+	userIDStr := startgg.ToString(userID)
+	for _, bias := range removeExpiredBiases(GetBiases()) {
+		if bias.PlayerID == userIDStr {
+			return bias, true
+		}
+	}
+	return Bias{}, false
 }
 
 func readBiasFile() ([]Bias, error) {

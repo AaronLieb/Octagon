@@ -38,11 +38,41 @@ func previousEventSlug(tournamentSlug, event string) (string, bool) {
 	return fmt.Sprintf(startgg.TournamentEventSlugFormat, fmt.Sprintf("octagon-%d", number), startgg.EventUltimateSingles), true
 }
 
+// Seed is a player's place in a seeding.
+type Seed struct {
+	brackets.Player
+	// RatingSeed is their seed by rating alone, before conflicts moved them.
+	RatingSeed int
+	// Unrated says their rating couldn't be fetched, so it is 0.
+	Unrated bool
+}
+
+// Result is a seeding, strongest first, and the conflicts it couldn't avoid.
+type Result struct {
+	Seeds      []Seed
+	Unresolved []conflicts.Unresolved
+}
+
+// Players returns the seeding's players, strongest first.
+func (r Result) Players() []brackets.Player {
+	players := make([]brackets.Player, len(r.Seeds))
+	for i, s := range r.Seeds {
+		players[i] = s.Player
+	}
+	return players
+}
+
 // GenerateSeeding creates the seeding order for an event with conflict resolution
 func GenerateSeeding(ctx context.Context, tournamentSlug, event string, conflictFiles []string) ([]brackets.Player, error) {
+	result, err := Generate(ctx, tournamentSlug, event, conflictFiles)
+	return result.Players(), err
+}
+
+// Generate seeds an event by rating, then moves players to avoid conflicts.
+func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles []string) (Result, error) {
 	fullTournamentSlug, err := startgg.GetTournamentSlug(ctx, tournamentSlug)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 
 	var cons []conflicts.Conflict
@@ -56,22 +86,34 @@ func GenerateSeeding(ctx context.Context, tournamentSlug, event string, conflict
 	eventSlug := startgg.EventSlug(fullTournamentSlug, event)
 	entrants, err := startgg.AllEntrants(ctx, eventSlug)
 	if err != nil {
-		return nil, err
+		return Result{}, err
 	}
 	if len(entrants) == 0 {
-		return nil, fmt.Errorf("no entrants found in %s", eventSlug)
+		return Result{}, fmt.Errorf("no entrants found in %s", eventSlug)
 	}
 
-	players := ratePlayers(ctx, entrants)
+	players, unrated := ratePlayers(ctx, entrants)
 	bracket := brackets.CreateBracket(len(players))
-	return conflicts.ResolveConflicts(bracket, cons, players), nil
+	seeded := conflicts.ResolveConflicts(bracket, cons, players)
+
+	ratingSeed := make(map[string]int, len(players))
+	for i, p := range players {
+		ratingSeed[startgg.ToString(p.ID)] = i + 1
+	}
+	result := Result{Unresolved: conflicts.ListUnresolved(bracket, cons, seeded)}
+	for _, p := range seeded {
+		id := startgg.ToString(p.ID)
+		result.Seeds = append(result.Seeds, Seed{Player: p, RatingSeed: ratingSeed[id], Unrated: unrated[id]})
+	}
+	return result, nil
 }
 
 // ratePlayers looks up each entrant's rating and returns them strongest first.
-// A player whose rating can't be fetched is rated 0 and named in a warning.
-func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) []brackets.Player {
-	var players []brackets.Player
-	var unrated []string
+// A player whose rating can't be fetched is rated 0, named in a warning, and
+// returned in unrated by ID.
+func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) (players []brackets.Player, unrated map[string]bool) {
+	unrated = map[string]bool{}
+	var unratedNames []string
 	var lastErr error
 	for _, entrant := range entrants {
 		if len(entrant.Participants) == 0 {
@@ -81,7 +123,8 @@ func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) []bracket
 		participant := entrant.Participants[0]
 		rating, err := ratings.Get(ctx, participant.Player.Id)
 		if err != nil {
-			unrated = append(unrated, participant.GamerTag)
+			unratedNames = append(unratedNames, participant.GamerTag)
+			unrated[startgg.ToString(participant.Player.Id)] = true
 			lastErr = err
 		}
 		players = append(players, brackets.Player{
@@ -90,15 +133,15 @@ func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) []bracket
 			Rating: rating,
 		})
 	}
-	if len(unrated) > 0 {
+	if len(unratedNames) > 0 {
 		log.Warn("couldn't fetch some ratings, so these players are seeded as 0: check them before publishing",
-			"players", strings.Join(unrated, ", "), "err", lastErr)
+			"players", strings.Join(unratedNames, ", "), "err", lastErr)
 	}
 
 	slices.SortStableFunc(players, func(a, b brackets.Player) int {
 		return cmp.Compare(b.Rating, a.Rating)
 	})
-	return players
+	return players, unrated
 }
 
 // PublishSeeding updates the seeding on start.gg

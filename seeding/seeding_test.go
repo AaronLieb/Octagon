@@ -120,6 +120,41 @@ func TestGenerateSeedingAvoidsLastWeeksMatchups(t *testing.T) {
 	}
 }
 
+// Generate says where rating alone put each player, and which conflicts it
+// couldn't avoid.
+func TestGenerateReportsRatingSeedsAndUnresolved(t *testing.T) {
+	// P1 played everyone last week, so some rematch in WR1 can't be avoided.
+	setup(t, 50, 40, 30, 20)
+	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
+	set := `{"id":%d,"round":1,"displayScore":"2-0","slots":[` + slot + `,` + slot + `]}`
+	sets := `{"event":{"sets":{"nodes":[` + fmt.Sprintf(set, 1, 1, 1, 2, 2) + `,` + fmt.Sprintf(set, 2, 1, 1, 3, 3) + `,` + fmt.Sprintf(set, 3, 1, 1, 4, 4) + `]}}}`
+	startggtest.Install(t, map[string]startggtest.Handler{
+		"GetTournament":    startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`),
+		"GetSets":          startggtest.JSON(sets),
+		"GetUsersForEvent": startggtest.JSON(entrants(4)),
+	})
+	result, err := Generate(context.Background(), "octagon", startgg.EventUltimateSingles, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Seeds) != 4 {
+		t.Fatalf("seeding = %s", names(result.Players()))
+	}
+	for _, s := range result.Seeds {
+		if want := fmt.Sprintf("P%d", s.RatingSeed); s.Name != want || s.Unrated {
+			t.Errorf("%s: rating seed %d, unrated %v", s.Name, s.RatingSeed, s.Unrated)
+		}
+	}
+	if len(result.Unresolved) == 0 {
+		t.Fatal("no unresolved conflicts, but P1 must meet someone they played")
+	}
+	for _, u := range result.Unresolved {
+		if len(u.Meets) == 0 {
+			t.Errorf("%+v doesn't say where they meet", u)
+		}
+	}
+}
+
 func TestGenerateSeedingNoEntrants(t *testing.T) {
 	setup(t)
 	startggtest.Install(t, map[string]startggtest.Handler{

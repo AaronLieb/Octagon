@@ -75,6 +75,12 @@ func TestBiases(t *testing.T) {
 			t.Errorf("bias for %v = %v, want %v", id, got, want)
 		}
 	}
+	if b, ok := ActiveBias(1); !ok || b.Ratio != 2 {
+		t.Errorf("ActiveBias(1) = %+v, %v; want the unexpired one", b, ok)
+	}
+	if _, ok := ActiveBias(3); ok {
+		t.Error("ActiveBias(3) found a bias for a player without one")
+	}
 }
 
 // Regression: a typo in the file used to make the next save erase everything.

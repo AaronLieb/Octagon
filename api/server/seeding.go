@@ -1,10 +1,14 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/AaronLieb/octagon/brackets"
+	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/seeding"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/gin-gonic/gin"
@@ -26,6 +30,32 @@ type seedResult struct {
 	Rating float64 `json:"rating"`
 	Seed   int     `json:"seed"`
 	ID     string  `json:"id"`
+	// RatingSeed is their seed by rating alone, before conflicts moved them.
+	RatingSeed int       `json:"ratingSeed,omitempty"`
+	Unrated    bool      `json:"unrated,omitempty"`
+	Bias       *seedBias `json:"bias,omitempty"`
+}
+
+// seedBias is a TO's multiplier on a player's rating, already in Rating.
+type seedBias struct {
+	Ratio      float64    `json:"ratio"`
+	Reason     string     `json:"reason"`
+	Expiration *time.Time `json:"expiration,omitempty"`
+}
+
+// unresolvedConflict is a conflict, or set request, that the seeding goes against.
+type unresolvedConflict struct {
+	Players  []seedPlayer `json:"players"`
+	Priority int          `json:"priority"`
+	Reason   string       `json:"reason"`
+	Request  bool         `json:"request"`
+	Round    string       `json:"round,omitempty"` // the only round it applies to
+	Meets    []string     `json:"meets"`           // the rounds the players meet in
+}
+
+type seedPlayer struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 func runSeeding(c *gin.Context) {
@@ -41,26 +71,47 @@ func runSeeding(c *gin.Context) {
 	}
 
 	event := startgg.EventName(req.Redemption)
-	players, err := seeding.GenerateSeeding(c.Request.Context(), tournamentSlug, event, nil)
+	result, err := seeding.Generate(c.Request.Context(), tournamentSlug, event, nil)
 	if err != nil {
 		serverError(c, "generate seeding", err)
 		return
 	}
 
-	results := make([]seedResult, len(players))
-	for i, player := range players {
-		results[i] = seedResult{
-			Name:   player.Name,
-			Rating: player.Rating,
-			Seed:   i + 1,
-			ID:     startgg.ToString(player.ID),
+	names := map[string]string{}
+	seeds := make([]seedResult, len(result.Seeds))
+	for i, s := range result.Seeds {
+		id := startgg.ToString(s.ID)
+		names[id] = s.Name
+		seeds[i] = seedResult{Name: s.Name, Rating: s.Rating, Seed: i + 1, ID: id, RatingSeed: s.RatingSeed, Unrated: s.Unrated}
+		if b, ok := config.ActiveBias(s.ID); ok {
+			seeds[i].Bias = &seedBias{Ratio: b.Ratio, Reason: b.Reason, Expiration: b.Expiration}
 		}
+	}
+
+	unresolved := make([]unresolvedConflict, 0, len(result.Unresolved))
+	for _, u := range result.Unresolved {
+		out := unresolvedConflict{Priority: u.Priority, Reason: u.Reason, Request: u.Priority < 0, Meets: []string{}}
+		for _, p := range u.Players {
+			id := startgg.ToString(p.ID)
+			name := cmp.Or(p.Name, names[id], id)
+			out.Players = append(out.Players, seedPlayer{ID: id, Name: name})
+		}
+		if u.Round != nil {
+			out.Round = u.Round.String()
+		}
+		for _, r := range u.Meets {
+			if round := r.String(); !slices.Contains(out.Meets, round) {
+				out.Meets = append(out.Meets, round)
+			}
+		}
+		unresolved = append(unresolved, out)
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"tournament": tournamentSlug,
 		"event":      event,
-		"seeds":      results,
+		"seeds":      seeds,
+		"unresolved": unresolved,
 	})
 }
 
