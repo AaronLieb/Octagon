@@ -73,7 +73,8 @@ const Conflicts: React.FC = () => {
         player2Id: newConflict.player2,
         reason: newConflict.reason,
         priority: newConflict.priority,
-        expiration: newConflict.expiration || null,
+        // The input has no time zone, so Date reads it as the browser's local time.
+        expiration: newConflict.expiration ? new Date(newConflict.expiration).toISOString() : null,
         round: newConflict.round || null,
       });
 
@@ -185,7 +186,9 @@ const Conflicts: React.FC = () => {
               { 
                 key: 'expiration', 
                 label: 'Expiration',
-                render: (c) => c.expiration || 'Never'
+                render: (c) => c.expiration
+                  ? new Date(c.expiration).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+                  : 'Never'
               },
               {
                 key: 'actions',

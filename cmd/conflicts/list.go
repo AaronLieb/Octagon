@@ -41,7 +41,7 @@ func listConflict(ctx context.Context, cmd *cli.Command) error {
 			if con.Expiration.Before(time.Now()) {
 				expiration = "EXPIRED"
 			} else {
-				expiration = con.Expiration.Format("2006-01-02 15:04")
+				expiration = con.Expiration.Local().Format("2006-01-02 15:04")
 			}
 		}
 

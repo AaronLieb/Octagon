@@ -132,7 +132,7 @@ func listBiases(ctx context.Context, cmd *cli.Command) error {
 	for _, bias := range biases {
 		expiresStr := "Never"
 		if bias.Expiration != nil {
-			expiresStr = bias.Expiration.Format("2006-01-02 15:04")
+			expiresStr = bias.Expiration.Local().Format("2006-01-02 15:04")
 		}
 
 		fmt.Printf("%-15s %8.2fx %-20s %s\n",

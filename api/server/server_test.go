@@ -180,10 +180,10 @@ func TestConflictsRoundTrip(t *testing.T) {
 		t.Errorf("empty list = %s", got)
 	}
 
-	request(t, "POST", "/api/conflicts", `{"player1":"A","player2":"B","player1Id":"1","player2Id":"2","reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04"}`, http.StatusOK, nil)
+	request(t, "POST", "/api/conflicts", `{"player1":"A","player2":"B","player1Id":"1","player2Id":"2","reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
 	request(t, "POST", "/api/conflicts", `{"player1":"C","player2":"D","player1Id":"3","player2Id":"4","priority":-1}`, http.StatusOK, nil)
 
-	want := `{"conflicts":[{"player1":"A","player2":"B","reason":"crew","priority":2,"expiration":"2999-01-02 15:04","round":"WR1"},` +
+	want := `{"conflicts":[{"player1":"A","player2":"B","reason":"crew","priority":2,"expiration":"2999-01-02T15:04:00-08:00","round":"WR1"},` +
 		`{"player1":"C","player2":"D","reason":"","priority":-1,"expiration":"","round":null}]}`
 	if got := request(t, "GET", "/api/conflicts", "", http.StatusOK, nil); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
@@ -199,6 +199,8 @@ func TestConflictsReject(t *testing.T) {
 	setup(t, nil)
 	request(t, "POST", "/api/conflicts", `{"round":"finals"}`, http.StatusBadRequest, nil)
 	request(t, "POST", "/api/conflicts", `{"expiration":"tomorrow"}`, http.StatusBadRequest, nil)
+	// Regression: a time with no offset was read as UTC and expired hours early.
+	request(t, "POST", "/api/conflicts", `{"expiration":"2999-01-02T15:04"}`, http.StatusBadRequest, nil)
 	request(t, "DELETE", "/api/conflicts/x", "", http.StatusBadRequest, nil)
 	request(t, "DELETE", "/api/conflicts/0", "", http.StatusBadRequest, nil)
 }

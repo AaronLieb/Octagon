@@ -42,7 +42,7 @@ func getConflicts(c *gin.Context) {
 			resp.Player1, resp.Player2 = con.Players[0].Name, con.Players[1].Name
 		}
 		if con.Expiration != nil {
-			resp.Expiration = con.Expiration.Format("2006-01-02 15:04")
+			resp.Expiration = con.Expiration.Format(time.RFC3339)
 		}
 		if con.Round != nil {
 			round := con.Round.String()
@@ -71,9 +71,10 @@ func addConflict(c *gin.Context) {
 	}
 
 	if req.Expiration != nil && *req.Expiration != "" {
-		expiration, err := time.Parse("2006-01-02T15:04", *req.Expiration)
+		// The offset is required: the server's time zone isn't the TO's.
+		expiration, err := time.Parse(time.RFC3339, *req.Expiration)
 		if err != nil {
-			badRequest(c, "Invalid expiration format")
+			badRequest(c, "Invalid expiration: refresh the page and try again")
 			return
 		}
 		con.Expiration = &expiration
