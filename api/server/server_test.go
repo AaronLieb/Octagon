@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/config"
@@ -614,5 +615,26 @@ func TestGetCharacters(t *testing.T) {
 	setup(t, nil)
 	if got := request(t, "GET", "/api/characters", "", http.StatusOK, nil); !strings.Contains(got, `"name":"Random"`) {
 		t.Error("Random is missing")
+	}
+}
+
+func TestGetSetsSaysWhenEachSetStarted(t *testing.T) {
+	started := strings.Replace(setNode(1, 2), `"state":2`, `"state":2,"startedAt":1797489529`, 1)
+	setup(t, handlers{"GetReportableSets": perEvent(startggtest.JSON(sets(started, setNode(2, 1))), startggtest.JSON(sets()))})
+	var body struct {
+		Sets []struct {
+			ID        int        `json:"id"`
+			StartedAt *time.Time `json:"startedAt"`
+		} `json:"sets"`
+	}
+	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
+	if len(body.Sets) != 2 {
+		t.Fatalf("got %d sets, want 2", len(body.Sets))
+	}
+	if s := body.Sets[0]; s.StartedAt == nil || !s.StartedAt.Equal(time.Unix(1797489529, 0)) {
+		t.Errorf("started set: startedAt = %v", s.StartedAt)
+	}
+	if s := body.Sets[1]; s.StartedAt != nil {
+		t.Errorf("set not started: startedAt = %v, want none", s.StartedAt)
 	}
 }

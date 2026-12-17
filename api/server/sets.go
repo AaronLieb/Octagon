@@ -36,6 +36,8 @@ type setResponse struct {
 	P1Char       string `json:"p1Char,omitempty"`
 	P2Char       string `json:"p2Char,omitempty"`
 	IsRedemption bool   `json:"isRedemption"`
+	// When the set was started, in RFC 3339; missing until it is.
+	StartedAt *time.Time `json:"startedAt,omitempty"`
 }
 
 type player struct {
@@ -167,6 +169,9 @@ func (h *setsHandler) list(c *gin.Context) {
 			P1Char:       p1Char,
 			P2Char:       p2Char,
 			IsRedemption: set.IsRedemption,
+		}
+		if !set.StartedAt.IsZero() {
+			responses[i].StartedAt = &set.StartedAt
 		}
 	}
 

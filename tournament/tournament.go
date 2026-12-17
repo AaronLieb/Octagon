@@ -3,6 +3,7 @@ package tournament
 
 import (
 	"strconv"
+	"time"
 
 	"context"
 	"errors"
@@ -42,6 +43,7 @@ type Set struct {
 	Entrant2     int
 	State        int // one of the State constants
 	IsRedemption bool
+	StartedAt    time.Time // zero until the set is started
 }
 
 type Player struct {
@@ -182,14 +184,23 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 	}
 
 	return Set{
-		ID:       ids[0],
-		Entrant1: ids[1],
-		Entrant2: ids[2],
-		Player1:  Player{Name: p1.GamerTag, ID: ids[3]},
-		Player2:  Player{Name: p2.GamerTag, ID: ids[4]},
-		Round:    brackets.RoundLabel(node.FullRoundText, node.Round),
-		State:    node.State,
+		ID:        ids[0],
+		Entrant1:  ids[1],
+		Entrant2:  ids[2],
+		Player1:   Player{Name: p1.GamerTag, ID: ids[3]},
+		Player2:   Player{Name: p2.GamerTag, ID: ids[4]},
+		Round:     brackets.RoundLabel(node.FullRoundText, node.Round),
+		State:     node.State,
+		StartedAt: unixTime(node.StartedAt),
 	}, true
+}
+
+// unixTime reads one of start.gg's timestamps, which are seconds since 1970.
+func unixTime(ts any) time.Time {
+	if seconds, ok := ts.(float64); ok && seconds > 0 {
+		return time.Unix(int64(seconds), 0)
+	}
+	return time.Time{}
 }
 
 func countWins(gameResults []GameResult) (p1Wins, p2Wins int) {
