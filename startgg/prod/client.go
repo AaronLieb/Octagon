@@ -23,6 +23,9 @@ const clientVersion = "20"
 // ErrNotLoggedIn means there is no saved session, or start.gg no longer accepts it.
 var ErrNotLoggedIn = errors.New("not logged in to start.gg: run 'octagon login' (with --server to log the website in)")
 
+// ErrNotAdmin means the logged-in account can't manage the tournament.
+var ErrNotAdmin = errors.New("the logged-in start.gg account isn't an admin of this tournament: log in as one of its admins")
+
 var (
 	mu       sync.Mutex
 	client   graphql.Client

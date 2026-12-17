@@ -121,6 +121,7 @@ func TestSetEvent(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := startggtest.InstallProd(t, map[string]startggtest.Handler{
+				"GetCurrentUser":             loggedIn,
 				"GetParticipantRegistration": startggtest.JSON(registration),
 				"UpdateParticipantEvents":    echo,
 			})
@@ -149,34 +150,74 @@ func TestSetEvent(t *testing.T) {
 	}
 }
 
+var (
+	loggedIn  = startggtest.JSON(`{"currentUser":{"id":5}}`)
+	loggedOut = startggtest.JSON(`{"currentUser":null}`)
+)
+
 func TestSetEventRefuses(t *testing.T) {
 	only := strings.Replace(registration, `"events":[{"id":3},{"id":1}]`, `"events":[{"id":1}]`, 1)
+	// What start.gg answers an account that isn't an admin: no paid status.
+	// Regression: start.gg lists the events to anyone, but only admins see "paid".
+	notAdmin := strings.Replace(registration, `"eventsInfo":[{"eventId":1,"paid":true},{"eventId":3,"paid":false}]`, `"eventsInfo":[{"eventId":1,"paid":null},{"eventId":3,"paid":null}]`, 1)
 	wrongReply := func(map[string]any) (string, error) {
 		return `{"updateParticipantRegistration":{"id":7,"events":[{"id":1}]}}`, nil
 	}
-	loggedIn := startggtest.JSON(`{"currentUser":{"id":5}}`)
+	expired := func(map[string]any) (string, error) { return "", errors.New("returned error 401 Unauthorized") }
 	tests := []struct {
-		name, event string
-		handlers    map[string]startggtest.Handler
-		want        string
-		changes     int
+		name, event  string
+		user         startggtest.Handler
+		registration string
+		update       startggtest.Handler
+		want         error
+		wantText     string
+		reads        int
+		changes      int
 	}{
-		{"unknown event", "squad-strike", map[string]startggtest.Handler{"GetParticipantRegistration": startggtest.JSON(registration)}, "no event", 0},
-		{"last event", "ultimate-singles", map[string]startggtest.Handler{"GetParticipantRegistration": startggtest.JSON(only)}, "no events", 0},
-		{"not an admin", "doubles", map[string]startggtest.Handler{"GetParticipantRegistration": startggtest.JSON(`{"participant":null}`), "GetCurrentUser": loggedIn}, "admin", 0},
-		{"logged out", "doubles", map[string]startggtest.Handler{"GetParticipantRegistration": startggtest.Error(errors.New("401")), "GetCurrentUser": startggtest.JSON(`{"currentUser":null}`)}, "octagon login", 0},
-		{"unexpected reply", "redemption-bracket", map[string]startggtest.Handler{"GetParticipantRegistration": startggtest.JSON(registration), "UpdateParticipantEvents": wrongReply}, "check their registration", 1},
+		// Regression: start.gg answers the read even when logged out.
+		{name: "logged out", event: "redemption-bracket", user: loggedOut, registration: registration, want: startggprod.ErrNotLoggedIn},
+		{name: "not an admin", event: "redemption-bracket", user: loggedIn, registration: notAdmin, want: startggprod.ErrNotAdmin, reads: 1},
+		{name: "player not found", event: "redemption-bracket", user: loggedIn, registration: `{"participant":null}`, wantText: "refresh the attendees", reads: 1},
+		{name: "unknown event", event: "squad-strike", user: loggedIn, registration: registration, wantText: "no event", reads: 1},
+		{name: "last event", event: "ultimate-singles", user: loggedIn, registration: only, wantText: "no events", reads: 1},
+		{name: "unexpected reply", event: "redemption-bracket", user: loggedIn, registration: registration, update: wrongReply, wantText: "check their registration", reads: 1, changes: 1},
+		{name: "expired while changing", event: "redemption-bracket", user: loggedIn, registration: registration, update: expired, wantText: "returned error 401", reads: 1, changes: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake := startggtest.InstallProd(t, tt.handlers)
+			fake := startggtest.InstallProd(t, map[string]startggtest.Handler{
+				"GetCurrentUser":             tt.user,
+				"GetParticipantRegistration": startggtest.JSON(tt.registration),
+				"UpdateParticipantEvents":    tt.update,
+			})
 			_, err := startggprod.SetEvent(context.Background(), 7, tt.event, tt.event == "redemption-bracket")
-			if err == nil || !strings.Contains(err.Error(), tt.want) {
-				t.Errorf("err = %v, want it to mention %q", err, tt.want)
+			if tt.want != nil && !errors.Is(err, tt.want) {
+				t.Errorf("err = %v, want %v", err, tt.want)
+			}
+			if tt.wantText != "" && (err == nil || !strings.Contains(err.Error(), tt.wantText)) {
+				t.Errorf("err = %v, want it to mention %q", err, tt.wantText)
+			}
+			if got := len(fake.Calls("GetParticipantRegistration")); got != tt.reads {
+				t.Errorf("%d reads, want %d", got, tt.reads)
 			}
 			if got := len(fake.Calls("UpdateParticipantEvents")); got != tt.changes {
 				t.Errorf("%d changes, want %d", got, tt.changes)
 			}
 		})
+	}
+}
+
+func TestSetEventLoggedOutWhileChanging(t *testing.T) {
+	user := loggedIn
+	startggtest.InstallProd(t, map[string]startggtest.Handler{
+		"GetCurrentUser":             func(v map[string]any) (string, error) { return user(v) },
+		"GetParticipantRegistration": startggtest.JSON(registration),
+		"UpdateParticipantEvents": func(map[string]any) (string, error) {
+			user = loggedOut
+			return "", errors.New("returned error 401 Unauthorized")
+		},
+	})
+	if _, err := startggprod.SetEvent(context.Background(), 7, "redemption-bracket", true); !errors.Is(err, startggprod.ErrNotLoggedIn) {
+		t.Errorf("err = %v, want ErrNotLoggedIn", err)
 	}
 }

@@ -18,6 +18,8 @@ query GetParticipantRegistration($participantId: ID!) {
     }
     eventsInfo {
       eventId
+      # null unless the logged-in account is an admin of the tournament
+      # @genqlient(pointer: true)
       paid
     }
     tournament {

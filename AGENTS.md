@@ -173,6 +173,8 @@ Always run `go test ./...` before declaring a task complete.
 - `startgg/prod/` (package `startggprod`) talks to the website's API at `https://www.start.gg/api/-/gql`, the only way to change which events a player is in. It authenticates with a TO's login cookies, saved by `octagon login` in `startgg-session.json` in the config directory (mode 0600, written with `config.WriteJSONPrivate`). Never log, return or commit the cookie: `GET /api/startgg/session` reports only who is logged in.
 - Its public schema hides admin fields; the ones used are hand-written in `startgg/prod/admin.graphql`, copied from start.gg's own admin pages. Run `go tool genqlient` inside `startgg/prod/`. Its `ID` binds to `int`, unlike the dev client.
 - `updateParticipantRegistration` replaces all of a participant's events at once. Always go through `startggprod.SetEvent`, which reads them first and changes one. In tests, use `startggtest.InstallProd`.
+- The website API answers reads even with an expired or missing login, as if logged out: `currentUser` is null and admin-only fields (like `eventsInfo.paid`) are null. Check `currentUser` before acting, and treat a null admin field as "not an admin", never as false.
+- `GET /api/startgg/session` asks start.gg whether the login still works, at most once a minute (`sessionTTL`), and reports `expired`. Clear that memo when start.gg refuses the login.
 - `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
 - To change a query, edit `startgg/genqlient.graphql` and run `go tool genqlient` inside `startgg/`. Never edit `generated.go` by hand.
 

@@ -16,13 +16,17 @@ import (
 // events first and changes only the one. It is an error if start.gg's answer
 // doesn't match.
 func SetEvent(ctx context.Context, participantID int, event string, in bool) (bool, error) {
+	// start.gg answers the read below even when logged out, so check first.
+	if _, err := currentUser(ctx); err != nil {
+		return false, err
+	}
 	resp, err := GetParticipantRegistration(ctx, participantID)
 	if err != nil {
 		return false, explain(ctx, fmt.Errorf("failed to read the registration: %w", err))
 	}
 	p := resp.Participant
 	if p.Id == 0 {
-		return false, explain(ctx, errors.New("start.gg didn't find this player, or the logged-in account isn't an admin of the tournament"))
+		return false, errors.New("start.gg didn't find this player: refresh the attendees")
 	}
 
 	eventID := 0
@@ -39,14 +43,20 @@ func SetEvent(ctx context.Context, participantID int, event string, in bool) (bo
 	for _, e := range p.Events {
 		current = append(current, e.Id)
 	}
+	// start.gg shows whether each event is paid only to admins. Without that,
+	// a change would mark every event unpaid.
+	var paid []int
+	for _, id := range current {
+		i := slices.IndexFunc(p.EventsInfo, func(e GetParticipantRegistrationParticipantEventsInfoEventInfo) bool { return e.EventId == id })
+		if i < 0 || p.EventsInfo[i].Paid == nil {
+			return false, ErrNotAdmin
+		}
+		if *p.EventsInfo[i].Paid {
+			paid = append(paid, id)
+		}
+	}
 	if slices.Contains(current, eventID) == in {
 		return false, nil
-	}
-	var paid []int
-	for _, info := range p.EventsInfo {
-		if info.Paid {
-			paid = append(paid, info.EventId)
-		}
 	}
 
 	eventIDs, paidIDs := changeEvents(current, paid, eventID, in)

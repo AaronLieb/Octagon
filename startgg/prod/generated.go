@@ -103,14 +103,14 @@ func (v *GetParticipantRegistrationParticipantEventsEvent) GetSlug() string { re
 type GetParticipantRegistrationParticipantEventsInfoEventInfo struct {
 	EventId int `json:"eventId"`
 	// Did this participant pay for this event
-	Paid bool `json:"paid"`
+	Paid *bool `json:"paid"`
 }
 
 // GetEventId returns GetParticipantRegistrationParticipantEventsInfoEventInfo.EventId, and is useful for accessing the field via an interface.
 func (v *GetParticipantRegistrationParticipantEventsInfoEventInfo) GetEventId() int { return v.EventId }
 
 // GetPaid returns GetParticipantRegistrationParticipantEventsInfoEventInfo.Paid, and is useful for accessing the field via an interface.
-func (v *GetParticipantRegistrationParticipantEventsInfoEventInfo) GetPaid() bool { return v.Paid }
+func (v *GetParticipantRegistrationParticipantEventsInfoEventInfo) GetPaid() *bool { return v.Paid }
 
 // GetParticipantRegistrationParticipantTournament includes the requested fields of the GraphQL type Tournament.
 // The GraphQL type's documentation follows.
