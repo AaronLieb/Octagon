@@ -358,11 +358,12 @@
   touch-action: manipulation;
 }
 
-.save-status {
-  font-size: 13px;
-  color: #fbbf24;
+/* The stream doesn't show the score entered here yet. */
+.save-progress-btn.unsaved {
+  background-color: #f59e0b;
+  color: var(--bg-primary);
 }
 
-.save-status.saved {
-  color: var(--accent-green);
+.save-progress-btn.unsaved:hover:not(:disabled) {
+  background-color: #fbbf24;
 }

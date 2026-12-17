@@ -193,7 +193,7 @@ describe('stream sets', () => {
   const satellite = { id: 1453783, name: 'satellitesmash' };
   const neturtle = { id: 1453784, name: 'neturtle' };
   const saveButton = () => screen.queryByRole('button', { name: 'Save Progress' });
-  const status = () => screen.getByRole('status');
+  const unsaved = () => saveButton()!.classList.contains('unsaved');
   const shiftEnter = () => fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
 
   test('a set not on stream has no Save Progress, and Shift+Enter does nothing', async () => {
@@ -210,19 +210,20 @@ describe('stream sets', () => {
   test('Save Progress, or Shift+Enter, saves the score without finishing the set', async () => {
     const onReported = renderReporter({ stream: satellite }, [satellite]);
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
-    expect(status()).toHaveTextContent('Save Progress to show the score on stream');
+    expect(unsaved()).toBe(false); // 0 - 0, nothing to save
 
     key('j');
+    expect(unsaved()).toBe(true);
     shiftEnter();
     await waitFor(() => expect(report).toHaveBeenCalledTimes(1));
     expect(JSON.parse(report.mock.calls[0][1].body)).toEqual({
       setId: 100, entrant1: 11, entrant2: 22, progress: true, games: [{ winner: 1, p1Char: 'Mario', p2Char: '' }],
     });
-    await waitFor(() => expect(status()).toHaveTextContent(/^Stream shows 1 - 0, saved at/));
+    await waitFor(() => expect(unsaved()).toBe(false));
     expect(onReported).not.toHaveBeenCalled(); // still reporting it
 
     key('k');
-    expect(status()).toHaveTextContent('1 - 1 not on stream yet: Save Progress to update it');
+    expect(unsaved()).toBe(true);
     fireEvent.click(saveButton()!);
     await waitFor(() => expect(report).toHaveBeenCalledTimes(2));
     expect(JSON.parse(report.mock.calls[1][1].body).games).toHaveLength(2);
@@ -235,9 +236,11 @@ describe('stream sets', () => {
   });
 
   test('undoing back to 0 - 0 can be saved too', async () => {
+    savedGames.mockResolvedValue(ok({ games: [{ winner: 1, p1Char: '', p2Char: '' }] }));
     renderReporter({ stream: satellite }, [satellite]);
-    key('j');
+    await waitFor(() => expect(unsaved()).toBe(false));
     key('Backspace');
+    expect(unsaved()).toBe(true);
     shiftEnter();
     await waitFor(() => expect(report).toHaveBeenCalled());
     expect(JSON.parse(report.mock.calls[0][1].body).games).toEqual([]);
@@ -248,7 +251,7 @@ describe('stream sets', () => {
     renderReporter({ stream: satellite }, [satellite]);
     expect(await screen.findByText('1 - 1')).toBeInTheDocument();
     expect(savedGames.mock.calls[0][0]).toMatch(/\/api\/sets\/100\/games\?entrant1=11&entrant2=22$/);
-    expect(status()).toHaveTextContent('Stream shows 1 - 1, saved earlier');
+    expect(unsaved()).toBe(false);
   });
 
   test('a saved score does not replace games already entered', async () => {
@@ -258,7 +261,7 @@ describe('stream sets', () => {
     key('j');
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     answer(ok({ games: [{ winner: 2, p1Char: '', p2Char: '' }] }));
-    await waitFor(() => expect(status()).toHaveTextContent('1 - 0 not on stream yet'));
+    await waitFor(() => expect(unsaved()).toBe(true));
     expect(screen.getByText('1 - 0')).toBeInTheDocument();
   });
 

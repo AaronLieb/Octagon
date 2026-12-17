@@ -20,17 +20,12 @@ interface SetReporterProps {
 const MAX_GAMES = 5;
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-const scoreOf = (games: GameResult[]) => {
-  const p1Wins = games.filter(g => g.winner === 1).length;
-  return `${p1Wins} - ${games.length - p1Wins}`;
-};
-
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
   const [games, setGames] = useState<GameResult[]>([]);
   // The stream the set is on. Its score can be saved as it goes, to show on stream.
   const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
-  // The games last saved to start.gg, to say whether the stream is up to date.
-  const [saved, setSaved] = useState<{ games: GameResult[]; at: Date | null } | null>(null);
+  // The games last saved to start.gg, to show whether the stream is up to date.
+  const [saved, setSaved] = useState<GameResult[]>([]);
   // A disqualified player loses the set whatever the games say.
   const [dq, setDQ] = useState<1 | 2 | null>(null);
   // The characters for games that haven't been entered, by name. They start as
@@ -87,7 +82,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       body => {
         const savedGames = body?.games ?? [];
         if (!active || savedGames.length === 0) return;
-        setSaved({ games: savedGames, at: null });
+        setSaved(savedGames);
         // Unless games were entered in the meantime.
         setGames(current => (current.length === 0 ? savedGames : current));
       },
@@ -117,7 +112,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     const saving = games;
     try {
       await post('/api/sets/report', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, progress: true, games: saving });
-      setSaved({ games: saving, at: new Date() });
+      setSaved(saving);
     } catch (err) {
       setError(`Failed to save progress: ${errorMessage(err)}`);
     } finally {
@@ -154,6 +149,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const playerName = (player: 1 | 2) => (player === 1 ? set.player1.name : set.player2.name);
 
   const p1Wins = games.filter(g => g.winner === 1).length;
+  // Whether the score here has changed since it was last saved for the stream.
+  const unsaved = !sameGames(games, saved);
   const p2Wins = games.length - p1Wins;
 
   const submitSet = async () => {
@@ -304,11 +301,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           {stream && <span><kbd>Shift+Enter</kbd> Save progress</span>}
         </div>
         {error && <div className="error" role="alert">{error}</div>}
-        {stream && !dq && (
-          <div className={`save-status ${saved && scoreOf(saved.games) === scoreOf(games) && saved.games.length === games.length ? 'saved' : ''}`} role="status">
-            {saveStatus(saved, games)}
-          </div>
-        )}
         <div className="actions">
           {/* Not taking focus keeps Enter submitting after a click. */}
           <button
@@ -323,7 +315,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           {stream && (
             <button
               type="button"
-              className="btn btn-secondary save-progress-btn"
+              className={`btn btn-secondary save-progress-btn ${unsaved ? 'unsaved' : ''}`}
+              title={unsaved ? "The stream doesn't show this score yet" : 'The stream shows this score'}
               onMouseDown={e => e.preventDefault()}
               onClick={saveProgress}
               disabled={submitting || !!dq}
@@ -340,16 +333,10 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   );
 }
 
-/** Whether the stream shows the score entered here. */
-function saveStatus(saved: { games: GameResult[]; at: Date | null } | null, games: GameResult[]): string {
-  const same = saved !== null && JSON.stringify(saved.games) === JSON.stringify(games);
-  if (same && saved) {
-    const when = saved.at ? ` at ${saved.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' earlier';
-    return `Stream shows ${scoreOf(games)}, saved${when}`;
-  }
-  if (!saved && games.length === 0) return 'Save Progress to show the score on stream';
-  return `${scoreOf(games)} not on stream yet: Save Progress to update it`;
-}
+/** Whether two lists of games have the same winners and characters. */
+const sameGames = (a: GameResult[], b: GameResult[]) =>
+  a.length === b.length &&
+  a.every((g, i) => g.winner === b[i].winner && (g.p1Char || '') === (b[i].p1Char || '') && (g.p2Char || '') === (b[i].p2Char || ''));
 
 interface CharacterPickerProps {
   playerName: string;
