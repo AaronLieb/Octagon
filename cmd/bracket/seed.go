@@ -2,7 +2,6 @@ package bracket
 
 import (
 	"context"
-	"fmt"
 	"os"
 
 	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
@@ -88,7 +87,7 @@ func seed(ctx context.Context, cmd *cli.Command) error {
 		event = cmd.String("event")
 	}
 
-	slug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, event)
+	slug := startgg.EventSlug(tournamentSlug, event)
 	err = seeding.PublishSeeding(ctx, slug, players)
 	if err != nil {
 		return err

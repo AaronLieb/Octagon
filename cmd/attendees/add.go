@@ -63,7 +63,7 @@ func addAttendee(ctx context.Context, cmd *cli.Command) error {
 		eventName = startgg.EventRedemptionBracket
 	}
 
-	eventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, eventName)
+	eventSlug := startgg.EventSlug(tournamentSlug, eventName)
 	eventResp, err := startgg.GetEvent(ctx, eventSlug)
 	if err != nil {
 		return err

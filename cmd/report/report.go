@@ -50,7 +50,7 @@ func runReportTUI(ctx context.Context, cmd *cli.Command) error {
 		event = startgg.EventRedemptionBracket
 	}
 
-	eventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, event)
+	eventSlug := startgg.EventSlug(tournamentSlug, event)
 
 	sets, err := tournament.FetchReportableSets(ctx, eventSlug, false)
 	if err != nil {

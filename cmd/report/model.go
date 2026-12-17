@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type state int
@@ -113,6 +114,8 @@ func (m Model) updateSetList(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.selectedSet = item.set
 				m.gameResults = make([]GameResult, 5)
 				m.currentGame = 0
+				m.lastP1Char, m.lastP2Char = "", ""
+				m.error = ""
 				m.state = stateReportGames
 			}
 		}
@@ -140,23 +143,9 @@ func (m Model) updateReportGames(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.state = stateComplete
 			}
 		case "j":
-			if m.currentGame < len(m.gameResults) {
-				m.gameResults[m.currentGame].Winner = 1
-				m.gameResults[m.currentGame].P1Char = m.lastP1Char
-				m.gameResults[m.currentGame].P2Char = m.lastP2Char
-				m.gameResults[m.currentGame].P1CharID, _ = characters.GetCharacterID(m.lastP1Char)
-				m.gameResults[m.currentGame].P2CharID, _ = characters.GetCharacterID(m.lastP2Char)
-				m.currentGame++
-			}
+			m.recordWin(1)
 		case "k":
-			if m.currentGame < len(m.gameResults) {
-				m.gameResults[m.currentGame].Winner = 2
-				m.gameResults[m.currentGame].P1Char = m.lastP1Char
-				m.gameResults[m.currentGame].P2Char = m.lastP2Char
-				m.gameResults[m.currentGame].P1CharID, _ = characters.GetCharacterID(m.lastP1Char)
-				m.gameResults[m.currentGame].P2CharID, _ = characters.GetCharacterID(m.lastP2Char)
-				m.currentGame++
-			}
+			m.recordWin(2)
 		case "J": // Shift+J - change P1 character
 			if m.currentGame < len(m.gameResults) {
 				m.charStep = 0
@@ -179,6 +168,24 @@ func (m Model) updateReportGames(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 	return m, nil
+}
+
+// recordWin finishes the current game, with both players keeping the characters
+// they last used.
+func (m *Model) recordWin(winner int) {
+	if m.currentGame >= len(m.gameResults) {
+		return
+	}
+	p1CharID, _ := characters.GetCharacterID(m.lastP1Char)
+	p2CharID, _ := characters.GetCharacterID(m.lastP2Char)
+	m.gameResults[m.currentGame] = GameResult{
+		Winner:   winner,
+		P1Char:   m.lastP1Char,
+		P2Char:   m.lastP2Char,
+		P1CharID: p1CharID,
+		P2CharID: p2CharID,
+	}
+	m.currentGame++
 }
 
 func (m Model) updateCharacterInput(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -240,6 +247,24 @@ func (m Model) View() string {
 	return ""
 }
 
+const columnWidth = 20
+
+// truncate shortens s to fit a table column.
+func truncate(s string) string {
+	return ansi.Truncate(s, columnWidth, "")
+}
+
+func characterCell(character string, won bool) string {
+	if character == "" {
+		character = "no character"
+	}
+	style := errorStyle
+	if won {
+		style = winStyle
+	}
+	return style.Width(columnWidth).Render(truncate(character))
+}
+
 func (m Model) reportGamesView() string {
 	var b strings.Builder
 
@@ -247,18 +272,10 @@ func (m Model) reportGamesView() string {
 		m.selectedSet.Player1.Name, m.selectedSet.Player2.Name, m.selectedSet.Round))
 
 	// Table header
-	p1Name := m.selectedSet.Player1.Name
-	p2Name := m.selectedSet.Player2.Name
+	p1Name := truncate(m.selectedSet.Player1.Name)
+	p2Name := truncate(m.selectedSet.Player2.Name)
 
-	// Truncate names to 20 characters
-	if len(p1Name) > 20 {
-		p1Name = p1Name[:20]
-	}
-	if len(p2Name) > 20 {
-		p2Name = p2Name[:20]
-	}
-
-	headerStyle := lipgloss.NewStyle().Bold(true).Underline(true).Width(20)
+	headerStyle := lipgloss.NewStyle().Bold(true).Underline(true).Width(columnWidth)
 	b.WriteString(fmt.Sprintf("%-8s %s %s\n",
 		"Game",
 		headerStyle.Render(p1Name),
@@ -273,39 +290,14 @@ func (m Model) reportGamesView() string {
 		if i < m.currentGame {
 			result := m.gameResults[i]
 
-			// Player 1 cell
-			char1 := result.P1Char
-			if char1 == "" {
-				char1 = "no character"
-			}
-			if len(char1) > 20 {
-				char1 = char1[:20]
-			}
-			if result.Winner == 1 {
-				p1Cell = winStyle.Width(20).Render(char1)
-			} else {
-				p1Cell = errorStyle.Width(20).Render(char1)
-			}
-
-			// Player 2 cell
-			char2 := result.P2Char
-			if char2 == "" {
-				char2 = "no character"
-			}
-			if len(char2) > 20 {
-				char2 = char2[:20]
-			}
-			if result.Winner == 2 {
-				p2Cell = winStyle.Width(20).Render(char2)
-			} else {
-				p2Cell = errorStyle.Width(20).Render(char2)
-			}
+			p1Cell = characterCell(result.P1Char, result.Winner == 1)
+			p2Cell = characterCell(result.P2Char, result.Winner == 2)
 		} else if i == m.currentGame {
-			p1Cell = lipgloss.NewStyle().Width(20).Render("[ j to win ]")
-			p2Cell = lipgloss.NewStyle().Width(20).Render("[ k to win ]")
+			p1Cell = lipgloss.NewStyle().Width(columnWidth).Render("[ j to win ]")
+			p2Cell = lipgloss.NewStyle().Width(columnWidth).Render("[ k to win ]")
 		} else {
-			p1Cell = lipgloss.NewStyle().Width(20).Render("-")
-			p2Cell = lipgloss.NewStyle().Width(20).Render("-")
+			p1Cell = lipgloss.NewStyle().Width(columnWidth).Render("-")
+			p2Cell = lipgloss.NewStyle().Width(columnWidth).Render("-")
 		}
 
 		b.WriteString(fmt.Sprintf("%-8s %s %s\n", gameLabel, p1Cell, p2Cell))
@@ -340,7 +332,7 @@ func (m Model) characterInputView() string {
 		b.WriteString("\n\n")
 	}
 
-	b.WriteString("Enter: confirm (empty = use previous) • Esc: back")
+	b.WriteString("Enter: confirm (empty = no character) • Esc: back")
 
 	return formStyle.Render(b.String())
 }

@@ -2,7 +2,6 @@ package bracket
 
 import (
 	"context"
-	"fmt"
 	"sort"
 
 	"github.com/AaronLieb/octagon/startgg"
@@ -44,7 +43,7 @@ func listSeeds(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	slug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, event)
+	slug := startgg.EventSlug(tournamentSlug, event)
 	log.Debug(slug)
 
 	_, allSeeds, err := startgg.AllSeeds(ctx, slug)

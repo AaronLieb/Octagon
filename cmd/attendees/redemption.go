@@ -2,7 +2,6 @@ package attendees
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/AaronLieb/octagon/startgg"
@@ -46,7 +45,7 @@ func RedemptionInfo(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	redEventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, startgg.EventRedemptionBracket)
+	redEventSlug := startgg.EventSlug(tournamentSlug, startgg.EventRedemptionBracket)
 	redEntrants, err := startgg.AllStandings(ctx, redEventSlug)
 	if err != nil {
 		return err
@@ -56,7 +55,7 @@ func RedemptionInfo(ctx context.Context, cmd *cli.Command) error {
 		redemptionNames = append(redemptionNames, entrant.Name)
 	}
 
-	eventSlug := fmt.Sprintf(startgg.EventSlugFormat, tournamentSlug, startgg.EventUltimateSingles)
+	eventSlug := startgg.EventSlug(tournamentSlug, startgg.EventUltimateSingles)
 	entrants, err := startgg.AllStandings(ctx, eventSlug)
 	if err != nil {
 		return err
