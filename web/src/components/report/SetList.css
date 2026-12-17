@@ -331,6 +331,16 @@
   white-space: nowrap;
 }
 
+.tag.stream {
+  background-color: rgba(248, 113, 113, 0.15);
+  color: #fca5a5;
+}
+
+.tag.stream::before {
+  content: '● ';
+  color: #f87171;
+}
+
 .tag.redemption {
   background-color: rgba(192, 132, 252, 0.15);
   color: var(--accent-purple);

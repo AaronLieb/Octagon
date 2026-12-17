@@ -12,7 +12,7 @@ export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
-  const { sets, markReported, startSet, startBracket, ...status } = useSets(tournament, includeCompleted);
+  const { sets, markReported, startSet, startBracket, streams, ...status } = useSets(tournament, includeCompleted);
   const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
@@ -68,6 +68,7 @@ export function Report() {
       <SetReporter
         key={selected.id}
         set={selected}
+        streams={streams}
         noLongerOpen={gone}
         onBack={close}
         onReported={() => {

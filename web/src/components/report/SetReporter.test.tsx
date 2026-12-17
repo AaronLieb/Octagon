@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SetReporter } from './SetReporter';
-import { Set } from '../../types';
+import { Set, Stream } from '../../types';
 
 const set: Set = {
   id: 100,
@@ -20,20 +20,26 @@ const characters = [{ id: 1302, name: 'Mario', aliases: [] }, { id: 1746, name: 
 const key = (k: string) => fireEvent.keyDown(window, { key: k });
 const originalFetch = global.fetch;
 let report: jest.Mock;
+let savedGames: jest.Mock;
+let assignStream: jest.Mock;
+const ok = (body: any) => ({ ok: true, json: async () => body });
 
-const renderReporter = (props: Partial<Set> = {}) => {
+const renderReporter = (props: Partial<Set> = {}, streams: Stream[] = []) => {
   const onReported = jest.fn();
-  render(<SetReporter set={{ ...set, ...props }} onBack={jest.fn()} onReported={onReported} />);
+  render(<SetReporter set={{ ...set, ...props }} streams={streams} onBack={jest.fn()} onReported={onReported} />);
   return onReported;
 };
 
 beforeEach(() => {
-  report = jest.fn().mockResolvedValue({ ok: true, json: async () => ({}) });
-  global.fetch = jest.fn((url: any, init?: any) =>
-    String(url).includes('/api/characters')
-      ? Promise.resolve({ ok: true, json: async () => ({ characters }) })
-      : report(url, init)
-  ) as any;
+  report = jest.fn().mockResolvedValue(ok({}));
+  savedGames = jest.fn().mockResolvedValue(ok({ games: [] }));
+  assignStream = jest.fn().mockResolvedValue(ok({}));
+  global.fetch = jest.fn((url: any, init?: any) => {
+    if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters }));
+    if (/\/api\/sets\/\d+\/games/.test(String(url))) return savedGames(url, init);
+    if (String(url).includes('/api/sets/stream')) return assignStream(url, init);
+    return report(url, init);
+  }) as any;
 });
 
 afterEach(() => {
@@ -181,4 +187,117 @@ test.each([
   expect(screen.getByText('W - DQ')).toBeInTheDocument();
   cancel();
   expect(screen.getByText('1 - 0')).toBeInTheDocument();
+});
+
+describe('stream sets', () => {
+  const satellite = { id: 1453783, name: 'satellitesmash' };
+  const neturtle = { id: 1453784, name: 'neturtle' };
+  const saveButton = () => screen.queryByRole('button', { name: 'Save Progress' });
+  const status = () => screen.getByRole('status');
+  const shiftEnter = () => fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
+
+  test('a set not on stream has no Save Progress, and Shift+Enter does nothing', async () => {
+    const onReported = renderReporter({}, [satellite]);
+    expect(saveButton()).not.toBeInTheDocument();
+    key('j');
+    key('j');
+    shiftEnter();
+    await waitFor(() => expect(savedGames).toHaveBeenCalled());
+    expect(report).not.toHaveBeenCalled();
+    expect(onReported).not.toHaveBeenCalled();
+  });
+
+  test('Save Progress, or Shift+Enter, saves the score without finishing the set', async () => {
+    const onReported = renderReporter({ stream: satellite }, [satellite]);
+    await waitFor(() => expect(savedGames).toHaveBeenCalled());
+    expect(status()).toHaveTextContent('Save Progress to show the score on stream');
+
+    key('j');
+    shiftEnter();
+    await waitFor(() => expect(report).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(report.mock.calls[0][1].body)).toEqual({
+      setId: 100, entrant1: 11, entrant2: 22, progress: true, games: [{ winner: 1, p1Char: 'Mario', p2Char: '' }],
+    });
+    await waitFor(() => expect(status()).toHaveTextContent(/^Stream shows 1 - 0, saved at/));
+    expect(onReported).not.toHaveBeenCalled(); // still reporting it
+
+    key('k');
+    expect(status()).toHaveTextContent('1 - 1 not on stream yet: Save Progress to update it');
+    fireEvent.click(saveButton()!);
+    await waitFor(() => expect(report).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(report.mock.calls[1][1].body).games).toHaveLength(2);
+
+    // Enter still submits the whole set.
+    key('j');
+    key('Enter');
+    await waitFor(() => expect(onReported).toHaveBeenCalled());
+    expect(JSON.parse(report.mock.calls[2][1].body).progress).toBeUndefined();
+  });
+
+  test('undoing back to 0 - 0 can be saved too', async () => {
+    renderReporter({ stream: satellite }, [satellite]);
+    key('j');
+    key('Backspace');
+    shiftEnter();
+    await waitFor(() => expect(report).toHaveBeenCalled());
+    expect(JSON.parse(report.mock.calls[0][1].body).games).toEqual([]);
+  });
+
+  test('carries on from a saved score', async () => {
+    savedGames.mockResolvedValue(ok({ games: [{ winner: 2, p1Char: 'Mario', p2Char: 'Random' }, { winner: 1, p1Char: 'Mario', p2Char: 'Random' }] }));
+    renderReporter({ stream: satellite }, [satellite]);
+    expect(await screen.findByText('1 - 1')).toBeInTheDocument();
+    expect(savedGames.mock.calls[0][0]).toMatch(/\/api\/sets\/100\/games\?entrant1=11&entrant2=22$/);
+    expect(status()).toHaveTextContent('Stream shows 1 - 1, saved earlier');
+  });
+
+  test('a saved score does not replace games already entered', async () => {
+    let answer: (r: any) => void = () => {};
+    savedGames.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    renderReporter({ stream: satellite }, [satellite]);
+    key('j');
+    await waitFor(() => expect(savedGames).toHaveBeenCalled());
+    answer(ok({ games: [{ winner: 2, p1Char: '', p2Char: '' }] }));
+    await waitFor(() => expect(status()).toHaveTextContent('1 - 0 not on stream yet'));
+    expect(screen.getByText('1 - 0')).toBeInTheDocument();
+  });
+
+  test('puts the set on a stream, or takes it off', async () => {
+    renderReporter({}, [satellite, neturtle]);
+    const option = (name: string) => screen.getByRole('button', { name });
+    expect(option('Off')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(option('neturtle'));
+    expect(option('neturtle')).toHaveAttribute('aria-pressed', 'true');
+    expect(saveButton()).toBeInTheDocument();
+    await waitFor(() => expect(assignStream).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(assignStream.mock.calls[0][1].body)).toEqual({ setId: 100, entrant1: 11, entrant2: 22, streamId: 1453784 });
+
+    fireEvent.click(option('Off'));
+    await waitFor(() => expect(assignStream).toHaveBeenCalledTimes(2));
+    expect(JSON.parse(assignStream.mock.calls[1][1].body).streamId).toBe(0);
+    expect(saveButton()).not.toBeInTheDocument();
+  });
+
+  test('a failed stream change is undone, and says why', async () => {
+    assignStream.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'start.gg is down' }) });
+    renderReporter({}, [satellite]);
+    fireEvent.click(screen.getByRole('button', { name: 'satellitesmash' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change the stream: start.gg is down");
+    expect(screen.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('no streams on start.gg: no stream choice', () => {
+    renderReporter();
+    expect(screen.queryByRole('group', { name: 'Stream' })).not.toBeInTheDocument();
+  });
+
+  test('a DQ cannot be saved as progress', async () => {
+    renderReporter({ stream: satellite }, [satellite]);
+    fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
+    expect(saveButton()).toBeDisabled();
+    shiftEnter();
+    await waitFor(() => expect(savedGames).toHaveBeenCalled());
+    expect(report).not.toHaveBeenCalled();
+  });
 });

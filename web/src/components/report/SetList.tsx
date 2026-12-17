@@ -168,6 +168,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
               {elapsed(set.startedAt, now)}
             </span>
           )}
+          {set.stream && <span className="tag stream" title="On stream">{set.stream.name}</span>}
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
           <span className="tag">{set.round}</span>
           {!onCall && <span className="chevron" aria-hidden="true">›</span>}

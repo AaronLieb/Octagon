@@ -20,6 +20,8 @@ let getSets: jest.Mock;
 let report: jest.Mock;
 let start: jest.Mock;
 let startBracket: jest.Mock;
+let savedGames: jest.Mock;
+let assignStream: jest.Mock;
 let hidden = false;
 
 const renderReport = (url = '/report') =>
@@ -43,10 +45,14 @@ beforeEach(() => {
   report = jest.fn().mockResolvedValue(ok({}));
   start = jest.fn().mockResolvedValue(ok({}));
   startBracket = jest.fn().mockResolvedValue(ok({}));
+  savedGames = jest.fn().mockResolvedValue(ok({ games: [] }));
+  assignStream = jest.fn().mockResolvedValue(ok({}));
   global.fetch = jest.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
     if (String(url).includes('/api/sets/start')) return start(url, init);
     if (String(url).includes('/api/brackets/start')) return startBracket(url, init);
+    if (String(url).includes('/api/sets/stream')) return assignStream(url, init);
+    if (/\/api\/sets\/\d+\/games/.test(String(url))) return savedGames(url, init);
     return String(url).includes('/api/sets/report') ? report(url, init) : getSets(url, init);
   }) as any;
 });
@@ -477,4 +483,12 @@ describe('a bracket just started', () => {
     expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start bracket' })).toBeInTheDocument();
   });
+});
+
+test('marks sets that are on stream', async () => {
+  getSets.mockResolvedValue(ok({ sets: [{ ...carol, stream: { id: 5, name: 'satellitesmash' } }, alice] }));
+  renderReport();
+  await tick(0);
+  expect(within(column(/Ready to call/)).getByTitle('On stream')).toHaveTextContent('satellitesmash');
+  expect(within(column(/In progress/)).queryByTitle('On stream')).not.toBeInTheDocument();
 });

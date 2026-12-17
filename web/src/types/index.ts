@@ -17,6 +17,13 @@ export interface Set {
   isRedemption: boolean;
   startedAt?: string; // RFC 3339, once the set is started
   waiting?: string[]; // players in a later set, waiting on this one
+  stream?: Stream; // the stream the set is on
+}
+
+/** One of the tournament's streams on start.gg. */
+export interface Stream {
+  id: number;
+  name: string;
 }
 
 export interface Player {

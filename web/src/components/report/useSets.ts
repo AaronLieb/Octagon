@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { COMPLETED, IN_PROGRESS, Set } from '../../types';
+import { COMPLETED, IN_PROGRESS, Set, Stream } from '../../types';
 import { post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 
@@ -22,7 +22,7 @@ export interface StartableEvent {
 export function useSets(tournament: string, includeCompleted: boolean) {
   const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted) });
   const { value, refresh, update, ...status } =
-    usePolling<{ sets?: Set[]; warning?: string; building?: string[]; startable?: StartableEvent[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+    usePolling<{ sets?: Set[]; warning?: string; building?: string[]; startable?: StartableEvent[]; streams?: Stream[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
   // Sets reported or started from this page, by ID, with when. A refresh that
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
@@ -94,6 +94,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     sets,
     warning: value?.warning ?? '',
     building,
+    streams: value?.streams ?? [],
     startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(e.event)),
     refresh,
     markReported,

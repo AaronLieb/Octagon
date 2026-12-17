@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { COMPLETED, Set, Character, GameResult } from '../../types';
+import { COMPLETED, Set, Character, GameResult, Stream } from '../../types';
 import { CharacterIcon } from './CharacterIcon';
 import { ListSearch } from './ListSearch';
 import { roundLabel } from './SetList';
-import { errorMessage, post } from '../../utils/api';
+import { api, errorMessage, post } from '../../utils/api';
 import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
 
 interface SetReporterProps {
   set: Set;
+  /** The tournament's streams, to put the set on one. */
+  streams?: Stream[];
   /** The set was reported or changed on start.gg since it was opened. */
   noLongerOpen?: boolean;
   onBack: () => void;
@@ -18,8 +20,17 @@ interface SetReporterProps {
 const MAX_GAMES = 5;
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReporterProps) {
+const scoreOf = (games: GameResult[]) => {
+  const p1Wins = games.filter(g => g.winner === 1).length;
+  return `${p1Wins} - ${games.length - p1Wins}`;
+};
+
+export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
   const [games, setGames] = useState<GameResult[]>([]);
+  // The stream the set is on. Its score can be saved as it goes, to show on stream.
+  const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
+  // The games last saved to start.gg, to say whether the stream is up to date.
+  const [saved, setSaved] = useState<{ games: GameResult[]; at: Date | null } | null>(null);
   // A disqualified player loses the set whatever the games say.
   const [dq, setDQ] = useState<1 | 2 | null>(null);
   // The characters for games that haven't been entered, by name. They start as
@@ -54,7 +65,7 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
         K: () => selectChar(2, games.length),
         e: () => selectChar(2, games.length),
         Backspace: undo,
-        Enter: submitSet,
+        Enter: e.shiftKey ? saveProgress : submitSet,
         Escape: onBack,
       }[e.key];
       if (action) {
@@ -66,6 +77,54 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
+
+  // Carry on from a score saved earlier, here or anywhere else.
+  useEffect(() => {
+    if (set.state === COMPLETED) return;
+    let active = true;
+    const query = new URLSearchParams({ entrant1: String(set.entrant1), entrant2: String(set.entrant2) });
+    api<{ games: GameResult[] }>(`/api/sets/${set.id}/games?${query}`).then(
+      body => {
+        const savedGames = body?.games ?? [];
+        if (!active || savedGames.length === 0) return;
+        setSaved({ games: savedGames, at: null });
+        // Unless games were entered in the meantime.
+        setGames(current => (current.length === 0 ? savedGames : current));
+      },
+      () => {}, // Starting from 0 - 0 is what happened before saving progress existed.
+    );
+    return () => { active = false; };
+  }, [set.id, set.entrant1, set.entrant2, set.state]);
+
+  const changeStream = async (next: Stream | null) => {
+    const previous = stream;
+    setStream(next);
+    setError('');
+    try {
+      await post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: next?.id ?? 0 });
+    } catch (err) {
+      setStream(previous);
+      setError(`Couldn't change the stream: ${errorMessage(err)}`);
+    }
+  };
+
+  /** Save the score so far on start.gg, so it shows on stream, without finishing the set. */
+  const saveProgress = async () => {
+    if (!stream || dq || submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setError('');
+    const saving = games;
+    try {
+      await post('/api/sets/report', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, progress: true, games: saving });
+      setSaved({ games: saving, at: new Date() });
+    } catch (err) {
+      setError(`Failed to save progress: ${errorMessage(err)}`);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
 
   const addGame = (winner: 1 | 2) => {
     if (games.length >= MAX_GAMES || dq || submittingRef.current) return;
@@ -199,6 +258,26 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
         </div>
       )}
 
+      {(streams.length > 0 || stream) && (
+        <div className="stream-row" role="group" aria-label="Stream">
+          <span className="stream-label">Stream</span>
+          {/* The set's stream is offered even if it's no longer enabled. */}
+          {[null, ...streams, ...(stream && !streams.some(s => s.id === stream.id) ? [stream] : [])].map(option => (
+              <button
+                type="button"
+                key={option?.id ?? 0}
+                className={`stream-option ${(option?.id ?? 0) === (stream?.id ?? 0) ? 'chosen' : ''}`}
+                aria-pressed={(option?.id ?? 0) === (stream?.id ?? 0)}
+                disabled={submitting}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => changeStream(option)}
+              >
+                {option ? option.name : 'Off'}
+              </button>
+            ))}
+        </div>
+      )}
+
       <div className="players-header">
         {renderPlayer(1)}
         <div className="score">{dq ? (dq === 1 ? 'DQ - W' : 'W - DQ') : `${p1Wins} - ${p2Wins}`}</div>
@@ -222,8 +301,14 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
           <span><kbd>Shift+D</kbd>/<kbd>E</kbd>/<kbd>Shift+K</kbd> P2 Char</span>
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
+          {stream && <span><kbd>Shift+Enter</kbd> Save progress</span>}
         </div>
         {error && <div className="error" role="alert">{error}</div>}
+        {stream && !dq && (
+          <div className={`save-status ${saved && scoreOf(saved.games) === scoreOf(games) && saved.games.length === games.length ? 'saved' : ''}`} role="status">
+            {saveStatus(saved, games)}
+          </div>
+        )}
         <div className="actions">
           {/* Not taking focus keeps Enter submitting after a click. */}
           <button
@@ -235,6 +320,17 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
           >
             Undo
           </button>
+          {stream && (
+            <button
+              type="button"
+              className="btn btn-secondary save-progress-btn"
+              onMouseDown={e => e.preventDefault()}
+              onClick={saveProgress}
+              disabled={submitting || !!dq}
+            >
+              Save Progress
+            </button>
+          )}
           <button type="button" onClick={submitSet} className="submit-btn" disabled={submitting}>
             {submitting ? 'Submitting...' : dq ? `Submit DQ: ${playerName(dq === 1 ? 2 : 1)} wins` : 'Submit Set'}
           </button>
@@ -242,6 +338,17 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
       </div>
     </div>
   );
+}
+
+/** Whether the stream shows the score entered here. */
+function saveStatus(saved: { games: GameResult[]; at: Date | null } | null, games: GameResult[]): string {
+  const same = saved !== null && JSON.stringify(saved.games) === JSON.stringify(games);
+  if (same && saved) {
+    const when = saved.at ? ` at ${saved.at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ' earlier';
+    return `Stream shows ${scoreOf(games)}, saved${when}`;
+  }
+  if (!saved && games.length === 0) return 'Save Progress to show the score on stream';
+  return `${scoreOf(games)} not on stream yet: Save Progress to update it`;
 }
 
 interface CharacterPickerProps {

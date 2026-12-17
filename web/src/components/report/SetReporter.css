@@ -316,3 +316,53 @@
   background-color: var(--bg-secondary);
   overflow-wrap: anywhere;
 }
+
+/* Which stream the set is on, if any. */
+.stream-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+.stream-label {
+  margin-right: 4px;
+  color: var(--text-secondary);
+}
+
+.stream-option {
+  padding: 4px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.stream-option:hover {
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.stream-option.chosen {
+  border-color: var(--accent-purple);
+  background-color: rgba(192, 132, 252, 0.15);
+  color: var(--accent-purple);
+  font-weight: 600;
+}
+
+.save-progress-btn {
+  touch-action: manipulation;
+}
+
+.save-status {
+  font-size: 13px;
+  color: #fbbf24;
+}
+
+.save-status.saved {
+  color: var(--accent-green);
+}
