@@ -19,7 +19,7 @@ func printConflicts(conflicts []Conflict) {
 		if con.Round != nil {
 			roundStr = fmt.Sprintf(" %s", con.Round)
 		}
-		log.Printf("%-15s %15s  |  %s%s - %s", con.Players[0].Name, con.Players[1].Name, label, roundStr, con.Reason)
+		log.Printf("%-32s  |  %s%s - %s", con.Names(), label, roundStr, con.Reason)
 	}
 }
 

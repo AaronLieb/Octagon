@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -379,33 +380,35 @@ func TestConflictsRoundTrip(t *testing.T) {
 		t.Errorf("empty list = %s", got)
 	}
 
-	request(t, "POST", "/api/conflicts", `{"player1":"A","player2":"B","player1Id":"1","player2Id":"2","reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
-	request(t, "POST", "/api/conflicts", `{"player1":"C","player2":"D","player1Id":"3","player2Id":"4","priority":-1}`, http.StatusOK, nil)
+	request(t, "POST", "/api/conflicts", `{"players":[{"id":"1","name":"A"},{"id":"2","name":"B"},{"id":"5","name":"E"}],"reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
+	request(t, "POST", "/api/conflicts", `{"players":[{"id":"3","name":"C"},{"id":"4","name":"D"}],"priority":-1}`, http.StatusOK, nil)
 
 	var body struct{ Conflicts []conflictResponse }
 	request(t, "GET", "/api/conflicts", "", http.StatusOK, &body)
 	if len(body.Conflicts) != 2 {
 		t.Fatalf("got %+v, want 2 conflicts", body.Conflicts)
 	}
-	first, second := body.Conflicts[0], body.Conflicts[1]
-	if first.Round == nil || *first.Round != "WR1" || second.Round != nil {
-		t.Errorf("rounds = %v, %v; want WR1 and none", first.Round, second.Round)
+	// Newest first.
+	req, crew := body.Conflicts[0], body.Conflicts[1]
+	if len(req.Players) != 2 || req.Players[0].Name != "C" || req.Priority != -1 || req.Round != nil || req.Expiration != "" {
+		t.Errorf("first = %+v, want the newest: C must play D", req)
 	}
-	id := first.ID
-	first.ID, first.Round = "", nil
-	if want := (conflictResponse{Player1: "A", Player2: "B", Reason: "crew", Priority: 2, Expiration: "2999-01-02T15:04:00-08:00"}); first != want {
-		t.Errorf("got  %+v\nwant %+v", first, want)
+	if crew.Round == nil || *crew.Round != "WR1" || crew.Reason != "crew" || crew.Expiration != "2999-01-02T15:04:00-08:00" {
+		t.Errorf("second = %+v", crew)
 	}
-	if second.Player1 != "C" || second.Priority != -1 || second.Expiration != "" {
-		t.Errorf("second = %+v", second)
+	if want := []conflictPlayer{{"1", "A"}, {"2", "B"}, {"5", "E"}}; !slices.Equal(crew.Players, want) {
+		t.Errorf("players = %+v, want %+v", crew.Players, want)
+	}
+	if created, err := time.Parse(time.RFC3339, crew.Created); err != nil || time.Since(created) > time.Minute {
+		t.Errorf("created = %q", crew.Created)
 	}
 
-	request(t, "DELETE", "/api/conflicts/"+id, "", http.StatusOK, nil)
+	request(t, "DELETE", "/api/conflicts/"+crew.ID, "", http.StatusOK, nil)
 	if left := conflicts.GetConflicts(nil); len(left) != 1 || left[0].Players[0].Name != "C" {
 		t.Errorf("left %+v, want only C vs D", left)
 	}
 	// A second click on a stale page must not delete anything else.
-	request(t, "DELETE", "/api/conflicts/"+id, "", http.StatusNotFound, nil)
+	request(t, "DELETE", "/api/conflicts/"+crew.ID, "", http.StatusNotFound, nil)
 	if left := conflicts.GetConflicts(nil); len(left) != 1 {
 		t.Errorf("left %+v after a repeated delete", left)
 	}
@@ -413,10 +416,52 @@ func TestConflictsRoundTrip(t *testing.T) {
 
 func TestConflictsReject(t *testing.T) {
 	setup(t, nil)
-	request(t, "POST", "/api/conflicts", `{"round":"finals"}`, http.StatusBadRequest, nil)
-	request(t, "POST", "/api/conflicts", `{"expiration":"tomorrow"}`, http.StatusBadRequest, nil)
-	// Regression: a time with no offset was read as UTC and expired hours early.
-	request(t, "POST", "/api/conflicts", `{"expiration":"2999-01-02T15:04"}`, http.StatusBadRequest, nil)
+	two := `"players":[{"id":"1","name":"A"},{"id":"2","name":"B"}]`
+	for _, body := range []string{
+		`{` + two + `,"priority":1,"round":"finals"}`,
+		`{` + two + `,"priority":1,"expiration":"tomorrow"}`,
+		// Regression: a time with no offset was read as UTC and expired hours early.
+		`{` + two + `,"priority":1,"expiration":"2999-01-02T15:04"}`,
+		`{"players":[{"id":"1","name":"A"}],"priority":1}`,
+		`{"players":[{"id":"1","name":"A"},{"id":"1","name":"A"}],"priority":1}`,
+		`{` + two + `,"priority":0}`,
+		`{` + two + `,"priority":4}`,
+		`{"players":[{"id":"1"},{"id":"2"},{"id":"3"}],"priority":-1}`,
+	} {
+		request(t, "POST", "/api/conflicts", body, http.StatusBadRequest, nil)
+	}
+	if left := conflicts.GetConflicts(nil); len(left) != 0 {
+		t.Errorf("saved %+v", left)
+	}
+}
+
+func TestBiasesRoundTrip(t *testing.T) {
+	setup(t, nil)
+	if got := request(t, "GET", "/api/biases", "", http.StatusOK, nil); got != `{"biases":[]}` {
+		t.Errorf("empty list = %s", got)
+	}
+	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","ratio":1.2,"reason":"won a regional","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
+	request(t, "POST", "/api/biases", `{"playerId":"2","name":"Bob","ratio":0.8}`, http.StatusOK, nil)
+	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","ratio":1.5}`, http.StatusOK, nil)
+
+	var body struct{ Biases []biasBody }
+	request(t, "GET", "/api/biases", "", http.StatusOK, &body)
+	if len(body.Biases) != 2 || body.Biases[0].Name != "Alice" || body.Biases[0].Ratio != 1.5 || body.Biases[1].Name != "Bob" {
+		t.Fatalf("biases = %+v, want Alice's latest, then Bob's", body.Biases)
+	}
+	if config.GetBiasForPlayer("1") != 1.5 {
+		t.Error("seeding doesn't use the new bias")
+	}
+
+	request(t, "DELETE", "/api/biases/1", "", http.StatusOK, nil)
+	request(t, "DELETE", "/api/biases/1", "", http.StatusNotFound, nil)
+	if config.GetBiasForPlayer("1") != 1 {
+		t.Error("the deleted bias is still used")
+	}
+
+	for _, bad := range []string{`{"ratio":1.2}`, `{"playerId":"1","ratio":0}`, `{"playerId":"1","ratio":-1}`, `{"playerId":"1","ratio":1.2,"expiration":"tomorrow"}`} {
+		request(t, "POST", "/api/biases", bad, http.StatusBadRequest, nil)
+	}
 }
 
 func TestAttendeesAndPayments(t *testing.T) {

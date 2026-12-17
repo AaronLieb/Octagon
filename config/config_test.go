@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -80,6 +81,32 @@ func TestBiases(t *testing.T) {
 	}
 	if _, ok := ActiveBias(3); ok {
 		t.Error("ActiveBias(3) found a bias for a player without one")
+	}
+}
+
+func TestBiasReplaceAndDelete(t *testing.T) {
+	useTempConfig(t)
+	for _, b := range []Bias{
+		{PlayerID: "1", Name: "Alice", Ratio: 1.2},
+		{PlayerID: "2", Name: "Bob", Ratio: 0.8},
+		{PlayerID: "1", Name: "Alice", Ratio: 1.5, Reason: "won a regional"},
+	} {
+		if err := SaveBias(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := ActiveBiases()
+	if len(got) != 2 || got[0].PlayerID != "2" || got[1].Ratio != 1.5 || got[1].Name != "Alice" {
+		t.Fatalf("biases = %+v, want Bob's, then Alice's latest", got)
+	}
+	if err := DeleteBias("2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := DeleteBias("2"); !errors.Is(err, ErrNoBias) {
+		t.Errorf("deleting twice: err = %v", err)
+	}
+	if got := ActiveBiases(); len(got) != 1 || got[0].PlayerID != "1" {
+		t.Errorf("after delete: %+v", got)
 	}
 }
 

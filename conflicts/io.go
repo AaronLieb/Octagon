@@ -50,6 +50,10 @@ func SaveConflict(newConflict Conflict) error {
 	if err != nil {
 		return err
 	}
+	if newConflict.Created == nil {
+		now := time.Now()
+		newConflict.Created = &now
+	}
 	return writeConflictsFile(ConflictFile, append(removeExpiredConflicts(conflicts), newConflict))
 }
 

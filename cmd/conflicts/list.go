@@ -30,10 +30,7 @@ func listConflict(ctx context.Context, cmd *cli.Command) error {
 
 	for i, con := range cons {
 		// Format players
-		players := ""
-		if len(con.Players) >= 2 {
-			players = fmt.Sprintf("%-20s vs %-20s", con.Players[0].Name, con.Players[1].Name)
-		}
+		players := fmt.Sprintf("%-44s", con.Names())
 
 		// Format expiration
 		expiration := "Never"
