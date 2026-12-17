@@ -145,6 +145,37 @@
   font-size: 14px;
 }
 
+/* Brackets to start later, below the sets. */
+.bracket-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 28px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-color);
+}
+
+.bracket-row.quiet {
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 13px;
+}
+
+.bracket-row.quiet .bracket-text {
+  color: var(--text-muted);
+}
+
+.bracket-row.quiet .bracket-text strong {
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.bracket-row.quiet .btn {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;
@@ -270,6 +301,14 @@
   display: flex;
   flex-shrink: 0;
   gap: 4px;
+}
+
+.started-for {
+  margin-right: 4px;
+  color: var(--accent-green);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .tag {

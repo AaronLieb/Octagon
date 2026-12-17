@@ -33,6 +33,25 @@ const matches = (query: string) => {
   return (set: Set) => !q || set.player1.name.toLowerCase().includes(q) || set.player2.name.toLowerCase().includes(q);
 };
 
+/** How long a set has been going, to the minute. */
+export function elapsed(startedAt: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(startedAt)) / 60_000);
+  if (Number.isNaN(minutes)) return '';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+/** The time now, updated often enough for minutes to be right. */
+function useNow(everyMs = 15_000) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), everyMs);
+    return () => window.clearInterval(id);
+  }, [everyMs]);
+  return now;
+}
+
 const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /**
@@ -60,7 +79,11 @@ function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
 }
 
 /** A bracket that hasn't started, with a button that asks before starting it. */
-function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (event: StartableEvent) => Promise<void> }) {
+function StartBracket({ event, onStart, quiet }: {
+  event: StartableEvent;
+  onStart: (event: StartableEvent) => Promise<void>;
+  quiet?: boolean; // while other sets are going, keep it out of the way
+}) {
   const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
 
@@ -75,8 +98,8 @@ function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (eve
   };
 
   return (
-    <div className="bracket-row">
-      <span className="status-dot not-started" aria-hidden="true" />
+    <div className={`bracket-row ${quiet ? 'quiet' : ''}`}>
+      {!quiet && <span className="status-dot not-started" aria-hidden="true" />}
       {confirming ? (
         <>
           <span className="bracket-text">
@@ -95,7 +118,7 @@ function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (eve
         <>
           <span className="bracket-text"><strong>{event.title}</strong> hasn't started</span>
           <span className="bracket-actions">
-            <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)}>
+            <button type="button" className={`btn ${quiet ? 'btn-secondary' : 'btn-primary'}`} onClick={() => setConfirming(true)}>
               Start bracket
             </button>
           </span>
@@ -107,12 +130,13 @@ function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (eve
 
 interface SetCardProps {
   set: Set;
+  now: number;
   highlighted: boolean;
   onSelect: (set: Set) => void;
   onCall?: (set: Set) => void;
 }
 
-const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, highlighted, onSelect, onCall }, ref) => {
+const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highlighted, onSelect, onCall }, ref) => {
   const players = `${set.player1.name} vs ${set.player2.name}`;
   const done = set.state === COMPLETED;
   return (
@@ -124,6 +148,14 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, highlighte
           <span className="player">{set.player2.name}</span>
         </span>
         <span className="set-tags">
+          {set.startedAt && STARTED_STATES.includes(set.state) && (
+            <span
+              className="started-for"
+              title={`Started at ${new Date(set.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+            >
+              {elapsed(set.startedAt, now)}
+            </span>
+          )}
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
           <span className="tag">{set.round}</span>
           {!onCall && <span className="chevron" aria-hidden="true">›</span>}
@@ -143,6 +175,7 @@ export function SetList({
   includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
+  const now = useNow();
   const [query, setQuery] = useState('');
   // Highlight a set rather than a position, because the list changes while it is
   // open. Nothing is highlighted until the TO searches or uses the arrow keys.
@@ -188,12 +221,14 @@ export function SetList({
       key={set.id}
       ref={set === highlighted ? highlightedRef : undefined}
       set={set}
+      now={now}
       highlighted={set === highlighted}
       onSelect={onSelectSet}
       onCall={onCall}
     />
   );
-  const nothingOpen = sets !== null && sets.length === 0 && !startable.length && !building.length;
+  // Nothing to report or call: the start of the night, or between brackets.
+  const nothingOpen = sets !== null && sets.length === 0;
   const searching = query.trim() !== '';
 
   return (
@@ -245,9 +280,9 @@ export function SetList({
       {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
       {warning && <ErrorMessage message={warning} />}
 
-      {(startable.length > 0 || building.length > 0) && (
+      {(building.length > 0 || (nothingOpen && startable.length > 0)) && (
         <div className="bracket-status" aria-label="Brackets">
-          {startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} />)}
+          {nothingOpen && startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} />)}
           {building.map(title => (
             <div className="bracket-row" key={title}>
               <span className="status-dot building" aria-hidden="true" />
@@ -262,7 +297,9 @@ export function SetList({
       {sets === null ? (
         !error && <div className="board-empty">Loading sets…</div>
       ) : nothingOpen ? (
-        <div className="board-empty">No open sets. They appear here once a bracket has started.</div>
+        !startable.length && !building.length && (
+          <div className="board-empty">No open sets. They appear here once a bracket has started.</div>
+        )
       ) : (
         <>
           <div className="set-columns">
@@ -283,6 +320,11 @@ export function SetList({
               {done.length ? <ul className="set-cards">{done.map(set => card(set))}</ul>
                 : <p className="column-empty">{searching ? 'No matching sets' : 'No completed sets'}</p>}
             </section>
+          )}
+          {startable.length > 0 && (
+            <div className="bracket-footer" aria-label="Brackets">
+              {startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} quiet />)}
+            </div>
           )}
         </>
       )}

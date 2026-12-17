@@ -69,7 +69,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   const recent = (changes: Map<number, number>, id: number) => Date.now() - (changes.get(id) ?? 0) < PENDING_MS;
   const sets = value && (value.sets || [])
     .filter(set => set.state === COMPLETED || !recent(reported.current, set.id))
-    .map(set => (recent(started.current, set.id) && set.state !== COMPLETED ? { ...set, state: IN_PROGRESS } : set));
+    .map(set => (recent(started.current, set.id) && set.state !== COMPLETED ? { ...set, state: IN_PROGRESS, startedAt: set.startedAt ?? new Date(started.current.get(set.id)!).toISOString() } : set));
 
   return {
     ...status,

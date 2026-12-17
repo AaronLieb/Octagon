@@ -15,6 +15,7 @@ export interface Set {
   p1Char?: string;
   p2Char?: string;
   isRedemption: boolean;
+  startedAt?: string; // RFC 3339, once the set is started
 }
 
 export interface Player {

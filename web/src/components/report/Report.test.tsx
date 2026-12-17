@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
 import { FOLLOW_UP_MS, REFRESH_MS } from './useSets';
-import { MIN_SPIN_MS } from './SetList';
+import { MIN_SPIN_MS, elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 
@@ -196,6 +196,8 @@ describe('calling sets', () => {
     expect(count(/Ready to call/)).toBe('0');
     expect(count(/In progress/)).toBe('2');
     expect(within(sidebar()).getByText('Nothing to call right now')).toBeInTheDocument();
+    // start.gg hasn't said when yet, so it's from when it was called.
+    expect(within(column(/In progress/)).getByText('just now')).toBeInTheDocument();
 
     // Until start.gg shows it started, refreshes don't put it back.
     await tick(REFRESH_MS);
@@ -349,5 +351,52 @@ describe('starting a bracket', () => {
     await act(async () => { fireEvent.click(button('Start now')); });
     expect(screen.getByRole('status')).toHaveTextContent("Redemption Bracket not started: the website's start.gg login has expired");
     expect(button('Start bracket')).toBeEnabled();
+  });
+});
+
+describe('how long sets have been going', () => {
+  test('in minutes, then hours', () => {
+    const at = Date.parse('2026-12-16T22:00:00-08:00');
+    const started = '2026-12-16T22:00:00-08:00';
+    expect(elapsed(started, at + 30_000)).toBe('just now');
+    expect(elapsed(started, at + 12 * 60_000 + 59_000)).toBe('12 min');
+    expect(elapsed(started, at + 65 * 60_000)).toBe('1 h 5 min');
+  });
+
+  test('shown on sets in progress, and kept current', async () => {
+    jest.setSystemTime(Date.parse('2026-12-16T22:20:30-08:00'));
+    getSets.mockResolvedValue(ok({ sets: [
+      { ...alice, startedAt: '2026-12-16T22:08:00-08:00' },
+      { ...carol, startedAt: '2026-12-16T22:00:00-08:00' }, // ready again: not shown
+    ] }));
+    renderReport();
+    await tick(0);
+    expect(within(column(/In progress/)).getByText('12 min')).toBeInTheDocument();
+    expect(within(column(/Ready to call/)).queryByText(/min/)).not.toBeInTheDocument();
+    getSets.mockImplementation(() => new Promise(() => {})); // no refreshes needed
+    await tick(60_000);
+    expect(within(column(/In progress/)).getByText('13 min')).toBeInTheDocument();
+  });
+});
+
+describe('where an unstarted bracket is offered', () => {
+  const redemption = { event: 'redemption-bracket', title: 'Redemption Bracket' };
+
+  test('above the lists when nothing is open', async () => {
+    getSets.mockResolvedValue(ok({ sets: [], startable: [redemption] }));
+    renderReport();
+    await tick(0);
+    expect(screen.getByLabelText('Brackets')).not.toHaveClass('bracket-footer');
+    expect(screen.queryByRole('region', { name: /Ready to call/ })).not.toBeInTheDocument();
+  });
+
+  test('quietly below them while sets are going', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], startable: [redemption] }));
+    renderReport();
+    await tick(0);
+    const footer = screen.getByLabelText('Brackets');
+    expect(footer).toHaveClass('bracket-footer');
+    expect(footer.compareDocumentPosition(column(/In progress/)) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(within(footer).getByRole('button', { name: 'Start bracket' })).toHaveClass('btn-secondary');
   });
 });
