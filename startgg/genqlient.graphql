@@ -185,6 +185,7 @@ query GetReportableSets($slug: String, $states: [Int], $page: Int) {
       nodes {
         id
         round
+        fullRoundText
         state
         slots {
           entrant {
@@ -207,6 +208,7 @@ query GetReportableSet($setId: ID!) {
   set(id: $setId) {
     id
     round
+    fullRoundText
     state
     slots {
       entrant {

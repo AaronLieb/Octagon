@@ -119,7 +119,7 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 		Entrant2: ids[2],
 		Player1:  Player{Name: p1.GamerTag, ID: ids[3]},
 		Player2:  Player{Name: p2.GamerTag, ID: ids[4]},
-		Round:    brackets.RoundFromStartGG(node.Round).String(),
+		Round:    brackets.RoundLabel(node.FullRoundText, node.Round),
 		State:    node.State,
 	}, true
 }

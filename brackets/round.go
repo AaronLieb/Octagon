@@ -54,3 +54,34 @@ func RoundFromStartGG(round int) Round {
 	}
 	return Round{Losers: false, Number: round}
 }
+
+// shortRoundNames abbreviates start.gg's names for the last rounds of a bracket.
+var shortRoundNames = map[string]string{
+	"Grand Final Reset":     "GFR",
+	"Grand Final":           "GF",
+	"Winners Final":         "WF",
+	"Winners Semi-Final":    "WSF",
+	"Winners Quarter-Final": "WQF",
+	"Losers Final":          "LF",
+	"Losers Semi-Final":     "LSF",
+	"Losers Quarter-Final":  "LQF",
+}
+
+// RoundLabel returns a short name for a set's round, like "WR2", "LQF" or "GFR",
+// from start.gg's name for it (fullRoundText) and its round number.
+//
+// The name is preferred: start.gg gives grand finals and their reset the same
+// number, and its first losers round can be numbered -3 but named "Losers Round 1".
+func RoundLabel(fullRoundText string, round int) string {
+	if short, ok := shortRoundNames[fullRoundText]; ok {
+		return short
+	}
+	for prefix, letter := range map[string]string{"Winners Round ": "WR", "Losers Round ": "LR"} {
+		if n, ok := strings.CutPrefix(fullRoundText, prefix); ok {
+			if _, err := strconv.Atoi(n); err == nil {
+				return letter + n
+			}
+		}
+	}
+	return RoundFromStartGG(round).String()
+}

@@ -1267,7 +1267,9 @@ type ReportableSet struct {
 	Id interface{} `json:"id"`
 	// The round number of the set. Negative numbers are losers bracket
 	Round int `json:"round"`
-	State int `json:"state"`
+	// Full round text of this set.
+	FullRoundText string `json:"fullRoundText"`
+	State         int    `json:"state"`
 	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
 	Slots []ReportableSetSlotsSetSlot `json:"slots"`
 }
@@ -1277,6 +1279,9 @@ func (v *ReportableSet) GetId() interface{} { return v.Id }
 
 // GetRound returns ReportableSet.Round, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetRound() int { return v.Round }
+
+// GetFullRoundText returns ReportableSet.FullRoundText, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetFullRoundText() string { return v.FullRoundText }
 
 // GetState returns ReportableSet.State, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetState() int { return v.State }
@@ -1936,6 +1941,7 @@ query GetReportableSet ($setId: ID!) {
 	set(id: $setId) {
 		id
 		round
+		fullRoundText
 		state
 		slots {
 			entrant {
@@ -1993,6 +1999,7 @@ query GetReportableSets ($slug: String, $states: [Int], $page: Int) {
 			nodes {
 				id
 				round
+				fullRoundText
 				state
 				slots {
 					entrant {
