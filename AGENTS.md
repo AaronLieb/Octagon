@@ -66,7 +66,7 @@ tools/                       standalone Python utilities (unrelated to go build)
 
 ## Setup
 
-Required Go version: **1.24.1** (see `go.mod`).
+Required Go version: **1.27.5** (see `go.mod`). Older `go` commands download it automatically. Keep Go and dependencies up to date.
 
 ### Configuration
 
@@ -170,7 +170,7 @@ Always run `go test ./...` before declaring a task complete.
 - GraphQL via **Khan/genqlient**. Dev API at `https://api.start.gg/gql/alpha`, Bearer auth via `STARTGG_API_KEY`.
 - `startgg/prod/` is **unused scaffolding** generated against the web-prod schema (`https://www.start.gg/api/-/gql`). Zero Go files import it. Do not build features on it without first wiring it up.
 - `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
-- To change a query, edit `startgg/genqlient.graphql` and run genqlient **v0.8.1** inside `startgg/`. It does not compile with recent Go versions, so install it with `GOTOOLCHAIN=go1.24.1 go install github.com/Khan/genqlient@v0.8.1`. Never edit `generated.go` by hand.
+- To change a query, edit `startgg/genqlient.graphql` and run `go tool genqlient` inside `startgg/`. Never edit `generated.go` by hand.
 
 ### Firebase (SchuStats ratings)
 

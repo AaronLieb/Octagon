@@ -67,7 +67,7 @@ func RedemptionInfo(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	for _, entrant := range entrants {
-		if entrant.Standing.IsFinal && int64(entrant.Standing.Placement) > cutoff && !slices.Contains(redemptionNames, entrant.Name) {
+		if entrant.Standing.IsFinal && entrant.Standing.Placement > cutoff && !slices.Contains(redemptionNames, entrant.Name) {
 			player := entrant.Participants[0].Player
 			startgg.PrintPlayerSimple(player.GamerTag, player.Id)
 		}

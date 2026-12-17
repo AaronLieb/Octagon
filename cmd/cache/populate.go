@@ -31,7 +31,7 @@ func PopulateCommand() *cli.Command {
 
 func populateCache(ctx context.Context, cmd *cli.Command) error {
 	tournament := cmd.String("tournament")
-	history := int(cmd.Int("history"))
+	history := cmd.Int("history")
 
 	return cache.PopulatePlayerCache(ctx, tournament, history)
 }
