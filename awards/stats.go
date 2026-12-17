@@ -1,0 +1,304 @@
+package awards
+
+import (
+	"cmp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Options are the rules for the awards.
+type Options struct {
+	// MinAttended is how many Octagons a player needs for every award but attendance.
+	MinAttended int
+	// MinBo5Sets is how many best-of-5 sets a player needs for the game 5 award.
+	MinBo5Sets int
+	// MinCharacterSets is how many sets a character must be played in to count.
+	MinCharacterSets int
+	// MaxRivalWinRate is the most sets either player of a rivalry may have won.
+	MaxRivalWinRate float64
+	// Resolve maps a player's alternate account to their main one.
+	Resolve func(playerID string) string
+}
+
+// DefaultOptions are the rules for Octagon #200.
+var DefaultOptions = Options{MinAttended: 10, MinBo5Sets: 5, MinCharacterSets: 2, MaxRivalWinRate: 0.7}
+
+// Player is what a player did over the Octagons.
+type Player struct {
+	ID  string
+	Tag string // the latest one they used
+	// Attended is how many Octagons they played a set at.
+	Attended int
+	// Bo5Sets and Game5s are their best-of-5 sets, and how many went to game 5.
+	Bo5Sets, Game5s int
+	// CharacterSets is how many sets they played each character in, by character ID.
+	CharacterSets map[int]int
+}
+
+// Game5Rate is the share of their best-of-5 sets that went to game 5.
+func (p *Player) Game5Rate() float64 {
+	if p.Bo5Sets == 0 {
+		return 0
+	}
+	return float64(p.Game5s) / float64(p.Bo5Sets)
+}
+
+// Characters returns the characters they played in at least min sets, most played first.
+func (p *Player) Characters(min int) []int {
+	var out []int
+	for c, n := range p.CharacterSets {
+		if n >= min {
+			out = append(out, c)
+		}
+	}
+	slices.SortFunc(out, func(a, b int) int {
+		return cmp.Or(cmp.Compare(p.CharacterSets[b], p.CharacterSets[a]), cmp.Compare(a, b))
+	})
+	return out
+}
+
+// Rivalry is every set two players played against each other.
+type Rivalry struct {
+	Players [2]*Player
+	Sets    int
+	Games   int
+	Wins    [2]int // sets won by each
+}
+
+// Stats is everything the awards are worked out from.
+type Stats struct {
+	Options     Options
+	Tournaments int
+	Players     map[string]*Player
+	rivalries   map[[2]string]*Rivalry
+}
+
+// Compute works out the statistics from downloaded Octagons, oldest first.
+func Compute(tournaments []Tournament, opts Options) *Stats {
+	if opts.Resolve == nil {
+		opts.Resolve = func(id string) string { return id }
+	}
+	st := &Stats{Options: opts, Tournaments: len(tournaments), Players: map[string]*Player{}, rivalries: map[[2]string]*Rivalry{}}
+	for _, t := range tournaments {
+		attended := map[string]bool{}
+		for _, e := range t.Events {
+			for _, s := range e.Sets {
+				st.addSet(s, attended)
+			}
+		}
+		for id := range attended {
+			st.Players[id].Attended++
+		}
+	}
+	return st
+}
+
+func (st *Stats) player(e Entrant) *Player {
+	id := st.Options.Resolve(e.PlayerID)
+	p, ok := st.Players[id]
+	if !ok {
+		p = &Player{ID: id, CharacterSets: map[int]int{}}
+		st.Players[id] = p
+	}
+	if e.Tag != "" {
+		p.Tag = e.Tag
+	}
+	return p
+}
+
+func (st *Stats) addSet(s Set, attended map[string]bool) {
+	if s.State != 3 || len(s.Entrants) != 2 || s.Entrants[0].PlayerID == "" || s.Entrants[1].PlayerID == "" {
+		return
+	}
+	a, b, ok := scores(s)
+	if !ok {
+		return // a DQ, or a score that can't be read
+	}
+	players := [2]*Player{st.player(s.Entrants[0]), st.player(s.Entrants[1])}
+	if players[0] == players[1] {
+		return
+	}
+	for _, p := range players {
+		attended[p.ID] = true
+	}
+
+	if bestOf(s, a, b) == 5 {
+		for _, p := range players {
+			p.Bo5Sets++
+			if a+b == 5 {
+				p.Game5s++
+			}
+		}
+	}
+
+	for i, e := range s.Entrants {
+		played := map[int]bool{}
+		for _, g := range s.Games {
+			if c, ok := g.Characters[e.ID]; ok {
+				played[c] = true
+			}
+		}
+		for c := range played {
+			players[i].CharacterSets[c]++
+		}
+	}
+
+	key := [2]string{players[0].ID, players[1].ID}
+	order := [2]int{0, 1}
+	if key[0] > key[1] {
+		key, order = [2]string{key[1], key[0]}, [2]int{1, 0}
+	}
+	r, ok := st.rivalries[key]
+	if !ok {
+		r = &Rivalry{Players: [2]*Player{players[order[0]], players[order[1]]}}
+		st.rivalries[key] = r
+	}
+	r.Sets++
+	r.Games += a + b
+	for i, e := range s.Entrants {
+		if e.ID == s.Winner {
+			r.Wins[slices.Index(order[:], i)]++
+		}
+	}
+}
+
+// scores returns the games each entrant won, in entrant order where it's
+// known. It reports false for a DQ.
+func scores(s Set) (a, b int, ok bool) {
+	if strings.Contains(strings.ToUpper(s.Score), "DQ") {
+		return 0, 0, false
+	}
+	if len(s.Games) > 0 && !slices.ContainsFunc(s.Games, func(g Game) bool { return g.Winner == "" }) {
+		for _, g := range s.Games {
+			switch g.Winner {
+			case s.Entrants[0].ID:
+				a++
+			case s.Entrants[1].ID:
+				b++
+			}
+		}
+		if a+b == len(s.Games) {
+			return a, b, true
+		}
+	}
+	return parseScore(s.Score)
+}
+
+// parseScore reads a score like "Alice 3 - TS | Bob 2". Tags may contain
+// " - " and numbers, so it finds the one split where both sides end in a number.
+func parseScore(score string) (a, b int, ok bool) {
+	found := false
+	for i := 0; ; {
+		j := strings.Index(score[i:], " - ")
+		if j < 0 {
+			break
+		}
+		left, right := score[:i+j], score[i+j+3:]
+		x, okx := lastNumber(left)
+		y, oky := lastNumber(right)
+		if okx && oky {
+			if found {
+				return 0, 0, false // ambiguous
+			}
+			a, b, found = x, y, true
+		}
+		i += j + 3
+	}
+	if !found || a < 0 || b < 0 {
+		return 0, 0, false
+	}
+	return a, b, true
+}
+
+func lastNumber(s string) (int, bool) {
+	i := strings.LastIndex(s, " ")
+	if i < 0 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s[i+1:])
+	return n, err == nil
+}
+
+// bestOf is 3 or 5 as start.gg reported it, or as the score shows.
+func bestOf(s Set, a, b int) int {
+	switch {
+	case s.BestOf == 3 || s.BestOf == 5:
+		return s.BestOf
+	case max(a, b) >= 3:
+		return 5
+	case max(a, b) == 2:
+		return 3
+	}
+	return 0
+}
+
+func (st *Stats) eligible(p *Player) bool {
+	return p.Attended >= st.Options.MinAttended
+}
+
+func byTag(a, b *Player) int {
+	return cmp.Compare(strings.ToLower(a.Tag), strings.ToLower(b.Tag))
+}
+
+// MostAttended returns every player, most Octagons first.
+func (st *Stats) MostAttended() []*Player {
+	out := make([]*Player, 0, len(st.Players))
+	for _, p := range st.Players {
+		out = append(out, p)
+	}
+	slices.SortFunc(out, func(a, b *Player) int {
+		return cmp.Or(cmp.Compare(b.Attended, a.Attended), byTag(a, b))
+	})
+	return out
+}
+
+// HighestGame5Rate returns eligible players with enough best-of-5 sets, the
+// highest share of them going to game 5 first.
+func (st *Stats) HighestGame5Rate() []*Player {
+	var out []*Player
+	for _, p := range st.Players {
+		if st.eligible(p) && p.Bo5Sets >= st.Options.MinBo5Sets {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Player) int {
+		return cmp.Or(cmp.Compare(b.Game5Rate(), a.Game5Rate()), cmp.Compare(b.Bo5Sets, a.Bo5Sets), byTag(a, b))
+	})
+	return out
+}
+
+// MostCharacters returns eligible players, the most characters played first.
+func (st *Stats) MostCharacters() []*Player {
+	var out []*Player
+	min := st.Options.MinCharacterSets
+	for _, p := range st.Players {
+		if st.eligible(p) && len(p.Characters(min)) > 0 {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Player) int {
+		return cmp.Or(cmp.Compare(len(b.Characters(min)), len(a.Characters(min))), byTag(a, b))
+	})
+	return out
+}
+
+// HeatedRivalries returns rivalries between eligible players where neither won
+// more than MaxRivalWinRate of the sets, the most games played first.
+func (st *Stats) HeatedRivalries() []*Rivalry {
+	var out []*Rivalry
+	for _, r := range st.rivalries {
+		if !st.eligible(r.Players[0]) || !st.eligible(r.Players[1]) {
+			continue
+		}
+		if float64(max(r.Wins[0], r.Wins[1])) > st.Options.MaxRivalWinRate*float64(r.Sets) {
+			continue
+		}
+		out = append(out, r)
+	}
+	slices.SortFunc(out, func(a, b *Rivalry) int {
+		return cmp.Or(cmp.Compare(b.Games, a.Games), cmp.Compare(b.Sets, a.Sets),
+			byTag(a.Players[0], b.Players[0]), byTag(a.Players[1], b.Players[1]))
+	})
+	return out
+}

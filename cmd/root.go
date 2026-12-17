@@ -3,6 +3,7 @@ package cmd
 
 import (
 	"github.com/AaronLieb/octagon/cmd/attendees"
+	"github.com/AaronLieb/octagon/cmd/awards"
 	"github.com/AaronLieb/octagon/cmd/bracket"
 	"github.com/AaronLieb/octagon/cmd/cache"
 	"github.com/AaronLieb/octagon/cmd/conflicts"
@@ -34,6 +35,7 @@ https://start.gg/octagon`,
 			conflicts.Command(),
 			bracket.Command(),
 			login.Command(),
+			awards.Command(),
 		},
 	}
 }

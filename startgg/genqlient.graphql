@@ -400,3 +400,67 @@ query GetTournamentStreams($slug: String) {
     }
   }
 }
+
+# A tournament's events, to find its singles and redemption brackets.
+query GetTournamentEvents($slug: String) {
+  tournament(slug: $slug) {
+    name
+    slug
+    startAt
+    state
+    events {
+      id
+      slug
+      name
+      state
+      type
+      videogame {
+        id
+      }
+    }
+  }
+}
+
+# A page of an event's sets with their games, for statistics. Pages are small:
+# start.gg refuses queries that could return more than 1000 objects.
+query GetEventSetsWithGames($eventId: ID, $page: Int, $perPage: Int) {
+  event(id: $eventId) {
+    sets(page: $page, perPage: $perPage, sortType: STANDARD) {
+      pageInfo {
+        totalPages
+      }
+      nodes {
+        id
+        round
+        fullRoundText
+        state
+        winnerId
+        displayScore
+        totalGames
+        slots {
+          entrant {
+            id
+            participants {
+              player {
+                id
+                gamerTag
+              }
+            }
+          }
+        }
+        games {
+          orderNum
+          winnerId
+          selections {
+            entrant {
+              id
+            }
+            character {
+              id
+            }
+          }
+        }
+      }
+    }
+  }
+}

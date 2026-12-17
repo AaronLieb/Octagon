@@ -41,6 +41,7 @@ main.go                      CLI entry point (binary name: octagon)
 cmd/                         CLI subcommands (urfave/cli/v3)
   root.go                    registers all subcommands
   attendees/                 list attendees; `add` is broken and logs a warning
+  awards/                    download many Octagons, then report awards from them
   bracket/                   print, seed, and list seeds
   cache/                     inspect, populate, clear local cache
   login/                     log in to start.gg's website (macOS window, swiftc) for startgg/prod
@@ -56,6 +57,7 @@ conflicts/                   conflict-checking algorithm, parallel Monte Carlo s
 seeding/                     seeding algorithm (ratings + conflicts)
 tournament/                  set fetching + reporting wrapper around startgg
 ratings/                     SchuStats ratings via Firebase Realtime DB
+awards/                      statistics over many Octagons for an awards ceremony
 payments/                    who is checked in to a tournament, how they paid, and notes on them
 cache/                       Badger v4 key-value cache (singleton global db)
 characters/                  SSBU character metadata + fuzzy name lookup
@@ -230,6 +232,7 @@ perf: cached getTournament responses
 ### API server
 
 - The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
+- `octagon awards download` saves each finished Octagon to `awards/octagon-<n>.json` in the config directory, one request a second, and skips ones already saved. It looks Octagons up by short slug (`octagon-104`), because recreated tournaments have a different full slug. Events count if they are finished Ultimate singles brackets named for singles or redemption.
 - Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
 - `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.

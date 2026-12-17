@@ -414,6 +414,249 @@ type GetEventResponse struct {
 // GetEvent returns GetEventResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetEventResponse) GetEvent() GetEventEvent { return v.Event }
 
+// GetEventSetsWithGamesEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetEventSetsWithGamesEvent struct {
+	// Paginated sets for this Event
+	Sets GetEventSetsWithGamesEventSetsSetConnection `json:"sets"`
+}
+
+// GetSets returns GetEventSetsWithGamesEvent.Sets, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEvent) GetSets() GetEventSetsWithGamesEventSetsSetConnection {
+	return v.Sets
+}
+
+// GetEventSetsWithGamesEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
+type GetEventSetsWithGamesEventSetsSetConnection struct {
+	PageInfo GetEventSetsWithGamesEventSetsSetConnectionPageInfo   `json:"pageInfo"`
+	Nodes    []GetEventSetsWithGamesEventSetsSetConnectionNodesSet `json:"nodes"`
+}
+
+// GetPageInfo returns GetEventSetsWithGamesEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnection) GetPageInfo() GetEventSetsWithGamesEventSetsSetConnectionPageInfo {
+	return v.PageInfo
+}
+
+// GetNodes returns GetEventSetsWithGamesEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnection) GetNodes() []GetEventSetsWithGamesEventSetsSetConnectionNodesSet {
+	return v.Nodes
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSet struct {
+	Id interface{} `json:"id"`
+	// The round number of the set. Negative numbers are losers bracket
+	Round int `json:"round"`
+	// Full round text of this set.
+	FullRoundText string `json:"fullRoundText"`
+	State         int    `json:"state"`
+	WinnerId      int    `json:"winnerId"`
+	DisplayScore  string `json:"displayScore"`
+	// If setGamesType is in total games mode, this defined the number of games in the set.
+	TotalGames int `json:"totalGames"`
+	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
+	Slots []GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot `json:"slots"`
+	Games []GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame    `json:"games"`
+}
+
+// GetId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetId() interface{} { return v.Id }
+
+// GetRound returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.Round, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetRound() int { return v.Round }
+
+// GetFullRoundText returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.FullRoundText, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetFullRoundText() string {
+	return v.FullRoundText
+}
+
+// GetState returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.State, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetState() int { return v.State }
+
+// GetWinnerId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.WinnerId, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetWinnerId() int { return v.WinnerId }
+
+// GetDisplayScore returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.DisplayScore, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetDisplayScore() string {
+	return v.DisplayScore
+}
+
+// GetTotalGames returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.TotalGames, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetTotalGames() int {
+	return v.TotalGames
+}
+
+// GetSlots returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.Slots, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetSlots() []GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot {
+	return v.Slots
+}
+
+// GetGames returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.Games, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetGames() []GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame {
+	return v.Games
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame includes the requested fields of the GraphQL type Game.
+// The GraphQL type's documentation follows.
+//
+// A game represents a single game within a set.
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame struct {
+	OrderNum int `json:"orderNum"`
+	WinnerId int `json:"winnerId"`
+	// Selections for this game such as character, etc.
+	Selections []GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection `json:"selections"`
+}
+
+// GetOrderNum returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame.OrderNum, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame) GetOrderNum() int {
+	return v.OrderNum
+}
+
+// GetWinnerId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame.WinnerId, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame) GetWinnerId() int {
+	return v.WinnerId
+}
+
+// GetSelections returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame.Selections, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame) GetSelections() []GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection {
+	return v.Selections
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection includes the requested fields of the GraphQL type GameSelection.
+// The GraphQL type's documentation follows.
+//
+// A selection for this game. i.e. character/stage selection, etc
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection struct {
+	// The entrant who this selection is for
+	Entrant GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant `json:"entrant"`
+	// If this is a character selection, returns the selected character.
+	Character GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter `json:"character"`
+}
+
+// GetEntrant returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection.Entrant, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection) GetEntrant() GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant {
+	return v.Entrant
+}
+
+// GetCharacter returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection.Character, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelection) GetCharacter() GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter {
+	return v.Character
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter includes the requested fields of the GraphQL type Character.
+// The GraphQL type's documentation follows.
+//
+// A character in a videogame
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionCharacter) GetId() interface{} {
+	return v.Id
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant includes the requested fields of the GraphQL type Entrant.
+// The GraphQL type's documentation follows.
+//
+// An entrant in an event
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGameSelectionsGameSelectionEntrant) GetId() interface{} {
+	return v.Id
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
+// The GraphQL type's documentation follows.
+//
+// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot struct {
+	Entrant GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant `json:"entrant"`
+}
+
+// GetEntrant returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot) GetEntrant() GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant {
+	return v.Entrant
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant includes the requested fields of the GraphQL type Entrant.
+// The GraphQL type's documentation follows.
+//
+// An entrant in an event
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant struct {
+	Id           interface{}                                                                                     `json:"id"`
+	Participants []GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant `json:"participants"`
+}
+
+// GetId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant) GetId() interface{} {
+	return v.Id
+}
+
+// GetParticipants returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant.Participants, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrant) GetParticipants() []GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant {
+	return v.Participants
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant includes the requested fields of the GraphQL type Participant.
+// The GraphQL type's documentation follows.
+//
+// A participant of a tournament; either a spectator or competitor
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant struct {
+	Player GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer `json:"player"`
+}
+
+// GetPlayer returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant.Player, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipant) GetPlayer() GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer {
+	return v.Player
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer includes the requested fields of the GraphQL type Player.
+// The GraphQL type's documentation follows.
+//
+// A player
+type GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer struct {
+	Id       interface{} `json:"id"`
+	GamerTag string      `json:"gamerTag"`
+}
+
+// GetId returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetId() interface{} {
+	return v.Id
+}
+
+// GetGamerTag returns GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetGamerTag() string {
+	return v.GamerTag
+}
+
+// GetEventSetsWithGamesEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetEventSetsWithGamesEventSetsSetConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetEventSetsWithGamesEventSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionPageInfo) GetTotalPages() int {
+	return v.TotalPages
+}
+
+// GetEventSetsWithGamesResponse is returned by GetEventSetsWithGames on success.
+type GetEventSetsWithGamesResponse struct {
+	// Returns an event given its id or slug
+	Event GetEventSetsWithGamesEvent `json:"event"`
+}
+
+// GetEvent returns GetEventSetsWithGamesResponse.Event, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesResponse) GetEvent() GetEventSetsWithGamesEvent { return v.Event }
+
 // GetParticipantsResponse is returned by GetParticipants on success.
 type GetParticipantsResponse struct {
 	// Returns a tournament given its id or slug
@@ -1233,6 +1476,97 @@ func (v *GetStreamQueueTournamentStreamQueueStreamStreams) GetStreamName() strin
 	return v.StreamName
 }
 
+// GetTournamentEventsResponse is returned by GetTournamentEvents on success.
+type GetTournamentEventsResponse struct {
+	// Returns a tournament given its id or slug
+	Tournament GetTournamentEventsTournament `json:"tournament"`
+}
+
+// GetTournament returns GetTournamentEventsResponse.Tournament, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsResponse) GetTournament() GetTournamentEventsTournament {
+	return v.Tournament
+}
+
+// GetTournamentEventsTournament includes the requested fields of the GraphQL type Tournament.
+// The GraphQL type's documentation follows.
+//
+// A tournament
+type GetTournamentEventsTournament struct {
+	// The tournament name
+	Name string `json:"name"`
+	// The slug used to form the url
+	Slug string `json:"slug"`
+	// When the tournament Starts
+	StartAt interface{} `json:"startAt"`
+	// State of the tournament, can be ActivityState::CREATED, ActivityState::ACTIVE, or ActivityState::COMPLETED
+	State  int                                        `json:"state"`
+	Events []GetTournamentEventsTournamentEventsEvent `json:"events"`
+}
+
+// GetName returns GetTournamentEventsTournament.Name, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetName() string { return v.Name }
+
+// GetSlug returns GetTournamentEventsTournament.Slug, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetSlug() string { return v.Slug }
+
+// GetStartAt returns GetTournamentEventsTournament.StartAt, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetStartAt() interface{} { return v.StartAt }
+
+// GetState returns GetTournamentEventsTournament.State, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetState() int { return v.State }
+
+// GetEvents returns GetTournamentEventsTournament.Events, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetEvents() []GetTournamentEventsTournamentEventsEvent {
+	return v.Events
+}
+
+// GetTournamentEventsTournamentEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetTournamentEventsTournamentEventsEvent struct {
+	Id   interface{} `json:"id"`
+	Slug string      `json:"slug"`
+	// Title of event set by organizer
+	Name string `json:"name"`
+	// The state of the Event.
+	State ActivityState `json:"state"`
+	// The type of the event, whether an entrant will have one participant or multiple
+	Type      int                                               `json:"type"`
+	Videogame GetTournamentEventsTournamentEventsEventVideogame `json:"videogame"`
+}
+
+// GetId returns GetTournamentEventsTournamentEventsEvent.Id, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetId() interface{} { return v.Id }
+
+// GetSlug returns GetTournamentEventsTournamentEventsEvent.Slug, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetSlug() string { return v.Slug }
+
+// GetName returns GetTournamentEventsTournamentEventsEvent.Name, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetName() string { return v.Name }
+
+// GetState returns GetTournamentEventsTournamentEventsEvent.State, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetState() ActivityState { return v.State }
+
+// GetType returns GetTournamentEventsTournamentEventsEvent.Type, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetType() int { return v.Type }
+
+// GetVideogame returns GetTournamentEventsTournamentEventsEvent.Videogame, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEvent) GetVideogame() GetTournamentEventsTournamentEventsEventVideogame {
+	return v.Videogame
+}
+
+// GetTournamentEventsTournamentEventsEventVideogame includes the requested fields of the GraphQL type Videogame.
+// The GraphQL type's documentation follows.
+//
+// A videogame
+type GetTournamentEventsTournamentEventsEventVideogame struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetTournamentEventsTournamentEventsEventVideogame.Id, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournamentEventsEventVideogame) GetId() interface{} { return v.Id }
+
 // GetTournamentResponse is returned by GetTournament on success.
 type GetTournamentResponse struct {
 	// Returns a tournament given its id or slug
@@ -1820,6 +2154,22 @@ type __GetEventPhaseGroupsInput struct {
 // GetSlug returns __GetEventPhaseGroupsInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetEventPhaseGroupsInput) GetSlug() string { return v.Slug }
 
+// __GetEventSetsWithGamesInput is used internally by genqlient
+type __GetEventSetsWithGamesInput struct {
+	EventId interface{} `json:"eventId"`
+	Page    int         `json:"page"`
+	PerPage int         `json:"perPage"`
+}
+
+// GetEventId returns __GetEventSetsWithGamesInput.EventId, and is useful for accessing the field via an interface.
+func (v *__GetEventSetsWithGamesInput) GetEventId() interface{} { return v.EventId }
+
+// GetPage returns __GetEventSetsWithGamesInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetEventSetsWithGamesInput) GetPage() int { return v.Page }
+
+// GetPerPage returns __GetEventSetsWithGamesInput.PerPage, and is useful for accessing the field via an interface.
+func (v *__GetEventSetsWithGamesInput) GetPerPage() int { return v.PerPage }
+
 // __GetParticipantsInput is used internally by genqlient
 type __GetParticipantsInput struct {
 	Slug string `json:"slug"`
@@ -1903,6 +2253,14 @@ type __GetStreamQueueInput struct {
 
 // GetSlug returns __GetStreamQueueInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetStreamQueueInput) GetSlug() string { return v.Slug }
+
+// __GetTournamentEventsInput is used internally by genqlient
+type __GetTournamentEventsInput struct {
+	Slug string `json:"slug"`
+}
+
+// GetSlug returns __GetTournamentEventsInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetTournamentEventsInput) GetSlug() string { return v.Slug }
 
 // __GetTournamentInput is used internally by genqlient
 type __GetTournamentInput struct {
@@ -2311,6 +2669,87 @@ func GetEventPhaseGroups(
 	}
 
 	data_ = &GetEventPhaseGroupsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetEventSetsWithGames.
+const GetEventSetsWithGames_Operation = `
+query GetEventSetsWithGames ($eventId: ID, $page: Int, $perPage: Int) {
+	event(id: $eventId) {
+		sets(page: $page, perPage: $perPage, sortType: STANDARD) {
+			pageInfo {
+				totalPages
+			}
+			nodes {
+				id
+				round
+				fullRoundText
+				state
+				winnerId
+				displayScore
+				totalGames
+				slots {
+					entrant {
+						id
+						participants {
+							player {
+								id
+								gamerTag
+							}
+						}
+					}
+				}
+				games {
+					orderNum
+					winnerId
+					selections {
+						entrant {
+							id
+						}
+						character {
+							id
+						}
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+// A page of an event's sets with their games, for statistics. Pages are small:
+// start.gg refuses queries that could return more than 1000 objects.
+func GetEventSetsWithGames(
+	ctx_ context.Context,
+	eventId interface{},
+	page int,
+	perPage int,
+) (data_ *GetEventSetsWithGamesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetEventSetsWithGames",
+		Query:  GetEventSetsWithGames_Operation,
+		Variables: &__GetEventSetsWithGamesInput{
+			EventId: eventId,
+			Page:    page,
+			PerPage: perPage,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetEventSetsWithGamesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -2836,6 +3275,59 @@ func GetTournament(
 	}
 
 	data_ = &GetTournamentResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetTournamentEvents.
+const GetTournamentEvents_Operation = `
+query GetTournamentEvents ($slug: String) {
+	tournament(slug: $slug) {
+		name
+		slug
+		startAt
+		state
+		events {
+			id
+			slug
+			name
+			state
+			type
+			videogame {
+				id
+			}
+		}
+	}
+}
+`
+
+// A tournament's events, to find its singles and redemption brackets.
+func GetTournamentEvents(
+	ctx_ context.Context,
+	slug string,
+) (data_ *GetTournamentEventsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetTournamentEvents",
+		Query:  GetTournamentEvents_Operation,
+		Variables: &__GetTournamentEventsInput{
+			Slug: slug,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetTournamentEventsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
