@@ -346,6 +346,9 @@ describe('keyboard shortcuts', () => {
     fireEvent.click(toggle());
     expect(shown()).toBe(true);
     expect(document.getElementById('shortcuts')).toHaveTextContent('A/J P1 Win');
+    // Q and E still pick characters, but aren't listed.
+    expect(document.getElementById('shortcuts')).toHaveTextContent('Shift+A/Shift+J P1 Char');
+    expect(document.getElementById('shortcuts')).not.toHaveTextContent(/\bQ\b|\bE\b/);
     expect(toggle()).toHaveTextContent('Hide keyboard shortcuts');
 
     unmount();

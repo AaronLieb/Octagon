@@ -302,8 +302,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         {showShortcuts && <div className="hotkeys" id="shortcuts">
           <span><kbd>A</kbd>/<kbd>J</kbd> P1 Win</span>
           <span><kbd>D</kbd>/<kbd>K</kbd> P2 Win</span>
-          <span><kbd>Shift+A</kbd>/<kbd>Q</kbd>/<kbd>Shift+J</kbd> P1 Char</span>
-          <span><kbd>Shift+D</kbd>/<kbd>E</kbd>/<kbd>Shift+K</kbd> P2 Char</span>
+          <span><kbd>Shift+A</kbd>/<kbd>Shift+J</kbd> P1 Char</span>
+          <span><kbd>Shift+D</kbd>/<kbd>Shift+K</kbd> P2 Char</span>
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
           {stream && <span><kbd>Shift+Enter</kbd> Save progress</span>}
