@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import Attendees, { REFRESH_MS } from './Attendees';
+import Attendees, { REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
 import { Attendee } from '../types';
 
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
@@ -16,6 +16,7 @@ let put: jest.Mock;
 let get: jest.Mock;
 let events: { slug: string; name: string }[];
 let connected: boolean;
+let expired: boolean;
 
 const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
@@ -33,9 +34,10 @@ beforeEach(async () => {
   localStorage.clear();
   events = [singles, redemption];
   connected = true;
+  expired = false;
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
   get = jest.fn(async (url: string) => (url.endsWith('/api/startgg/session')
-    ? ok({ connected })
+    ? ok({ connected, expired, user: 'alieb' })
     : ok({ slug: 'tournament/octagon-7', events, attendees: server })));
   put = jest.fn(async (url: string, init) => {
     if (url.endsWith('/api/attendees/event')) {
@@ -193,6 +195,27 @@ describe('redemption', () => {
     events = [singles];
     await renderPage();
     expect(screen.queryByRole('button', { name: /in Redemption Bracket/ })).not.toBeInTheDocument();
+  });
+
+  test('warns when the login expires, without waiting for a click', async () => {
+    expect(screen.queryByText(/has expired/)).not.toBeInTheDocument();
+    connected = false;
+    expired = true;
+    await tick(SESSION_REFRESH_MS);
+    expect(screen.getByRole('status')).toHaveTextContent("The website's start.gg login (alieb) has expired");
+    expect(screen.getByRole('status')).toHaveTextContent('octagon login --server');
+  });
+
+  test('warns at once when a click finds the login expired', async () => {
+    put.mockImplementationOnce(async () => {
+      connected = false;
+      expired = true;
+      return { ok: false, json: async () => ({ error: "the website's start.gg login has expired or was never set up", login: true }) };
+    });
+    await click(toggle('Alice'));
+    await tick(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('Alice not added to redemption');
+    expect(screen.getByRole('status')).toHaveTextContent('has expired');
   });
 
   test('explains how to log in when the website is not logged in', async () => {

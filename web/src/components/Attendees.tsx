@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { api, errorMessage } from '../utils/api';
 import { usePolling } from '../utils/usePolling';
@@ -10,6 +10,8 @@ import { Attendee, Payment } from '../types';
 import './Attendees.css';
 
 export const REFRESH_MS = 15_000;
+// The server asks start.gg at most once a minute anyway.
+export const SESSION_REFRESH_MS = 60_000;
 
 const PAYMENTS: { value: Payment; label: string }[] = [
   { value: '10', label: '$10' },
@@ -28,6 +30,7 @@ interface AttendeesResponse {
 
 interface SessionStatus {
   connected: boolean;
+  expired?: boolean;
   user?: string;
 }
 
@@ -41,11 +44,8 @@ const Attendees: React.FC = () => {
   const [saveError, setSaveError] = useState('');
   // Players whose redemption entry is being changed, by participant ID.
   const [moving, setMoving] = useState<Record<string, boolean>>({});
-  const [session, setSession] = useState<SessionStatus | null>(null);
-
-  useEffect(() => {
-    api<SessionStatus>('/api/startgg/session').then(setSession).catch(() => setSession(null));
-  }, []);
+  const { value: session, refresh: refreshSession } =
+    usePolling<SessionStatus>('/api/startgg/session', 'startgg', SESSION_REFRESH_MS);
 
   if (!value) return error ? <div className="page-container"><ErrorMessage message={error} /></div> : <LoadingSpinner />;
 
@@ -108,6 +108,7 @@ const Attendees: React.FC = () => {
       refresh();
     } catch (err) {
       setSaveError(`${gamerTag} not ${inRedemption ? 'added to' : 'taken out of'} redemption: ${errorMessage(err)}`);
+      refreshSession(); // in case the failure was the login expiring
     } finally {
       setMoving(({ [id]: _, ...rest }) => rest);
     }
@@ -128,7 +129,14 @@ const Attendees: React.FC = () => {
         </label>
       </div>
       {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
-      {redemption && session && !session.connected && (
+      {redemption && session?.expired && (
+        <p className="startgg-login expired" role="status">
+          The website's start.gg login{session.user ? ` (${session.user})` : ''} has expired, so
+          players can't be added to {redemption.name} from here. To log in again, on a Mac,
+          run <code>octagon login --server {window.location.origin}</code>
+        </p>
+      )}
+      {redemption && session && !session.connected && !session.expired && (
         <p className="startgg-login">
           To add players to {redemption.name} from here, log the website in to start.gg: on a Mac,
           run <code>octagon login --server {window.location.origin}</code>

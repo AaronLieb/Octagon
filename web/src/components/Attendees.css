@@ -79,6 +79,10 @@
   color: var(--text-secondary);
 }
 
+.startgg-login.expired {
+  color: var(--error-text);
+}
+
 .notes-toggle {
   display: none;
 }
