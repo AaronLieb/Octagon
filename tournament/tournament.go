@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/AaronLieb/octagon/brackets"
@@ -72,7 +73,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		states = append(states, StateCompleted)
 	}
 
-	nodes, building, err := startgg.AllReportableSets(ctx, eventSlug, states)
+	nodes, building, err := startgg.AllReportableSets(ctx, eventSlug)
 	if err != nil {
 		return EventSets{}, fmt.Errorf("failed to fetch sets: %w", err)
 	}
@@ -81,6 +82,9 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 
 	var sets []Set
 	for _, node := range nodes {
+		if !slices.Contains(states, node.State) {
+			continue
+		}
 		if set, ok := parseSet(node); ok {
 			set.IsRedemption = isRedemption
 			sets = append(sets, set)

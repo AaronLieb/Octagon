@@ -102,9 +102,9 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 // Regression: for a minute after a bracket starts, start.gg has no sets for it,
 // and the report page looked broken.
 func TestGetSetsSaysWhenStartGGIsBuildingTheBracket(t *testing.T) {
-	building := `{"event":{"state":"ACTIVE","allSets":{"pageInfo":{"total":0}},"sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
-	notStarted := `{"event":{"state":"CREATED","allSets":{"pageInfo":{"total":0}},"sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
-	running := `{"event":{"state":"ACTIVE","allSets":{"pageInfo":{"total":3}},"sets":{"pageInfo":{"totalPages":1},"nodes":[` + setNode(100, 1) + `]}}}`
+	building := `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
+	notStarted := `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
+	running := `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + setNode(100, 1) + `]}}}`
 	tests := []struct {
 		name, main, redemption, want string
 	}{

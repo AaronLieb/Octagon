@@ -171,21 +171,13 @@ query GetSets($slug: String, $page: Int) {
   }
 }
 
-query GetReportableSets($slug: String, $states: [Int], $page: Int) {
+# Every set in the event. Never filter them here: start.gg answers filtered
+# queries from data that can be half a minute old, so a set that just became
+# ready (like a grand finals reset) was left out.
+query GetReportableSets($slug: String, $page: Int) {
   event(slug: $slug) {
     state
-    # Whether the bracket has any sets at all, which it doesn't for a while after
-    # it is started, while start.gg builds it.
-    allSets: sets(perPage: 1, filters: { hideEmpty: false, showByes: true }) {
-      pageInfo {
-        total
-      }
-    }
-    sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {
-        hideEmpty: true,
-        showByes: false,
-        state: $states
-      }) {
+    sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
       pageInfo {
         totalPages
       }

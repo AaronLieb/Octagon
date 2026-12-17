@@ -525,39 +525,14 @@ type GetReportableSetsEvent struct {
 	// The state of the Event.
 	State ActivityState `json:"state"`
 	// Paginated sets for this Event
-	AllSets GetReportableSetsEventAllSetsSetConnection `json:"allSets"`
-	// Paginated sets for this Event
 	Sets GetReportableSetsEventSetsSetConnection `json:"sets"`
 }
 
 // GetState returns GetReportableSetsEvent.State, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsEvent) GetState() ActivityState { return v.State }
 
-// GetAllSets returns GetReportableSetsEvent.AllSets, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEvent) GetAllSets() GetReportableSetsEventAllSetsSetConnection {
-	return v.AllSets
-}
-
 // GetSets returns GetReportableSetsEvent.Sets, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsEvent) GetSets() GetReportableSetsEventSetsSetConnection { return v.Sets }
-
-// GetReportableSetsEventAllSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
-type GetReportableSetsEventAllSetsSetConnection struct {
-	PageInfo GetReportableSetsEventAllSetsSetConnectionPageInfo `json:"pageInfo"`
-}
-
-// GetPageInfo returns GetReportableSetsEventAllSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventAllSetsSetConnection) GetPageInfo() GetReportableSetsEventAllSetsSetConnectionPageInfo {
-	return v.PageInfo
-}
-
-// GetReportableSetsEventAllSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
-type GetReportableSetsEventAllSetsSetConnectionPageInfo struct {
-	Total int `json:"total"`
-}
-
-// GetTotal returns GetReportableSetsEventAllSetsSetConnectionPageInfo.Total, and is useful for accessing the field via an interface.
-func (v *GetReportableSetsEventAllSetsSetConnectionPageInfo) GetTotal() int { return v.Total }
 
 // GetReportableSetsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
 type GetReportableSetsEventSetsSetConnection struct {
@@ -1562,16 +1537,12 @@ func (v *__GetReportableSetInput) GetSetId() interface{} { return v.SetId }
 
 // __GetReportableSetsInput is used internally by genqlient
 type __GetReportableSetsInput struct {
-	Slug   string `json:"slug"`
-	States []int  `json:"states"`
-	Page   int    `json:"page"`
+	Slug string `json:"slug"`
+	Page int    `json:"page"`
 }
 
 // GetSlug returns __GetReportableSetsInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetReportableSetsInput) GetSlug() string { return v.Slug }
-
-// GetStates returns __GetReportableSetsInput.States, and is useful for accessing the field via an interface.
-func (v *__GetReportableSetsInput) GetStates() []int { return v.States }
 
 // GetPage returns __GetReportableSetsInput.Page, and is useful for accessing the field via an interface.
 func (v *__GetReportableSetsInput) GetPage() int { return v.Page }
@@ -2050,15 +2021,10 @@ func GetReportableSet(
 
 // The query executed by GetReportableSets.
 const GetReportableSets_Operation = `
-query GetReportableSets ($slug: String, $states: [Int], $page: Int) {
+query GetReportableSets ($slug: String, $page: Int) {
 	event(slug: $slug) {
 		state
-		allSets: sets(perPage: 1, filters: {hideEmpty:false,showByes:true}) {
-			pageInfo {
-				total
-			}
-		}
-		sets(page: $page, perPage: 100, sortType: CALL_ORDER, filters: {hideEmpty:true,showByes:false,state:$states}) {
+		sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
 			pageInfo {
 				totalPages
 			}
@@ -2084,19 +2050,20 @@ query GetReportableSets ($slug: String, $states: [Int], $page: Int) {
 }
 `
 
+// Every set in the event. Never filter them here: start.gg answers filtered
+// queries from data that can be half a minute old, so a set that just became
+// ready (like a grand finals reset) was left out.
 func GetReportableSets(
 	ctx_ context.Context,
 	slug string,
-	states []int,
 	page int,
 ) (data_ *GetReportableSetsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "GetReportableSets",
 		Query:  GetReportableSets_Operation,
 		Variables: &__GetReportableSetsInput{
-			Slug:   slug,
-			States: states,
-			Page:   page,
+			Slug: slug,
+			Page: page,
 		},
 	}
 	var client_ graphql.Client

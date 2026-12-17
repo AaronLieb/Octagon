@@ -54,13 +54,46 @@ func TestFetchReportableSetsReadsEveryPage(t *testing.T) {
 }
 
 func TestFetchReportableSetsStates(t *testing.T) {
-	for includeCompleted, want := range map[bool]string{false: "[1 2 4 6 7]", true: "[1 2 4 6 7 3]"} {
-		fake := startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1))})
-		if _, err := FetchReportableSets(context.Background(), "e", includeCompleted); err != nil {
+	var nodes []string
+	for state := 1; state <= 7; state++ {
+		nodes = append(nodes, strings.Replace(strings.Replace(readySet, `"id":100`, fmt.Sprintf(`"id":%d`, state), 1), `"state":1`, fmt.Sprintf(`"state":%d`, state), 1))
+	}
+	for includeCompleted, want := range map[bool]string{false: "[1 2 4 6 7]", true: "[1 2 3 4 6 7]"} {
+		fake := startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1, nodes...))})
+		sets, err := FetchReportableSets(context.Background(), "e", includeCompleted)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if got := fmt.Sprint(fake.Calls("GetReportableSets")[0].Vars["states"]); got != want {
-			t.Errorf("includeCompleted=%v: states = %s, want %s", includeCompleted, got, want)
+		var states []int
+		for _, s := range sets {
+			states = append(states, s.State)
+		}
+		if got := fmt.Sprint(states); got != want {
+			t.Errorf("includeCompleted=%v: states %s, want %s", includeCompleted, got, want)
+		}
+		// Regression: start.gg answers filtered queries from stale data.
+		if vars := fake.Calls("GetReportableSets")[0].Vars; len(vars) != 2 {
+			t.Errorf("sent %v, want only the slug and page", vars)
+		}
+	}
+}
+
+func TestFetchEventSetsBuilding(t *testing.T) {
+	tests := []struct {
+		name, page string
+		want       bool
+	}{
+		{"just started", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":0},"nodes":[]}}}`, true},
+		{"running", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `]}}}`, false},
+		// Every set is finished, but the event isn't marked complete yet.
+		{"all done", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + strings.Replace(readySet, `"state":1`, `"state":3`, 1) + `]}}}`, false},
+		{"not started", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":0},"nodes":[]}}}`, false},
+	}
+	for _, tt := range tests {
+		startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(tt.page)})
+		got, err := FetchEventSets(context.Background(), "e", false)
+		if err != nil || got.Building != tt.want {
+			t.Errorf("%s: building = %v, %v; want %v", tt.name, got.Building, err, tt.want)
 		}
 	}
 }
