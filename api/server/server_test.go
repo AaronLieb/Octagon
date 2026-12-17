@@ -295,24 +295,28 @@ func TestAttendeesAndPayments(t *testing.T) {
 		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
 		return w.Code, w.Body.String()
 	}
-	expectPayment := func(payment string) {
+	expectRecord := func(payment, notes string) {
 		t.Helper()
 		// Regression: large IDs used to come back as "2.3456789e+07".
 		want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567",` +
-			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `"}],"slug":"tournament/octagon-1","tournament":"Octagon"}`
+			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `"}],"slug":"tournament/octagon-1","tournament":"Octagon"}`
 		if code, got := send("GET", "/api/attendees", ""); code != http.StatusOK || got != want {
 			t.Errorf("got %d %s\nwant %s", code, got, want)
 		}
 	}
 
-	expectPayment("")
+	expectRecord("", "")
 	for _, payment := range []string{"15", "unpaid", ""} {
 		body := `{"tournament":"tournament/octagon-1","playerId":"1234567","payment":"` + payment + `"}`
 		if code, got := send("PUT", "/api/attendees/payment", body); code != http.StatusOK {
 			t.Fatalf("saving %q: %d %s", payment, code, got)
 		}
-		expectPayment(payment)
+		expectRecord(payment, "")
 	}
+	if code, got := send("PUT", "/api/attendees/notes", `{"tournament":"tournament/octagon-1","playerId":"1234567","notes":"owes $5"}`); code != http.StatusOK {
+		t.Fatalf("saving notes: %d %s", code, got)
+	}
+	expectRecord("", "owes $5")
 	if n := len(fake.Calls("GetParticipants")); n != 1 {
 		t.Errorf("asked start.gg %d times, want 1", n)
 	}

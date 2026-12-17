@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -15,7 +16,11 @@ const slug = "tournament/octagon-1"
 
 func expect(t *testing.T, slug string, want map[string]Payment) {
 	t.Helper()
-	got, err := ForTournament(slug)
+	records, err := ForTournament(slug)
+	got := map[string]Payment{}
+	for id, r := range records {
+		got[id] = r.Payment
+	}
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("%s = %v, %v; want %v", slug, got, err, want)
 	}
@@ -61,6 +66,52 @@ func TestSetKeepsConcurrentChanges(t *testing.T) {
 	}
 	wg.Wait()
 	expect(t, slug, want)
+}
+
+func TestSetNotes(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(SetNotes(slug, "1", "  left a controller \n"))
+	must(Set(slug, "1", Ten))
+	must(Set(slug, "2", Free))
+	must(Set(slug, "1", None)) // undoing a check-in keeps the notes
+	must(SetNotes(slug, "2", "volunteer"))
+	must(SetNotes(slug, "2", ""))
+
+	got, err := ForTournament(slug)
+	want := map[string]Record{"1": {Notes: "left a controller"}, "2": {Payment: Free}}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+	must(SetNotes(slug, "1", ""))
+	if got, _ := ForTournament(slug); len(got) != 1 {
+		t.Errorf("got %v, want the empty record gone", got)
+	}
+	must(SetNotes(slug, "3", strings.Repeat("é", maxNotes)))
+	if err := SetNotes(slug, "3", strings.Repeat("é", maxNotes+1)); err == nil {
+		t.Error("saved notes that are too long")
+	}
+}
+
+// Records used to be a bare payment, and must not be lost.
+func TestReadsTheOldFormat(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := config.WriteJSON(file, map[string]map[string]string{slug: {"1": "15", "2": "unpaid"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetNotes(slug, "2", "pays next week"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ForTournament(slug)
+	want := map[string]Record{"1": {Payment: Fifteen}, "2": {Payment: Unpaid, Notes: "pays next week"}}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
 }
 
 func TestUnreadableFileIsNotOverwritten(t *testing.T) {

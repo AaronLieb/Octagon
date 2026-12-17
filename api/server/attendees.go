@@ -25,6 +25,7 @@ type attendee struct {
 	PlayerID  string           `json:"playerId"`
 	Events    []event          `json:"events"`
 	Payment   payments.Payment `json:"payment"` // empty if not checked in
+	Notes     string           `json:"notes"`
 }
 
 type event struct {
@@ -58,7 +59,7 @@ func (h *attendeesHandler) list(c *gin.Context) {
 		serverError(c, "fetch attendees", err)
 		return
 	}
-	paid, err := payments.ForTournament(reg.tournament.Slug)
+	records, err := payments.ForTournament(reg.tournament.Slug)
 	if err != nil {
 		serverError(c, "read payments", err)
 		return
@@ -78,7 +79,8 @@ func (h *attendeesHandler) list(c *gin.Context) {
 			LastName:  p.ContactInfo.NameLast,
 			PlayerID:  playerID,
 			Events:    events,
-			Payment:   paid[playerID],
+			Payment:   records[playerID].Payment,
+			Notes:     records[playerID].Notes,
 		}
 	}
 
@@ -107,6 +109,27 @@ func setPayment(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Payment saved"})
+}
+
+type notesRequest struct {
+	Tournament string `json:"tournament"`
+	PlayerID   string `json:"playerId"`
+	Notes      string `json:"notes"`
+}
+
+// setNotes is separate from setPayment so that a TO typing notes can't undo a
+// check-in that another TO makes meanwhile.
+func setNotes(c *gin.Context) {
+	var req notesRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if err := payments.SetNotes(req.Tournament, req.PlayerID, req.Notes); err != nil {
+		serverError(c, "save notes", err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Notes saved"})
 }
 
 func getCharacters(c *gin.Context) {

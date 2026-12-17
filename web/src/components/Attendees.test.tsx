@@ -6,7 +6,7 @@ import { Attendee } from '../types';
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
 const redemption = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
 const makeAttendee = (id: string, gamerTag: string, more: Partial<Attendee> = {}): Attendee => ({
-  id: `p${id}`, gamerTag, firstName: 'First', lastName: 'Last', playerId: id, events: [singles], payment: '', ...more,
+  id: `p${id}`, gamerTag, firstName: 'First', lastName: 'Last', playerId: id, events: [singles], payment: '', notes: '', ...more,
 });
 
 const originalFetch = global.fetch;
@@ -27,8 +27,8 @@ beforeEach(async () => {
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
   get = jest.fn(async () => ok({ slug: 'tournament/octagon-7', attendees: server }));
   put = jest.fn(async (_, init) => {
-    const { playerId, payment } = JSON.parse(init.body);
-    server = server.map(a => (a.playerId === playerId ? { ...a, payment } : a));
+    const { playerId, tournament, ...change } = JSON.parse(init.body);
+    server = server.map(a => (a.playerId === playerId ? { ...a, ...change } : a));
     return ok({});
   });
   global.fetch = jest.fn((url: any, init: any) => (init?.method === 'PUT' ? put(url, init) : get(url, init))) as any;
@@ -73,7 +73,7 @@ test('undoes a change that failed to save and says whose', async () => {
   put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
   await click(payment('Alice', '$10'));
   expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.getByRole('alert')).toHaveTextContent("Alice's payment wasn't saved: disk full");
+  expect(screen.getByRole('alert')).toHaveTextContent("Alice's payment not saved: disk full");
 });
 
 test("shows other TOs' check-ins", async () => {
@@ -90,4 +90,50 @@ test('an answer from before a change does not undo it', async () => {
   await click(payment('Alice', '$10'));
   await act(async () => finish(ok({ slug: 'tournament/octagon-7', attendees: old })));
   expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'true');
+});
+
+describe('notes', () => {
+  const notes = (tag: string) => screen.getByLabelText(`Notes for ${tag}`) as HTMLInputElement;
+  const type = (tag: string, text: string) => {
+    notes(tag).focus();
+    fireEvent.change(notes(tag), { target: { value: text } });
+  };
+  const leave = (tag: string) => act(async () => notes(tag).blur());
+
+  test('are saved on leaving the box', async () => {
+    type('Alice', ' owes $5 ');
+    await leave('Alice');
+    expect(put.mock.calls[0][0]).toMatch(/\/api\/attendees\/notes$/);
+    expect(JSON.parse(put.mock.calls[0][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', notes: 'owes $5' });
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(notes('Alice').value).toBe('owes $5');
+  });
+
+  test('are saved when typing pauses, without disturbing it', async () => {
+    type('Alice', 'left ');
+    await tick(1000);
+    expect(server[0].notes).toBe('left');
+    expect(notes('Alice').value).toBe('left ');
+    await tick(REFRESH_MS);
+    expect(notes('Alice').value).toBe('left ');
+    type('Alice', 'left early');
+    await leave('Alice');
+    expect(server[0].notes).toBe('left early');
+  });
+
+  test('are kept if saving fails', async () => {
+    put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
+    type('Alice', 'important');
+    await leave('Alice');
+    expect(screen.getByRole('alert')).toHaveTextContent("Alice's notes not saved: disk full");
+    await tick(REFRESH_MS);
+    expect(notes('Alice').value).toBe('important');
+  });
+
+  test('from other TOs appear', async () => {
+    server = server.map(a => ({ ...a, notes: 'hi' }));
+    await tick(REFRESH_MS);
+    expect(notes('Bob').value).toBe('hi');
+    expect(put).not.toHaveBeenCalled();
+  });
 });

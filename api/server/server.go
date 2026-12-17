@@ -29,6 +29,7 @@ func New() *gin.Engine {
 	attendees := newAttendeesHandler()
 	r.GET("/api/attendees", attendees.list)
 	r.PUT("/api/attendees/payment", setPayment)
+	r.PUT("/api/attendees/notes", setNotes)
 	r.POST("/api/seed", runSeeding)
 	r.POST("/api/seed/publish", publishSeeding)
 	r.GET("/api/conflicts", getConflicts)

@@ -4,6 +4,7 @@ import { api, errorMessage } from '../utils/api';
 import { usePolling } from '../utils/usePolling';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
+import { Notes } from './Notes';
 import { PaymentBreakdown } from './PaymentBreakdown';
 import { Attendee, Payment } from '../types';
 import './Attendees.css';
@@ -40,25 +41,32 @@ const Attendees: React.FC = () => {
   const inEvent = (slug: string) => attendees.filter(a => a.events.some(e => e.slug === slug));
   const shown = filter ? inEvent(filter) : attendees;
 
-  const save = async (attendee: Attendee, payment: Payment) => {
+  // Save one field of an attendee, and report whether it worked.
+  const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
     const { playerId } = attendee;
     setSaveError('');
-    setSaving(s => ({ ...s, [playerId]: payment }));
     try {
-      await api('/api/attendees/payment', {
+      await api(`/api/attendees/${field}`, {
         method: 'PUT',
         // The full slug, so that it can't be saved to another week's tournament.
-        body: JSON.stringify({ tournament: value.slug, playerId, payment }),
+        body: JSON.stringify({ tournament: value.slug, playerId, ...change }),
       });
       update(v => v.slug === value.slug
-        ? { ...v, attendees: v.attendees.map(a => (a.playerId === playerId ? { ...a, payment } : a)) }
+        ? { ...v, attendees: v.attendees.map(a => (a.playerId === playerId ? { ...a, ...change } : a)) }
         : v);
       refresh(); // drops any answer from before the change
+      return true;
     } catch (err) {
-      setSaveError(`${attendee.gamerTag}'s payment wasn't saved: ${errorMessage(err)}`);
-    } finally {
-      setSaving(({ [playerId]: _, ...rest }) => rest);
+      setSaveError(`${attendee.gamerTag}'s ${field} not saved: ${errorMessage(err)}`);
+      return false;
     }
+  };
+
+  const savePayment = async (attendee: Attendee, payment: Payment) => {
+    const { playerId } = attendee;
+    setSaving(s => ({ ...s, [playerId]: payment }));
+    await save(attendee, 'payment', { payment });
+    setSaving(({ [playerId]: _, ...rest }) => rest);
   };
 
   return (
@@ -99,7 +107,7 @@ const Attendees: React.FC = () => {
                       className={`btn btn-secondary payment-${payment} ${chosen ? 'chosen' : ''}`}
                       aria-pressed={chosen}
                       disabled={a.playerId in saving}
-                      onClick={() => save(a, chosen ? '' : payment)}
+                      onClick={() => savePayment(a, chosen ? '' : payment)}
                     >
                       {label}
                     </button>
@@ -107,6 +115,11 @@ const Attendees: React.FC = () => {
                 })}
               </div>
             )
+          },
+          {
+            key: 'notes',
+            label: 'Notes',
+            render: (a) => <Notes player={a.gamerTag} saved={a.notes} onSave={notes => save(a, 'notes', { notes })} />
           }
         ]}
         keyExtractor={(a) => a.id}

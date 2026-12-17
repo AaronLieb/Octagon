@@ -43,6 +43,7 @@ export interface Attendee {
   playerId: string;
   events: { name: string; slug: string }[];
   payment: Payment;
+  notes: string;
 }
 
 export interface SeedResult {
