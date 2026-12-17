@@ -74,19 +74,29 @@ func loginWithWindow(ctx context.Context) (startggprod.Session, error) {
 	if err != nil {
 		return startggprod.Session{}, err
 	}
+	return watchWindow(ctx, program, startggprod.Verify)
+}
 
+// watchWindow runs the login window program and checks each set of cookies it
+// prints with verify. It closes the window once some work.
+func watchWindow(ctx context.Context, program string, verify func(context.Context, startggprod.Session) (string, error)) (startggprod.Session, error) {
 	ctx, cancel := context.WithCancel(ctx)
-	defer cancel() // closes the window
 	window := exec.CommandContext(ctx, program)
 	out, err := window.StdoutPipe()
 	if err != nil {
+		cancel()
 		return startggprod.Session{}, err
 	}
 	window.Stderr = os.Stderr
 	if err := window.Start(); err != nil {
+		cancel()
 		return startggprod.Session{}, fmt.Errorf("failed to open the login window: %w", err)
 	}
-	defer func() { _ = window.Wait() }()
+	// Regression: waiting before cancelling left the window open after logging in.
+	defer func() {
+		cancel()
+		_ = window.Wait()
+	}()
 	log.Info("Log in to start.gg in the window that opened")
 
 	lines := bufio.NewScanner(out)
@@ -97,7 +107,7 @@ func loginWithWindow(ctx context.Context) (startggprod.Session, error) {
 			continue
 		}
 		// Cookies change several times while logging in. These may not be the last.
-		if _, err := startggprod.Verify(ctx, session); err == nil {
+		if _, err := verify(ctx, session); err == nil {
 			return session, nil
 		} else if !errors.Is(err, startggprod.ErrNotLoggedIn) {
 			log.Debug("checking cookies", "err", err)
