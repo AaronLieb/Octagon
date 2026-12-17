@@ -1,6 +1,10 @@
 package characters
 
-import "testing"
+import (
+	"fmt"
+	"os"
+	"testing"
+)
 
 func TestGetCharacterIDRandom(t *testing.T) {
 	const randomID = 1746 // start.gg's "Random Character"
@@ -31,5 +35,14 @@ func TestGetCharacterIDNamesAndAliases(t *testing.T) {
 func TestGetCharacterIDEmpty(t *testing.T) {
 	if got, ok := GetCharacterID("  "); ok {
 		t.Errorf("GetCharacterID(blank) = %d, true; want false", got)
+	}
+}
+
+// The web reporter shows a stock icon for every character.
+func TestEveryCharacterHasAnIcon(t *testing.T) {
+	for _, char := range Characters {
+		if _, err := os.Stat(fmt.Sprintf("../web/public/characters/%d.webp", char.ID)); err != nil {
+			t.Errorf("no icon for %s: %v", char.Name, err)
+		}
 	}
 }

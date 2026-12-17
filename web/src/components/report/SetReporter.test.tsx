@@ -59,6 +59,15 @@ test('reports games with the characters in use', async () => {
   });
 });
 
+test('shows the stock icon of each character', async () => {
+  const { container } = render(
+    <SetReporter set={{ ...set, p2Char: 'Random' }} onBack={jest.fn()} onReported={jest.fn()} />
+  );
+  await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(10));
+  const icons = Array.from(container.querySelectorAll('img')).map(i => i.getAttribute('src'));
+  expect(icons.slice(0, 2)).toEqual(['/characters/1302.webp', '/characters/1746.webp']);
+});
+
 test('pressing Enter twice reports once', async () => {
   const onReported = renderReporter();
   key('j');

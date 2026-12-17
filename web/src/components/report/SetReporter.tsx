@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { COMPLETED, Set, Character, GameResult } from '../../types';
+import { CharacterIcon } from './CharacterIcon';
 import { ListSearch } from './ListSearch';
 import { roundLabel } from './SetList';
 import { errorMessage, post } from '../../utils/api';
@@ -144,8 +145,9 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
         >
           {char ? (
             <>
-              <div className="char-icon">🎮</div>
-              <div className="char-name">{char}</div>
+              <CharacterIcon name={char} />
+              {/* Let "Pyra/Mythra" wrap after the slash. */}
+              <div className="char-name">{char.replace('/', '/\u200b')}</div>
             </>
           ) : (
             <div className="char-placeholder">?</div>

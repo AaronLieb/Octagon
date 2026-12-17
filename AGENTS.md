@@ -243,6 +243,10 @@ perf: cached getTournament responses
 - Firebase auth is API-key-only (`option.WithAPIKey`), no service-account JSON. `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` are both required for any rating or seeding flow.
 - Seeding continues with a 0 rating for players whose rating can't be fetched, and names them in a warning. If seed quality drops mysteriously, look for it.
 
+### Characters
+
+- Adding a character to `characters.Characters` also needs its stock icon, 64x64, at `web/public/characters/<id>.webp`. start.gg has them: `videogame(id: 1386) { characters { id images { type url } } }`, type `stockIcon`. Lighten black art, which is invisible on the dark page.
+
 ### Terminology
 
 - **`PR` is ambiguous.** In commit messages and comments it refers to Power Ranking, never pull requests. Use "pull request" in full when unclear.

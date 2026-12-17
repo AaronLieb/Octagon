@@ -37,6 +37,7 @@ React-based interface for reporting tournament sets with optimized keyboard shor
 - `useSets.ts` - Loads the sets and keeps them up to date
 - `SetList.tsx` - List of reportable sets with filtering
 - `SetReporter.tsx` - Set reporting interface
+- `CharacterIcon.tsx` - A character's stock icon, from `web/public/characters/<start.gg character ID>.webp`
 - `ListSearch.tsx` - Reusable search component
 
 ## API Endpoints

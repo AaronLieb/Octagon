@@ -131,8 +131,11 @@
   border-left: 1px solid var(--border-color);
 }
 
-.char-icon-btn:hover {
-  background-color: var(--primary);
+/* Touchscreens keep the hover style after a tap. */
+@media (hover: hover) {
+  .char-icon-btn:hover {
+    background-color: var(--primary);
+  }
 }
 
 .char-placeholder {
@@ -160,7 +163,8 @@
 }
 
 .char-icon {
-  font-size: 20px;
+  width: 32px;
+  height: 32px;
   margin-bottom: 3px;
 }
 
