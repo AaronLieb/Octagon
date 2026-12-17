@@ -48,10 +48,10 @@ const Conflicts: React.FC = () => {
     fetchAttendees();
   }, [tournament]);
 
-  const deleteConflict = async (index: number) => {
+  const deleteConflict = async (id: string) => {
     setError(null);
     try {
-      await api(`/api/conflicts/${index}`, { method: 'DELETE' });
+      await api(`/api/conflicts/${id}`, { method: 'DELETE' });
       fetchConflicts();
     } catch (err) {
       setError(errorMessage(err));
@@ -193,10 +193,10 @@ const Conflicts: React.FC = () => {
               {
                 key: 'actions',
                 label: 'Actions',
-                render: (_, idx) => (
+                render: (c) => (
                   <Button 
                     variant="secondary" 
-                    onClick={() => deleteConflict(idx)}
+                    onClick={() => deleteConflict(c.id)}
                     style={{ fontSize: '12px', padding: '4px 8px' }}
                   >
                     Delete
@@ -204,7 +204,7 @@ const Conflicts: React.FC = () => {
                 )
               }
             ]}
-            keyExtractor={(_, idx) => idx}
+            keyExtractor={(c, idx) => `${c.id}-${idx}`}
           />
         </>
       )}

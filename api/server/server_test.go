@@ -183,15 +183,32 @@ func TestConflictsRoundTrip(t *testing.T) {
 	request(t, "POST", "/api/conflicts", `{"player1":"A","player2":"B","player1Id":"1","player2Id":"2","reason":"crew","priority":2,"round":"wr1","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
 	request(t, "POST", "/api/conflicts", `{"player1":"C","player2":"D","player1Id":"3","player2Id":"4","priority":-1}`, http.StatusOK, nil)
 
-	want := `{"conflicts":[{"player1":"A","player2":"B","reason":"crew","priority":2,"expiration":"2999-01-02T15:04:00-08:00","round":"WR1"},` +
-		`{"player1":"C","player2":"D","reason":"","priority":-1,"expiration":"","round":null}]}`
-	if got := request(t, "GET", "/api/conflicts", "", http.StatusOK, nil); got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
+	var body struct{ Conflicts []conflictResponse }
+	request(t, "GET", "/api/conflicts", "", http.StatusOK, &body)
+	if len(body.Conflicts) != 2 {
+		t.Fatalf("got %+v, want 2 conflicts", body.Conflicts)
+	}
+	first, second := body.Conflicts[0], body.Conflicts[1]
+	if first.Round == nil || *first.Round != "WR1" || second.Round != nil {
+		t.Errorf("rounds = %v, %v; want WR1 and none", first.Round, second.Round)
+	}
+	id := first.ID
+	first.ID, first.Round = "", nil
+	if want := (conflictResponse{Player1: "A", Player2: "B", Reason: "crew", Priority: 2, Expiration: "2999-01-02T15:04:00-08:00"}); first != want {
+		t.Errorf("got  %+v\nwant %+v", first, want)
+	}
+	if second.Player1 != "C" || second.Priority != -1 || second.Expiration != "" {
+		t.Errorf("second = %+v", second)
 	}
 
-	request(t, "DELETE", "/api/conflicts/0", "", http.StatusOK, nil)
+	request(t, "DELETE", "/api/conflicts/"+id, "", http.StatusOK, nil)
 	if left := conflicts.GetConflicts(nil); len(left) != 1 || left[0].Players[0].Name != "C" {
 		t.Errorf("left %+v, want only C vs D", left)
+	}
+	// A second click on a stale page must not delete anything else.
+	request(t, "DELETE", "/api/conflicts/"+id, "", http.StatusNotFound, nil)
+	if left := conflicts.GetConflicts(nil); len(left) != 1 {
+		t.Errorf("left %+v after a repeated delete", left)
 	}
 }
 
@@ -201,8 +218,6 @@ func TestConflictsReject(t *testing.T) {
 	request(t, "POST", "/api/conflicts", `{"expiration":"tomorrow"}`, http.StatusBadRequest, nil)
 	// Regression: a time with no offset was read as UTC and expired hours early.
 	request(t, "POST", "/api/conflicts", `{"expiration":"2999-01-02T15:04"}`, http.StatusBadRequest, nil)
-	request(t, "DELETE", "/api/conflicts/x", "", http.StatusBadRequest, nil)
-	request(t, "DELETE", "/api/conflicts/0", "", http.StatusBadRequest, nil)
 }
 
 func TestGetAttendees(t *testing.T) {

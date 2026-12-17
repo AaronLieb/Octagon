@@ -3,7 +3,6 @@ package server
 import (
 	"errors"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/AaronLieb/octagon/brackets"
@@ -24,6 +23,7 @@ type conflictRequest struct {
 }
 
 type conflictResponse struct {
+	ID         string  `json:"id"`
 	Player1    string  `json:"player1"`
 	Player2    string  `json:"player2"`
 	Reason     string  `json:"reason"`
@@ -37,7 +37,7 @@ func getConflicts(c *gin.Context) {
 
 	responses := make([]conflictResponse, len(saved))
 	for i, con := range saved {
-		resp := conflictResponse{Reason: con.Reason, Priority: con.Priority}
+		resp := conflictResponse{ID: con.Key(), Reason: con.Reason, Priority: con.Priority}
 		if len(con.Players) >= 2 {
 			resp.Player1, resp.Player2 = con.Players[0].Name, con.Players[1].Name
 		}
@@ -98,15 +98,9 @@ func addConflict(c *gin.Context) {
 }
 
 func deleteConflict(c *gin.Context) {
-	index, err := strconv.Atoi(c.Param("index"))
-	if err != nil {
-		badRequest(c, "Invalid index")
-		return
-	}
-
-	err = conflicts.DeleteConflict(index)
-	if errors.Is(err, conflicts.ErrIndexOutOfRange) {
-		badRequest(c, "Index out of range")
+	err := conflicts.DeleteConflict(c.Param("id"))
+	if errors.Is(err, conflicts.ErrNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "That conflict no longer exists: refresh the list"})
 		return
 	}
 	if err != nil {

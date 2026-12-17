@@ -1,12 +1,14 @@
 package conflicts
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/config"
 )
 
@@ -118,7 +120,7 @@ func TestInvalidFileIsNeverOverwritten(t *testing.T) {
 	if err := SaveConflict(conflictWith("new", 0)); err == nil {
 		t.Error("SaveConflict: expected an error")
 	}
-	if err := DeleteConflict(0); err == nil {
+	if err := DeleteConflict("any"); err == nil {
 		t.Error("DeleteConflict: expected an error")
 	}
 	GetConflicts(nil)
@@ -130,18 +132,36 @@ func TestInvalidFileIsNeverOverwritten(t *testing.T) {
 
 func TestDeleteConflict(t *testing.T) {
 	useTempConfig(t)
-	mustWrite(t, ConflictFile, conflictWith("a", 0), conflictWith("expired", -time.Hour), conflictWith("b", 0), conflictWith("c", 0))
+	later := conflictWith("b", time.Hour)
+	later.Round = &brackets.Round{Losers: true, Number: 2}
+	mustWrite(t, ConflictFile, conflictWith("a", 0), conflictWith("expired", -time.Hour), later, conflictWith("c", 0))
+	key := GetConflicts(nil)[1].Key()
 
-	// Indexes refer to the list GetConflicts returns, which has no expired ones.
-	if err := DeleteConflict(1); err != nil {
+	// Regression: deleting by position removed the wrong conflict if the list
+	// had changed since the page was loaded.
+	if err := DeleteConflict(GetConflicts(nil)[0].Key()); err != nil {
 		t.Fatal(err)
 	}
-	if got := reasons(mustRead(t, ConflictFile)); got != "a,c" {
-		t.Errorf("file = %s, want a,c", got)
+	if err := DeleteConflict(key); err != nil {
+		t.Fatal(err)
 	}
-	for _, i := range []int{-1, 2} {
-		if err := DeleteConflict(i); err != ErrIndexOutOfRange {
-			t.Errorf("DeleteConflict(%d) = %v", i, err)
+	if got := reasons(mustRead(t, ConflictFile)); got != "c" {
+		t.Errorf("file = %s, want c", got)
+	}
+	for _, k := range []string{key, "", "0"} {
+		if err := DeleteConflict(k); !errors.Is(err, ErrNotFound) {
+			t.Errorf("DeleteConflict(%q) = %v, want ErrNotFound", k, err)
 		}
+	}
+}
+
+func TestDeleteConflictRemovesOneDuplicate(t *testing.T) {
+	useTempConfig(t)
+	mustWrite(t, ConflictFile, conflictWith("same", 0), conflictWith("same", 0))
+	if err := DeleteConflict(GetConflicts(nil)[0].Key()); err != nil {
+		t.Fatal(err)
+	}
+	if got := reasons(mustRead(t, ConflictFile)); got != "same" {
+		t.Errorf("file = %s, want one left", got)
 	}
 }

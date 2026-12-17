@@ -1,7 +1,10 @@
 package conflicts
 
 import (
-	"fmt"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -50,9 +53,25 @@ func SaveConflict(newConflict Conflict) error {
 	return writeConflictsFile(ConflictFile, append(removeExpiredConflicts(conflicts), newConflict))
 }
 
-// DeleteConflict removes the conflict at an index of the list GetConflicts
-// returns when it is called without extra files.
-func DeleteConflict(index int) error {
+// ErrNotFound is returned by DeleteConflict when no saved conflict has the key.
+var ErrNotFound = errors.New("conflict not found")
+
+// Key identifies a saved conflict by its contents, so that it stays valid when
+// other conflicts are added, removed, or expire. Identical conflicts share a key.
+func (con Conflict) Key() string {
+	data, err := json.Marshal(con)
+	if err != nil {
+		// Only an unsupported ID type could cause this, and IDs come from JSON.
+		log.Error("Unable to identify conflict", "err", err)
+		return ""
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:8])
+}
+
+// DeleteConflict removes the saved conflict with the given key. If several are
+// identical, it removes one of them.
+func DeleteConflict(key string) error {
 	fileMu.Lock()
 	defer fileMu.Unlock()
 
@@ -60,14 +79,12 @@ func DeleteConflict(index int) error {
 	if err != nil {
 		return err
 	}
-	if index < 0 || index >= len(conflicts) {
-		return ErrIndexOutOfRange
+	i := slices.IndexFunc(conflicts, func(con Conflict) bool { return con.Key() == key })
+	if key == "" || i < 0 {
+		return ErrNotFound
 	}
-	return writeConflictsFile(ConflictFile, slices.Delete(conflicts, index, index+1))
+	return writeConflictsFile(ConflictFile, slices.Delete(conflicts, i, i+1))
 }
-
-// ErrIndexOutOfRange is returned by DeleteConflict for an index with no conflict.
-var ErrIndexOutOfRange = fmt.Errorf("index out of range")
 
 // loadAndPrune reads the main file and rewrites it if any conflicts have expired.
 func loadAndPrune() ([]Conflict, error) {

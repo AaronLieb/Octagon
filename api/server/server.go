@@ -31,7 +31,7 @@ func New() *gin.Engine {
 	r.POST("/api/seed/publish", publishSeeding)
 	r.GET("/api/conflicts", getConflicts)
 	r.POST("/api/conflicts", addConflict)
-	r.DELETE("/api/conflicts/:index", deleteConflict)
+	r.DELETE("/api/conflicts/:id", deleteConflict)
 	r.GET("/api/sets", getSets)
 	r.GET("/api/sets/ready", getReadySets)
 	r.POST("/api/sets/report", reportSet)

@@ -217,7 +217,8 @@ perf: cached getTournament responses
 ### API server
 
 - The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
-- Conflicts are deleted by their position in the list, so deleting from a stale page can remove the wrong one.
+- Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
+- Times cross the API in RFC 3339 with an offset. The server and the TO are not in the same time zone.
 
 ### Config and cache
 

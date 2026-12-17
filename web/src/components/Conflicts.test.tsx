@@ -46,3 +46,15 @@ test('sends and shows expirations in the local time zone', async () => {
   expect(body).toMatchObject({ player1: 'Alice', player2Id: '22', expiration: instant.toISOString() });
   await screen.findByText('Add Conflict');
 });
+
+test('deletes a conflict by its ID', async () => {
+  conflicts = ['a', 'b'].map(id => ({
+    id, player1: `${id}1`, player2: `${id}2`, reason: '', priority: 1, expiration: '', round: null,
+  }));
+  render(<Conflicts />);
+  fireEvent.click((await screen.findAllByText('Delete'))[1]);
+
+  await waitFor(() => expect(requests('DELETE')).toHaveLength(1));
+  expect(requests('DELETE')[0][0]).toMatch(/\/api\/conflicts\/b$/);
+  await screen.findAllByText('Delete');
+});

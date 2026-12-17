@@ -49,6 +49,7 @@ export interface SeedResult {
 }
 
 export interface Conflict {
+  id: string;
   player1: string;
   player2: string;
   reason: string;
