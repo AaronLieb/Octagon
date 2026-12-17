@@ -62,6 +62,25 @@ export interface SeedResult {
   rating: number;
   seed: number;
   id: string;
+  /** Their seed by rating alone, before conflicts moved them. */
+  ratingSeed?: number;
+  /** Their rating couldn't be fetched, so it is 0. */
+  unrated?: boolean;
+  /** A TO's multiplier on their rating, already in `rating`. */
+  bias?: { ratio: number; reason: string; expiration?: string };
+}
+
+/** A conflict, or set request, that a seeding goes against. */
+export interface UnresolvedConflict {
+  players: { id: string; name: string }[];
+  /** 1 to 3 for a conflict, -1 to -3 for a set request. */
+  priority: number;
+  reason: string;
+  request: boolean;
+  /** The only round it applies to, like "LR1". */
+  round?: string;
+  /** The rounds its players meet in, earliest first. */
+  meets: string[];
 }
 
 export interface Conflict {
