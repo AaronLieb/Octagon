@@ -274,6 +274,13 @@ mutation ReportDQ($setId: ID!, $winnerId: ID!) {
   }
 }
 
+mutation StartSet($setId: ID!) {
+  markSetInProgress(setId: $setId) {
+    id
+    state
+  }
+}
+
 mutation ResetSet($setId: ID!) {
   resetSet(setId: $setId, resetDependentSets: false) {
     id

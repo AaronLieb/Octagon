@@ -227,6 +227,58 @@ func TestReportSetRejects(t *testing.T) {
 	}
 }
 
+func TestStartSet(t *testing.T) {
+	const body = `{"setId":100,"entrant1":11,"entrant2":22}`
+	tests := []struct {
+		name, set, body string
+		want, starts    int
+	}{
+		{"not started", setNode(100, 1), body, http.StatusOK, 1},
+		{"called", setNode(100, 6), body, http.StatusOK, 1},
+		{"already started", setNode(100, 2), body, http.StatusOK, 0},
+		{"already reported", setNode(100, 3), body, http.StatusConflict, 0},
+		{"players changed", setNode(100, 1), `{"setId":100,"entrant1":11,"entrant2":33}`, http.StatusConflict, 0},
+		{"unknown set", "null", body, http.StatusNotFound, 0},
+		{"malformed JSON", setNode(100, 1), `{`, http.StatusBadRequest, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := setup(t, handlers{
+				"GetReportableSet": startggtest.JSON(`{"set":` + tt.set + `}`),
+				"StartSet":         startggtest.JSON(`{"markSetInProgress":{"id":100,"state":2}}`),
+			})
+			request(t, "POST", "/api/sets/start", tt.body, tt.want, nil)
+			calls := fake.Calls("StartSet")
+			if len(calls) != tt.starts {
+				t.Fatalf("started %d times, want %d", len(calls), tt.starts)
+			}
+			if tt.starts > 0 && calls[0].Vars["setId"] != float64(100) {
+				t.Errorf("started %v", calls[0].Vars)
+			}
+		})
+	}
+}
+
+// A started set must show as started on the next refresh, not 5 seconds later.
+func TestStartSetRefreshesSets(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSets": startggtest.JSON(sets(setNode(100, 1))),
+		"GetReportableSet":  startggtest.JSON(`{"set":` + setNode(100, 1) + `}`),
+		"StartSet":          startggtest.JSON(`{}`),
+	})
+	router := New()
+	send := func(method, path, body string) {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+	}
+	send("GET", "/api/sets", "")
+	send("POST", "/api/sets/start", `{"setId":100,"entrant1":11,"entrant2":22}`)
+	send("GET", "/api/sets", "")
+	if n := len(fake.Calls("GetReportableSets")); n != 4 {
+		t.Errorf("%d set requests, want 4 (two events, twice)", n)
+	}
+}
+
 func TestReportSetReplacesACompletedSetWhenAsked(t *testing.T) {
 	fake := setup(t, handlers{
 		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 3) + `}`),

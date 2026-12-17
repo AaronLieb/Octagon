@@ -242,3 +242,50 @@ func rememberCharacters(set tournament.Set, games []tournament.GameResult) {
 		remember(set.Player2.ID, game.P2Char)
 	}
 }
+
+// startSetRequest carries the entrants the client saw, like reportSetRequest.
+type startSetRequest struct {
+	SetID    int `json:"setId"`
+	Entrant1 int `json:"entrant1"`
+	Entrant2 int `json:"entrant2"`
+}
+
+// start marks a set as in progress, once its players have been called to play it.
+func (h *setsHandler) start(c *gin.Context) {
+	var req startSetRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+
+	set, err := tournament.FetchSet(c.Request.Context(), req.SetID)
+	if errors.Is(err, tournament.ErrSetNotFound) {
+		c.JSON(http.StatusNotFound, gin.H{"error": "this set no longer exists or is missing a player"})
+		return
+	}
+	if err != nil {
+		serverError(c, "fetch set", err)
+		return
+	}
+	switch {
+	case set.Entrant1 != req.Entrant1 || set.Entrant2 != req.Entrant2:
+		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Check the list again"})
+		return
+	case set.State == tournament.StateCompleted:
+		h.sets.clear()
+		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported"})
+		return
+	case set.State == tournament.StateInProgress:
+		h.sets.clear()
+		c.JSON(http.StatusOK, gin.H{"message": "Set already started"})
+		return
+	}
+
+	err = tournament.StartSet(context.WithoutCancel(c.Request.Context()), set.ID)
+	h.sets.clear()
+	if err != nil {
+		serverError(c, "start set", err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Set started"})
+}

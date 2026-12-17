@@ -190,6 +190,14 @@ func ReportDQ(ctx context.Context, set Set, player int) error {
 	return nil
 }
 
+// StartSet marks a set as in progress on start.gg, which is how a TO calls it.
+func StartSet(ctx context.Context, setID int) error {
+	if _, err := startgg.StartSet(ctx, setID); err != nil {
+		return fmt.Errorf("failed to start set: %w", err)
+	}
+	return nil
+}
+
 func resetIfCompleted(ctx context.Context, set Set) error {
 	if set.State != StateCompleted {
 		return nil

@@ -1368,6 +1368,32 @@ type ResetSetResponse struct {
 // GetResetSet returns ResetSetResponse.ResetSet, and is useful for accessing the field via an interface.
 func (v *ResetSetResponse) GetResetSet() ResetSetResetSet { return v.ResetSet }
 
+// StartSetMarkSetInProgressSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type StartSetMarkSetInProgressSet struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns StartSetMarkSetInProgressSet.Id, and is useful for accessing the field via an interface.
+func (v *StartSetMarkSetInProgressSet) GetId() interface{} { return v.Id }
+
+// GetState returns StartSetMarkSetInProgressSet.State, and is useful for accessing the field via an interface.
+func (v *StartSetMarkSetInProgressSet) GetState() int { return v.State }
+
+// StartSetResponse is returned by StartSet on success.
+type StartSetResponse struct {
+	// Update a set to called state
+	MarkSetInProgress StartSetMarkSetInProgressSet `json:"markSetInProgress"`
+}
+
+// GetMarkSetInProgress returns StartSetResponse.MarkSetInProgress, and is useful for accessing the field via an interface.
+func (v *StartSetResponse) GetMarkSetInProgress() StartSetMarkSetInProgressSet {
+	return v.MarkSetInProgress
+}
+
 type UpdatePhaseSeedInfo struct {
 	SeedId       interface{} `json:"seedId"`
 	SeedNum      interface{} `json:"seedNum"`
@@ -1596,6 +1622,14 @@ type __ResetSetInput struct {
 
 // GetSetId returns __ResetSetInput.SetId, and is useful for accessing the field via an interface.
 func (v *__ResetSetInput) GetSetId() interface{} { return v.SetId }
+
+// __StartSetInput is used internally by genqlient
+type __StartSetInput struct {
+	SetId interface{} `json:"setId"`
+}
+
+// GetSetId returns __StartSetInput.SetId, and is useful for accessing the field via an interface.
+func (v *__StartSetInput) GetSetId() interface{} { return v.SetId }
 
 // __UpdateSeedingInput is used internally by genqlient
 type __UpdateSeedingInput struct {
@@ -2498,6 +2532,46 @@ func ResetSet(
 	}
 
 	data_ = &ResetSetResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by StartSet.
+const StartSet_Operation = `
+mutation StartSet ($setId: ID!) {
+	markSetInProgress(setId: $setId) {
+		id
+		state
+	}
+}
+`
+
+func StartSet(
+	ctx_ context.Context,
+	setId interface{},
+) (data_ *StartSetResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "StartSet",
+		Query:  StartSet_Operation,
+		Variables: &__StartSetInput{
+			SetId: setId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &StartSetResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

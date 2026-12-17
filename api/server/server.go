@@ -44,6 +44,7 @@ func New() *gin.Engine {
 	sets := newSetsHandler()
 	r.GET("/api/sets", sets.list)
 	r.POST("/api/sets/report", sets.report)
+	r.POST("/api/sets/start", sets.start)
 	r.GET("/api/characters", getCharacters)
 	return r
 }
