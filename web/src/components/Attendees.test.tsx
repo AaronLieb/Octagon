@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import Attendees, { REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
+import Attendees, { REFRESH_MS, REMOVED_MS, SESSION_REFRESH_MS } from './Attendees';
 import { Attendee } from '../types';
 
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
@@ -14,6 +14,7 @@ const ok = (body: any) => ({ ok: true, json: async () => body });
 let server: Attendee[];
 let put: jest.Mock;
 let get: jest.Mock;
+let del: jest.Mock;
 let events: { slug: string; name: string }[];
 let connected: boolean;
 let expired: boolean;
@@ -51,7 +52,15 @@ beforeEach(async () => {
     server = server.map(a => (a.playerId === playerId ? { ...a, ...change } : a));
     return ok({});
   });
-  global.fetch = jest.fn((url: any, init: any) => (init?.method === 'PUT' ? put(url, init) : get(url, init))) as any;
+  del = jest.fn(async (url: string) => {
+    server = server.filter(a => !url.endsWith(`/api/attendees/${a.id}`));
+    return ok({ removed: true });
+  });
+  global.fetch = jest.fn((url: any, init: any) => {
+    if (init?.method === 'PUT') return put(url, init);
+    if (init?.method === 'DELETE') return del(url, init);
+    return get(url, init);
+  }) as any;
   await renderPage();
 });
 
@@ -224,5 +233,45 @@ describe('redemption', () => {
     connected = false;
     await renderPage();
     expect(screen.getByText(/octagon login --server/)).toBeInTheDocument();
+  });
+});
+
+describe('removing a player from the tournament', () => {
+  const removeButton = (tag: string) => screen.getByRole('button', { name: `Remove ${tag}` });
+  const confirm = (tag: string) => screen.getByRole('group', { name: `Remove ${tag} from the tournament?` });
+
+  test('asks on the page first, and Cancel keeps them', async () => {
+    await click(removeButton('Alice'));
+    expect(confirm('Alice')).toHaveTextContent('Remove from tournament?');
+    await click(within(confirm('Alice')).getByRole('button', { name: 'Cancel' }));
+    expect(del).not.toHaveBeenCalled();
+    expect(removeButton('Alice')).toBeInTheDocument();
+  });
+
+  test('removes them on start.gg and from the list', async () => {
+    const stale = server; // start.gg's list may still have them for a while
+    del.mockImplementationOnce(async () => ok({ removed: true }));
+    await click(removeButton('Alice'));
+    await click(within(confirm('Alice')).getByRole('button', { name: 'Remove' }));
+    expect(del.mock.calls[0][0]).toMatch(/\/api\/attendees\/p1$/);
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
+    expect(breakdown()).toHaveTextContent('0 of 2 checked in');
+
+    server = stale;
+    await tick(REFRESH_MS);
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    // If start.gg still lists them long after, they show again.
+    await tick(REMOVED_MS);
+    expect(screen.getByText('Alice')).toBeInTheDocument();
+  });
+
+  test('says why when start.gg refuses, and keeps them', async () => {
+    del.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
+    await click(removeButton('Bob'));
+    await click(within(confirm('Bob')).getByRole('button', { name: 'Remove' }));
+    expect(screen.getByRole('alert')).toHaveTextContent("Bob not removed: the website's start.gg login has expired");
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(removeButton('Bob')).toBeInTheDocument();
   });
 });

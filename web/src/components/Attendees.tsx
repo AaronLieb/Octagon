@@ -21,6 +21,8 @@ const PAYMENTS: { value: Payment; label: string }[] = [
 ];
 
 export const REDEMPTION = 'redemption-bracket';
+/** How long a removed player stays hidden while start.gg's list catches up. */
+export const REMOVED_MS = 2 * 60_000;
 
 interface AttendeesResponse {
   slug: string;
@@ -44,12 +46,16 @@ const Attendees: React.FC = () => {
   const [saveError, setSaveError] = useState('');
   // Players whose redemption entry is being changed, by participant ID.
   const [moving, setMoving] = useState<Record<string, boolean>>({});
+  // Players removed from the tournament here, by participant ID, with when.
+  const [removed, setRemoved] = useState<Record<string, number>>({});
   const { value: session, refresh: refreshSession } =
     usePolling<SessionStatus>('/api/startgg/session', 'startgg', SESSION_REFRESH_MS);
 
   if (!value) return error ? <div className="page-container"><ErrorMessage message={error} /></div> : <LoadingSpinner />;
 
-  const attendees = value.attendees.map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
+  const attendees = value.attendees
+    .filter(a => !(Date.now() - (removed[a.id] ?? -Infinity) < REMOVED_MS))
+    .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
   const events = Array.from(new Map(attendees.flatMap(a => a.events).map(e => [e.slug, e.name])));
   // The chosen event may not exist in another tournament.
   const filter = events.some(([slug]) => slug === eventFilter) ? eventFilter : '';
@@ -111,6 +117,22 @@ const Attendees: React.FC = () => {
       refreshSession(); // in case the failure was the login expiring
     } finally {
       setMoving(({ [id]: _, ...rest }) => rest);
+    }
+  };
+
+  // Remove a player from the tournament on start.gg. Reports whether it worked.
+  const remove = async (attendee: Attendee): Promise<boolean> => {
+    const { id, gamerTag } = attendee;
+    setSaveError('');
+    try {
+      await api(`/api/attendees/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      setRemoved(r => ({ ...r, [id]: Date.now() }));
+      refresh();
+      return true;
+    } catch (err) {
+      setSaveError(`${gamerTag} not removed: ${errorMessage(err)}`);
+      refreshSession(); // in case the failure was the login expiring
+      return false;
     }
   };
 
@@ -200,6 +222,11 @@ const Attendees: React.FC = () => {
             key: 'notes',
             label: 'Notes',
             render: (a) => <Notes player={a.gamerTag} saved={a.notes} onSave={notes => save(a, 'notes', { notes })} />
+          },
+          {
+            key: 'remove',
+            label: '',
+            render: (a) => <RemoveAttendee key={a.id} attendee={a} onRemove={remove} />
           }
         ]}
         keyExtractor={(a) => a.id}
@@ -209,5 +236,48 @@ const Attendees: React.FC = () => {
     </div>
   );
 };
+
+/** Removes a player from the tournament, after asking on the page. */
+function RemoveAttendee({ attendee, onRemove }: { attendee: Attendee; onRemove: (a: Attendee) => Promise<boolean> }) {
+  const [confirming, setConfirming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const { gamerTag } = attendee;
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        className="btn btn-secondary remove-toggle"
+        aria-label={`Remove ${gamerTag}`}
+        title="Remove from the tournament"
+        onClick={() => setConfirming(true)}
+      >
+        ×
+      </button>
+    );
+  }
+  return (
+    <span className="remove-confirm" role="group" aria-label={`Remove ${gamerTag} from the tournament?`}>
+      <span className="remove-question">Remove from tournament?</span>
+      <button
+        type="button"
+        className="btn remove-yes"
+        disabled={removing}
+        onClick={async () => {
+          setRemoving(true);
+          if (!(await onRemove(attendee))) {
+            setRemoving(false);
+            setConfirming(false);
+          }
+        }}
+      >
+        {removing ? 'Removing…' : 'Remove'}
+      </button>
+      <button type="button" className="btn btn-secondary" disabled={removing} onClick={() => setConfirming(false)}>
+        Cancel
+      </button>
+    </span>
+  );
+}
 
 export default Attendees;
