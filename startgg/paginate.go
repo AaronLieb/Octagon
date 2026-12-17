@@ -3,6 +3,7 @@ package startgg
 import (
 	"context"
 	"fmt"
+	"path"
 )
 
 // Short names for the generated node types returned by the All* functions.
@@ -36,7 +37,17 @@ func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err er
 
 // TournamentInfo identifies a tournament. Slug is the full one, like
 // "tournament/octagon-136", even if it was looked up by a short one.
-type TournamentInfo struct{ Name, Slug string }
+type TournamentInfo struct {
+	Name, Slug string
+	Events     []EventInfo
+}
+
+// EventInfo is an event of a tournament. Slug is the last part of the event's
+// slug, like "ultimate-singles".
+type EventInfo struct {
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
 
 // AllParticipants returns a tournament and everyone registered for it.
 func AllParticipants(ctx context.Context, tournamentSlug string) (TournamentInfo, []Participant, error) {
@@ -47,6 +58,9 @@ func AllParticipants(ctx context.Context, tournamentSlug string) (TournamentInfo
 			return nil, 0, err
 		}
 		info = TournamentInfo{Name: resp.Tournament.Name, Slug: resp.Tournament.Slug}
+		for _, e := range resp.Tournament.Events {
+			info.Events = append(info.Events, EventInfo{Name: e.Name, Slug: path.Base(e.Slug)})
+		}
 		p := resp.Tournament.Participants
 		return p.Nodes, p.PageInfo.TotalPages, nil
 	})

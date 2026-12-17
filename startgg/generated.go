@@ -311,7 +311,8 @@ type GetParticipantsTournament struct {
 	// The slug used to form the url
 	Slug string `json:"slug"`
 	// The short slug used to form the url
-	ShortSlug string `json:"shortSlug"`
+	ShortSlug string                                 `json:"shortSlug"`
+	Events    []GetParticipantsTournamentEventsEvent `json:"events"`
 	// Paginated, queryable list of participants
 	Participants GetParticipantsTournamentParticipantsParticipantConnection `json:"participants"`
 }
@@ -328,10 +329,31 @@ func (v *GetParticipantsTournament) GetSlug() string { return v.Slug }
 // GetShortSlug returns GetParticipantsTournament.ShortSlug, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournament) GetShortSlug() string { return v.ShortSlug }
 
+// GetEvents returns GetParticipantsTournament.Events, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournament) GetEvents() []GetParticipantsTournamentEventsEvent {
+	return v.Events
+}
+
 // GetParticipants returns GetParticipantsTournament.Participants, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournament) GetParticipants() GetParticipantsTournamentParticipantsParticipantConnection {
 	return v.Participants
 }
+
+// GetParticipantsTournamentEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetParticipantsTournamentEventsEvent struct {
+	// Title of event set by organizer
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+// GetName returns GetParticipantsTournamentEventsEvent.Name, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentEventsEvent) GetName() string { return v.Name }
+
+// GetSlug returns GetParticipantsTournamentEventsEvent.Slug, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentEventsEvent) GetSlug() string { return v.Slug }
 
 // GetParticipantsTournamentParticipantsParticipantConnection includes the requested fields of the GraphQL type ParticipantConnection.
 type GetParticipantsTournamentParticipantsParticipantConnection struct {
@@ -1814,6 +1836,10 @@ query GetParticipants ($slug: String, $page: Int) {
 		name
 		slug
 		shortSlug
+		events {
+			name
+			slug
+		}
 		participants(query: {page:$page,perPage:100}) {
 			pageInfo {
 				totalPages

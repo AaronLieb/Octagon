@@ -28,10 +28,7 @@ type attendee struct {
 	Notes     string           `json:"notes"`
 }
 
-type event struct {
-	Name string `json:"name"`
-	Slug string `json:"slug"` // without the tournament, like "ultimate-singles"
-}
+type event = startgg.EventInfo
 
 type registrations struct {
 	tournament   startgg.TournamentInfo
@@ -88,6 +85,7 @@ func (h *attendeesHandler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"tournament": reg.tournament.Name,
 		"slug":       reg.tournament.Slug,
+		"events":     reg.tournament.Events,
 		"attendees":  attendees,
 	})
 }

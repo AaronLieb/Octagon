@@ -27,6 +27,10 @@ query GetParticipants($slug: String, $page: Int) {
     name
     slug
     shortSlug
+    events {
+      name
+      slug
+    }
     participants(query: {
         page: $page
         perPage: 100

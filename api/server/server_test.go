@@ -11,6 +11,7 @@ import (
 
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/conflicts"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 	"github.com/gin-gonic/gin"
 )
@@ -286,7 +287,9 @@ func TestConflictsReject(t *testing.T) {
 }
 
 func TestAttendeesAndPayments(t *testing.T) {
-	fake := setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","slug":"tournament/octagon-1","participants":{"pageInfo":{"totalPages":1},
+	fake := setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","slug":"tournament/octagon-1",
+		"events":[{"name":"Ultimate Singles","slug":"tournament/octagon-1/event/ultimate-singles"},{"name":"Redemption Bracket","slug":"tournament/octagon-1/event/redemption-bracket"}],
+		"participants":{"pageInfo":{"totalPages":1},
 		"nodes":[{"id":23456789,"gamerTag":"Alice","contactInfo":{"nameFirst":"Al","nameLast":"Ice"},"player":{"id":1234567},
 		"events":[{"name":"Ultimate Singles","slug":"tournament/octagon-1/event/ultimate-singles"}]}]}}}`)})
 	router := New()
@@ -299,7 +302,9 @@ func TestAttendeesAndPayments(t *testing.T) {
 		t.Helper()
 		// Regression: large IDs used to come back as "2.3456789e+07".
 		want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567",` +
-			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `"}],"slug":"tournament/octagon-1","tournament":"Octagon"}`
+			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `"}],` +
+			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"},{"name":"Redemption Bracket","slug":"redemption-bracket"}],` +
+			`"slug":"tournament/octagon-1","tournament":"Octagon"}`
 		if code, got := send("GET", "/api/attendees", ""); code != http.StatusOK || got != want {
 			t.Errorf("got %d %s\nwant %s", code, got, want)
 		}
@@ -322,6 +327,81 @@ func TestAttendeesAndPayments(t *testing.T) {
 	}
 	if code, _ := send("PUT", "/api/attendees/payment", `{"tournament":"octagon","playerId":"1","payment":"15"}`); code == http.StatusOK {
 		t.Error("saved a payment under a short slug")
+	}
+}
+
+func TestStartGGSession(t *testing.T) {
+	setup(t, nil)
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Cookie") == "good=1" {
+			fmt.Fprint(w, `{"data":{"currentUser":{"id":5,"player":{"gamerTag":"alieb"}}}}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"currentUser":null}}`)
+	}))
+	defer site.Close()
+	prev := startggprod.URL
+	startggprod.URL = site.URL
+	defer func() { startggprod.URL = prev }()
+
+	status := func() string { return request(t, "GET", "/api/startgg/session", "", http.StatusOK, nil) }
+	if got := status(); got != `{"connected":false}` {
+		t.Errorf("before login: %s", got)
+	}
+	request(t, "PUT", "/api/startgg/session", `{"cookie":"bad=1"}`, http.StatusBadRequest, nil)
+	request(t, "PUT", "/api/startgg/session", `{"cookie":"good=1","userAgent":"Safari"}`, http.StatusOK, nil)
+	got := status()
+	if !strings.Contains(got, `"connected":true,"user":"alieb"`) || strings.Contains(got, "good=1") {
+		t.Errorf("after login: %s", got)
+	}
+	request(t, "DELETE", "/api/startgg/session", "", http.StatusOK, nil)
+	if got := status(); got != `{"connected":false}` {
+		t.Errorf("after logout: %s", got)
+	}
+}
+
+func TestSetEvent(t *testing.T) {
+	dev := setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","slug":"tournament/octagon-1","participants":{"pageInfo":{"totalPages":1},"nodes":[]}}}`)})
+	prod := startggtest.InstallProd(t, map[string]startggtest.Handler{
+		"GetParticipantRegistration": startggtest.JSON(`{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":1}],"eventsInfo":[],
+			"tournament":{"events":[{"id":1,"slug":"tournament/t/event/ultimate-singles"},{"id":2,"slug":"tournament/t/event/redemption-bracket"}]}}}`),
+		"UpdateParticipantEvents": startggtest.JSON(`{"updateParticipantRegistration":{"id":7,"events":[{"id":1},{"id":2}]}}`),
+		"GetCurrentUser":          startggtest.JSON(`{"currentUser":null}`),
+	})
+	router := New()
+	send := func(body string, want int) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("PUT", "/api/attendees/event", strings.NewReader(body)))
+		if w.Code != want {
+			t.Fatalf("%s = %d, want %d: %s", body, w.Code, want, w.Body)
+		}
+		return w.Body.String()
+	}
+	list := func() {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest("GET", "/api/attendees", nil))
+	}
+
+	list()
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusOK); got != `{"changed":true}` {
+		t.Errorf("got %s", got)
+	}
+	list() // the change must show without waiting for the attendees to expire
+	if n := len(dev.Calls("GetParticipants")); n != 2 {
+		t.Errorf("read attendees %d times, want 2", n)
+	}
+	if n := len(prod.Calls("UpdateParticipantEvents")); n != 1 {
+		t.Errorf("%d changes, want 1", n)
+	}
+
+	send(`{"participantId":"x","event":"redemption-bracket","in":true}`, http.StatusBadRequest)
+	startggtest.InstallProd(t, map[string]startggtest.Handler{
+		"GetParticipantRegistration": startggtest.Error(errors.New("401")),
+		"GetCurrentUser":             startggtest.JSON(`{"currentUser":null}`),
+	})
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "octagon login") {
+		t.Errorf("logged out: %s", got)
 	}
 }
 
