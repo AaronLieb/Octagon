@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { api, errorMessage } from '../utils/api';
 import { usePolling } from '../utils/usePolling';
@@ -18,9 +18,17 @@ const PAYMENTS: { value: Payment; label: string }[] = [
   { value: 'unpaid', label: 'Unpaid' },
 ];
 
+export const REDEMPTION = 'redemption-bracket';
+
 interface AttendeesResponse {
   slug: string;
+  events: { name: string; slug: string }[] | null;
   attendees: Attendee[];
+}
+
+interface SessionStatus {
+  connected: boolean;
+  user?: string;
 }
 
 const Attendees: React.FC = () => {
@@ -31,6 +39,13 @@ const Attendees: React.FC = () => {
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
   const [saving, setSaving] = useState<Record<string, Payment>>({});
   const [saveError, setSaveError] = useState('');
+  // Players whose redemption entry is being changed, by participant ID.
+  const [moving, setMoving] = useState<Record<string, boolean>>({});
+  const [session, setSession] = useState<SessionStatus | null>(null);
+
+  useEffect(() => {
+    api<SessionStatus>('/api/startgg/session').then(setSession).catch(() => setSession(null));
+  }, []);
 
   if (!value) return error ? <div className="page-container"><ErrorMessage message={error} /></div> : <LoadingSpinner />;
 
@@ -40,6 +55,7 @@ const Attendees: React.FC = () => {
   const filter = events.some(([slug]) => slug === eventFilter) ? eventFilter : '';
   const inEvent = (slug: string) => attendees.filter(a => a.events.some(e => e.slug === slug));
   const shown = filter ? inEvent(filter) : attendees;
+  const redemption = value.events?.find(e => e.slug === REDEMPTION);
 
   // Save one field of an attendee, and report whether it worked.
   const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
@@ -69,6 +85,34 @@ const Attendees: React.FC = () => {
     setSaving(({ [playerId]: _, ...rest }) => rest);
   };
 
+  // Add a player to the redemption bracket on start.gg, or take them out.
+  const setRedemption = async (attendee: Attendee, inRedemption: boolean) => {
+    const { id, gamerTag } = attendee;
+    if (!inRedemption && !window.confirm(`Take ${gamerTag} out of ${redemption?.name}?`)) return;
+    setSaveError('');
+    setMoving(m => ({ ...m, [id]: inRedemption }));
+    try {
+      await api('/api/attendees/event', {
+        method: 'PUT',
+        body: JSON.stringify({ participantId: id, event: REDEMPTION, in: inRedemption }),
+      });
+      update(v => ({
+        ...v,
+        attendees: v.attendees.map(a => (a.id !== id ? a : {
+          ...a,
+          events: inRedemption
+            ? [...a.events.filter(e => e.slug !== REDEMPTION), { name: redemption?.name ?? '', slug: REDEMPTION }]
+            : a.events.filter(e => e.slug !== REDEMPTION),
+        })),
+      }));
+      refresh();
+    } catch (err) {
+      setSaveError(`${gamerTag} not ${inRedemption ? 'added to' : 'taken out of'} redemption: ${errorMessage(err)}`);
+    } finally {
+      setMoving(({ [id]: _, ...rest }) => rest);
+    }
+  };
+
   return (
     <div className="page-container attendees">
       <div className="attendees-header">
@@ -84,6 +128,12 @@ const Attendees: React.FC = () => {
         </label>
       </div>
       {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
+      {redemption && session && !session.connected && (
+        <p className="startgg-login">
+          To add players to {redemption.name} from here, log the website in to start.gg: on a Mac,
+          run <code>octagon login --server {window.location.origin}</code>
+        </p>
+      )}
       <DataTable
         data={shown}
         columns={[
@@ -116,6 +166,28 @@ const Attendees: React.FC = () => {
               </div>
             )
           },
+          ...(redemption ? [{
+            key: 'redemption',
+            label: redemption.name,
+            render: (a: Attendee) => {
+              const pending = a.id in moving;
+              const inRedemption = pending ? moving[a.id] : a.events.some(e => e.slug === REDEMPTION);
+              return (
+                <button
+                  type="button"
+                  className={`btn btn-secondary redemption-toggle ${inRedemption ? 'chosen' : ''}`}
+                  aria-pressed={inRedemption}
+                  aria-label={`${a.gamerTag} in ${redemption.name}`}
+                  title={inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
+                  disabled={pending}
+                  onClick={() => setRedemption(a, !inRedemption)}
+                >
+                  <span className="long">{inRedemption ? 'In redemption' : 'Add to redemption'}</span>
+                  <span className="short">R</span>
+                </button>
+              );
+            }
+          }] : []),
           {
             key: 'notes',
             label: 'Notes',

@@ -26,7 +26,7 @@ export function DataTable<T>({ data, columns, keyExtractor }: DataTableProps<T>)
         {data.map((item, index) => (
           <tr key={keyExtractor(item, index)}>
             {columns.map(col => (
-              <td key={String(col.key)}>
+              <td key={String(col.key)} className={`col-${String(col.key)}`}>
                 {col.render ? col.render(item, index) : String(item[col.key as keyof T] || '')}
               </td>
             ))}

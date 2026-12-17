@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Attendees, { REFRESH_MS } from './Attendees';
 import { Attendee } from '../types';
 
@@ -14,6 +14,8 @@ const ok = (body: any) => ({ ok: true, json: async () => body });
 let server: Attendee[];
 let put: jest.Mock;
 let get: jest.Mock;
+let events: { slug: string; name: string }[];
+let connected: boolean;
 
 const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
@@ -21,19 +23,34 @@ const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const breakdown = () => screen.getByRole('region', { name: 'Payment breakdown' });
 
+const renderPage = async () => {
+  render(<Attendees />);
+  await tick(0);
+};
+
 beforeEach(async () => {
   jest.useFakeTimers();
   localStorage.clear();
+  events = [singles, redemption];
+  connected = true;
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
-  get = jest.fn(async () => ok({ slug: 'tournament/octagon-7', attendees: server }));
-  put = jest.fn(async (_, init) => {
+  get = jest.fn(async (url: string) => (url.endsWith('/api/startgg/session')
+    ? ok({ connected })
+    : ok({ slug: 'tournament/octagon-7', events, attendees: server })));
+  put = jest.fn(async (url: string, init) => {
+    if (url.endsWith('/api/attendees/event')) {
+      const { participantId, in: add } = JSON.parse(init.body);
+      server = server.map(a => (a.id !== participantId ? a : {
+        ...a, events: add ? [...a.events, redemption] : a.events.filter(e => e !== redemption),
+      }));
+      return ok({ changed: true });
+    }
     const { playerId, tournament, ...change } = JSON.parse(init.body);
     server = server.map(a => (a.playerId === playerId ? { ...a, ...change } : a));
     return ok({});
   });
   global.fetch = jest.fn((url: any, init: any) => (init?.method === 'PUT' ? put(url, init) : get(url, init))) as any;
-  render(<Attendees />);
-  await tick(0);
+  await renderPage();
 });
 
 afterEach(() => {
@@ -135,5 +152,54 @@ describe('notes', () => {
     await tick(REFRESH_MS);
     expect(notes('Bob').value).toBe('hi');
     expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe('redemption', () => {
+  const toggle = (tag: string) => screen.getByRole('button', { name: `${tag} in Redemption Bracket` });
+  const eventCalls = () => put.mock.calls.filter(([url]) => url.endsWith('/api/attendees/event'));
+
+  test('adds a player in one click', async () => {
+    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'false');
+    await click(toggle('Alice'));
+    expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: 'redemption-bracket', in: true });
+    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByLabelText('Event:'), { target: { value: 'redemption-bracket' } });
+    expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
+  });
+
+  test('asks before taking a player out', async () => {
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await click(toggle('Bob'));
+    expect(eventCalls()).toHaveLength(0);
+    expect(toggle('Bob')).toHaveAttribute('aria-pressed', 'true');
+
+    await click(toggle('Bob'));
+    expect(confirm).toHaveBeenLastCalledWith('Take Bob out of Redemption Bracket?');
+    expect(JSON.parse(eventCalls()[0][1].body)).toMatchObject({ participantId: 'p2', in: false });
+    expect(toggle('Bob')).toHaveAttribute('aria-pressed', 'false');
+    confirm.mockRestore();
+  });
+
+  test('says why a change failed and keeps what start.gg has', async () => {
+    put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website isn't logged in to start.gg" }) });
+    await click(toggle('Alice'));
+    expect(screen.getByRole('alert')).toHaveTextContent("Alice not added to redemption: the website isn't logged in to start.gg");
+    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('is only offered when the tournament has a redemption bracket', async () => {
+    cleanup();
+    events = [singles];
+    await renderPage();
+    expect(screen.queryByRole('button', { name: /in Redemption Bracket/ })).not.toBeInTheDocument();
+  });
+
+  test('explains how to log in when the website is not logged in', async () => {
+    expect(screen.queryByText(/octagon login/)).not.toBeInTheDocument();
+    cleanup();
+    connected = false;
+    await renderPage();
+    expect(screen.getByText(/octagon login --server/)).toBeInTheDocument();
   });
 });
