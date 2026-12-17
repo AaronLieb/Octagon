@@ -4,7 +4,7 @@ import { loadCharacters } from '../../utils/characters';
 import { useTournament } from '../../utils/tournament';
 import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
-import { useSets } from './useSets';
+import { StartableEvent, useSets } from './useSets';
 import { COMPLETED, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
 
@@ -12,7 +12,7 @@ export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
-  const { sets, markReported, startSet, ...status } = useSets(tournament, includeCompleted);
+  const { sets, markReported, startSet, startBracket, ...status } = useSets(tournament, includeCompleted);
   const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
@@ -48,6 +48,15 @@ export function Report() {
     }
   };
 
+  const start = async (event: StartableEvent) => {
+    setNotice('');
+    try {
+      await startBracket(event.event);
+    } catch (err) {
+      setNotice(`${event.title} not started: ${errorMessage(err)}`);
+    }
+  };
+
   const close = () => {
     setOpened(null);
     setSearchParams({}, { replace: true });
@@ -79,6 +88,7 @@ export function Report() {
       onIncludeCompletedChange={setIncludeCompleted}
       onSelectSet={openSet}
       onStartSet={call}
+      onStartBracket={start}
     />
   );
 }

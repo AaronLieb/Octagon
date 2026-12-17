@@ -10,11 +10,17 @@ export const FOLLOW_UP_MS = 4_000;
 /** How long this page's own changes cover refreshes that don't show them yet. */
 const PENDING_MS = 6 * REFRESH_MS;
 
+/** An event whose bracket can be started from the report page. */
+export interface StartableEvent {
+  event: string; // like "redemption-bracket"
+  title: string;
+}
+
 /** A tournament's sets, kept up to date. */
 export function useSets(tournament: string, includeCompleted: boolean) {
   const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted) });
   const { value, refresh, update, ...status } =
-    usePolling<{ sets?: Set[]; warning?: string; building?: string[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+    usePolling<{ sets?: Set[]; warning?: string; building?: string[]; startable?: StartableEvent[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
   // Sets reported or started from this page, by ID, with when. A refresh that
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
@@ -51,6 +57,15 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     }
   }, [refreshAfterChange, update]);
 
+  /** Start an event's bracket on start.gg. Throws if that fails. */
+  const startBracket = useCallback(async (event: string) => {
+    try {
+      await post('/api/brackets/start', { tournament, event });
+    } finally {
+      refreshAfterChange();
+    }
+  }, [tournament, refreshAfterChange]);
+
   const recent = (changes: Map<number, number>, id: number) => Date.now() - (changes.get(id) ?? 0) < PENDING_MS;
   const sets = value && (value.sets || [])
     .filter(set => set.state === COMPLETED || !recent(reported.current, set.id))
@@ -61,8 +76,10 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     sets,
     warning: value?.warning ?? '',
     building: value?.building ?? [],
+    startable: value?.startable ?? [],
     refresh,
     markReported,
     startSet,
+    startBracket,
   };
 }

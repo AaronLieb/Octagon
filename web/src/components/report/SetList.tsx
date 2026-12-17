@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
 import { ListSearch } from './ListSearch';
 import { ErrorMessage } from '../common/LoadingError';
+import { StartableEvent } from './useSets';
 import './SetList.css';
 
 interface SetListProps {
@@ -10,6 +11,8 @@ interface SetListProps {
   warning: string;
   notice: string;
   building: string[]; // events start.gg is still making the sets of
+  startable: StartableEvent[];
+  onStartBracket: (event: StartableEvent) => Promise<void>;
   updatedAt: Date | null;
   refreshing: boolean;
   refresh: () => void;
@@ -57,8 +60,30 @@ function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
   return [clicked && (refreshing || !shownLongEnough), start] as const;
 }
 
+/** Offers to start a bracket that hasn't started, so its first sets can be called. */
+function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (event: StartableEvent) => Promise<void> }) {
+  const [starting, setStarting] = useState(false);
+  const start = async () => {
+    if (!window.confirm(`Start the ${event.title} bracket on start.gg? Its first sets become ready to call, and seeding can't be changed after.`)) return;
+    setStarting(true);
+    try {
+      await onStart(event);
+    } finally {
+      setStarting(false);
+    }
+  };
+  return (
+    <div className="notice start-bracket">
+      <span>The {event.title} bracket hasn't started yet.</span>
+      <button type="button" className="btn btn-primary" onClick={start} disabled={starting}>
+        {starting ? 'Starting...' : `Start ${event.title}`}
+      </button>
+    </div>
+  );
+}
+
 export function SetList({
-  sets, error, warning, notice, building, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
+  sets, error, warning, notice, building, startable, onStartBracket, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
   const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
@@ -76,6 +101,9 @@ export function SetList({
         {notice && <div className="notice" role="status">{notice}</div>}
         {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
         {warning && <ErrorMessage message={warning} />}
+        {startable.map(event => (
+          <StartBracket key={event.event} event={event} onStart={onStartBracket} />
+        ))}
         {building.length > 0 && (
           <div className="notice building">
             start.gg is still setting up the {building.join(' and ')}. Its sets usually appear

@@ -19,6 +19,7 @@ const originalFetch = global.fetch;
 let getSets: jest.Mock;
 let report: jest.Mock;
 let start: jest.Mock;
+let startBracket: jest.Mock;
 let hidden = false;
 
 const renderReport = (url = '/report') =>
@@ -38,9 +39,11 @@ beforeEach(() => {
   getSets = jest.fn().mockResolvedValue(ok({ sets: [alice, carol] }));
   report = jest.fn().mockResolvedValue(ok({}));
   start = jest.fn().mockResolvedValue(ok({}));
+  startBracket = jest.fn().mockResolvedValue(ok({}));
   global.fetch = jest.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
     if (String(url).includes('/api/sets/start')) return start(url, init);
+    if (String(url).includes('/api/brackets/start')) return startBracket(url, init);
     return String(url).includes('/api/sets/report') ? report(url, init) : getSets(url, init);
   }) as any;
 });
@@ -273,4 +276,41 @@ test('says when start.gg is still setting up a bracket', async () => {
   getSets.mockResolvedValue(ok({ sets: [carol] }));
   await tick(REFRESH_MS);
   expect(screen.queryByText(/still setting up/)).not.toBeInTheDocument();
+});
+
+describe('starting a bracket', () => {
+  const redemption = { event: 'redemption-bracket', title: 'Redemption Bracket' };
+  const button = () => screen.getByRole('button', { name: 'Start Redemption Bracket' });
+
+  test('starts it after asking, and stops offering once started', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice], startable: [redemption] }));
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderReport();
+    await tick(0);
+    expect(screen.getByText("The Redemption Bracket bracket hasn't started yet.")).toBeInTheDocument();
+
+    await act(async () => { fireEvent.click(button()); });
+    expect(startBracket).not.toHaveBeenCalled();
+
+    getSets.mockResolvedValue(ok({ sets: [alice, carol] }));
+    await act(async () => { fireEvent.click(button()); });
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Start the Redemption Bracket bracket on start.gg?'));
+    expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'redemption-bracket' });
+    await tick(0);
+    expect(screen.queryByRole('button', { name: 'Start Redemption Bracket' })).not.toBeInTheDocument();
+    expect(screen.getByText('Ready to Call (1)')).toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  test('says why it could not start', async () => {
+    getSets.mockResolvedValue(ok({ sets: [], startable: [redemption] }));
+    startBracket.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    renderReport();
+    await tick(0);
+    await act(async () => { fireEvent.click(button()); });
+    expect(screen.getByRole('status')).toHaveTextContent("Redemption Bracket not started: the website's start.gg login has expired");
+    expect(button()).toBeEnabled();
+    confirm.mockRestore();
+  });
 });
