@@ -61,8 +61,7 @@ export function Report() {
         set={selected}
         noLongerOpen={gone}
         onBack={close}
-        onReported={summary => {
-          setNotice(summary);
+        onReported={() => {
           markReported(selected.id);
           close();
         }}

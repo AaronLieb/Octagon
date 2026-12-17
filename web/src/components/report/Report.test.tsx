@@ -142,8 +142,8 @@ test('a reported set leaves the list at once and stays gone', async () => {
   fireEvent.keyDown(window, { key: 'j' });
   fireEvent.keyDown(window, { key: 'j' });
   fireEvent.keyDown(window, { key: 'Enter' });
-  await waitFor(() => expect(screen.getByText('Reported Alice 2 - 0 Bob')).toBeInTheDocument());
-  expect(options()).toEqual(['Carol vs Dan (WR1)']);
+  await waitFor(() => expect(options()).toEqual(['Carol vs Dan (WR1)']));
+  expect(screen.queryByText(/Reported/)).not.toBeInTheDocument();
 
   // A list from before the report still has it.
   await act(async () => finishRefresh(ok({ sets: [alice, carol] })));

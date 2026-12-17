@@ -12,7 +12,7 @@ interface SetReporterProps {
   /** The set was reported or changed on start.gg since it was opened. */
   noLongerOpen?: boolean;
   onBack: () => void;
-  onReported: (summary: string) => void;
+  onReported: () => void;
 }
 
 const MAX_GAMES = 5;
@@ -116,9 +116,7 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
         replace: set.state === COMPLETED,
         ...(dq ? { dq, games: [] } : { games }),
       });
-      onReported(dq
-        ? `Reported ${playerName(dq)} DQ'd, ${playerName(dq === 1 ? 2 : 1)} wins`
-        : `Reported ${set.player1.name} ${p1Wins} - ${p2Wins} ${set.player2.name}`);
+      onReported();
     } catch (err) {
       setError(`Failed to report set: ${errorMessage(err)}`);
     } finally {

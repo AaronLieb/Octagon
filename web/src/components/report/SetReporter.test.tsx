@@ -115,8 +115,10 @@ test('replaces the result only of a set opened as completed', async () => {
   key('k');
   key('k');
   key('Enter');
-  await waitFor(() => expect(onReported).toHaveBeenCalledWith('Reported Alice 0 - 2 Bob'));
-  expect(JSON.parse(report.mock.calls[0][1].body).replace).toBe(true);
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
+  const body = JSON.parse(report.mock.calls[0][1].body);
+  expect(body.replace).toBe(true);
+  expect(body.games.map((g: any) => g.winner)).toEqual([2, 2]);
 });
 
 test('can be used without a keyboard', async () => {
@@ -163,7 +165,7 @@ test('reports a DQ only on submit, instead of the games', async () => {
   expect(report).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByText('Submit DQ: Bob wins'));
-  await waitFor(() => expect(onReported).toHaveBeenCalledWith("Reported Alice DQ'd, Bob wins"));
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
   expect(JSON.parse(report.mock.calls[0][1].body)).toEqual({
     setId: 100, entrant1: 11, entrant2: 22, replace: false, dq: 1, games: [],
   });
