@@ -31,7 +31,7 @@ afterEach(() => {
 describe('App', () => {
   test('redirects / to the report page', async () => {
     renderAt('/');
-    expect(await screen.findByRole('heading', { name: 'Ready to Call' })).toBeInTheDocument();
+    expect(await screen.findByText(/No open sets/)).toBeInTheDocument();
   });
 
   test('shows attendees for the default tournament', async () => {

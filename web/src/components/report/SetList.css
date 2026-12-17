@@ -1,41 +1,63 @@
-.set-list-container {
-  display: flex;
-  gap: 20px;
-  max-width: 1400px;
+.report-board {
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 20px;
+  padding: 16px 20px 32px;
 }
 
-.set-list-main {
-  flex: 1;
+/* Search, the completed toggle and refreshing, in one line. */
+.report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.report-search {
+  flex: 1 1 260px;
   min-width: 0;
+  padding: 9px 12px;
+  font-size: 16px; /* iOS zooms in on anything smaller */
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  outline: none;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
 }
 
-.set-list-toolbar label,
-.updated-at {
-  white-space: nowrap;
+.report-search:focus {
+  border-color: var(--accent-blue);
 }
 
-.set-list-toolbar {
+.report-toolbar-right {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 10px;
+}
+
+.completed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .updated-at {
-  margin-left: auto;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .refresh-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   /* Fits "Refreshing" too, so the toolbar doesn't shift. */
   min-width: 118px;
-  justify-content: center;
 }
 
 .refresh-icon {
@@ -54,186 +76,283 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .refresh-icon.spinning {
-    animation: none;
-  }
-}
-
-.notice {
+/* A message about something the TO did, which they can dismiss. */
+.report-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   padding: 10px 12px;
-  margin-bottom: 10px;
-  border: 1px solid var(--accent-blue);
+  margin-bottom: 12px;
+  border-left: 3px solid var(--accent-blue);
   border-radius: 4px;
   background-color: var(--bg-secondary);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.start-bracket {
+.report-notice .dismiss {
+  flex-shrink: 0;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.report-notice .dismiss:hover {
+  color: var(--text-primary);
+}
+
+/* One slim row per bracket that needs attention. */
+.bracket-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.bracket-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+  font-size: 14px;
 }
 
-.empty {
-  padding: 10px 0;
-  font-size: 14px;
+.bracket-text {
+  flex: 1 1 200px;
   color: var(--text-secondary);
 }
 
-.list-search {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.list-search input {
-  padding: 10px;
-  font-size: 16px;
-  border: 2px solid var(--primary);
-  border-radius: 4px;
-  outline: none;
-  background-color: var(--bg-tertiary);
+.bracket-text strong {
   color: var(--text-primary);
 }
 
-.list-search input:focus {
-  border-color: var(--accent-blue);
+.bracket-actions {
+  display: flex;
+  gap: 8px;
 }
 
-.list-search-results {
+.bracket-actions .btn {
+  padding: 6px 14px;
+  font-size: 14px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.status-dot.not-started {
+  background-color: var(--text-muted);
+}
+
+.status-dot.building {
+  background-color: var(--accent-blue);
+  animation: status-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes status-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* The sets, by what the TO does with them next. */
+.set-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.set-column h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.set-column .count {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: 12px;
+  letter-spacing: 0;
+  text-align: center;
+}
+
+.set-column.completed {
+  margin-top: 28px;
+}
+
+.set-cards {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  max-height: 400px;
-  overflow-y: auto;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.list-search-item {
-  flex-shrink: 0;
+.set-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background-color: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.set-card.highlighted {
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 1px var(--accent-blue);
+}
+
+.set-card.done {
+  opacity: 0.7;
+}
+
+.set-card-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  color: inherit;
   font: inherit;
   text-align: left;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
-  padding: 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
   cursor: pointer;
-  transition: background-color 0.2s;
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+  touch-action: manipulation;
 }
 
-.list-search-item:hover {
+.set-card-main:hover {
   background-color: var(--bg-tertiary);
 }
 
-.list-search-item.selected {
-  background-color: var(--primary);
-  color: var(--text-primary);
-  border-color: var(--primary);
+.set-players {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
-.ready-to-call {
-  width: 300px;
+.set-players .vs {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.set-tags {
+  display: flex;
   flex-shrink: 0;
-  box-sizing: border-box;
-  border-left: 2px solid var(--border-color);
-  padding-left: 20px;
+  gap: 4px;
 }
 
-.ready-to-call h3 {
-  margin-top: 0;
-  margin-bottom: 15px;
-  font-size: 18px;
+.tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag.redemption {
+  background-color: rgba(192, 132, 252, 0.15);
   color: var(--accent-purple);
 }
 
-.ready-set {
-  display: block;
-  width: 100%;
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-  touch-action: manipulation;
-  padding: 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  margin-bottom: 8px;
-  cursor: pointer;
-  transition: background-color 0.2s;
-  background-color: var(--bg-secondary);
+.chevron {
+  margin-left: 4px;
+  color: var(--text-muted);
+  font-size: 18px;
+  line-height: 1;
 }
 
-.ready-set:hover {
-  background-color: var(--bg-tertiary);
-}
-
-.ready-row {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.ready-row .ready-set {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
-
-.call-set {
+.set-action {
   flex-shrink: 0;
-  padding: 0 14px;
+  min-width: 76px;
+  border-radius: 0;
   touch-action: manipulation;
 }
 
-.in-progress-heading {
-  margin-top: 20px;
-}
-
-.ready-to-call .in-progress-heading {
-  font-size: 15px;
-  color: var(--text-secondary);
-}
-
-.ready-set.playing {
-  padding: 8px 12px;
-  opacity: 0.8;
-}
-
-.ready-players {
-  font-weight: 600;
+.column-empty,
+.board-empty {
+  margin: 0;
+  padding: 14px 12px;
+  border: 1px dashed var(--border-color);
+  border-radius: 6px;
+  color: var(--text-muted);
   font-size: 14px;
-  margin-bottom: 4px;
-  color: var(--text-primary);
 }
 
-.ready-round {
-  font-size: 12px;
-  color: var(--text-secondary);
+.board-empty {
+  padding: 32px 16px;
+  text-align: center;
 }
 
 @media (max-width: 768px) {
-  .set-list-container {
-    flex-direction: column;
+  .report-board {
+    padding: 12px 12px 24px;
+  }
+
+  .report-toolbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .updated-at {
+    margin-left: auto;
+  }
+
+  /* Ready to call first: it's what the TO acts on. */
+  .set-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .set-card-main {
     padding: 12px;
   }
 
-  .ready-to-call {
-    width: 100%;
-    padding-left: 0;
-    border-left: none;
+  /* Just the icon, so the toolbar fits on a phone. */
+  .refresh-button {
+    min-width: 44px;
+    min-height: 40px;
   }
 
-  .set-list-toolbar {
-    flex-wrap: wrap;
-    font-size: 14px;
+  .refresh-label {
+    display: none;
   }
+}
 
-  /* Scroll the page rather than a small box inside it. */
-  .list-search-results {
-    max-height: none;
+@media (prefers-reduced-motion: reduce) {
+  .refresh-icon.spinning,
+  .status-dot.building {
+    animation: none;
   }
 }

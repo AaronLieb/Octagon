@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { rankSearch } from '../../utils/rankSearch';
+import './ListSearch.css';
 
 type Key = string | number;
 

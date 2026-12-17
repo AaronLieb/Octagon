@@ -78,12 +78,17 @@ export function Report() {
     );
   }
 
-  const missing = setId && sets ? 'That set is no longer open. If it was already reported, include completed sets to find it.' : '';
+  const missing = setId && sets ? 'That set is no longer open. If it was already reported, turn on Show completed to find it.' : '';
+  const dismissNotice = () => {
+    setNotice('');
+    if (missing) setSearchParams({}, { replace: true });
+  };
   return (
     <SetList
       {...status}
       sets={sets}
       notice={notice || missing}
+      onDismissNotice={dismissNotice}
       includeCompleted={includeCompleted}
       onIncludeCompletedChange={setIncludeCompleted}
       onSelectSet={openSet}

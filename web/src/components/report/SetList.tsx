@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
-import { ListSearch } from './ListSearch';
 import { ErrorMessage } from '../common/LoadingError';
 import { StartableEvent } from './useSets';
 import './SetList.css';
@@ -10,6 +9,7 @@ interface SetListProps {
   error: string;
   warning: string;
   notice: string;
+  onDismissNotice: () => void;
   building: string[]; // events start.gg is still making the sets of
   startable: StartableEvent[];
   onStartBracket: (event: StartableEvent) => Promise<void>;
@@ -25,16 +25,15 @@ interface SetListProps {
 /** Both events have the same round names, so say which one a set is from. */
 export const roundLabel = (set: Set) => (set.isRedemption ? `Redemption ${set.round}` : set.round);
 
-const setLabel = (set: Set) =>
-  `${set.player1.name} vs ${set.player2.name} (${roundLabel(set)})${set.state === COMPLETED ? ' ✓' : ''}`;
-
-const filterByPlayer = (query: string, sets: Set[]) => {
-  const q = query.trim().toLowerCase();
-  return sets.filter(s => s.player1.name.toLowerCase().includes(q) || s.player2.name.toLowerCase().includes(q));
-};
-
 /** The least time the refresh spinner shows, so that a quick answer is noticed. */
 export const MIN_SPIN_MS = 500;
+
+const matches = (query: string) => {
+  const q = query.trim().toLowerCase();
+  return (set: Set) => !q || set.player1.name.toLowerCase().includes(q) || set.player2.name.toLowerCase().includes(q);
+};
+
+const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /**
  * Whether a refresh the TO asked for is still going. Automatic refreshes don't
@@ -60,115 +59,233 @@ function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
   return [clicked && (refreshing || !shownLongEnough), start] as const;
 }
 
-/** Offers to start a bracket that hasn't started, so its first sets can be called. */
+/** A bracket that hasn't started, with a button that asks before starting it. */
 function StartBracket({ event, onStart }: { event: StartableEvent; onStart: (event: StartableEvent) => Promise<void> }) {
+  const [confirming, setConfirming] = useState(false);
   const [starting, setStarting] = useState(false);
+
   const start = async () => {
-    if (!window.confirm(`Start the ${event.title} bracket on start.gg? Its first sets become ready to call, and seeding can't be changed after.`)) return;
     setStarting(true);
     try {
       await onStart(event);
     } finally {
       setStarting(false);
+      setConfirming(false);
     }
   };
+
   return (
-    <div className="notice start-bracket">
-      <span>The {event.title} bracket hasn't started yet.</span>
-      <button type="button" className="btn btn-primary" onClick={start} disabled={starting}>
-        {starting ? 'Starting...' : `Start ${event.title}`}
-      </button>
+    <div className="bracket-row">
+      <span className="status-dot not-started" aria-hidden="true" />
+      {confirming ? (
+        <>
+          <span className="bracket-text">
+            Start <strong>{event.title}</strong> on start.gg? Seeding can't be changed after.
+          </span>
+          <span className="bracket-actions">
+            <button type="button" className="btn btn-primary" onClick={start} disabled={starting}>
+              {starting ? 'Starting…' : 'Start now'}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setConfirming(false)} disabled={starting}>
+              Cancel
+            </button>
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="bracket-text"><strong>{event.title}</strong> hasn't started</span>
+          <span className="bracket-actions">
+            <button type="button" className="btn btn-primary" onClick={() => setConfirming(true)}>
+              Start bracket
+            </button>
+          </span>
+        </>
+      )}
     </div>
   );
 }
 
+interface SetCardProps {
+  set: Set;
+  highlighted: boolean;
+  onSelect: (set: Set) => void;
+  onCall?: (set: Set) => void;
+}
+
+const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, highlighted, onSelect, onCall }, ref) => {
+  const players = `${set.player1.name} vs ${set.player2.name}`;
+  const done = set.state === COMPLETED;
+  return (
+    <li ref={ref} className={`set-card ${highlighted ? 'highlighted' : ''} ${done ? 'done' : ''}`}>
+      <button type="button" className="set-card-main" onClick={() => onSelect(set)} aria-label={`Report ${players}`}>
+        <span className="set-players">
+          <span className="player">{set.player1.name}</span>
+          <span className="vs">vs</span>
+          <span className="player">{set.player2.name}</span>
+        </span>
+        <span className="set-tags">
+          {set.isRedemption && <span className="tag redemption">Redemption</span>}
+          <span className="tag">{set.round}</span>
+          {!onCall && <span className="chevron" aria-hidden="true">›</span>}
+        </span>
+      </button>
+      {onCall && (
+        <button type="button" className="btn btn-primary set-action" aria-label={`Call ${players}`} onClick={() => onCall(set)}>
+          Call
+        </button>
+      )}
+    </li>
+  );
+});
+
 export function SetList({
-  sets, error, warning, notice, building, startable, onStartBracket, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
+  sets, error, warning, notice, onDismissNotice, building, startable, onStartBracket, updatedAt, refreshing, refresh,
+  includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
-  const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
-  const playing = sets?.filter(s => STARTED_STATES.includes(s.state)) ?? [];
-  const summary = (set: Set) => (
-    <>
-      <div className="ready-players">{set.player1.name} vs {set.player2.name}</div>
-      <div className="ready-round">{roundLabel(set)}</div>
-    </>
+  const [query, setQuery] = useState('');
+  // Highlight a set rather than a position, because the list changes while it is
+  // open. Nothing is highlighted until the TO searches or uses the arrow keys.
+  const [highlightedId, setHighlightedId] = useState<number | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const highlightedRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (!hasTouchScreen()) searchRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    highlightedRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [highlightedId]);
+
+  const shown = (sets ?? []).filter(matches(query));
+  const ready = shown.filter(s => READY_STATES.includes(s.state));
+  const playing = shown.filter(s => STARTED_STATES.includes(s.state));
+  const done = includeCompleted ? shown.filter(s => s.state === COMPLETED) : [];
+  const ordered = [...ready, ...playing, ...done];
+  const highlightedIndex = ordered.findIndex(s => s.id === highlightedId);
+  const highlighted = highlightedIndex >= 0 ? ordered[highlightedIndex] : query.trim() ? ordered[0] : undefined;
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && query) {
+      setQuery('');
+      setHighlightedId(null);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!ordered.length) return;
+      const from = highlighted ? ordered.indexOf(highlighted) : -1;
+      const to = e.key === 'ArrowDown' ? Math.min(from + 1, ordered.length - 1) : Math.max(from - 1, 0);
+      setHighlightedId(ordered[to].id);
+    } else if (e.key === 'Enter' && highlighted) {
+      onSelectSet(highlighted);
+    } else {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  const card = (set: Set, onCall?: (set: Set) => void) => (
+    <SetCard
+      key={set.id}
+      ref={set === highlighted ? highlightedRef : undefined}
+      set={set}
+      highlighted={set === highlighted}
+      onSelect={onSelectSet}
+      onCall={onCall}
+    />
   );
+  const nothingOpen = sets !== null && sets.length === 0 && !startable.length && !building.length;
+  const searching = query.trim() !== '';
 
   return (
-    <div className="set-list-container">
-      <div className="set-list-main">
-        {notice && <div className="notice" role="status">{notice}</div>}
-        {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
-        {warning && <ErrorMessage message={warning} />}
-        {startable.map(event => (
-          <StartBracket key={event.event} event={event} onStart={onStartBracket} />
-        ))}
-        {building.length > 0 && (
-          <div className="notice building">
-            start.gg is still setting up the {building.join(' and ')}. Its sets usually appear
-            within a minute of starting the bracket.
-          </div>
-        )}
-        <div className="set-list-toolbar">
-          <label>
-            <input
-              type="checkbox"
-              checked={includeCompleted}
-              onChange={e => onIncludeCompletedChange(e.target.checked)}
-            />
-            {' '}Include completed sets
+    <div className="report-board">
+      <div className="report-toolbar">
+        <input
+          ref={searchRef}
+          type="search"
+          className="report-search"
+          value={query}
+          onChange={e => {
+            setQuery(e.target.value);
+            setHighlightedId(null);
+          }}
+          onKeyDown={onKeyDown}
+          placeholder="Search players"
+          aria-label="Search players"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <div className="report-toolbar-right">
+          <label className="completed-toggle">
+            <input type="checkbox" checked={includeCompleted} onChange={e => onIncludeCompletedChange(e.target.checked)} />
+            Show completed
           </label>
-          <span className="updated-at">{updatedAt && `Updated ${updatedAt.toLocaleTimeString()}`}</span>
-          <button type="button" className="btn btn-secondary refresh-button" onClick={refreshNow} aria-busy={spinning}>
+          <span className="updated-at">
+            {updatedAt && `Updated ${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`}
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary refresh-button"
+            onClick={refreshNow}
+            aria-busy={spinning}
+            aria-label={spinning ? 'Refreshing' : 'Refresh'}
+          >
             <span className={`refresh-icon ${spinning ? 'spinning' : ''}`} aria-hidden="true">↻</span>
-            {spinning ? 'Refreshing' : 'Refresh'}
+            <span className="refresh-label">{spinning ? 'Refreshing' : 'Refresh'}</span>
           </button>
         </div>
-        {sets ? (
-          <ListSearch
-            items={sets}
-            getKey={set => set.id}
-            getLabel={setLabel}
-            onSelect={onSelectSet}
-            filterFn={filterByPlayer}
-            placeholder="Search players..."
-            emptyMessage={sets.length ? 'No matching sets' : 'No open sets. They appear here once the bracket has started.'}
-          />
-        ) : (
-          !error && <div className="loading">Loading...</div>
-        )}
       </div>
-      <div className="ready-to-call">
-        <h3>Ready to Call{ready.length > 0 && ` (${ready.length})`}</h3>
-        {ready.map(set => (
-          <div key={set.id} className="ready-row">
-            <button type="button" className="ready-set" onClick={() => onSelectSet(set)}>
-              {summary(set)}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary call-set"
-              aria-label={`Call ${set.player1.name} vs ${set.player2.name}`}
-              title="Mark as started on start.gg"
-              onClick={() => onStartSet(set)}
-            >
-              Call
-            </button>
+
+      {notice && (
+        <div className="report-notice" role="status">
+          <span>{notice}</span>
+          <button type="button" className="dismiss" aria-label="Dismiss" onClick={onDismissNotice}>×</button>
+        </div>
+      )}
+      {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
+      {warning && <ErrorMessage message={warning} />}
+
+      {(startable.length > 0 || building.length > 0) && (
+        <div className="bracket-status" aria-label="Brackets">
+          {startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} />)}
+          {building.map(title => (
+            <div className="bracket-row" key={title}>
+              <span className="status-dot building" aria-hidden="true" />
+              <span className="bracket-text">
+                <strong>{title}</strong> is being set up by start.gg. Its sets usually appear within a minute.
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {sets === null ? (
+        !error && <div className="board-empty">Loading sets…</div>
+      ) : nothingOpen ? (
+        <div className="board-empty">No open sets. They appear here once a bracket has started.</div>
+      ) : (
+        <>
+          <div className="set-columns">
+            <section className="set-column" aria-labelledby="ready-heading">
+              <h2 id="ready-heading">Ready to call <span className="count">{ready.length}</span></h2>
+              {ready.length ? <ul className="set-cards">{ready.map(set => card(set, onStartSet))}</ul>
+                : <p className="column-empty">{searching ? 'No matching sets' : 'Nothing to call right now'}</p>}
+            </section>
+            <section className="set-column" aria-labelledby="playing-heading">
+              <h2 id="playing-heading">In progress <span className="count">{playing.length}</span></h2>
+              {playing.length ? <ul className="set-cards">{playing.map(set => card(set))}</ul>
+                : <p className="column-empty">{searching ? 'No matching sets' : 'No sets being played'}</p>}
+            </section>
           </div>
-        ))}
-        {sets && ready.length === 0 && <div className="empty">No sets ready</div>}
-        {playing.length > 0 && (
-          <>
-            <h3 className="in-progress-heading">In Progress ({playing.length})</h3>
-            {playing.map(set => (
-              <button type="button" key={set.id} className="ready-set playing" onClick={() => onSelectSet(set)}>
-                {summary(set)}
-              </button>
-            ))}
-          </>
-        )}
-      </div>
+          {includeCompleted && (
+            <section className="set-column completed" aria-labelledby="done-heading">
+              <h2 id="done-heading">Completed <span className="count">{done.length}</span></h2>
+              {done.length ? <ul className="set-cards">{done.map(set => card(set))}</ul>
+                : <p className="column-empty">{searching ? 'No matching sets' : 'No completed sets'}</p>}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }

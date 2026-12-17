@@ -24,7 +24,10 @@ let hidden = false;
 
 const renderReport = (url = '/report') =>
   render(<MemoryRouter initialEntries={[url]}><Report /></MemoryRouter>);
-const options = () => Array.from(document.querySelectorAll('.list-search-item')).map(e => e.textContent);
+/** The sets listed, in order: ready to call, then in progress, then completed. */
+const options = () => Array.from(document.querySelectorAll('.set-card-main')).map(e => e.getAttribute('aria-label')!.replace(/^Report /, ''));
+const column = (name: RegExp) => screen.getByRole('region', { name });
+const count = (name: RegExp) => within(column(name)).getByRole('heading').querySelector('.count')!.textContent;
 const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const setHidden = (value: boolean) => act(async () => {
   hidden = value;
@@ -56,8 +59,10 @@ afterEach(() => {
 
 test('loads the page with one request for sets', async () => {
   renderReport();
-  await screen.findByText('Ready to Call (1)');
-  expect(options()).toEqual(['Alice vs Bob (WR1)', 'Carol vs Dan (WR1)']);
+  await screen.findByRole('heading', { name: /Ready to call/ });
+  expect(options()).toEqual(['Carol vs Dan', 'Alice vs Bob']);
+  expect(count(/Ready to call/)).toBe('1');
+  expect(count(/In progress/)).toBe('1');
   expect(getSets).toHaveBeenCalledTimes(1);
 });
 
@@ -66,7 +71,7 @@ test('keeps the list up to date while visible', async () => {
   await tick(0);
   getSets.mockResolvedValue(ok({ sets: [carol] }));
   await tick(REFRESH_MS);
-  expect(options()).toEqual(['Carol vs Dan (WR1)']);
+  expect(options()).toEqual(['Carol vs Dan']);
 
   await setHidden(true);
   const calls = getSets.mock.calls.length;
@@ -102,15 +107,32 @@ test('gives up on a request that hangs', async () => {
 test('a refresh keeps the highlighted set and the search', async () => {
   renderReport();
   await tick(0);
-  const search = screen.getByPlaceholderText('Search players...');
+  const search = screen.getByRole('searchbox', { name: 'Search players' });
+  expect(document.querySelector('.highlighted')).toBeNull();
   fireEvent.keyDown(search, { key: 'ArrowDown' });
-  getSets.mockResolvedValue(ok({ sets: [makeSet(3, 'Eve', 'Frank'), alice, carol] }));
+  getSets.mockResolvedValue(ok({ sets: [makeSet(3, 'Eve', 'Frank', { state: 1 }), alice, carol] }));
   await tick(REFRESH_MS);
-  expect(document.querySelector('.selected')).toHaveTextContent('Carol vs Dan');
+  expect(document.querySelector('.highlighted')).toHaveTextContent('Carol');
 
   fireEvent.change(search, { target: { value: 'ali' } });
   await tick(REFRESH_MS);
-  expect(options()).toEqual(['Alice vs Bob (WR1)']);
+  expect(options()).toEqual(['Alice vs Bob']);
+  expect(within(column(/Ready to call/)).getByText('No matching sets')).toBeInTheDocument();
+});
+
+test('searching highlights the first match, Enter opens it and Escape clears', async () => {
+  renderReport();
+  await tick(0);
+  const search = screen.getByRole('searchbox', { name: 'Search players' });
+  fireEvent.change(search, { target: { value: 'bob' } });
+  expect(document.querySelector('.highlighted')).toHaveTextContent('Alice');
+  fireEvent.keyDown(search, { key: 'Escape' });
+  expect(search).toHaveValue('');
+  expect(options()).toHaveLength(2);
+
+  fireEvent.change(search, { target: { value: 'dan' } });
+  fireEvent.keyDown(search, { key: 'Enter' });
+  expect(await screen.findByRole('button', { name: '← Back' })).toBeInTheDocument();
 });
 
 // Regression: reloading /report?set=1 showed the list.
@@ -121,11 +143,13 @@ test('opens the set in the URL', async () => {
   expect(screen.getAllByText('Alice').length).toBeGreaterThan(0);
 });
 
-test('explains when the set in the URL is gone', async () => {
+test('explains when the set in the URL is gone, until dismissed', async () => {
   renderReport('/report?set=99');
   await tick(0);
-  expect(screen.getByText(/no longer open/)).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent(/no longer open/);
   expect(options()).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
 test('refreshes do not disturb a set being entered', async () => {
@@ -146,12 +170,12 @@ test('a reported set leaves the list at once and stays gone', async () => {
   fireEvent.keyDown(window, { key: 'j' });
   fireEvent.keyDown(window, { key: 'j' });
   fireEvent.keyDown(window, { key: 'Enter' });
-  await waitFor(() => expect(options()).toEqual(['Carol vs Dan (WR1)']));
+  await waitFor(() => expect(options()).toEqual(['Carol vs Dan']));
   expect(screen.queryByText(/Reported/)).not.toBeInTheDocument();
 
   // A list from before the report still has it.
   await act(async () => finishRefresh(ok({ sets: [alice, carol] })));
-  expect(options()).toEqual(['Carol vs Dan (WR1)']);
+  expect(options()).toEqual(['Carol vs Dan']);
 
   // start.gg may show the next set only a moment later, so look again soon.
   const calls = getSets.mock.calls.length;
@@ -160,22 +184,22 @@ test('a reported set leaves the list at once and stays gone', async () => {
 });
 
 describe('calling sets', () => {
-  const sidebar = () => screen.getByRole('heading', { name: /Ready to Call/ }).parentElement!;
+  const sidebar = () => column(/Ready to call/);
   const callButton = () => within(sidebar()).getByRole('button', { name: 'Call Carol vs Dan' });
 
   test('moves a set to in progress at once and tells start.gg', async () => {
     renderReport();
     await tick(0);
-    expect(screen.getByText('In Progress (1)')).toBeInTheDocument(); // Alice vs Bob
+    expect(count(/In progress/)).toBe('1'); // Alice vs Bob
     await act(async () => { fireEvent.click(callButton()); });
     expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
-    expect(screen.getByText('Ready to Call')).toBeInTheDocument();
-    expect(screen.getByText('In Progress (2)')).toBeInTheDocument();
-    expect(screen.getByText('No sets ready')).toBeInTheDocument();
+    expect(count(/Ready to call/)).toBe('0');
+    expect(count(/In progress/)).toBe('2');
+    expect(within(sidebar()).getByText('Nothing to call right now')).toBeInTheDocument();
 
     // Until start.gg shows it started, refreshes don't put it back.
     await tick(REFRESH_MS);
-    expect(screen.getByText('In Progress (2)')).toBeInTheDocument();
+    expect(count(/In progress/)).toBe('2');
   });
 
   test('puts the set back and says why when calling fails', async () => {
@@ -184,7 +208,7 @@ describe('calling sets', () => {
     await tick(0);
     await act(async () => { fireEvent.click(callButton()); });
     expect(screen.getByRole('status')).toHaveTextContent('Carol vs Dan not started: this set has already been reported');
-    expect(screen.getByText('Ready to Call (1)')).toBeInTheDocument();
+    expect(count(/Ready to call/)).toBe('1');
   });
 
   test('lists queued sets as ready', async () => {
@@ -197,9 +221,9 @@ describe('calling sets', () => {
   test('opens a set from the sidebar to report it', async () => {
     renderReport();
     await tick(0);
-    fireEvent.click(within(sidebar()).getByText('Carol vs Dan'));
+    fireEvent.click(within(sidebar()).getByRole('button', { name: 'Report Carol vs Dan' }));
     expect(await screen.findByRole('button', { name: '← Back' })).toBeInTheDocument();
-    expect(screen.queryByText(/Ready to Call/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ready to call/)).not.toBeInTheDocument();
     expect(start).not.toHaveBeenCalled();
   });
 });
@@ -211,7 +235,7 @@ test('ignores a slow answer for the previous tournament', async () => {
   getSets.mockResolvedValue(ok({ sets: [carol] }));
   await act(async () => setTournament('other'));
   await act(async () => finishOld(ok({ sets: [alice] })));
-  expect(options()).toEqual(['Carol vs Dan (WR1)']);
+  expect(options()).toEqual(['Carol vs Dan']);
 });
 
 test('shows warnings, redemption rounds and every ready set', async () => {
@@ -220,7 +244,8 @@ test('shows warnings, redemption rounds and every ready set', async () => {
   renderReport();
   await tick(0);
   expect(screen.getByText(/Couldn't load the Ultimate Singles sets/)).toBeInTheDocument();
-  expect(screen.getAllByText('Redemption WR1')).toHaveLength(16);
+  expect(within(column(/Ready to call/)).getAllByText('Redemption')).toHaveLength(16);
+  expect(within(column(/Ready to call/)).getAllByText('WR1')).toHaveLength(16);
 });
 
 describe('refresh button', () => {
@@ -241,7 +266,7 @@ describe('refresh button', () => {
     expect(button()).toHaveTextContent('Refreshing'); // still waiting for start.gg
     await act(async () => finish(ok({ sets: [carol] })));
     expect(button()).not.toHaveTextContent('Refreshing');
-    expect(options()).toEqual(['Carol vs Dan (WR1)']);
+    expect(options()).toEqual(['Carol vs Dan']);
   });
 
   test('a quick answer still shows the spinner briefly', async () => {
@@ -272,45 +297,57 @@ test('says when start.gg is still setting up a bracket', async () => {
   getSets.mockResolvedValue(ok({ sets: [], building: ['Redemption Bracket'] }));
   renderReport();
   await tick(0);
-  expect(screen.getByText(/start.gg is still setting up the Redemption Bracket/)).toBeInTheDocument();
+  expect(screen.getByText(/is being set up by start.gg/)).toHaveTextContent('Redemption Bracket is being set up by start.gg');
+  expect(screen.queryByText(/No open sets/)).not.toBeInTheDocument();
   getSets.mockResolvedValue(ok({ sets: [carol] }));
   await tick(REFRESH_MS);
-  expect(screen.queryByText(/still setting up/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/being set up/)).not.toBeInTheDocument();
+});
+
+test('says when there is nothing to report', async () => {
+  getSets.mockResolvedValue(ok({ sets: [] }));
+  renderReport();
+  await tick(0);
+  expect(screen.getByText(/No open sets/)).toBeInTheDocument();
 });
 
 describe('starting a bracket', () => {
   const redemption = { event: 'redemption-bracket', title: 'Redemption Bracket' };
-  const button = () => screen.getByRole('button', { name: 'Start Redemption Bracket' });
+  const brackets = () => screen.getByLabelText('Brackets');
+  const button = (name: string) => within(brackets()).getByRole('button', { name });
 
-  test('starts it after asking, and stops offering once started', async () => {
+  test('asks on the page before starting, and stops offering once started', async () => {
     getSets.mockResolvedValue(ok({ sets: [alice], startable: [redemption] }));
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = jest.spyOn(window, 'confirm');
     renderReport();
     await tick(0);
-    expect(screen.getByText("The Redemption Bracket bracket hasn't started yet.")).toBeInTheDocument();
+    expect(brackets()).toHaveTextContent("Redemption Bracket hasn't started");
 
-    await act(async () => { fireEvent.click(button()); });
+    fireEvent.click(button('Start bracket'));
+    expect(brackets()).toHaveTextContent("Start Redemption Bracket on start.gg? Seeding can't be changed after.");
+    fireEvent.click(button('Cancel'));
     expect(startBracket).not.toHaveBeenCalled();
 
     getSets.mockResolvedValue(ok({ sets: [alice, carol] }));
-    await act(async () => { fireEvent.click(button()); });
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('Start the Redemption Bracket bracket on start.gg?'));
+    fireEvent.click(button('Start bracket'));
+    await act(async () => { fireEvent.click(button('Start now')); });
     expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'redemption-bracket' });
     await tick(0);
-    expect(screen.queryByRole('button', { name: 'Start Redemption Bracket' })).not.toBeInTheDocument();
-    expect(screen.getByText('Ready to Call (1)')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Brackets')).not.toBeInTheDocument();
+    expect(count(/Ready to call/)).toBe('1');
+    expect(confirm).not.toHaveBeenCalled(); // no browser pop-ups
     confirm.mockRestore();
   });
 
   test('says why it could not start', async () => {
     getSets.mockResolvedValue(ok({ sets: [], startable: [redemption] }));
     startBracket.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
     renderReport();
     await tick(0);
-    await act(async () => { fireEvent.click(button()); });
+    expect(screen.queryByText(/No open sets/)).not.toBeInTheDocument();
+    fireEvent.click(button('Start bracket'));
+    await act(async () => { fireEvent.click(button('Start now')); });
     expect(screen.getByRole('status')).toHaveTextContent("Redemption Bracket not started: the website's start.gg login has expired");
-    expect(button()).toBeEnabled();
-    confirm.mockRestore();
+    expect(button('Start bracket')).toBeEnabled();
   });
 });
