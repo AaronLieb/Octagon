@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/conflicts"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
@@ -121,6 +122,59 @@ func TestGetSetsSaysWhenStartGGIsBuildingTheBracket(t *testing.T) {
 				t.Errorf("got %s, want %s", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestStartBracket(t *testing.T) {
+	notStarted := `{"event":{"state":"CREATED","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":77,"state":1}]}}]}}`
+	started := `{"event":{"state":"ACTIVE","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":77,"state":2}]}}]}}`
+	tests := []struct {
+		name, event, body string
+		user              string
+		want, starts      int
+	}{
+		{"starts it", notStarted, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusOK, 1},
+		{"already started", started, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusConflict, 0},
+		{"logged out", notStarted, `{"event":"redemption-bracket"}`, `{"currentUser":null}`, http.StatusForbidden, 0},
+		{"unknown event", notStarted, `{"event":"squad-strike"}`, `{"currentUser":{"id":5}}`, http.StatusBadRequest, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := setup(t, handlers{"GetEventPhaseGroups": startggtest.JSON(tt.event)})
+			if err := config.WriteJSONPrivate("startgg-session.json", startggprod.Session{Cookie: "gg_session=abc"}); err != nil {
+				t.Fatal(err)
+			}
+			var starts []string
+			site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				starts = append(starts, r.URL.Path)
+				fmt.Fprint(w, `{}`)
+			}))
+			defer site.Close()
+			prev := startggprod.RESTURL
+			startggprod.RESTURL = site.URL + "/"
+			defer func() { startggprod.RESTURL = prev }()
+			startggtest.InstallProd(t, map[string]startggtest.Handler{"GetCurrentUser": startggtest.JSON(tt.user)})
+
+			request(t, "POST", "/api/brackets/start", tt.body, tt.want, nil)
+			if len(starts) != tt.starts {
+				t.Errorf("started %v, want %d", starts, tt.starts)
+			}
+			if tt.starts > 0 && fake.Calls("GetEventPhaseGroups")[0].Vars["slug"] != "tournament/octagon-136/event/redemption-bracket" {
+				t.Errorf("read %v", fake.Calls("GetEventPhaseGroups")[0].Vars)
+			}
+		})
+	}
+}
+
+func TestGetSetsSaysWhichBracketsCanStart(t *testing.T) {
+	preview := `{"id":"preview_1","round":1,"state":1,"slots":[]}`
+	setup(t, handlers{"GetReportableSets": perEvent(
+		startggtest.JSON(`{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[`+preview+`]}}}`),
+		startggtest.JSON(`{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`),
+	)})
+	got := request(t, "GET", "/api/sets", "", http.StatusOK, nil)
+	if !strings.Contains(got, `"startable":[{"event":"ultimate-singles","title":"Ultimate Singles"}]`) {
+		t.Errorf("got %s", got)
 	}
 }
 

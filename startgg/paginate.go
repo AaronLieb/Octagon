@@ -103,21 +103,19 @@ func AllSets(ctx context.Context, eventSlug string) ([]EventSet, error) {
 	})
 }
 
-// AllReportableSets returns every set in an event, in call order. building
-// reports that the event has started but start.gg hasn't made its sets yet,
-// which takes up to a minute or so.
-func AllReportableSets(ctx context.Context, eventSlug string) (sets []ReportableSet, building bool, err error) {
-	active := false
+// AllReportableSets returns every set in an event, in call order, and the
+// event's state.
+func AllReportableSets(ctx context.Context, eventSlug string) (sets []ReportableSet, state ActivityState, err error) {
 	sets, err = collectPages(func(page int) ([]ReportableSet, int, error) {
 		resp, err := GetReportableSets(ctx, eventSlug, page)
 		if err != nil {
 			return nil, 0, err
 		}
-		active = resp.Event.State == ActivityStateActive
+		state = resp.Event.State
 		s := resp.Event.Sets
 		return s.Nodes, s.PageInfo.TotalPages, nil
 	})
-	return sets, active && len(sets) == 0, err
+	return sets, state, err
 }
 
 // AllSeeds returns the ID and seeds of an event's first phase. The phase ID is

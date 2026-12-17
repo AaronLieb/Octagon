@@ -10,6 +10,7 @@ import (
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/startgg"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/tournament"
 	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
@@ -61,18 +62,33 @@ type reportSetRequest struct {
 
 // setsHandler serves the report page.
 type setsHandler struct {
-	slugs *memo[string]
-	sets  *memo[tournament.EventSets]
+	slugs   *memo[string]
+	sets    *memo[tournament.EventSets]
+	session *sessionHandler
 }
 
-func newSetsHandler() *setsHandler {
-	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[tournament.EventSets](setsTTL)}
+func newSetsHandler(session *sessionHandler) *setsHandler {
+	return &setsHandler{slugs: newMemo[string](slugTTL), sets: newMemo[tournament.EventSets](setsTTL), session: session}
+}
+
+// eventRef names one of a tournament's events for the report page.
+type eventRef struct {
+	Event string `json:"event"` // like "redemption-bracket"
+	Title string `json:"title"`
+}
+
+// tournamentSets are the sets of both of a tournament's events.
+type tournamentSets struct {
+	sets      []tournament.Set
+	building  []string   // events start.gg is still making the sets of
+	startable []eventRef // events whose bracket can be started
+	warning   string
 }
 
 // fetch returns the sets from both of a tournament's events. If only one event
 // fails, the other's sets are returned with a warning to show the TO.
-// building lists the events that start.gg is still making the sets of.
-func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (sets []tournament.Set, building []string, warning string, err error) {
+func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (tournamentSets, error) {
+	var out tournamentSets
 	events := []struct{ name, title string }{
 		{startgg.EventUltimateSingles, "Ultimate Singles"},
 		{startgg.EventRedemptionBracket, "Redemption Bracket"},
@@ -101,18 +117,21 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	for i, event := range events {
 		if errs[i] != nil {
 			log.Error("failed to fetch sets", "event", event.name, "err", errs[i])
-			warning = "Couldn't load the " + event.title + " sets, so they're missing from this list."
+			out.warning = "Couldn't load the " + event.title + " sets, so they're missing from this list."
 			failed++
 		}
-		sets = append(sets, results[i].Sets...)
+		out.sets = append(out.sets, results[i].Sets...)
 		if results[i].Building {
-			building = append(building, event.title)
+			out.building = append(out.building, event.title)
+		}
+		if results[i].Startable {
+			out.startable = append(out.startable, eventRef{event.name, event.title})
 		}
 	}
 	if failed == len(events) {
-		return nil, nil, "", errors.Join(errs...)
+		return tournamentSets{}, errors.Join(errs...)
 	}
-	return sets, building, warning, nil
+	return out, nil
 }
 
 // list returns the sets that can be reported on.
@@ -125,7 +144,8 @@ func (h *setsHandler) list(c *gin.Context) {
 		serverError(c, "resolve tournament", err)
 		return
 	}
-	sets, building, warning, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
+	result, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
+	sets := result.sets
 	if err != nil {
 		serverError(c, "fetch sets", err)
 		return
@@ -151,11 +171,14 @@ func (h *setsHandler) list(c *gin.Context) {
 	}
 
 	body := gin.H{"sets": responses}
-	if warning != "" {
-		body["warning"] = warning
+	if result.warning != "" {
+		body["warning"] = result.warning
 	}
-	if len(building) > 0 {
-		body["building"] = building
+	if len(result.building) > 0 {
+		body["building"] = result.building
+	}
+	if len(result.startable) > 0 {
+		body["startable"] = result.startable
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, body)
@@ -295,4 +318,50 @@ func (h *setsHandler) start(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "Set started"})
+}
+
+type startBracketRequest struct {
+	Tournament string `json:"tournament"` // short or full slug, as for GET /api/sets
+	Event      string `json:"event"`      // like "redemption-bracket"
+}
+
+// startBracket starts an event's bracket on start.gg, so that its first sets are
+// ready to call without calling one first.
+func (h *setsHandler) startBracket(c *gin.Context) {
+	var req startBracketRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if req.Event != startgg.EventUltimateSingles && req.Event != startgg.EventRedemptionBracket {
+		badRequest(c, "unknown event")
+		return
+	}
+	short := req.Tournament
+	if short == "" {
+		short = defaultTournament
+	}
+	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {
+		return startgg.GetTournamentSlug(ctx, short)
+	})
+	if err != nil {
+		serverError(c, "resolve tournament", err)
+		return
+	}
+
+	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event))
+	h.sets.clear()
+	switch {
+	case errors.Is(err, startggprod.ErrNotLoggedIn):
+		h.session.expired()
+		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
+	case errors.Is(err, startggprod.ErrNotAdmin):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case errors.Is(err, tournament.ErrAlreadyStarted):
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+	case err != nil:
+		serverError(c, "start bracket", err)
+	default:
+		c.JSON(http.StatusOK, gin.H{"message": "Bracket started"})
+	}
 }

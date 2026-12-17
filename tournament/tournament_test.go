@@ -5,9 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/AaronLieb/octagon/config"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
@@ -95,6 +99,78 @@ func TestFetchEventSetsBuilding(t *testing.T) {
 		if err != nil || got.Building != tt.want {
 			t.Errorf("%s: building = %v, %v; want %v", tt.name, got.Building, err, tt.want)
 		}
+	}
+}
+
+func TestFetchEventSetsStartable(t *testing.T) {
+	preview := strings.Replace(readySet, `"id":100`, `"id":"preview_1_2"`, 1)
+	tests := []struct {
+		name, page string
+		want       bool
+	}{
+		{"laid out", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + preview + `]}}}`, true},
+		// Redemption, before anyone is in it.
+		{"empty", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":0},"nodes":[]}}}`, false},
+		{"started", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `]}}}`, false},
+	}
+	for _, tt := range tests {
+		startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(tt.page)})
+		got, err := FetchEventSets(context.Background(), "e", false)
+		if err != nil || got.Startable != tt.want {
+			t.Errorf("%s: startable = %v, %v; want %v", tt.name, got.Startable, err, tt.want)
+		}
+	}
+}
+
+// fakeStartGGSite logs in as a TO and records the pools start.gg is asked to start.
+func fakeStartGGSite(t *testing.T) *[]string {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	if err := config.WriteJSONPrivate("startgg-session.json", startggprod.Session{Cookie: "gg_session=abc"}); err != nil {
+		t.Fatal(err)
+	}
+	var started []string
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started = append(started, r.URL.Path)
+		fmt.Fprint(w, `{}`)
+	}))
+	t.Cleanup(site.Close)
+	prev := startggprod.RESTURL
+	startggprod.RESTURL = site.URL + "/"
+	t.Cleanup(func() { startggprod.RESTURL = prev })
+	startggtest.InstallProd(t, map[string]startggtest.Handler{"GetCurrentUser": startggtest.JSON(`{"currentUser":{"id":5}}`)})
+	return &started
+}
+
+func TestStartBracket(t *testing.T) {
+	pools := `"phases":[{"id":1,"phaseGroups":{"nodes":[{"id":3568147,"state":1},{"id":3568148,"state":2}]}},{"id":2,"phaseGroups":{"nodes":[{"id":9,"state":1}]}}]`
+	tests := []struct {
+		name, event string
+		want        []string
+		wantErr     error
+	}{
+		// Only the first phase's pools that haven't started.
+		{"not started", `{"event":{"state":"CREATED",` + pools + `}}`, []string{"/phase_group/3568147/start"}, nil},
+		{"already started", `{"event":{"state":"ACTIVE",` + pools + `}}`, nil, ErrAlreadyStarted},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			started := fakeStartGGSite(t)
+			startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": startggtest.JSON(tt.event)})
+			err := StartBracket(context.Background(), "tournament/octagon-193/event/redemption-bracket")
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("err = %v, want %v", err, tt.wantErr)
+			}
+			if fmt.Sprint(*started) != fmt.Sprint(tt.want) {
+				t.Errorf("started %v, want %v", *started, tt.want)
+			}
+		})
+	}
+
+	started := fakeStartGGSite(t)
+	startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": startggtest.JSON(`{"event":{"state":"CREATED","phases":[]}}`)})
+	if err := StartBracket(context.Background(), "e"); err == nil || len(*started) != 0 {
+		t.Errorf("no bracket: err = %v, started %v", err, *started)
 	}
 }
 

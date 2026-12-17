@@ -2,9 +2,12 @@
 package tournament
 
 import (
+	"strconv"
+
 	"context"
 	"errors"
 	"fmt"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"slices"
 	"strings"
 
@@ -26,6 +29,9 @@ const (
 
 // ErrSetNotFound means a set doesn't exist or can't be reported on.
 var ErrSetNotFound = errors.New("set not found")
+
+// ErrAlreadyStarted means a bracket can't be started because it has been.
+var ErrAlreadyStarted = errors.New("this bracket has already been started")
 
 type Set struct {
 	ID           int
@@ -56,6 +62,8 @@ type EventSets struct {
 	Sets []Set
 	// Building means the event has started, but start.gg is still making its sets.
 	Building bool
+	// Startable means the event hasn't started, but its bracket is laid out.
+	Startable bool
 }
 
 // FetchReportableSets returns the sets in an event that have two known players
@@ -73,7 +81,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		states = append(states, StateCompleted)
 	}
 
-	nodes, building, err := startgg.AllReportableSets(ctx, eventSlug)
+	nodes, state, err := startgg.AllReportableSets(ctx, eventSlug)
 	if err != nil {
 		return EventSets{}, fmt.Errorf("failed to fetch sets: %w", err)
 	}
@@ -91,8 +99,50 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		}
 	}
 
-	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets), "building", building)
-	return EventSets{Sets: sets, Building: building}, nil
+	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets), "state", state)
+	return EventSets{
+		Sets: sets,
+		// start.gg takes up to a minute to make the sets of a started bracket.
+		Building: state == startgg.ActivityStateActive && len(nodes) == 0,
+		// An event nobody is in yet has no sets, and isn't worth starting.
+		Startable: state == startgg.ActivityStateCreated && len(nodes) > 0,
+	}, nil
+}
+
+// StartBracket starts an event's bracket on start.gg without calling any set, so
+// that its first sets are ready to call. It needs the start.gg login (see
+// startggprod), and doesn't publish the bracket.
+func StartBracket(ctx context.Context, eventSlug string) error {
+	resp, err := startgg.GetEventPhaseGroups(ctx, eventSlug)
+	if err != nil {
+		return fmt.Errorf("failed to read the bracket: %w", err)
+	}
+	if len(resp.Event.Phases) == 0 {
+		return fmt.Errorf("%s has no bracket on start.gg", eventSlug)
+	}
+	if resp.Event.State != startgg.ActivityStateCreated {
+		return ErrAlreadyStarted
+	}
+	// The first phase is the bracket; later ones are started from its results.
+	started := 0
+	for _, group := range resp.Event.Phases[0].PhaseGroups.Nodes {
+		if group.State != StateNotStarted {
+			continue
+		}
+		id, err := strconv.Atoi(startgg.ToString(group.Id))
+		if err != nil {
+			return fmt.Errorf("unexpected pool ID %v", group.Id)
+		}
+		if err := startggprod.StartPhaseGroup(ctx, id); err != nil {
+			return err
+		}
+		started++
+	}
+	if started == 0 {
+		return ErrAlreadyStarted
+	}
+	log.Info("Started bracket", "event", eventSlug, "pools", started)
+	return nil
 }
 
 // FetchSet returns the current state of one set. IsRedemption is not filled in.

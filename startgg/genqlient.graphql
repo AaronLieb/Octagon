@@ -324,3 +324,19 @@ query GetStreamQueue($slug: String) {
     }
   }
 }
+
+# An event's pools, to start them.
+query GetEventPhaseGroups($slug: String) {
+  event(slug: $slug) {
+    state
+    phases {
+      id
+      phaseGroups {
+        nodes {
+          id
+          state
+        }
+      }
+    }
+  }
+}

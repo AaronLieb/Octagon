@@ -2,6 +2,7 @@ package startggprod_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -219,5 +220,60 @@ func TestSetEventLoggedOutWhileChanging(t *testing.T) {
 	})
 	if _, err := startggprod.SetEvent(context.Background(), 7, "redemption-bracket", true); !errors.Is(err, startggprod.ErrNotLoggedIn) {
 		t.Errorf("err = %v, want ErrNotLoggedIn", err)
+	}
+}
+
+func TestStartPhaseGroup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	if err := config.WriteJSONPrivate("startgg-session.json", startggprod.Session{Cookie: "gg_session=abc"}); err != nil {
+		t.Fatal(err)
+	}
+	type request struct {
+		method, path, cookie, source string
+		body                         map[string]any
+	}
+	var got []request
+	status := http.StatusOK
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		got = append(got, request{r.Method, r.URL.Path, r.Header.Get("Cookie"), r.Header.Get("X-Web-Source"), body})
+		w.WriteHeader(status)
+		if status != http.StatusOK {
+			fmt.Fprint(w, `{"message":"Bracket has already been started"}`)
+			return
+		}
+		fmt.Fprint(w, `{"entities":{}}`)
+	}))
+	defer site.Close()
+	prev := startggprod.RESTURL
+	startggprod.RESTURL = site.URL + "/api/-/rest/"
+	defer func() { startggprod.RESTURL = prev }()
+
+	startggtest.InstallProd(t, map[string]startggtest.Handler{"GetCurrentUser": loggedIn})
+	if err := startggprod.StartPhaseGroup(context.Background(), 3568147); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("%d requests, want 1", len(got))
+	}
+	r := got[0]
+	if r.method != "POST" || r.path != "/api/-/rest/phase_group/3568147/start" || r.cookie != "gg_session=abc" || r.source != "api-proxy-xhr" {
+		t.Errorf("sent %+v", r)
+	}
+	// It must never publish the bracket.
+	if len(r.body) != 1 || r.body["phaseGroupId"] != float64(3568147) {
+		t.Errorf("body %v, want only the pool", r.body)
+	}
+
+	status = http.StatusBadRequest
+	if err := startggprod.StartPhaseGroup(context.Background(), 3568147); err == nil || !strings.Contains(err.Error(), "already been started") {
+		t.Errorf("refused: err = %v", err)
+	}
+
+	got = nil
+	startggtest.InstallProd(t, map[string]startggtest.Handler{"GetCurrentUser": loggedOut})
+	if err := startggprod.StartPhaseGroup(context.Background(), 3568147); !errors.Is(err, startggprod.ErrNotLoggedIn) || len(got) != 0 {
+		t.Errorf("logged out: err = %v, %d requests", err, len(got))
 	}
 }

@@ -100,7 +100,9 @@ func (t *sessionTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		req.Header.Set("User-Agent", t.session.UserAgent)
 	}
 	// What start.gg's website sends with every request.
-	req.Header.Set("X-Web-Source", "gg-web-gql-client")
+	if req.Header.Get("X-Web-Source") == "" {
+		req.Header.Set("X-Web-Source", "gg-web-gql-client")
+	}
 	req.Header.Set("Client-Version", clientVersion)
 	req.Header.Set("Apollo-Client-Id", "smashgg-legacy")
 	return t.wrapped.RoundTrip(req)

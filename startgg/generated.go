@@ -312,6 +312,79 @@ func (v *GetEventEvent) GetId() interface{} { return v.Id }
 // GetName returns GetEventEvent.Name, and is useful for accessing the field via an interface.
 func (v *GetEventEvent) GetName() string { return v.Name }
 
+// GetEventPhaseGroupsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetEventPhaseGroupsEvent struct {
+	// The state of the Event.
+	State ActivityState `json:"state"`
+	// The phases that belong to an event.
+	Phases []GetEventPhaseGroupsEventPhasesPhase `json:"phases"`
+}
+
+// GetState returns GetEventPhaseGroupsEvent.State, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEvent) GetState() ActivityState { return v.State }
+
+// GetPhases returns GetEventPhaseGroupsEvent.Phases, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEvent) GetPhases() []GetEventPhaseGroupsEventPhasesPhase { return v.Phases }
+
+// GetEventPhaseGroupsEventPhasesPhase includes the requested fields of the GraphQL type Phase.
+// The GraphQL type's documentation follows.
+//
+// A phase in an event
+type GetEventPhaseGroupsEventPhasesPhase struct {
+	Id interface{} `json:"id"`
+	// Phase groups under this phase, paginated
+	PhaseGroups GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection `json:"phaseGroups"`
+}
+
+// GetId returns GetEventPhaseGroupsEventPhasesPhase.Id, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhase) GetId() interface{} { return v.Id }
+
+// GetPhaseGroups returns GetEventPhaseGroupsEventPhasesPhase.PhaseGroups, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhase) GetPhaseGroups() GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection {
+	return v.PhaseGroups
+}
+
+// GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection includes the requested fields of the GraphQL type PhaseGroupConnection.
+type GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection struct {
+	Nodes []GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup `json:"nodes"`
+}
+
+// GetNodes returns GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection) GetNodes() []GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup {
+	return v.Nodes
+}
+
+// GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup.Id, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup) GetId() interface{} {
+	return v.Id
+}
+
+// GetState returns GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup.State, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnectionNodesPhaseGroup) GetState() int {
+	return v.State
+}
+
+// GetEventPhaseGroupsResponse is returned by GetEventPhaseGroups on success.
+type GetEventPhaseGroupsResponse struct {
+	// Returns an event given its id or slug
+	Event GetEventPhaseGroupsEvent `json:"event"`
+}
+
+// GetEvent returns GetEventPhaseGroupsResponse.Event, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsResponse) GetEvent() GetEventPhaseGroupsEvent { return v.Event }
+
 // GetEventResponse is returned by GetEvent on success.
 type GetEventResponse struct {
 	// Returns an event given its id or slug
@@ -1515,6 +1588,14 @@ type __GetEventInput struct {
 // GetSlug returns __GetEventInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetEventInput) GetSlug() string { return v.Slug }
 
+// __GetEventPhaseGroupsInput is used internally by genqlient
+type __GetEventPhaseGroupsInput struct {
+	Slug string `json:"slug"`
+}
+
+// GetSlug returns __GetEventPhaseGroupsInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetEventPhaseGroupsInput) GetSlug() string { return v.Slug }
+
 // __GetParticipantsInput is used internally by genqlient
 type __GetParticipantsInput struct {
 	Slug string `json:"slug"`
@@ -1887,6 +1968,55 @@ func GetEvent(
 	}
 
 	data_ = &GetEventResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetEventPhaseGroups.
+const GetEventPhaseGroups_Operation = `
+query GetEventPhaseGroups ($slug: String) {
+	event(slug: $slug) {
+		state
+		phases {
+			id
+			phaseGroups {
+				nodes {
+					id
+					state
+				}
+			}
+		}
+	}
+}
+`
+
+// An event's pools, to start them.
+func GetEventPhaseGroups(
+	ctx_ context.Context,
+	slug string,
+) (data_ *GetEventPhaseGroupsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetEventPhaseGroups",
+		Query:  GetEventPhaseGroups_Operation,
+		Variables: &__GetEventPhaseGroupsInput{
+			Slug: slug,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetEventPhaseGroupsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
