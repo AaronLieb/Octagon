@@ -1,5 +1,17 @@
 #!/bin/bash
 
+# Run from the repo, wherever the script was called from
+cd "$(dirname "$0")" || exit 1
+
+# Load the API keys from the same file as the octagon command. Without it, the
+# API falls back to .env.
+CONFIG="$HOME/.config/octagon/octagonrc"
+if [ -f "$CONFIG" ]; then
+  set -a
+  source "$CONFIG"
+  set +a
+fi
+
 # Start the Go API server in the background
 echo "Starting Go API server..."
 go run api/main.go &
