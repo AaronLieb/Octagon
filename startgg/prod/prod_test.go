@@ -277,3 +277,66 @@ func TestStartPhaseGroup(t *testing.T) {
 		t.Errorf("logged out: err = %v, %d requests", err, len(got))
 	}
 }
+
+func TestRemoveParticipant(t *testing.T) {
+	notAdmin := strings.Replace(registration, `"paid":true`, `"paid":null`, 1)
+	tests := []struct {
+		name, registration string
+		user               startggtest.Handler
+		deleteErr          error
+		stays              bool // start.gg still has them after the delete
+		want               bool
+		wantErr            error
+		wantText           string
+		deletes            int
+	}{
+		{name: "removes", registration: registration, user: loggedIn, want: true, deletes: 1},
+		{name: "already gone", registration: `{"participant":null}`, user: loggedIn},
+		// Regression: start.gg answers the read even when logged out.
+		{name: "logged out", registration: registration, user: loggedOut, wantErr: startggprod.ErrNotLoggedIn},
+		{name: "not an admin", registration: notAdmin, user: loggedIn, wantErr: startggprod.ErrNotAdmin},
+		{name: "refused", registration: registration, user: loggedIn, deleteErr: errors.New("Participant has played sets"), wantText: "Participant has played sets", deletes: 1},
+		{name: "still there", registration: registration, user: loggedIn, stays: true, wantText: "didn't remove", deletes: 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			deleted := false
+			fake := startggtest.InstallProd(t, map[string]startggtest.Handler{
+				"GetCurrentUser": tt.user,
+				"GetParticipantRegistration": func(map[string]any) (string, error) {
+					if deleted && !tt.stays {
+						return `{"participant":null}`, nil
+					}
+					return tt.registration, nil
+				},
+				"DeleteParticipant": func(vars map[string]any) (string, error) {
+					if tt.deleteErr != nil {
+						return "", tt.deleteErr
+					}
+					deleted = true
+					return `{"deleteParticipant":true}`, nil
+				},
+			})
+			removed, err := startggprod.RemoveParticipant(context.Background(), 7)
+			if removed != tt.want {
+				t.Errorf("removed = %v, want %v", removed, tt.want)
+			}
+			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+				t.Errorf("err = %v, want %v", err, tt.wantErr)
+			}
+			if tt.wantText != "" && (err == nil || !strings.Contains(err.Error(), tt.wantText)) {
+				t.Errorf("err = %v, want it to mention %q", err, tt.wantText)
+			}
+			if tt.wantErr == nil && tt.wantText == "" && err != nil {
+				t.Errorf("err = %v", err)
+			}
+			calls := fake.Calls("DeleteParticipant")
+			if len(calls) != tt.deletes {
+				t.Fatalf("%d deletes, want %d", len(calls), tt.deletes)
+			}
+			if tt.deletes > 0 && calls[0].Vars["participantId"] != float64(7) {
+				t.Errorf("deleted %v", calls[0].Vars)
+			}
+		})
+	}
+}

@@ -4,9 +4,21 @@ package startggprod
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/Khan/genqlient/graphql"
 )
+
+// DeleteParticipantResponse is returned by DeleteParticipant on success.
+type DeleteParticipantResponse struct {
+	// Removes a participant from the tournament, and so from all its events.
+	DeleteParticipant json.RawMessage `json:"deleteParticipant"`
+}
+
+// GetDeleteParticipant returns DeleteParticipantResponse.DeleteParticipant, and is useful for accessing the field via an interface.
+func (v *DeleteParticipantResponse) GetDeleteParticipant() json.RawMessage {
+	return v.DeleteParticipant
+}
 
 // GetCurrentUserCurrentUser includes the requested fields of the GraphQL type User.
 // The GraphQL type's documentation follows.
@@ -198,6 +210,14 @@ func (v *UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEv
 	return v.Id
 }
 
+// __DeleteParticipantInput is used internally by genqlient
+type __DeleteParticipantInput struct {
+	ParticipantId int `json:"participantId"`
+}
+
+// GetParticipantId returns __DeleteParticipantInput.ParticipantId, and is useful for accessing the field via an interface.
+func (v *__DeleteParticipantInput) GetParticipantId() int { return v.ParticipantId }
+
 // __GetParticipantRegistrationInput is used internally by genqlient
 type __GetParticipantRegistrationInput struct {
 	ParticipantId int `json:"participantId"`
@@ -221,6 +241,44 @@ func (v *__UpdateParticipantEventsInput) GetEventIds() []int { return v.EventIds
 
 // GetPaidEventIds returns __UpdateParticipantEventsInput.PaidEventIds, and is useful for accessing the field via an interface.
 func (v *__UpdateParticipantEventsInput) GetPaidEventIds() []int { return v.PaidEventIds }
+
+// The mutation executed by DeleteParticipant.
+const DeleteParticipant_Operation = `
+mutation DeleteParticipant ($participantId: ID!) {
+	deleteParticipant(participantId: $participantId)
+}
+`
+
+// What start.gg answers isn't documented, so callers check the participant is gone.
+func DeleteParticipant(
+	ctx_ context.Context,
+	participantId int,
+) (data_ *DeleteParticipantResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "DeleteParticipant",
+		Query:  DeleteParticipant_Operation,
+		Variables: &__DeleteParticipantInput{
+			ParticipantId: participantId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &DeleteParticipantResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
 
 // The query executed by GetCurrentUser.
 const GetCurrentUser_Operation = `

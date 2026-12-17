@@ -13,3 +13,5 @@ client_getter: github.com/AaronLieb/octagon/startgg/prod.GetClient
 bindings:
   ID:
     type: int
+  JSON:
+    type: encoding/json.RawMessage

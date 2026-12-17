@@ -2,6 +2,9 @@
 # publishes, written by hand from those pages' requests. Keep them to what we use.
 
 extend type Mutation {
+  """Removes a participant from the tournament, and so from all its events."""
+  deleteParticipant(participantId: ID!): JSON
+
   """Changes which events a participant is in, among other things."""
   updateParticipantRegistration(
     participantId: ID!

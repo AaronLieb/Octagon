@@ -139,3 +139,28 @@ func (h *attendeesHandler) setEvent(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"changed": changed})
 	}
 }
+
+// remove takes a player out of the tournament on start.gg, and so out of all its
+// events.
+func (h *attendeesHandler) remove(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("participantId"))
+	if err != nil {
+		badRequest(c, "unknown participant")
+		return
+	}
+	removed, err := startggprod.RemoveParticipant(context.WithoutCancel(c.Request.Context()), id)
+	if removed {
+		h.registrations.clear()
+	}
+	switch {
+	case errors.Is(err, startggprod.ErrNotLoggedIn):
+		h.session.expired()
+		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
+	case errors.Is(err, startggprod.ErrNotAdmin):
+		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+	case err != nil:
+		serverError(c, "remove participant", err)
+	default:
+		c.JSON(http.StatusOK, gin.H{"removed": removed})
+	}
+}

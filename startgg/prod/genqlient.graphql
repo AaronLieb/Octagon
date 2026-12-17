@@ -50,3 +50,8 @@ mutation UpdateParticipantEvents($participantId: ID!, $eventIds: [ID], $paidEven
     }
   }
 }
+
+# What start.gg answers isn't documented, so callers check the participant is gone.
+mutation DeleteParticipant($participantId: ID!) {
+  deleteParticipant(participantId: $participantId)
+}
