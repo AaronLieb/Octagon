@@ -12,6 +12,21 @@ Calls the start.gg GraphQL API
 [docs](https://developer.start.gg/docs/intro)
 [schema](https://smashgg-schema.netlify.app/reference/query.doc.html)
 
+Adding players to events (like the redemption bracket) is only possible
+through the API that start.gg's own website uses, which needs a TO's
+start.gg login instead of an API key. On a Mac, run
+
+```bash
+octagon login                                # for the CLI on this computer
+octagon login --server https://octagon.beer  # also for the website
+```
+
+and log in to start.gg in the window that opens. `--server` asks for the
+website's username and password. The login is saved in
+`~/.config/octagon/startgg-session.json`, readable only by you. It gives full
+access to the start.gg account, so never share that file. Run the command
+again when the website says the login no longer works.
+
 ## Development
 
 Run the CLI with the following command
@@ -103,11 +118,12 @@ gq https://api.start.gg/gql/alpha --introspect > schema.graphql \
 go run github.com/Khan/genqlient
 ```
 
-Prod API
+Prod API (the website's). Its schema leaves out fields that need a login,
+so the ones we use are written by hand in `startgg/prod/admin.graphql`.
 
 ```bash
 cd startgg/prod
-gq https://www.start.gg/api/-/gql --introspect \
+gq https://www.start.gg/api/-/gql --introspect > schema.graphql \
 -H 'x-web-source: gg-web-gql-client, gg-web-rest'
-go run github.com/Khan/genqlient
+go tool genqlient
 ```

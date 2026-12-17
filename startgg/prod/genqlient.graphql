@@ -1,5 +1,50 @@
-query GetTournament($slug: String) {
-  tournament(slug: $slug) {
+query GetCurrentUser {
+  currentUser {
     id
+    player {
+      gamerTag
+    }
+  }
+}
+
+# The participant's events, as admins see them.
+query GetParticipantRegistration($participantId: ID!) {
+  participant(id: $participantId, isAdmin: true) {
+    id
+    gamerTag
+    events {
+      id
+      slug
+    }
+    eventsInfo {
+      eventId
+      paid
+    }
+    tournament {
+      events {
+        id
+        slug
+        name
+      }
+    }
+  }
+}
+
+mutation UpdateParticipantEvents($participantId: ID!, $eventIds: [ID], $paidEventIds: [ID]) {
+  updateParticipantRegistration(
+    participantId: $participantId
+    # No regData: the registration's other answers are left alone.
+    entrantData: {
+      eventIds: $eventIds
+      paidEventIds: $paidEventIds
+      eventPartnerIds: []
+      phaseDest: []
+      phaseGroupDest: []
+    }
+  ) {
+    id
+    events {
+      id
+    }
   }
 }

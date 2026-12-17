@@ -5,66 +5,352 @@ package startggprod
 import (
 	"context"
 
-	"github.com/AaronLieb/octagon/startgg"
 	"github.com/Khan/genqlient/graphql"
 )
 
-// GetTournamentResponse is returned by GetTournament on success.
-type GetTournamentResponse struct {
-	// Returns a tournament given its id or slug
-	Tournament GetTournamentTournament `json:"tournament"`
-}
-
-// GetTournament returns GetTournamentResponse.Tournament, and is useful for accessing the field via an interface.
-func (v *GetTournamentResponse) GetTournament() GetTournamentTournament { return v.Tournament }
-
-// GetTournamentTournament includes the requested fields of the GraphQL type Tournament.
+// GetCurrentUserCurrentUser includes the requested fields of the GraphQL type User.
 // The GraphQL type's documentation follows.
 //
-// A tournament
-type GetTournamentTournament struct {
+// A user
+type GetCurrentUserCurrentUser struct {
 	Id int `json:"id"`
+	// player for user
+	Player GetCurrentUserCurrentUserPlayer `json:"player"`
 }
 
-// GetId returns GetTournamentTournament.Id, and is useful for accessing the field via an interface.
-func (v *GetTournamentTournament) GetId() int { return v.Id }
+// GetId returns GetCurrentUserCurrentUser.Id, and is useful for accessing the field via an interface.
+func (v *GetCurrentUserCurrentUser) GetId() int { return v.Id }
 
-// __GetTournamentInput is used internally by genqlient
-type __GetTournamentInput struct {
+// GetPlayer returns GetCurrentUserCurrentUser.Player, and is useful for accessing the field via an interface.
+func (v *GetCurrentUserCurrentUser) GetPlayer() GetCurrentUserCurrentUserPlayer { return v.Player }
+
+// GetCurrentUserCurrentUserPlayer includes the requested fields of the GraphQL type Player.
+// The GraphQL type's documentation follows.
+//
+// A player
+type GetCurrentUserCurrentUserPlayer struct {
+	GamerTag string `json:"gamerTag"`
+}
+
+// GetGamerTag returns GetCurrentUserCurrentUserPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *GetCurrentUserCurrentUserPlayer) GetGamerTag() string { return v.GamerTag }
+
+// GetCurrentUserResponse is returned by GetCurrentUser on success.
+type GetCurrentUserResponse struct {
+	// Returns the authenticated user
+	CurrentUser GetCurrentUserCurrentUser `json:"currentUser"`
+}
+
+// GetCurrentUser returns GetCurrentUserResponse.CurrentUser, and is useful for accessing the field via an interface.
+func (v *GetCurrentUserResponse) GetCurrentUser() GetCurrentUserCurrentUser { return v.CurrentUser }
+
+// GetParticipantRegistrationParticipant includes the requested fields of the GraphQL type Participant.
+// The GraphQL type's documentation follows.
+//
+// A participant of a tournament; either a spectator or competitor
+type GetParticipantRegistrationParticipant struct {
+	Id int `json:"id"`
+	// The tag that was used when the participant registered, e.g. Mang0
+	GamerTag string `json:"gamerTag"`
+	// The events this participant registered for within a Tournament.
+	Events []GetParticipantRegistrationParticipantEventsEvent `json:"events"`
+	// Admin only field describing paid status for each event. If not an admin, this field will be null
+	EventsInfo []GetParticipantRegistrationParticipantEventsInfoEventInfo `json:"eventsInfo"`
+	// The tournament this participant is associated to.
+	Tournament GetParticipantRegistrationParticipantTournament `json:"tournament"`
+}
+
+// GetId returns GetParticipantRegistrationParticipant.Id, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipant) GetId() int { return v.Id }
+
+// GetGamerTag returns GetParticipantRegistrationParticipant.GamerTag, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipant) GetGamerTag() string { return v.GamerTag }
+
+// GetEvents returns GetParticipantRegistrationParticipant.Events, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipant) GetEvents() []GetParticipantRegistrationParticipantEventsEvent {
+	return v.Events
+}
+
+// GetEventsInfo returns GetParticipantRegistrationParticipant.EventsInfo, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipant) GetEventsInfo() []GetParticipantRegistrationParticipantEventsInfoEventInfo {
+	return v.EventsInfo
+}
+
+// GetTournament returns GetParticipantRegistrationParticipant.Tournament, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipant) GetTournament() GetParticipantRegistrationParticipantTournament {
+	return v.Tournament
+}
+
+// GetParticipantRegistrationParticipantEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetParticipantRegistrationParticipantEventsEvent struct {
+	Id   int    `json:"id"`
 	Slug string `json:"slug"`
 }
 
-// GetSlug returns __GetTournamentInput.Slug, and is useful for accessing the field via an interface.
-func (v *__GetTournamentInput) GetSlug() string { return v.Slug }
+// GetId returns GetParticipantRegistrationParticipantEventsEvent.Id, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantEventsEvent) GetId() int { return v.Id }
 
-// The query executed by GetTournament.
-const GetTournament_Operation = `
-query GetTournament ($slug: String) {
-	tournament(slug: $slug) {
+// GetSlug returns GetParticipantRegistrationParticipantEventsEvent.Slug, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantEventsEvent) GetSlug() string { return v.Slug }
+
+// GetParticipantRegistrationParticipantEventsInfoEventInfo includes the requested fields of the GraphQL type EventInfo.
+// The GraphQL type's documentation follows.
+//
+// Information describing the status of a participant in an event
+type GetParticipantRegistrationParticipantEventsInfoEventInfo struct {
+	EventId int `json:"eventId"`
+	// Did this participant pay for this event
+	Paid bool `json:"paid"`
+}
+
+// GetEventId returns GetParticipantRegistrationParticipantEventsInfoEventInfo.EventId, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantEventsInfoEventInfo) GetEventId() int { return v.EventId }
+
+// GetPaid returns GetParticipantRegistrationParticipantEventsInfoEventInfo.Paid, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantEventsInfoEventInfo) GetPaid() bool { return v.Paid }
+
+// GetParticipantRegistrationParticipantTournament includes the requested fields of the GraphQL type Tournament.
+// The GraphQL type's documentation follows.
+//
+// A tournament
+type GetParticipantRegistrationParticipantTournament struct {
+	Events []GetParticipantRegistrationParticipantTournamentEventsEvent `json:"events"`
+}
+
+// GetEvents returns GetParticipantRegistrationParticipantTournament.Events, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantTournament) GetEvents() []GetParticipantRegistrationParticipantTournamentEventsEvent {
+	return v.Events
+}
+
+// GetParticipantRegistrationParticipantTournamentEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetParticipantRegistrationParticipantTournamentEventsEvent struct {
+	Id   int    `json:"id"`
+	Slug string `json:"slug"`
+	// Title of event set by organizer
+	Name string `json:"name"`
+}
+
+// GetId returns GetParticipantRegistrationParticipantTournamentEventsEvent.Id, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantTournamentEventsEvent) GetId() int { return v.Id }
+
+// GetSlug returns GetParticipantRegistrationParticipantTournamentEventsEvent.Slug, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantTournamentEventsEvent) GetSlug() string { return v.Slug }
+
+// GetName returns GetParticipantRegistrationParticipantTournamentEventsEvent.Name, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationParticipantTournamentEventsEvent) GetName() string { return v.Name }
+
+// GetParticipantRegistrationResponse is returned by GetParticipantRegistration on success.
+type GetParticipantRegistrationResponse struct {
+	// Returns a participant given its id
+	Participant GetParticipantRegistrationParticipant `json:"participant"`
+}
+
+// GetParticipant returns GetParticipantRegistrationResponse.Participant, and is useful for accessing the field via an interface.
+func (v *GetParticipantRegistrationResponse) GetParticipant() GetParticipantRegistrationParticipant {
+	return v.Participant
+}
+
+// UpdateParticipantEventsResponse is returned by UpdateParticipantEvents on success.
+type UpdateParticipantEventsResponse struct {
+	// Changes which events a participant is in, among other things.
+	UpdateParticipantRegistration UpdateParticipantEventsUpdateParticipantRegistrationParticipant `json:"updateParticipantRegistration"`
+}
+
+// GetUpdateParticipantRegistration returns UpdateParticipantEventsResponse.UpdateParticipantRegistration, and is useful for accessing the field via an interface.
+func (v *UpdateParticipantEventsResponse) GetUpdateParticipantRegistration() UpdateParticipantEventsUpdateParticipantRegistrationParticipant {
+	return v.UpdateParticipantRegistration
+}
+
+// UpdateParticipantEventsUpdateParticipantRegistrationParticipant includes the requested fields of the GraphQL type Participant.
+// The GraphQL type's documentation follows.
+//
+// A participant of a tournament; either a spectator or competitor
+type UpdateParticipantEventsUpdateParticipantRegistrationParticipant struct {
+	Id int `json:"id"`
+	// The events this participant registered for within a Tournament.
+	Events []UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent `json:"events"`
+}
+
+// GetId returns UpdateParticipantEventsUpdateParticipantRegistrationParticipant.Id, and is useful for accessing the field via an interface.
+func (v *UpdateParticipantEventsUpdateParticipantRegistrationParticipant) GetId() int { return v.Id }
+
+// GetEvents returns UpdateParticipantEventsUpdateParticipantRegistrationParticipant.Events, and is useful for accessing the field via an interface.
+func (v *UpdateParticipantEventsUpdateParticipantRegistrationParticipant) GetEvents() []UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent {
+	return v.Events
+}
+
+// UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent struct {
+	Id int `json:"id"`
+}
+
+// GetId returns UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent.Id, and is useful for accessing the field via an interface.
+func (v *UpdateParticipantEventsUpdateParticipantRegistrationParticipantEventsEvent) GetId() int {
+	return v.Id
+}
+
+// __GetParticipantRegistrationInput is used internally by genqlient
+type __GetParticipantRegistrationInput struct {
+	ParticipantId int `json:"participantId"`
+}
+
+// GetParticipantId returns __GetParticipantRegistrationInput.ParticipantId, and is useful for accessing the field via an interface.
+func (v *__GetParticipantRegistrationInput) GetParticipantId() int { return v.ParticipantId }
+
+// __UpdateParticipantEventsInput is used internally by genqlient
+type __UpdateParticipantEventsInput struct {
+	ParticipantId int   `json:"participantId"`
+	EventIds      []int `json:"eventIds"`
+	PaidEventIds  []int `json:"paidEventIds"`
+}
+
+// GetParticipantId returns __UpdateParticipantEventsInput.ParticipantId, and is useful for accessing the field via an interface.
+func (v *__UpdateParticipantEventsInput) GetParticipantId() int { return v.ParticipantId }
+
+// GetEventIds returns __UpdateParticipantEventsInput.EventIds, and is useful for accessing the field via an interface.
+func (v *__UpdateParticipantEventsInput) GetEventIds() []int { return v.EventIds }
+
+// GetPaidEventIds returns __UpdateParticipantEventsInput.PaidEventIds, and is useful for accessing the field via an interface.
+func (v *__UpdateParticipantEventsInput) GetPaidEventIds() []int { return v.PaidEventIds }
+
+// The query executed by GetCurrentUser.
+const GetCurrentUser_Operation = `
+query GetCurrentUser {
+	currentUser {
 		id
+		player {
+			gamerTag
+		}
 	}
 }
 `
 
-func GetTournament(
+func GetCurrentUser(
 	ctx_ context.Context,
-	slug string,
-) (data_ *GetTournamentResponse, err_ error) {
+) (data_ *GetCurrentUserResponse, err_ error) {
 	req_ := &graphql.Request{
-		OpName: "GetTournament",
-		Query:  GetTournament_Operation,
-		Variables: &__GetTournamentInput{
-			Slug: slug,
-		},
+		OpName: "GetCurrentUser",
+		Query:  GetCurrentUser_Operation,
 	}
 	var client_ graphql.Client
 
-	client_, err_ = startgg.GetClient(ctx_)
+	client_, err_ = GetClient(ctx_)
 	if err_ != nil {
 		return nil, err_
 	}
 
-	data_ = &GetTournamentResponse{}
+	data_ = &GetCurrentUserResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetParticipantRegistration.
+const GetParticipantRegistration_Operation = `
+query GetParticipantRegistration ($participantId: ID!) {
+	participant(id: $participantId, isAdmin: true) {
+		id
+		gamerTag
+		events {
+			id
+			slug
+		}
+		eventsInfo {
+			eventId
+			paid
+		}
+		tournament {
+			events {
+				id
+				slug
+				name
+			}
+		}
+	}
+}
+`
+
+// The participant's events, as admins see them.
+func GetParticipantRegistration(
+	ctx_ context.Context,
+	participantId int,
+) (data_ *GetParticipantRegistrationResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetParticipantRegistration",
+		Query:  GetParticipantRegistration_Operation,
+		Variables: &__GetParticipantRegistrationInput{
+			ParticipantId: participantId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetParticipantRegistrationResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by UpdateParticipantEvents.
+const UpdateParticipantEvents_Operation = `
+mutation UpdateParticipantEvents ($participantId: ID!, $eventIds: [ID], $paidEventIds: [ID]) {
+	updateParticipantRegistration(participantId: $participantId, entrantData: {eventIds:$eventIds,paidEventIds:$paidEventIds,eventPartnerIds:[],phaseDest:[],phaseGroupDest:[]}) {
+		id
+		events {
+			id
+		}
+	}
+}
+`
+
+func UpdateParticipantEvents(
+	ctx_ context.Context,
+	participantId int,
+	eventIds []int,
+	paidEventIds []int,
+) (data_ *UpdateParticipantEventsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateParticipantEvents",
+		Query:  UpdateParticipantEvents_Operation,
+		Variables: &__UpdateParticipantEventsInput{
+			ParticipantId: participantId,
+			EventIds:      eventIds,
+			PaidEventIds:  paidEventIds,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &UpdateParticipantEventsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

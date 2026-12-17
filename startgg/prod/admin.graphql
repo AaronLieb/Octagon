@@ -1,0 +1,27 @@
+# Fields used by start.gg's own admin pages but missing from the schema it
+# publishes, written by hand from those pages' requests. Keep them to what we use.
+
+extend type Mutation {
+  """Changes which events a participant is in, among other things."""
+  updateParticipantRegistration(
+    participantId: ID!
+    regData: [UpdateParticipantRegData]
+    entrantData: UpdateParticipantEntrantData
+  ): Participant
+}
+
+input UpdateParticipantRegData {
+  regValueId: Int
+  paid: Boolean
+  added: Boolean
+  additional: JSON
+}
+
+"""The participant's events after the change, not just the ones that change."""
+input UpdateParticipantEntrantData {
+  eventIds: [ID]
+  paidEventIds: [ID]
+  eventPartnerIds: [JSON]
+  phaseDest: [JSON]
+  phaseGroupDest: [JSON]
+}

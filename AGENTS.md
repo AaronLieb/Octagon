@@ -43,13 +43,14 @@ cmd/                         CLI subcommands (urfave/cli/v3)
   attendees/                 list attendees; `add` is broken and logs a warning
   bracket/                   print, seed, and list seeds
   cache/                     inspect, populate, clear local cache
+  login/                     log in to start.gg's website (macOS window, swiftc) for startgg/prod
   conflicts/                 create/list manual conflicts and set requests
   rating/                    player rating lookups + per-player bias multipliers
   internal/cliutil/          shared y/N prompt and duration parsing
   report/                    interactive set reporting (bubbletea TUI)
 startgg/                     start.gg GraphQL client (genqlient) — dev API, in use
   startggtest/               fake start.gg client for tests
-  prod/                      UNUSED scaffolding for web-prod GraphQL schema
+  prod/                      start.gg website API (login-cookie auth): changes registrations
 brackets/                    bracket data models and round logic (pure, stdlib only)
 conflicts/                   conflict-checking algorithm, parallel Monte Carlo scorer
 seeding/                     seeding algorithm (ratings + conflicts)
@@ -169,7 +170,9 @@ Always run `go test ./...` before declaring a task complete.
 ### start.gg
 
 - GraphQL via **Khan/genqlient**. Dev API at `https://api.start.gg/gql/alpha`, Bearer auth via `STARTGG_API_KEY`.
-- `startgg/prod/` is **unused scaffolding** generated against the web-prod schema (`https://www.start.gg/api/-/gql`). Zero Go files import it. Do not build features on it without first wiring it up.
+- `startgg/prod/` (package `startggprod`) talks to the website's API at `https://www.start.gg/api/-/gql`, the only way to change which events a player is in. It authenticates with a TO's login cookies, saved by `octagon login` in `startgg-session.json` in the config directory (mode 0600, written with `config.WriteJSONPrivate`). Never log, return or commit the cookie: `GET /api/startgg/session` reports only who is logged in.
+- Its public schema hides admin fields; the ones used are hand-written in `startgg/prod/admin.graphql`, copied from start.gg's own admin pages. Run `go tool genqlient` inside `startgg/prod/`. Its `ID` binds to `int`, unlike the dev client.
+- `updateParticipantRegistration` replaces all of a participant's events at once. Always go through `startggprod.SetEvent`, which reads them first and changes one. In tests, use `startggtest.InstallProd`.
 - `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
 - To change a query, edit `startgg/genqlient.graphql` and run `go tool genqlient` inside `startgg/`. Never edit `generated.go` by hand.
 
@@ -214,7 +217,7 @@ perf: cached getTournament responses
 - Use the `startgg.All*` functions in `startgg/paginate.go` for lists. The generated query functions return a single page of at most 100 rows.
 - Before a bracket starts, set IDs are strings like `preview_123`. `tournament.FetchReportableSets` skips those sets.
 - start.gg answers an unknown slug with `null` and no error. `GetTournamentSlug` turns that into an error; other queries return empty results.
-- `cmd/attendees add` does not work (start.gg API does not permit it) and is explicitly stubbed with a warning.
+- `cmd/attendees add` does not work (the dev API does not permit it) and is explicitly stubbed with a warning. Moving registered players between events works through `startgg/prod`.
 
 ### API server
 
@@ -256,5 +259,4 @@ perf: cached getTournament responses
 
 ### Dead code to avoid modeling
 
-- `startgg/prod/` — unused scaffolding.
 - `cmd/attendees/add.go` — documented broken.

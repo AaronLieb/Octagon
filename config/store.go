@@ -29,6 +29,15 @@ func ReadJSON(fileName string, v any) error {
 // WriteJSON replaces a file in the config directory with v encoded as JSON. It
 // writes a temporary file and renames it, so a crash can't leave half a file.
 func WriteJSON(fileName string, v any) error {
+	return writeJSON(fileName, v, 0o644)
+}
+
+// WriteJSONPrivate is WriteJSON for secrets: only the owner can read the file.
+func WriteJSONPrivate(fileName string, v any) error {
+	return writeJSON(fileName, v, 0o600)
+}
+
+func writeJSON(fileName string, v any, mode os.FileMode) error {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
@@ -50,7 +59,7 @@ func WriteJSON(fileName string, v any) error {
 	defer os.Remove(tmp.Name()) // fails harmlessly after a successful rename
 
 	_, writeErr := tmp.Write(data)
-	if err := errors.Join(writeErr, tmp.Chmod(0o644), tmp.Close()); err != nil {
+	if err := errors.Join(writeErr, tmp.Chmod(mode), tmp.Close()); err != nil {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)

@@ -18,6 +18,7 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/joho/godotenv v1.5.1
 	github.com/urfave/cli/v3 v3.15.2
+	golang.org/x/term v0.49.0
 	google.golang.org/api v0.319.0
 )
 

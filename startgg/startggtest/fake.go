@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/AaronLieb/octagon/startgg"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/Khan/genqlient/graphql"
 )
 
@@ -34,6 +35,14 @@ func Install(t testing.TB, handlers map[string]Handler) *Fake {
 	t.Helper()
 	f := &Fake{handlers: handlers}
 	t.Cleanup(startgg.SetClient(f))
+	return f
+}
+
+// InstallProd is Install for the client of start.gg's website API, startggprod.
+func InstallProd(t testing.TB, handlers map[string]Handler) *Fake {
+	t.Helper()
+	f := &Fake{handlers: handlers}
+	t.Cleanup(startggprod.SetClient(f))
 	return f
 }
 
