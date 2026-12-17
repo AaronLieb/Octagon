@@ -25,7 +25,7 @@ export function PaymentBreakdown({ attendees }: { attendees: Attendee[] }) {
     <section className="breakdown" aria-label="Payment breakdown">
       <h2>Payment Breakdown</h2>
       <p className="detail">
-        {p.checkedIn} of {attendees.length} checked in: {p.tens} paid $10, {p.fifteens} paid $15, {p.free} free, {p.unpaid} unpaid
+        {p.checkedIn} of {attendees.length} checked in
       </p>
       <div className="breakdown-columns">
         <dl>

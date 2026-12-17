@@ -88,7 +88,8 @@ test('checks people in, changes how they paid, and undoes it', async () => {
   expect(other('Bob')).toHaveValue('unpaid');
   await click(payment('Cat', '$10'));
 
-  expect(breakdown()).toHaveTextContent('3 of 3 checked in: 1 paid $10, 1 paid $15, 0 free, 1 unpaid');
+  expect(breakdown()).toHaveTextContent('3 of 3 checked in');
+  expect(breakdown()).not.toHaveTextContent('paid $10');
   expect(breakdown()).toHaveTextContent('2 in Ultimate Singles × $5$10');
   expect(breakdown()).toHaveTextContent('TOs take home$10');
   expect(breakdown()).toHaveTextContent('Once the 1 unpaid pay$20');
