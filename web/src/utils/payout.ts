@@ -6,7 +6,7 @@ const VENUE_PER_FIFTEEN = 5;
 
 // Percentages of the pot by placement.
 const SPLIT = [50, 30, 20];
-const LARGE_SPLIT = [50, 25, 15, 10]; // over 20 entrants
+const LARGE_SPLIT = [50, 25, 15, 10]; // 20 entrants or more
 const LARGE_BRACKET = 20;
 
 /**
@@ -23,7 +23,7 @@ export function payout(attendees: Attendee[]) {
 
   const entrants = attendees.filter(a => a.payment && a.events.some(e => e.slug === MAIN_EVENT)).length;
   const pot = entrants * POT_PER_PLAYER;
-  const places = (entrants > LARGE_BRACKET ? LARGE_SPLIT : SPLIT).map(percent => ({
+  const places = (entrants >= LARGE_BRACKET ? LARGE_SPLIT : SPLIT).map(percent => ({
     percent,
     amount: (pot * percent) / 100,
   }));

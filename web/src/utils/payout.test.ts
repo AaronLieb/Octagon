@@ -23,7 +23,7 @@ test('only the main bracket adds to the pot', () => {
   expect(p).toMatchObject({ entrants: 3, pot: 15, collected: 65, venue: 15, tos: 35 });
 });
 
-test.each([[1, 3], [19, 3], [20, 3], [21, 4], [40, 4]])('%d entrants pay out %d places', (n, places) => {
+test.each([[1, 3], [19, 3], [20, 4], [21, 4], [40, 4]])('%d entrants pay out %d places', (n, places) => {
   const p = payout(people(n, '10'));
   expect(p.places).toHaveLength(places);
   expect(p.places.reduce((sum, x) => sum + x.amount, 0)).toBeCloseTo(p.pot);
