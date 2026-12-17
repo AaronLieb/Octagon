@@ -34,19 +34,23 @@ func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err er
 	return nil, fmt.Errorf("start.gg returned more than %d pages", maxPages)
 }
 
-// AllParticipants returns a tournament's name and everyone registered for it.
-func AllParticipants(ctx context.Context, tournamentSlug string) (string, []Participant, error) {
-	var name string
+// TournamentInfo identifies a tournament. Slug is the full one, like
+// "tournament/octagon-136", even if it was looked up by a short one.
+type TournamentInfo struct{ Name, Slug string }
+
+// AllParticipants returns a tournament and everyone registered for it.
+func AllParticipants(ctx context.Context, tournamentSlug string) (TournamentInfo, []Participant, error) {
+	var info TournamentInfo
 	nodes, err := collectPages(func(page int) ([]Participant, int, error) {
 		resp, err := GetParticipants(ctx, tournamentSlug, page)
 		if err != nil {
 			return nil, 0, err
 		}
-		name = resp.Tournament.Name
+		info = TournamentInfo{Name: resp.Tournament.Name, Slug: resp.Tournament.Slug}
 		p := resp.Tournament.Participants
 		return p.Nodes, p.PageInfo.TotalPages, nil
 	})
-	return name, nodes, err
+	return info, nodes, err
 }
 
 // AllEntrants returns every entrant in an event.

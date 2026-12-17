@@ -112,10 +112,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 
 // list returns the sets that can be reported on.
 func (h *setsHandler) list(c *gin.Context) {
-	short := c.Query("tournament")
-	if short == "" {
-		short = defaultTournament
-	}
+	short := tournamentParam(c)
 	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {
 		return startgg.GetTournamentSlug(ctx, short)
 	})

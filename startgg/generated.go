@@ -308,6 +308,8 @@ type GetParticipantsTournament struct {
 	Id interface{} `json:"id"`
 	// The tournament name
 	Name string `json:"name"`
+	// The slug used to form the url
+	Slug string `json:"slug"`
 	// The short slug used to form the url
 	ShortSlug string `json:"shortSlug"`
 	// Paginated, queryable list of participants
@@ -319,6 +321,9 @@ func (v *GetParticipantsTournament) GetId() interface{} { return v.Id }
 
 // GetName returns GetParticipantsTournament.Name, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournament) GetName() string { return v.Name }
+
+// GetSlug returns GetParticipantsTournament.Slug, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournament) GetSlug() string { return v.Slug }
 
 // GetShortSlug returns GetParticipantsTournament.ShortSlug, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournament) GetShortSlug() string { return v.ShortSlug }
@@ -358,6 +363,8 @@ type GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant 
 	// Do not display this information publicly.
 	ContactInfo GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantContactInfo `json:"contactInfo"`
 	Player      GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer      `json:"player"`
+	// The events this participant registered for within a Tournament.
+	Events []GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent `json:"events"`
 }
 
 // GetId returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant.Id, and is useful for accessing the field via an interface.
@@ -380,6 +387,11 @@ func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticip
 	return v.Player
 }
 
+// GetEvents returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant.Events, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipant) GetEvents() []GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent {
+	return v.Events
+}
+
 // GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantContactInfo includes the requested fields of the GraphQL type ContactInfo.
 // The GraphQL type's documentation follows.
 //
@@ -399,6 +411,26 @@ func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticip
 // GetNameLast returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantContactInfo.NameLast, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantContactInfo) GetNameLast() string {
 	return v.NameLast
+}
+
+// GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent struct {
+	// Title of event set by organizer
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
+// GetName returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent.Name, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent) GetName() string {
+	return v.Name
+}
+
+// GetSlug returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent.Slug, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantEventsEvent) GetSlug() string {
+	return v.Slug
 }
 
 // GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer includes the requested fields of the GraphQL type Player.
@@ -1740,6 +1772,7 @@ query GetParticipants ($slug: String, $page: Int) {
 	tournament(slug: $slug) {
 		id
 		name
+		slug
 		shortSlug
 		participants(query: {page:$page,perPage:100}) {
 			pageInfo {
@@ -1754,6 +1787,10 @@ query GetParticipants ($slug: String, $page: Int) {
 				}
 				player {
 					id
+				}
+				events {
+					name
+					slug
 				}
 			}
 		}

@@ -55,6 +55,7 @@ conflicts/                   conflict-checking algorithm, parallel Monte Carlo s
 seeding/                     seeding algorithm (ratings + conflicts)
 tournament/                  set fetching + reporting wrapper around startgg
 ratings/                     SchuStats ratings via Firebase Realtime DB
+payments/                    who is checked in to a tournament and how they paid
 cache/                       Badger v4 key-value cache (singleton global db)
 characters/                  SSBU character metadata + fuzzy name lookup
 config/                      env loading + aliases.json + bias.json
@@ -221,6 +222,8 @@ perf: cached getTournament responses
 - Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
 - `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.
+- Check-ins and payments are in `payments.json` in the config directory, keyed by full tournament slug and player ID. Never key them by a short slug: `octagon` is a different tournament every week. The payout rules are in `web/src/utils/payout.ts`.
+- Web pages that must stay current load their data with `usePolling`.
 - Times cross the API in RFC 3339 with an offset. The server and the TO are not in the same time zone.
 
 ### Config and cache

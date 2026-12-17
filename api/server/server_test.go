@@ -272,14 +272,45 @@ func TestConflictsReject(t *testing.T) {
 	request(t, "POST", "/api/conflicts", `{"expiration":"2999-01-02T15:04"}`, http.StatusBadRequest, nil)
 }
 
-func TestGetAttendees(t *testing.T) {
-	setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","participants":{"pageInfo":{"totalPages":1},
-		"nodes":[{"id":23456789,"gamerTag":"Alice","contactInfo":{"nameFirst":"Al","nameLast":"Ice"},"player":{"id":1234567}}]}}}`)})
-	// Regression: large IDs used to come back as "2.3456789e+07".
-	want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567"}],"tournament":"Octagon"}`
-	if got := request(t, "GET", "/api/attendees", "", http.StatusOK, nil); got != want {
-		t.Errorf("got %s", got)
+func TestAttendeesAndPayments(t *testing.T) {
+	fake := setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","slug":"tournament/octagon-1","participants":{"pageInfo":{"totalPages":1},
+		"nodes":[{"id":23456789,"gamerTag":"Alice","contactInfo":{"nameFirst":"Al","nameLast":"Ice"},"player":{"id":1234567},
+		"events":[{"name":"Ultimate Singles","slug":"tournament/octagon-1/event/ultimate-singles"}]}]}}}`)})
+	router := New()
+	send := func(method, path, body string) (int, string) {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return w.Code, w.Body.String()
 	}
+	expectPayment := func(payment string) {
+		t.Helper()
+		// Regression: large IDs used to come back as "2.3456789e+07".
+		want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567",` +
+			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `"}],"slug":"tournament/octagon-1","tournament":"Octagon"}`
+		if code, got := send("GET", "/api/attendees", ""); code != http.StatusOK || got != want {
+			t.Errorf("got %d %s\nwant %s", code, got, want)
+		}
+	}
+
+	expectPayment("")
+	for _, payment := range []string{"15", "unpaid", ""} {
+		body := `{"tournament":"tournament/octagon-1","playerId":"1234567","payment":"` + payment + `"}`
+		if code, got := send("PUT", "/api/attendees/payment", body); code != http.StatusOK {
+			t.Fatalf("saving %q: %d %s", payment, code, got)
+		}
+		expectPayment(payment)
+	}
+	if n := len(fake.Calls("GetParticipants")); n != 1 {
+		t.Errorf("asked start.gg %d times, want 1", n)
+	}
+	if code, _ := send("PUT", "/api/attendees/payment", `{"tournament":"octagon","playerId":"1","payment":"15"}`); code == http.StatusOK {
+		t.Error("saved a payment under a short slug")
+	}
+}
+
+func TestAttendeesUnknownTournament(t *testing.T) {
+	setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":null}`)})
+	request(t, "GET", "/api/attendees?tournament=nope", "", http.StatusInternalServerError, nil)
 }
 
 func TestPublishSeeding(t *testing.T) {

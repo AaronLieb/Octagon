@@ -18,7 +18,7 @@ beforeEach(() => {
     ok: true,
     status: 200,
     json: async () => ({
-      attendees: [{ id: '1', gamerTag: 'Player One', firstName: 'Test', lastName: 'User', playerId: '1' }],
+      attendees: [{ id: '1', gamerTag: 'Player One', firstName: 'Test', lastName: 'User', playerId: '1', events: [], payment: '' }],
       sets: [],
     }),
   });

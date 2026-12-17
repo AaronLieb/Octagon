@@ -1,0 +1,132 @@
+.attendees-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+}
+
+.attendees-header h1 {
+  margin: 0;
+}
+
+.payment-options {
+  display: flex;
+  gap: 6px;
+}
+
+.payment-options .btn {
+  touch-action: manipulation;
+}
+
+.payment-options .btn.chosen {
+  background-color: var(--accent-green);
+  border-color: var(--accent-green);
+  color: var(--bg-primary);
+}
+
+.payment-options .btn.payment-unpaid.chosen {
+  background-color: var(--error-text);
+  border-color: var(--error-text);
+}
+
+/* The row that failed may be far from the top of the page. */
+.save-error {
+  position: sticky;
+  bottom: 12px;
+  margin-top: 16px;
+}
+
+.breakdown {
+  margin-top: 24px;
+  padding: 16px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.breakdown h2 {
+  margin: 0;
+}
+
+.breakdown .detail {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.breakdown-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 48px;
+}
+
+.breakdown dl {
+  margin: 0;
+}
+
+.breakdown-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.breakdown-line dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.breakdown-line.total {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .attendees.page-container {
+    padding: 12px;
+  }
+
+  .attendees thead {
+    display: none;
+  }
+
+  /* Put each player's buttons under their name. */
+  .attendees tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+    padding: 12px;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .attendees td {
+    padding: 0;
+    border: none;
+    overflow-wrap: anywhere;
+  }
+
+  .attendees td:nth-child(1) {
+    font-weight: 600;
+  }
+
+  .attendees td:nth-child(2) {
+    color: var(--text-secondary);
+  }
+
+  .attendees td:nth-child(3) {
+    flex-basis: 100%;
+  }
+
+  .payment-options .btn {
+    flex: 1;
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+
+  .breakdown-columns {
+    grid-template-columns: 1fr;
+  }
+}

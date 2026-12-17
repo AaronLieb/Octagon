@@ -1,0 +1,93 @@
+import React from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import Attendees, { REFRESH_MS } from './Attendees';
+import { Attendee } from '../types';
+
+const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
+const redemption = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
+const makeAttendee = (id: string, gamerTag: string, more: Partial<Attendee> = {}): Attendee => ({
+  id: `p${id}`, gamerTag, firstName: 'First', lastName: 'Last', playerId: id, events: [singles], payment: '', ...more,
+});
+
+const originalFetch = global.fetch;
+const ok = (body: any) => ({ ok: true, json: async () => body });
+let server: Attendee[];
+let put: jest.Mock;
+let get: jest.Mock;
+
+const payment = (tag: string, label: string) =>
+  within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
+const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
+const breakdown = () => screen.getByRole('region', { name: 'Payment breakdown' });
+
+beforeEach(async () => {
+  jest.useFakeTimers();
+  localStorage.clear();
+  server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
+  get = jest.fn(async () => ok({ slug: 'tournament/octagon-7', attendees: server }));
+  put = jest.fn(async (_, init) => {
+    const { playerId, payment } = JSON.parse(init.body);
+    server = server.map(a => (a.playerId === playerId ? { ...a, payment } : a));
+    return ok({});
+  });
+  global.fetch = jest.fn((url: any, init: any) => (init?.method === 'PUT' ? put(url, init) : get(url, init))) as any;
+  render(<Attendees />);
+  await tick(0);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  global.fetch = originalFetch;
+});
+
+test('filters by event', () => {
+  expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Event:'), { target: { value: 'redemption-bracket' } });
+  expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
+  expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+  // The money is for the whole tournament.
+  expect(breakdown()).toHaveTextContent('0 of 3 checked in');
+});
+
+test('checks people in, changes how they paid, and undoes it', async () => {
+  await click(payment('Alice', '$15'));
+  expect(JSON.parse(put.mock.calls[0][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', payment: '15' });
+  expect(payment('Alice', '$15')).toHaveAttribute('aria-pressed', 'true');
+  await click(payment('Bob', 'Unpaid'));
+  await click(payment('Cat', '$10'));
+
+  expect(breakdown()).toHaveTextContent('3 of 3 checked in: 1 paid $10, 1 paid $15, 0 free, 1 unpaid');
+  expect(breakdown()).toHaveTextContent('2 in Ultimate Singles × $5$10');
+  expect(breakdown()).toHaveTextContent('TOs take home$10');
+  expect(breakdown()).toHaveTextContent('Once the 1 unpaid pay$20');
+
+  await click(payment('Bob', 'Free'));
+  expect(payment('Bob', 'Unpaid')).toHaveAttribute('aria-pressed', 'false');
+  await click(payment('Bob', 'Free'));
+  expect(server[1].payment).toBe('');
+  expect(breakdown()).toHaveTextContent('2 of 3 checked in');
+});
+
+test('undoes a change that failed to save and says whose', async () => {
+  put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
+  await click(payment('Alice', '$10'));
+  expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('alert')).toHaveTextContent("Alice's payment wasn't saved: disk full");
+});
+
+test("shows other TOs' check-ins", async () => {
+  server = server.map(a => ({ ...a, payment: '10' }));
+  await tick(REFRESH_MS);
+  expect(payment('Cat', '$10')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an answer from before a change does not undo it', async () => {
+  let finish: (r: any) => void = () => {};
+  const old = server;
+  get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  await tick(REFRESH_MS);
+  await click(payment('Alice', '$10'));
+  await act(async () => finish(ok({ slug: 'tournament/octagon-7', attendees: old })));
+  expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'true');
+});

@@ -53,12 +53,12 @@ func TestAllParticipantsReadsEveryPage(t *testing.T) {
 			`{"tournament":{"name":"Octagon","participants":{"pageInfo":{"totalPages":2},"nodes":[{"gamerTag":"C"}]}}}`,
 		),
 	})
-	name, got, err := startgg.AllParticipants(context.Background(), "octagon")
+	info, got, err := startgg.AllParticipants(context.Background(), "octagon")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if name != "Octagon" || len(got) != 3 || got[2].GamerTag != "C" {
-		t.Errorf("got %q, %+v", name, got)
+	if info.Name != "Octagon" || len(got) != 3 || got[2].GamerTag != "C" {
+		t.Errorf("got %+v, %+v", info, got)
 	}
 	if n := len(fake.Calls("GetParticipants")); n != 2 {
 		t.Errorf("made %d requests, want 2", n)

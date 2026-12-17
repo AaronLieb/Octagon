@@ -26,7 +26,9 @@ func New() *gin.Engine {
 		AllowCredentials: true,
 	}))
 
-	r.GET("/api/attendees", getAttendees)
+	attendees := newAttendeesHandler()
+	r.GET("/api/attendees", attendees.list)
+	r.PUT("/api/attendees/payment", setPayment)
 	r.POST("/api/seed", runSeeding)
 	r.POST("/api/seed/publish", publishSeeding)
 	r.GET("/api/conflicts", getConflicts)
@@ -37,6 +39,14 @@ func New() *gin.Engine {
 	r.POST("/api/sets/report", sets.report)
 	r.GET("/api/characters", getCharacters)
 	return r
+}
+
+// tournamentParam returns the tournament a request is about.
+func tournamentParam(c *gin.Context) string {
+	if short := c.Query("tournament"); short != "" {
+		return short
+	}
+	return defaultTournament
 }
 
 // badRequest reports a problem with what the client sent.

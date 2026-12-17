@@ -37,12 +37,12 @@ func listAttendees(ctx context.Context, cmd *cli.Command) error {
 
 	tournamentShortSlug := cmd.String("tournament")
 
-	tournamentName, participants, err := startgg.AllParticipants(ctx, tournamentShortSlug)
+	tournament, participants, err := startgg.AllParticipants(ctx, tournamentShortSlug)
 	if err != nil {
 		return err
 	}
 
-	log.Infof("Fetched %d participants for %s", len(participants), tournamentName)
+	log.Infof("Fetched %d participants for %s", len(participants), tournament.Name)
 
 	outputType := strings.ToLower(cmd.String("output"))
 	for _, participant := range participants {

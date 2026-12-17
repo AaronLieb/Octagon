@@ -25,6 +25,7 @@ query GetParticipants($slug: String, $page: Int) {
   tournament(slug: $slug) {
     id
     name
+    slug
     shortSlug
     participants(query: {
         page: $page
@@ -42,6 +43,10 @@ query GetParticipants($slug: String, $page: Int) {
         }
         player {
           id
+        }
+        events {
+          name
+          slug
         }
       }
     }

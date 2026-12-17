@@ -32,12 +32,17 @@ export interface Character {
   aliases?: string[];
 }
 
+/** How a checked-in player paid. Empty means not checked in. */
+export type Payment = '' | '10' | '15' | 'free' | 'unpaid';
+
 export interface Attendee {
   id: string;
   gamerTag: string;
   firstName: string;
   lastName: string;
   playerId: string;
+  events: { name: string; slug: string }[];
+  payment: Payment;
 }
 
 export interface SeedResult {
