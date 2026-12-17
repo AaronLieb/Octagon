@@ -26,14 +26,16 @@ func New() *gin.Engine {
 		AllowCredentials: true,
 	}))
 
-	attendees := newAttendeesHandler()
+	session := newSessionHandler()
+	r.GET("/api/startgg/session", session.get)
+	r.PUT("/api/startgg/session", session.put)
+	r.DELETE("/api/startgg/session", session.delete)
+
+	attendees := newAttendeesHandler(session)
 	r.GET("/api/attendees", attendees.list)
 	r.PUT("/api/attendees/payment", setPayment)
 	r.PUT("/api/attendees/notes", setNotes)
 	r.PUT("/api/attendees/event", attendees.setEvent)
-	r.GET("/api/startgg/session", getSession)
-	r.PUT("/api/startgg/session", putSession)
-	r.DELETE("/api/startgg/session", deleteSession)
 	r.POST("/api/seed", runSeeding)
 	r.POST("/api/seed/publish", publishSeeding)
 	r.GET("/api/conflicts", getConflicts)

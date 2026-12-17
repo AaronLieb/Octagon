@@ -363,10 +363,10 @@ func TestStartGGSession(t *testing.T) {
 func TestSetEvent(t *testing.T) {
 	dev := setup(t, handlers{"GetParticipants": startggtest.JSON(`{"tournament":{"name":"Octagon","slug":"tournament/octagon-1","participants":{"pageInfo":{"totalPages":1},"nodes":[]}}}`)})
 	prod := startggtest.InstallProd(t, map[string]startggtest.Handler{
-		"GetParticipantRegistration": startggtest.JSON(`{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":1}],"eventsInfo":[],
+		"GetParticipantRegistration": startggtest.JSON(`{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":1}],"eventsInfo":[{"eventId":1,"paid":true}],
 			"tournament":{"events":[{"id":1,"slug":"tournament/t/event/ultimate-singles"},{"id":2,"slug":"tournament/t/event/redemption-bracket"}]}}}`),
 		"UpdateParticipantEvents": startggtest.JSON(`{"updateParticipantRegistration":{"id":7,"events":[{"id":1},{"id":2}]}}`),
-		"GetCurrentUser":          startggtest.JSON(`{"currentUser":null}`),
+		"GetCurrentUser":          startggtest.JSON(`{"currentUser":{"id":5}}`),
 	})
 	router := New()
 	send := func(body string, want int) string {
@@ -400,8 +400,62 @@ func TestSetEvent(t *testing.T) {
 		"GetParticipantRegistration": startggtest.Error(errors.New("401")),
 		"GetCurrentUser":             startggtest.JSON(`{"currentUser":null}`),
 	})
-	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "octagon login") {
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "octagon login") || !strings.Contains(got, `"login":true`) {
 		t.Errorf("logged out: %s", got)
+	}
+
+	startggtest.InstallProd(t, map[string]startggtest.Handler{
+		"GetCurrentUser":             startggtest.JSON(`{"currentUser":{"id":5}}`),
+		"GetParticipantRegistration": startggtest.JSON(`{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":1}],"eventsInfo":[{"eventId":1,"paid":null}],"tournament":{"events":[{"id":2,"slug":"t/event/redemption-bracket"}]}}}`),
+	})
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "admin") || strings.Contains(got, `"login"`) {
+		t.Errorf("not an admin: %s", got)
+	}
+}
+
+func TestStartGGLoginExpires(t *testing.T) {
+	setup(t, nil)
+	accepted, checks := true, 0
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		checks++
+		if accepted && r.Header.Get("Cookie") == "good=1" {
+			fmt.Fprint(w, `{"data":{"currentUser":{"id":5,"player":{"gamerTag":"alieb"}}}}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":{"currentUser":null}}`)
+	}))
+	defer site.Close()
+	prev := startggprod.URL
+	startggprod.URL = site.URL
+	defer func() { startggprod.URL = prev }()
+
+	router := New()
+	send := func(method, path, body string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return w.Body.String()
+	}
+	send("PUT", "/api/startgg/session", `{"cookie":"good=1"}`)
+	if got := send("GET", "/api/startgg/session", ""); !strings.Contains(got, `"connected":true`) {
+		t.Fatalf("after login: %s", got)
+	}
+	before := checks
+	send("GET", "/api/startgg/session", "")
+	if checks != before {
+		t.Error("asked start.gg again on the next poll")
+	}
+
+	// The login expires. A page finds out when a change is refused...
+	accepted = false
+	startggtest.InstallProd(t, map[string]startggtest.Handler{"GetCurrentUser": startggtest.JSON(`{"currentUser":null}`)})
+	send("PUT", "/api/attendees/event", `{"participantId":"7","event":"redemption-bracket","in":true}`)
+	if got := send("GET", "/api/startgg/session", ""); !strings.Contains(got, `"connected":false,"expired":true,"user":"alieb"`) {
+		t.Errorf("after a refused change: %s", got)
+	}
+	// ...and a page opened later, from the status alone.
+	if got := request(t, "GET", "/api/startgg/session", "", http.StatusOK, nil); !strings.Contains(got, `"expired":true`) {
+		t.Errorf("new page: %s", got)
 	}
 }
 

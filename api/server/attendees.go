@@ -37,10 +37,11 @@ type registrations struct {
 
 type attendeesHandler struct {
 	registrations *memo[registrations]
+	session       *sessionHandler
 }
 
-func newAttendeesHandler() *attendeesHandler {
-	return &attendeesHandler{registrations: newMemo[registrations](attendeesTTL)}
+func newAttendeesHandler(session *sessionHandler) *attendeesHandler {
+	return &attendeesHandler{registrations: newMemo[registrations](attendeesTTL), session: session}
 }
 
 func (h *attendeesHandler) list(c *gin.Context) {
