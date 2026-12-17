@@ -29,6 +29,37 @@
   color: var(--text-secondary);
 }
 
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* Fits "Refreshing" too, so the toolbar doesn't shift. */
+  min-width: 118px;
+  justify-content: center;
+}
+
+.refresh-icon {
+  display: inline-block;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.refresh-icon.spinning {
+  animation: refresh-spin 0.8s linear infinite;
+}
+
+@keyframes refresh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh-icon.spinning {
+    animation: none;
+  }
+}
+
 .notice {
   padding: 10px 12px;
   margin-bottom: 10px;

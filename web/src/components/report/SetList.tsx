@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
 import { ListSearch } from './ListSearch';
 import { ErrorMessage } from '../common/LoadingError';
@@ -29,9 +29,37 @@ const filterByPlayer = (query: string, sets: Set[]) => {
   return sets.filter(s => s.player1.name.toLowerCase().includes(q) || s.player2.name.toLowerCase().includes(q));
 };
 
+/** The least time the refresh spinner shows, so that a quick answer is noticed. */
+export const MIN_SPIN_MS = 500;
+
+/**
+ * Whether a refresh the TO asked for is still going. Automatic refreshes don't
+ * spin, or the button would flicker every few seconds.
+ */
+function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
+  const [clicked, setClicked] = useState(false);
+  const [shownLongEnough, setShownLongEnough] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (clicked && shownLongEnough && !refreshing) setClicked(false);
+  }, [clicked, shownLongEnough, refreshing]);
+
+  const start = () => {
+    setClicked(true);
+    setShownLongEnough(false);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setShownLongEnough(true), MIN_SPIN_MS);
+    refresh();
+  };
+  return [clicked && (refreshing || !shownLongEnough), start] as const;
+}
+
 export function SetList({
   sets, error, warning, notice, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
+  const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
   const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
   const playing = sets?.filter(s => STARTED_STATES.includes(s.state)) ?? [];
   const summary = (set: Set) => (
@@ -57,8 +85,9 @@ export function SetList({
             {' '}Include completed sets
           </label>
           <span className="updated-at">{updatedAt && `Updated ${updatedAt.toLocaleTimeString()}`}</span>
-          <button type="button" className="btn btn-secondary" onClick={refresh} disabled={refreshing}>
-            Refresh
+          <button type="button" className="btn btn-secondary refresh-button" onClick={refreshNow} aria-busy={spinning}>
+            <span className={`refresh-icon ${spinning ? 'spinning' : ''}`} aria-hidden="true">↻</span>
+            {spinning ? 'Refreshing' : 'Refresh'}
           </button>
         </div>
         {sets ? (

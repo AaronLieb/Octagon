@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
 import { FOLLOW_UP_MS, REFRESH_MS } from './useSets';
+import { MIN_SPIN_MS } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 
@@ -217,4 +218,49 @@ test('shows warnings, redemption rounds and every ready set', async () => {
   await tick(0);
   expect(screen.getByText(/Couldn't load the Ultimate Singles sets/)).toBeInTheDocument();
   expect(screen.getAllByText('Redemption WR1')).toHaveLength(16);
+});
+
+describe('refresh button', () => {
+  const button = () => screen.getByRole('button', { name: /Refresh/ });
+
+  test('spins until the new list arrives, and long enough to be seen', async () => {
+    renderReport();
+    await tick(0);
+    expect(button()).toHaveTextContent('Refresh');
+
+    let finish: (r: any) => void = () => {};
+    getSets.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    fireEvent.click(button());
+    expect(button()).toHaveTextContent('Refreshing');
+    expect(button()).toHaveAttribute('aria-busy', 'true');
+
+    await tick(MIN_SPIN_MS);
+    expect(button()).toHaveTextContent('Refreshing'); // still waiting for start.gg
+    await act(async () => finish(ok({ sets: [carol] })));
+    expect(button()).not.toHaveTextContent('Refreshing');
+    expect(options()).toEqual(['Carol vs Dan (WR1)']);
+  });
+
+  test('a quick answer still shows the spinner briefly', async () => {
+    renderReport();
+    await tick(0);
+    fireEvent.click(button());
+    await tick(0);
+    expect(button()).toHaveTextContent('Refreshing');
+    await tick(MIN_SPIN_MS);
+    expect(button()).not.toHaveTextContent('Refreshing');
+  });
+
+  test('automatic refreshes do not spin, and the button works during one', async () => {
+    renderReport();
+    await tick(0);
+    getSets.mockImplementationOnce(() => new Promise(() => {}));
+    await tick(REFRESH_MS);
+    expect(button()).toHaveTextContent('Refresh');
+    expect(button()).not.toHaveTextContent('Refreshing');
+    expect(button()).toBeEnabled();
+    const calls = getSets.mock.calls.length;
+    fireEvent.click(button());
+    expect(getSets.mock.calls.length).toBe(calls + 1);
+  });
 });
