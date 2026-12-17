@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Set, Character, Game } from '../../types';
 import { ListSearch } from './ListSearch';
-import API_URL, { getAuthHeaders } from '../../config';
+import { api, errorMessage, post } from '../../utils/api';
 import './SetReporter.css';
 
 interface SetReporterProps {
@@ -18,14 +18,13 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
   const [error, setError] = useState<string>('');
   const [characters, setCharacters] = useState<Character[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  // State is stale inside the keydown listener, so a ref is what stops a second
+  // Enter from reporting the set twice.
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     setError('');
-    fetch(`${API_URL}/api/characters`, { headers: getAuthHeaders() })
-      .then(res => {
-        if (!res.ok) throw new Error('Failed to fetch characters');
-        return res.json();
-      })
+    api<{ characters: Character[] }>('/api/characters')
       .then(data => {
         const chars = data.characters || [];
         setCharacters(chars);
@@ -40,7 +39,7 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
           if (char) setP2DefaultChar(char);
         }
       })
-      .catch(err => setError(err instanceof Error ? err.message : 'Failed to fetch characters'));
+      .catch(err => setError(errorMessage(err)));
   }, [set]);
 
   useEffect(() => {
@@ -152,8 +151,9 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
   };
 
   const submitSet = async () => {
-    if (!validateSet() || submitting) return;
+    if (submittingRef.current || !validateSet()) return;
 
+    submittingRef.current = true;
     setSubmitting(true);
     const gameResults: { winner: number; p1Char: string; p2Char: string }[] = games.map(g => ({
       winner: g.winner,
@@ -162,20 +162,12 @@ export function SetReporter({ set, tournament, onBack }: SetReporterProps) {
     }));
 
     try {
-      const response = await fetch(`${API_URL}/api/sets/report?tournament=${tournament}`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ setId: set.id, games: gameResults }),
-      });
-
-      if (response.ok) {
-        onBack();
-      } else {
-        setError('Failed to report set');
-      }
+      await post(`/api/sets/report?tournament=${tournament}`, { setId: set.id, games: gameResults });
+      onBack();
     } catch (err) {
-      setError('Network error');
+      setError(`Failed to report set: ${errorMessage(err)}`);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

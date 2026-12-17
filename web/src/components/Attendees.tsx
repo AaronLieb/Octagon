@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTournament } from '../utils/tournament';
-import API_URL, { getAuthHeaders } from '../config';
+import { api, errorMessage } from '../utils/api';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
 import { Attendee } from '../types';
@@ -15,14 +15,10 @@ const Attendees: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/attendees?tournament=${tournament}`, {
-        headers: getAuthHeaders()
-      });
-      if (!response.ok) throw new Error('Failed to fetch attendees');
-      const data = await response.json();
+      const data = await api<{ attendees: Attendee[] }>(`/api/attendees?tournament=${tournament}`);
       setAttendees(data.attendees || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }

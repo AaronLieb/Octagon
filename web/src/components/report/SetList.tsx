@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Set } from '../../types';
 import { ListSearch } from './ListSearch';
-import API_URL, { getAuthHeaders } from '../../config';
+import { api, errorMessage } from '../../utils/api';
 import { ErrorMessage } from '../common/LoadingError';
 import './SetList.css';
 
@@ -29,14 +29,10 @@ export function SetList({ tournament, onSelectSet }: SetListProps) {
   const fetchSets = async () => {
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/sets?tournament=${tournament}&includeCompleted=${includeCompleted}`, {
-        headers: getAuthHeaders()
-      });
-      if (!response.ok) throw new Error('Failed to fetch sets');
-      const data = await response.json();
+      const data = await api<{ sets: Set[] }>(`/api/sets?tournament=${tournament}&includeCompleted=${includeCompleted}`);
       setSets(data.sets || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -44,11 +40,7 @@ export function SetList({ tournament, onSelectSet }: SetListProps) {
 
   const fetchReadyToCall = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/sets/ready?tournament=${tournament}`, {
-        headers: getAuthHeaders()
-      });
-      if (!response.ok) throw new Error('Failed to fetch ready sets');
-      const data = await response.json();
+      const data = await api<{ sets: Set[] }>(`/api/sets/ready?tournament=${tournament}`);
       setReadyToCallSets(data.sets || []);
     } catch (err) {
       console.error('Failed to fetch ready sets:', err);

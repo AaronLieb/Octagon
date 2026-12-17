@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useTournament } from '../utils/tournament';
-import API_URL, { getAuthHeaders } from '../config';
+import { api, errorMessage, post } from '../utils/api';
 import { Button } from './common/Button';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
-import { Attendee, Conflict, ConflictsResponse } from '../types';
+import { Attendee, ConflictsResponse } from '../types';
 
 const Conflicts: React.FC = () => {
   const [data, setData] = useState<ConflictsResponse | null>(null);
@@ -26,16 +26,9 @@ const Conflicts: React.FC = () => {
     setError(null);
 
     try {
-      const response = await fetch(`${API_URL}/api/conflicts`, {
-        headers: getAuthHeaders()
-      });
-      if (!response.ok) {
-        throw new Error('Failed to fetch conflicts');
-      }
-      const result = await response.json();
-      setData(result);
+      setData(await api<ConflictsResponse>('/api/conflicts'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -43,11 +36,7 @@ const Conflicts: React.FC = () => {
 
   const fetchAttendees = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/attendees?tournament=${tournament}`, {
-        headers: getAuthHeaders()
-      });
-      if (!response.ok) return;
-      const data = await response.json();
+      const data = await api<{ attendees: Attendee[] }>(`/api/attendees?tournament=${tournament}`);
       setAttendees(data.attendees || []);
     } catch {
       // Silently fail — attendees are optional enhancement
@@ -62,18 +51,10 @@ const Conflicts: React.FC = () => {
   const deleteConflict = async (index: number) => {
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/conflicts/${index}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to delete conflict');
-      }
-
+      await api(`/api/conflicts/${index}`, { method: 'DELETE' });
       fetchConflicts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     }
   };
 
@@ -85,29 +66,21 @@ const Conflicts: React.FC = () => {
 
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/conflicts`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          player1: p1?.gamerTag || '',
-          player2: p2?.gamerTag || '',
-          player1Id: newConflict.player1,
-          player2Id: newConflict.player2,
-          reason: newConflict.reason,
-          priority: newConflict.priority,
-          expiration: newConflict.expiration || null,
-          round: newConflict.round || null,
-        }),
+      await post('/api/conflicts', {
+        player1: p1?.gamerTag || '',
+        player2: p2?.gamerTag || '',
+        player1Id: newConflict.player1,
+        player2Id: newConflict.player2,
+        reason: newConflict.reason,
+        priority: newConflict.priority,
+        expiration: newConflict.expiration || null,
+        round: newConflict.round || null,
       });
-
-      if (!response.ok) {
-        throw new Error('Failed to add conflict');
-      }
 
       setNewConflict({ player1: '', player2: '', reason: '', priority: 1, expiration: '', round: '' });
       fetchConflicts();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     }
   };
 

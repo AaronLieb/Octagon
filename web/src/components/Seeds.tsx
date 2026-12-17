@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTournament } from '../utils/tournament';
-import API_URL, { getAuthHeaders } from '../config';
+import { errorMessage, post } from '../utils/api';
 import { Button } from './common/Button';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
@@ -17,16 +17,10 @@ const Seeds: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/seed`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ tournament, redemption }),
-      });
-      if (!response.ok) throw new Error('Failed to run seeding');
-      const data = await response.json();
+      const data = await post<{ seeds: SeedResult[] }>('/api/seed', { tournament, redemption });
       setSeeds(data.seeds || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -36,15 +30,10 @@ const Seeds: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/api/seed/publish`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ tournament, redemption, players: seeds }),
-      });
-      if (!response.ok) throw new Error('Failed to publish seeds');
+      await post('/api/seed/publish', { tournament, redemption, players: seeds });
       alert('Seeds published successfully!');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(errorMessage(err));
     } finally {
       setLoading(false);
     }
