@@ -9,6 +9,7 @@ interface SetListProps {
   error: string;
   warning: string;
   notice: string;
+  building: string[]; // events start.gg is still making the sets of
   updatedAt: Date | null;
   refreshing: boolean;
   refresh: () => void;
@@ -57,7 +58,7 @@ function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
 }
 
 export function SetList({
-  sets, error, warning, notice, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
+  sets, error, warning, notice, building, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
   const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
@@ -75,6 +76,12 @@ export function SetList({
         {notice && <div className="notice" role="status">{notice}</div>}
         {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
         {warning && <ErrorMessage message={warning} />}
+        {building.length > 0 && (
+          <div className="notice building">
+            start.gg is still setting up the {building.join(' and ')}. Its sets usually appear
+            within a minute of starting the bracket.
+          </div>
+        )}
         <div className="set-list-toolbar">
           <label>
             <input

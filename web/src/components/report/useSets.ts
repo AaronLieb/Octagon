@@ -14,7 +14,7 @@ const PENDING_MS = 6 * REFRESH_MS;
 export function useSets(tournament: string, includeCompleted: boolean) {
   const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted) });
   const { value, refresh, update, ...status } =
-    usePolling<{ sets?: Set[]; warning?: string }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+    usePolling<{ sets?: Set[]; warning?: string; building?: string[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
   // Sets reported or started from this page, by ID, with when. A refresh that
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
@@ -60,6 +60,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     ...status,
     sets,
     warning: value?.warning ?? '',
+    building: value?.building ?? [],
     refresh,
     markReported,
     startSet,

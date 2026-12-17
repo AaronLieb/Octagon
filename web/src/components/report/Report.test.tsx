@@ -264,3 +264,13 @@ describe('refresh button', () => {
     expect(getSets.mock.calls.length).toBe(calls + 1);
   });
 });
+
+test('says when start.gg is still setting up a bracket', async () => {
+  getSets.mockResolvedValue(ok({ sets: [], building: ['Redemption Bracket'] }));
+  renderReport();
+  await tick(0);
+  expect(screen.getByText(/start.gg is still setting up the Redemption Bracket/)).toBeInTheDocument();
+  getSets.mockResolvedValue(ok({ sets: [carol] }));
+  await tick(REFRESH_MS);
+  expect(screen.queryByText(/still setting up/)).not.toBeInTheDocument();
+});
