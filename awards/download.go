@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +22,10 @@ const (
 	setsPerPage = 25
 
 	retries = 3
+
+	// recreations is how many recreated slugs (octagon-154-1, -2...) are tried
+	// when an Octagon's own slug has no tournament.
+	recreations = 3
 )
 
 // Downloader saves Octagons from start.gg, one request at a time.
@@ -63,17 +69,39 @@ func (d *Downloader) Download(ctx context.Context, first, last int) error {
 
 var errSkip = errors.New("skipped")
 
+// find looks an Octagon up by its slug, like octagon-104. A recreated
+// tournament's slug usually leads to it, but not always: then the recreated
+// slugs are tried, and accepted if the tournament is named for the Octagon.
+func (d *Downloader) find(ctx context.Context, n int) (startgg.GetTournamentEventsTournament, error) {
+	for i := 0; i <= recreations; i++ {
+		slug := fmt.Sprintf("octagon-%d", n)
+		if i > 0 {
+			slug = fmt.Sprintf("octagon-%d-%d", n, i)
+		}
+		var resp *startgg.GetTournamentEventsResponse
+		err := d.call(ctx, func() (err error) {
+			resp, err = startgg.GetTournamentEvents(ctx, slug)
+			return err
+		})
+		if err != nil {
+			return startgg.GetTournamentEventsTournament{}, err
+		}
+		info := resp.Tournament
+		if info.Slug == "" {
+			continue
+		}
+		if i == 0 || octagonNumber(info.Name) == n {
+			return info, nil
+		}
+	}
+	return startgg.GetTournamentEventsTournament{}, nil
+}
+
 func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) {
-	slug := fmt.Sprintf("octagon-%d", n)
-	var resp *startgg.GetTournamentEventsResponse
-	err := d.call(ctx, func() (err error) {
-		resp, err = startgg.GetTournamentEvents(ctx, slug)
-		return err
-	})
+	info, err := d.find(ctx, n)
 	if err != nil {
 		return Tournament{}, err
 	}
-	info := resp.Tournament
 	if info.Slug == "" {
 		log.Warn("start.gg has no such tournament", "octagon", n)
 		return Tournament{}, errSkip
@@ -104,7 +132,9 @@ func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) 
 		names[i] = fmt.Sprintf("%s (%d sets)", e.Name, len(e.Sets))
 	}
 	log.Info("downloaded", "octagon", n, "events", strings.Join(names, ", "))
-	if kinds[Singles] != 1 {
+	if len(t.Events) == 0 && len(info.Events) > 0 {
+		log.Warn("no bracket was played: saved as empty", "octagon", n)
+	} else if kinds[Singles] != 1 {
 		log.Warn("expected one singles bracket: check the events above", "octagon", n, "found", kinds[Singles])
 	}
 	if kinds[Redemption] > 1 {
@@ -201,10 +231,10 @@ func (d *Downloader) call(ctx context.Context, request func() error) error {
 		}
 		d.last = time.Now()
 		err := request()
-		if err == nil || !rateLimited(err) || attempt >= retries {
+		if err == nil || !retryable(err) || attempt >= retries {
 			return err
 		}
-		log.Warn("start.gg asked us to slow down, waiting", "for", d.RateLimitWait)
+		log.Warn("start.gg didn't answer, waiting to try again", "for", d.RateLimitWait, "err", err)
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -213,9 +243,16 @@ func (d *Downloader) call(ctx context.Context, request func() error) error {
 	}
 }
 
-func rateLimited(err error) bool {
+// retryable says whether a request failed because start.gg was busy: it
+// asked us to slow down, didn't answer in time, or had an error of its own.
+func retryable(err error) bool {
 	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "429") || strings.Contains(msg, "rate limit")
+	for _, s := range []string{"429", "rate limit", "timeout", "deadline exceeded", "connection reset", "eof", "502", "503", "504"} {
+		if strings.Contains(msg, s) {
+			return true
+		}
+	}
+	return false
 }
 
 func unixTime(ts any) time.Time {
@@ -223,4 +260,16 @@ func unixTime(ts any) time.Time {
 		return time.Unix(int64(seconds), 0)
 	}
 	return time.Time{}
+}
+
+var octagonName = regexp.MustCompile(`^Octagon #(\d+)\b`)
+
+// octagonNumber returns the number in a name like "Octagon #154", or 0.
+func octagonNumber(name string) int {
+	m := octagonName.FindStringSubmatch(name)
+	if m == nil {
+		return 0
+	}
+	n, _ := strconv.Atoi(m[1])
+	return n
 }

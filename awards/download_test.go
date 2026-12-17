@@ -55,12 +55,17 @@ func TestDownload(t *testing.T) {
 			// Recreated, so its full slug isn't its short one.
 			"octagon-102": tournamentJSON("octagon-102-1", 3,
 				fmt.Sprintf(event, 6, "octagon-102-1", "ultimate-singles", "7pm - Ultimate Singles (ALTERNATE STAGE LIST)", "COMPLETED", 1)),
+			// Recreated, and its own slug leads nowhere.
+			"octagon-105-1": strings.Replace(tournamentJSON("octagon-105-1", 3,
+				fmt.Sprintf(event, 8, "octagon-105-1", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)), `"Octagon"`, `"Octagon #105"`, 1),
+			// Not an Octagon, though its slug looks like a recreated one.
+			"octagon-106-1": strings.Replace(tournamentJSON("octagon-106-1", 3), `"Octagon"`, `"Octagon Arcadian #6"`, 1),
 			"octagon-104": tournamentJSON("octagon-104", 1,
 				fmt.Sprintf(event, 7, "octagon-104", "ultimate-singles", "Ultimate Singles", "ACTIVE", 1)),
 		}),
 		"GetEventSetsWithGames": sets,
 	})
-	if err := downloader().Download(context.Background(), 101, 104); err != nil {
+	if err := downloader().Download(context.Background(), 101, 106); err != nil {
 		t.Fatal(err)
 	}
 
@@ -83,7 +88,10 @@ func TestDownload(t *testing.T) {
 	if !ok || t102.Number != 102 || t102.Slug != "tournament/octagon-102-1" || len(t102.Events) != 1 {
 		t.Errorf("recreated Octagon = %+v", t102)
 	}
-	for _, n := range []int{103, 104} {
+	if t105, ok, _ := Load(105); !ok || t105.Slug != "tournament/octagon-105-1" {
+		t.Errorf("Octagon 105 = %+v, want the one at octagon-105-1", t105)
+	}
+	for _, n := range []int{103, 104, 106} {
 		if _, ok, _ := Load(n); ok {
 			t.Errorf("saved Octagon %d, which doesn't exist or hasn't finished", n)
 		}
@@ -99,7 +107,8 @@ func TestDownload(t *testing.T) {
 	if err := downloader().Download(context.Background(), 101, 104); err != nil {
 		t.Fatal(err)
 	}
-	if asked := fake.Calls("GetTournamentEvents")[before:]; len(asked) != 2 || asked[0].Vars["slug"] != "octagon-103" {
+	// 103 and its recreated slugs, then 104.
+	if asked := fake.Calls("GetTournamentEvents")[before:]; len(asked) != 5 || asked[0].Vars["slug"] != "octagon-103" || asked[4].Vars["slug"] != "octagon-104" {
 		t.Errorf("asked again about %v", asked)
 	}
 	// Unless asked to refresh.
@@ -121,7 +130,7 @@ func TestDownloadWaitsWhenRateLimited(t *testing.T) {
 		"GetTournamentEvents": func(map[string]any) (string, error) {
 			if refusals > 0 {
 				refusals--
-				return "", errors.New("returned error 429 Too Many Requests")
+				return "", []error{errors.New("returned error 429 Too Many Requests"), errors.New(`Post "https://api.start.gg/gql/alpha": context deadline exceeded`)}[refusals%2]
 			}
 			return `{"tournament":` + tournamentJSON("octagon-101", 3) + `}`, nil
 		},
@@ -135,7 +144,15 @@ func TestDownloadWaitsWhenRateLimited(t *testing.T) {
 
 	refusals = 10
 	err := (&Downloader{Refresh: true}).Download(context.Background(), 101, 101)
-	if err == nil || !strings.Contains(err.Error(), "429") {
+	if err == nil || !strings.Contains(err.Error(), "429") && !strings.Contains(err.Error(), "deadline") {
 		t.Errorf("err = %v, want it to give up and say why", err)
+	}
+}
+
+func TestOctagonNumber(t *testing.T) {
+	for name, want := range map[string]int{"Octagon #154": 154, "Octagon #167 🤷": 167, "Octagon #15": 15, "Octagon Arcadian #6": 0, "Octagon #154b": 0} {
+		if got := octagonNumber(name); got != want {
+			t.Errorf("octagonNumber(%q) = %d, want %d", name, got, want)
+		}
 	}
 }
