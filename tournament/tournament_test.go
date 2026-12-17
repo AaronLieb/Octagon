@@ -167,6 +167,31 @@ func TestReportSetResetsCompletedSets(t *testing.T) {
 	}
 }
 
+func TestReportDQ(t *testing.T) {
+	for _, tt := range []struct{ player, state, winner, resets int }{
+		{1, StateInProgress, 22, 0}, {2, StateNotStarted, 11, 0}, {2, StateCompleted, 11, 1},
+	} {
+		fake := startggtest.Install(t, map[string]startggtest.Handler{
+			"ReportDQ": startggtest.JSON(`{}`), "ResetSet": startggtest.JSON(`{}`),
+		})
+		set := Set{ID: 100, Entrant1: 11, Entrant2: 22, State: tt.state}
+		if err := ReportDQ(context.Background(), set, tt.player); err != nil {
+			t.Fatal(err)
+		}
+		if got := fake.Calls("ReportDQ")[0].Vars["winnerId"]; got != float64(tt.winner) {
+			t.Errorf("DQ of player %d: winner = %v, want %d", tt.player, got, tt.winner)
+		}
+		if got := len(fake.Calls("ResetSet")); got != tt.resets {
+			t.Errorf("state %d: %d resets, want %d", tt.state, got, tt.resets)
+		}
+	}
+
+	fake := startggtest.Install(t, nil)
+	if err := ReportDQ(context.Background(), Set{State: StateCompleted}, 3); err == nil || len(fake.Calls("ResetSet")) != 0 {
+		t.Errorf("player 3: err = %v, want an error and no reset", err)
+	}
+}
+
 func TestReportSetInvalidScoreTouchesNothing(t *testing.T) {
 	fake := startggtest.Install(t, map[string]startggtest.Handler{"ResetSet": startggtest.JSON(`{}`)})
 	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1)); err == nil {

@@ -154,12 +154,8 @@ func ReportSet(ctx context.Context, set Set, gameResults []GameResult) error {
 	if err := ValidateSetScore(gameResults); err != nil {
 		return err
 	}
-
-	if set.State == StateCompleted {
-		log.Infof("Set %d is already completed, resetting before reporting", set.ID)
-		if _, err := startgg.ResetSet(ctx, set.ID); err != nil {
-			return fmt.Errorf("failed to reset set: %w", err)
-		}
+	if err := resetIfCompleted(ctx, set); err != nil {
+		return err
 	}
 
 	winnerID := set.Entrant2
@@ -169,6 +165,38 @@ func ReportSet(ctx context.Context, set Set, gameResults []GameResult) error {
 
 	if _, err := startgg.ReportSet(ctx, set.ID, winnerID, gameData(set, gameResults)); err != nil {
 		return fmt.Errorf("failed to report set: %w", err)
+	}
+	return nil
+}
+
+// ReportDQ reports that a player, 1 or 2, was disqualified from a set, so the other
+// one wins it. A completed set is reset first, as in ReportSet.
+func ReportDQ(ctx context.Context, set Set, player int) error {
+	var winnerID int
+	switch player {
+	case 1:
+		winnerID = set.Entrant2
+	case 2:
+		winnerID = set.Entrant1
+	default:
+		return fmt.Errorf("can't disqualify player %d: must be 1 or 2", player)
+	}
+	if err := resetIfCompleted(ctx, set); err != nil {
+		return err
+	}
+	if _, err := startgg.ReportDQ(ctx, set.ID, winnerID); err != nil {
+		return fmt.Errorf("failed to report DQ: %w", err)
+	}
+	return nil
+}
+
+func resetIfCompleted(ctx context.Context, set Set) error {
+	if set.State != StateCompleted {
+		return nil
+	}
+	log.Infof("Set %d is already completed, resetting before reporting", set.ID)
+	if _, err := startgg.ResetSet(ctx, set.ID); err != nil {
+		return fmt.Errorf("failed to reset set: %w", err)
 	}
 	return nil
 }

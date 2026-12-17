@@ -12,6 +12,7 @@ React-based interface for reporting tournament sets with optimized keyboard shor
 
 ### Set Reporter View
 - Grid showing up to 5 games (best of 3 or best of 5), usable by touch
+- "DQ" next to a player's name gives the other player the set. It is only reported on submit, and replaces any games entered
 - Color-coded wins (green) and losses (red)
 - Refreshes never change a set while its games are being entered. The server refuses
   the report if the set was already reported or its players changed

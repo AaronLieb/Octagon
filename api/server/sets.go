@@ -55,6 +55,7 @@ type reportSetRequest struct {
 	Entrant1 int          `json:"entrant1"`
 	Entrant2 int          `json:"entrant2"`
 	Replace  bool         `json:"replace"` // overwrite the result of a completed set
+	DQ       int          `json:"dq"`      // disqualified player, 1 or 2; Games is then ignored
 	Games    []gameResult `json:"games"`
 }
 
@@ -176,9 +177,15 @@ func (h *setsHandler) report(c *gin.Context) {
 		}
 	}
 
-	if err := tournament.ValidateSetScore(games); err != nil {
-		badRequest(c, err.Error())
+	if req.DQ < 0 || req.DQ > 2 {
+		badRequest(c, "dq must be 1 or 2")
 		return
+	}
+	if req.DQ == 0 {
+		if err := tournament.ValidateSetScore(games); err != nil {
+			badRequest(c, err.Error())
+			return
+		}
 	}
 
 	set, err := tournament.FetchSet(c.Request.Context(), req.SetID)
@@ -202,13 +209,20 @@ func (h *setsHandler) report(c *gin.Context) {
 
 	// Finish reporting even if the browser disconnects, so that a completed set
 	// can't be left reset with no result.
-	err = tournament.ReportSet(context.WithoutCancel(c.Request.Context()), set, games)
+	ctx := context.WithoutCancel(c.Request.Context())
+	if req.DQ != 0 {
+		err = tournament.ReportDQ(ctx, set, req.DQ)
+	} else {
+		err = tournament.ReportSet(ctx, set, games)
+	}
 	h.sets.clear()
 	if err != nil {
 		serverError(c, "report set", err)
 		return
 	}
-	rememberCharacters(set, games)
+	if req.DQ == 0 {
+		rememberCharacters(set, games)
+	}
 	c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
 }
 

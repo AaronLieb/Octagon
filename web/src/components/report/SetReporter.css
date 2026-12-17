@@ -43,6 +43,10 @@
 }
 
 .player-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 20px;
@@ -50,8 +54,28 @@
   color: var(--text-primary);
 }
 
+/* Mirror player 1, so that the DQ button is toward the score. */
 .player-name:last-child {
+  flex-direction: row-reverse;
   text-align: right;
+}
+
+.dq-btn {
+  padding: 4px 10px;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.dq-btn.chosen,
+.dq-btn.chosen:hover {
+  background-color: var(--error-text);
+  border-color: var(--error-text);
+  color: var(--bg-primary);
+}
+
+.games-grid.disabled {
+  opacity: 0.3;
+  pointer-events: none;
 }
 
 .score {
@@ -250,6 +274,10 @@
 
   .player-name {
     font-size: 16px;
+  }
+
+  .dq-btn {
+    min-height: 36px;
   }
 
   /* Keep Undo and Submit in reach without scrolling. */

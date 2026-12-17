@@ -152,3 +152,31 @@ test('ignores keys meant for something else', () => {
   expect(screen.getByText('0 - 0')).toBeInTheDocument();
   expect(screen.queryByText(/invalid score/i)).not.toBeInTheDocument();
 });
+
+test('reports a DQ only on submit, instead of the games', async () => {
+  const onReported = renderReporter();
+  key('j');
+  fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
+  fireEvent.click(screen.getByRole('button', { name: 'DQ Alice' })); // changed their mind
+  expect(screen.getByText('DQ - W')).toBeInTheDocument();
+  key('j'); // games can't be entered for a DQ
+  expect(report).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByText('Submit DQ: Bob wins'));
+  await waitFor(() => expect(onReported).toHaveBeenCalledWith("Reported Alice DQ'd, Bob wins"));
+  expect(JSON.parse(report.mock.calls[0][1].body)).toEqual({
+    setId: 100, entrant1: 11, entrant2: 22, replace: false, dq: 1, games: [],
+  });
+});
+
+test.each([
+  ['clicking it again', () => fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }))],
+  ['undo', () => key('Backspace')],
+])('%s cancels a DQ and keeps the games', (_, cancel) => {
+  renderReporter();
+  key('j');
+  fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
+  expect(screen.getByText('W - DQ')).toBeInTheDocument();
+  cancel();
+  expect(screen.getByText('1 - 0')).toBeInTheDocument();
+});

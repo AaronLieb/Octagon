@@ -20,6 +20,8 @@ const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReporterProps) {
   const [games, setGames] = useState<GameResult[]>([]);
+  // A disqualified player loses the set whatever the games say.
+  const [dq, setDQ] = useState<1 | 2 | null>(null);
   // The characters for games that haven't been entered, by name. They start as
   // the ones each player was last seen using.
   const [defaults, setDefaults] = useState({ p1Char: set.p1Char || '', p2Char: set.p2Char || '' });
@@ -66,19 +68,20 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
   });
 
   const addGame = (winner: 1 | 2) => {
-    if (games.length >= MAX_GAMES || submittingRef.current) return;
+    if (games.length >= MAX_GAMES || dq || submittingRef.current) return;
     setGames([...games, { winner, ...defaults }]);
     setError('');
   };
 
   const undo = () => {
     if (submittingRef.current) return;
-    setGames(games.slice(0, -1));
+    if (dq) setDQ(null);
+    else setGames(games.slice(0, -1));
     setError('');
   };
 
   const selectChar = (player: 1 | 2, gameIndex: number) => {
-    if (!submittingRef.current) setSelectingChar({ player, gameIndex });
+    if (!dq && !submittingRef.current) setSelectingChar({ player, gameIndex });
   };
 
   const handleCharSelect = (char: Character) => {
@@ -89,13 +92,15 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
     setSelectingChar(null);
   };
 
+  const playerName = (player: 1 | 2) => (player === 1 ? set.player1.name : set.player2.name);
+
   const p1Wins = games.filter(g => g.winner === 1).length;
   const p2Wins = games.length - p1Wins;
 
   const submitSet = async () => {
     if (submittingRef.current) return;
     const [winner, loser] = [Math.max(p1Wins, p2Wins), Math.min(p1Wins, p2Wins)];
-    if ((winner !== 2 && winner !== 3) || loser >= winner) {
+    if (!dq && ((winner !== 2 && winner !== 3) || loser >= winner)) {
       setError('Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)');
       return;
     }
@@ -109,9 +114,11 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
         entrant1: set.entrant1,
         entrant2: set.entrant2,
         replace: set.state === COMPLETED,
-        games,
+        ...(dq ? { dq, games: [] } : { games }),
       });
-      onReported(`Reported ${set.player1.name} ${p1Wins} - ${p2Wins} ${set.player2.name}`);
+      onReported(dq
+        ? `Reported ${playerName(dq)} DQ'd, ${playerName(dq === 1 ? 2 : 1)} wins`
+        : `Reported ${set.player1.name} ${p1Wins} - ${p2Wins} ${set.player2.name}`);
     } catch (err) {
       setError(`Failed to report set: ${errorMessage(err)}`);
     } finally {
@@ -123,7 +130,7 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
   if (selectingChar) {
     return (
       <CharacterPicker
-        playerName={selectingChar.player === 1 ? set.player1.name : set.player2.name}
+        playerName={playerName(selectingChar.player)}
         onSelect={handleCharSelect}
         onCancel={() => setSelectingChar(null)}
       />
@@ -133,7 +140,7 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
   const renderCell = (i: number, player: 1 | 2) => {
     const game = games[i];
     const char = (game || defaults)[charField(player)];
-    const name = player === 1 ? set.player1.name : set.player2.name;
+    const name = playerName(player);
     const status = game ? (game.winner === player ? 'win' : 'loss') : defaults.p1Char || defaults.p2Char ? 'pending' : '';
     return (
       <div className={`game-cell ${status}`}>
@@ -160,6 +167,27 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
     );
   };
 
+  const renderPlayer = (player: 1 | 2) => (
+    <div className="player-name">
+      <span>{playerName(player)}</span>
+      {/* Not taking focus keeps Enter submitting after a click. */}
+      <button
+        type="button"
+        className={`btn btn-secondary dq-btn ${dq === player ? 'chosen' : ''}`}
+        aria-label={`DQ ${playerName(player)}`}
+        aria-pressed={dq === player}
+        disabled={submitting}
+        onMouseDown={e => e.preventDefault()}
+        onClick={() => {
+          setDQ(dq === player ? null : player);
+          setError('');
+        }}
+      >
+        DQ
+      </button>
+    </div>
+  );
+
   return (
     <div className="set-reporter">
       <div className="header">
@@ -174,12 +202,12 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
       )}
 
       <div className="players-header">
-        <div className="player-name">{set.player1.name}</div>
-        <div className="score">{p1Wins} - {p2Wins}</div>
-        <div className="player-name">{set.player2.name}</div>
+        {renderPlayer(1)}
+        <div className="score">{dq ? (dq === 1 ? 'DQ - W' : 'W - DQ') : `${p1Wins} - ${p2Wins}`}</div>
+        {renderPlayer(2)}
       </div>
 
-      <div className="games-grid">
+      <div className={`games-grid ${dq ? 'disabled' : ''}`}>
         {Array.from({ length: MAX_GAMES }, (_, i) => (
           <div key={i} className="game-row">
             {renderCell(i, 1)}
@@ -205,12 +233,12 @@ export function SetReporter({ set, noLongerOpen, onBack, onReported }: SetReport
             className="btn btn-secondary"
             onMouseDown={e => e.preventDefault()}
             onClick={undo}
-            disabled={submitting || games.length === 0}
+            disabled={submitting || (!dq && games.length === 0)}
           >
             Undo
           </button>
           <button type="button" onClick={submitSet} className="submit-btn" disabled={submitting}>
-            {submitting ? 'Submitting...' : 'Submit Set'}
+            {submitting ? 'Submitting...' : dq ? `Submit DQ: ${playerName(dq === 1 ? 2 : 1)} wins` : 'Submit Set'}
           </button>
         </div>
       </div>

@@ -187,6 +187,17 @@ func TestReportSet(t *testing.T) {
 	}
 }
 
+func TestReportDQ(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 1) + `}`),
+		"ReportDQ":         startggtest.JSON(`{}`),
+	})
+	request(t, "POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"dq":2,"games":[]}`, http.StatusOK, nil)
+	if vars := fake.Calls("ReportDQ")[0].Vars; vars["setId"] != float64(100) || vars["winnerId"] != float64(11) {
+		t.Errorf("reported %v", vars)
+	}
+}
+
 func TestReportSetRejects(t *testing.T) {
 	const games = `"games":[{"winner":1},{"winner":1}]`
 	open, completed := `{"set":`+setNode(100, 2)+`}`, `{"set":`+setNode(100, 3)+`}`
@@ -199,6 +210,8 @@ func TestReportSetRejects(t *testing.T) {
 		{"unknown set", `{"set":null}`, `{"setId":999,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusNotFound},
 		// Regression: an out-of-date page silently replaced a result someone else reported.
 		{"already reported", completed, `{"setId":100,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusConflict},
+		{"DQ of an already reported set", completed, `{"setId":100,"entrant1":11,"entrant2":22,"dq":1}`, http.StatusConflict},
+		{"DQ of nobody", open, `{"setId":100,"entrant1":11,"entrant2":22,"dq":3}`, http.StatusBadRequest},
 		{"players changed", open, `{"setId":100,"entrant1":11,"entrant2":33,` + games + `}`, http.StatusConflict},
 		{"players swapped", open, `{"setId":100,"entrant1":22,"entrant2":11,` + games + `}`, http.StatusConflict},
 	}
@@ -206,7 +219,7 @@ func TestReportSetRejects(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			fake := setup(t, handlers{"GetReportableSet": startggtest.JSON(tt.set)})
 			request(t, "POST", "/api/sets/report", tt.body, tt.want, nil)
-			if len(fake.Calls("ReportSet"))+len(fake.Calls("ResetSet")) != 0 {
+			if len(fake.Calls("ReportSet"))+len(fake.Calls("ReportDQ"))+len(fake.Calls("ResetSet")) != 0 {
 				t.Error("changed the set anyway")
 			}
 		})

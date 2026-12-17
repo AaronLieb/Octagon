@@ -1181,6 +1181,34 @@ func (v *RegisterForTournamentResponse) GetRegisterForTournament() RegisterForTo
 	return v.RegisterForTournament
 }
 
+// ReportDQReportBracketSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type ReportDQReportBracketSet struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns ReportDQReportBracketSet.Id, and is useful for accessing the field via an interface.
+func (v *ReportDQReportBracketSet) GetId() interface{} { return v.Id }
+
+// GetState returns ReportDQReportBracketSet.State, and is useful for accessing the field via an interface.
+func (v *ReportDQReportBracketSet) GetState() int { return v.State }
+
+// ReportDQResponse is returned by ReportDQ on success.
+type ReportDQResponse struct {
+	// Report set winner or game stats for a H2H bracket set. If winnerId is
+	// supplied, mark set as complete. gameData parameter will overwrite any existing
+	// reported game data.
+	ReportBracketSet []ReportDQReportBracketSet `json:"reportBracketSet"`
+}
+
+// GetReportBracketSet returns ReportDQResponse.ReportBracketSet, and is useful for accessing the field via an interface.
+func (v *ReportDQResponse) GetReportBracketSet() []ReportDQReportBracketSet {
+	return v.ReportBracketSet
+}
+
 // ReportSetReportBracketSet includes the requested fields of the GraphQL type Set.
 // The GraphQL type's documentation follows.
 //
@@ -1510,6 +1538,18 @@ func (v *__RegisterForTournamentInput) GetEventId() interface{} { return v.Event
 
 // GetRegToken returns __RegisterForTournamentInput.RegToken, and is useful for accessing the field via an interface.
 func (v *__RegisterForTournamentInput) GetRegToken() string { return v.RegToken }
+
+// __ReportDQInput is used internally by genqlient
+type __ReportDQInput struct {
+	SetId    interface{} `json:"setId"`
+	WinnerId interface{} `json:"winnerId"`
+}
+
+// GetSetId returns __ReportDQInput.SetId, and is useful for accessing the field via an interface.
+func (v *__ReportDQInput) GetSetId() interface{} { return v.SetId }
+
+// GetWinnerId returns __ReportDQInput.WinnerId, and is useful for accessing the field via an interface.
+func (v *__ReportDQInput) GetWinnerId() interface{} { return v.WinnerId }
 
 // __ReportSetInput is used internally by genqlient
 type __ReportSetInput struct {
@@ -2306,6 +2346,48 @@ func RegisterForTournament(
 	}
 
 	data_ = &RegisterForTournamentResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by ReportDQ.
+const ReportDQ_Operation = `
+mutation ReportDQ ($setId: ID!, $winnerId: ID!) {
+	reportBracketSet(setId: $setId, winnerId: $winnerId, isDQ: true) {
+		id
+		state
+	}
+}
+`
+
+func ReportDQ(
+	ctx_ context.Context,
+	setId interface{},
+	winnerId interface{},
+) (data_ *ReportDQResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "ReportDQ",
+		Query:  ReportDQ_Operation,
+		Variables: &__ReportDQInput{
+			SetId:    setId,
+			WinnerId: winnerId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &ReportDQResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
