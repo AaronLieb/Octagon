@@ -1,8 +1,8 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
-import { REFRESH_MS } from './useSets';
+import { FOLLOW_UP_MS, REFRESH_MS } from './useSets';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 
@@ -17,6 +17,7 @@ const ok = (body: any) => ({ ok: true, json: async () => body });
 const originalFetch = global.fetch;
 let getSets: jest.Mock;
 let report: jest.Mock;
+let start: jest.Mock;
 let hidden = false;
 
 const renderReport = (url = '/report') =>
@@ -35,8 +36,10 @@ beforeEach(() => {
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
   getSets = jest.fn().mockResolvedValue(ok({ sets: [alice, carol] }));
   report = jest.fn().mockResolvedValue(ok({}));
+  start = jest.fn().mockResolvedValue(ok({}));
   global.fetch = jest.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
+    if (String(url).includes('/api/sets/start')) return start(url, init);
     return String(url).includes('/api/sets/report') ? report(url, init) : getSets(url, init);
   }) as any;
 });
@@ -145,6 +148,56 @@ test('a reported set leaves the list at once and stays gone', async () => {
   // A list from before the report still has it.
   await act(async () => finishRefresh(ok({ sets: [alice, carol] })));
   expect(options()).toEqual(['Carol vs Dan (WR1)']);
+
+  // start.gg may show the next set only a moment later, so look again soon.
+  const calls = getSets.mock.calls.length;
+  await tick(FOLLOW_UP_MS);
+  expect(getSets.mock.calls.length).toBeGreaterThan(calls);
+});
+
+describe('calling sets', () => {
+  const sidebar = () => screen.getByRole('heading', { name: /Ready to Call/ }).parentElement!;
+  const callButton = () => within(sidebar()).getByRole('button', { name: 'Call Carol vs Dan' });
+
+  test('moves a set to in progress at once and tells start.gg', async () => {
+    renderReport();
+    await tick(0);
+    expect(screen.getByText('In Progress (1)')).toBeInTheDocument(); // Alice vs Bob
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
+    expect(screen.getByText('Ready to Call')).toBeInTheDocument();
+    expect(screen.getByText('In Progress (2)')).toBeInTheDocument();
+    expect(screen.getByText('No sets ready')).toBeInTheDocument();
+
+    // Until start.gg shows it started, refreshes don't put it back.
+    await tick(REFRESH_MS);
+    expect(screen.getByText('In Progress (2)')).toBeInTheDocument();
+  });
+
+  test('puts the set back and says why when calling fails', async () => {
+    start.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'this set has already been reported' }) });
+    renderReport();
+    await tick(0);
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(screen.getByRole('status')).toHaveTextContent('Carol vs Dan not started: this set has already been reported');
+    expect(screen.getByText('Ready to Call (1)')).toBeInTheDocument();
+  });
+
+  test('lists queued sets as ready', async () => {
+    getSets.mockResolvedValue(ok({ sets: [makeSet(3, 'Eve', 'Fay', { state: 7 })] }));
+    renderReport();
+    await tick(0);
+    expect(within(sidebar()).getByRole('button', { name: 'Call Eve vs Fay' })).toBeInTheDocument();
+  });
+
+  test('opens a set from the sidebar to report it', async () => {
+    renderReport();
+    await tick(0);
+    fireEvent.click(within(sidebar()).getByText('Carol vs Dan'));
+    expect(await screen.findByRole('button', { name: '← Back' })).toBeInTheDocument();
+    expect(screen.queryByText(/Ready to Call/)).not.toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+  });
 });
 
 test('ignores a slow answer for the previous tournament', async () => {

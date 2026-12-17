@@ -6,12 +6,13 @@ import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
 import { useSets } from './useSets';
 import { COMPLETED, Set } from '../../types';
+import { errorMessage } from '../../utils/api';
 
 export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
-  const { sets, markReported, ...status } = useSets(tournament, includeCompleted);
+  const { sets, markReported, startSet, ...status } = useSets(tournament, includeCompleted);
   const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
@@ -36,6 +37,15 @@ export function Report() {
     setNotice('');
     setOpened({ set, tournament });
     setSearchParams({ set: String(set.id) });
+  };
+
+  const call = async (set: Set) => {
+    setNotice('');
+    try {
+      await startSet(set);
+    } catch (err) {
+      setNotice(`${set.player1.name} vs ${set.player2.name} not started: ${errorMessage(err)}`);
+    }
   };
 
   const close = () => {
@@ -69,6 +79,7 @@ export function Report() {
       includeCompleted={includeCompleted}
       onIncludeCompletedChange={setIncludeCompleted}
       onSelectSet={openSet}
+      onStartSet={call}
     />
   );
 }

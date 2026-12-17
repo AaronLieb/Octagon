@@ -132,6 +132,38 @@
   background-color: var(--bg-tertiary);
 }
 
+.ready-row {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ready-row .ready-set {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.call-set {
+  flex-shrink: 0;
+  padding: 0 14px;
+  touch-action: manipulation;
+}
+
+.in-progress-heading {
+  margin-top: 20px;
+}
+
+.ready-to-call .in-progress-heading {
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.ready-set.playing {
+  padding: 8px 12px;
+  opacity: 0.8;
+}
+
 .ready-players {
   font-weight: 600;
   font-size: 14px;

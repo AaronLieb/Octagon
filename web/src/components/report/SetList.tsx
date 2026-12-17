@@ -1,5 +1,5 @@
 import React from 'react';
-import { Set, READY_STATES, COMPLETED } from '../../types';
+import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
 import { ListSearch } from './ListSearch';
 import { ErrorMessage } from '../common/LoadingError';
 import './SetList.css';
@@ -15,6 +15,7 @@ interface SetListProps {
   includeCompleted: boolean;
   onIncludeCompletedChange: (include: boolean) => void;
   onSelectSet: (set: Set) => void;
+  onStartSet: (set: Set) => void;
 }
 
 /** Both events have the same round names, so say which one a set is from. */
@@ -29,9 +30,16 @@ const filterByPlayer = (query: string, sets: Set[]) => {
 };
 
 export function SetList({
-  sets, error, warning, notice, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet,
+  sets, error, warning, notice, updatedAt, refreshing, refresh, includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const ready = sets?.filter(s => READY_STATES.includes(s.state)) ?? [];
+  const playing = sets?.filter(s => STARTED_STATES.includes(s.state)) ?? [];
+  const summary = (set: Set) => (
+    <>
+      <div className="ready-players">{set.player1.name} vs {set.player2.name}</div>
+      <div className="ready-round">{roundLabel(set)}</div>
+    </>
+  );
 
   return (
     <div className="set-list-container">
@@ -70,14 +78,32 @@ export function SetList({
       <div className="ready-to-call">
         <h3>Ready to Call{ready.length > 0 && ` (${ready.length})`}</h3>
         {ready.map(set => (
-          <button type="button" key={set.id} className="ready-set" onClick={() => onSelectSet(set)}>
-            <div className="ready-players">
-              {set.player1.name} vs {set.player2.name}
-            </div>
-            <div className="ready-round">{roundLabel(set)}</div>
-          </button>
+          <div key={set.id} className="ready-row">
+            <button type="button" className="ready-set" onClick={() => onSelectSet(set)}>
+              {summary(set)}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary call-set"
+              aria-label={`Call ${set.player1.name} vs ${set.player2.name}`}
+              title="Mark as started on start.gg"
+              onClick={() => onStartSet(set)}
+            >
+              Call
+            </button>
+          </div>
         ))}
         {sets && ready.length === 0 && <div className="empty">No sets ready</div>}
+        {playing.length > 0 && (
+          <>
+            <h3 className="in-progress-heading">In Progress ({playing.length})</h3>
+            {playing.map(set => (
+              <button type="button" key={set.id} className="ready-set playing" onClick={() => onSelectSet(set)}>
+                {summary(set)}
+              </button>
+            ))}
+          </>
+        )}
       </div>
     </div>
   );
