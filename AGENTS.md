@@ -45,8 +45,10 @@ cmd/                         CLI subcommands (urfave/cli/v3)
   cache/                     inspect, populate, clear local cache
   conflicts/                 create/list manual conflicts and set requests
   rating/                    player rating lookups + per-player bias multipliers
+  internal/cliutil/          shared y/N prompt and duration parsing
   report/                    interactive set reporting (bubbletea TUI)
 startgg/                     start.gg GraphQL client (genqlient) — dev API, in use
+  startggtest/               fake start.gg client for tests
   prod/                      UNUSED scaffolding for web-prod GraphQL schema
 brackets/                    bracket data models and round logic (pure, stdlib only)
 conflicts/                   conflict-checking algorithm, parallel Monte Carlo scorer
@@ -56,8 +58,9 @@ ratings/                     SchuStats ratings via Firebase Realtime DB
 cache/                       Badger v4 key-value cache (singleton global db)
 characters/                  SSBU character metadata + fuzzy name lookup
 config/                      env loading + aliases.json + bias.json
-api/                         HTTP API server (gin) — consumed by web/
-web/                         React 19 + TypeScript frontend (see web/AGENTS.md)
+api/                         HTTP API entry point — consumed by web/
+  server/                    gin router and handlers
+web/                         React 19 + TypeScript frontend
 tools/                       standalone Python utilities (unrelated to go build)
 ```
 
@@ -128,7 +131,7 @@ Always run `go test ./...` before declaring a task complete.
 - Format with `gofmt`/`goimports`. No exceptions.
 - Package comments on every package. Existing pattern: `// Package foo does X` or `/* Package foo does X */`.
 - Error wrapping: `fmt.Errorf("context: %w", err)`. Always include actionable context.
-- Logging: **`github.com/charmbracelet/log`** exclusively. Use structured fields: `log.Debug("fetching", "url", u)`. Do not introduce `fmt.Println` or the standard `log` package. (`api/main.go` uses `fmt.Printf` in one spot; treat that as a bug to fix, not a pattern to copy.)
+- Logging: **`github.com/charmbracelet/log`** exclusively. Use structured fields: `log.Debug("fetching", "url", u)`. Do not introduce `fmt.Println` or the standard `log` package. Commands may print their results to stdout.
 - External clients (start.gg, Firebase) use a `sync.Once` singleton with a `GetClient(ctx)` or `Client()` constructor, reading credentials from env at init. Follow this pattern for new backends.
 - Prefer small files focused on one responsibility. `conflicts/` is the reference for splitting: models, checker, scorer, io, cache, printer.
 - There is **no service-layer abstraction** between backends and consumers. Both `cmd/*` and `api/` import `startgg`, `tournament`, `seeding`, `conflicts` directly. `tournament/` is the closest thing to a service wrapper; follow it when adding new cross-cutting flows.
@@ -137,7 +140,8 @@ Always run `go test ./...` before declaring a task complete.
 
 - Table-driven tests are the norm. See `conflicts/scorer_test.go` and `brackets/bracket_test.go` for the pattern.
 - Tests live next to the code they test: `foo.go` paired with `foo_test.go`.
-- External API calls (start.gg, Firebase) are not mocked with a framework. Isolate them behind small functions so the surrounding logic can be tested without a network.
+- Never call a real service from a test. For start.gg, use `startggtest.Install(t, handlers)`, which answers GraphQL operations with canned JSON and records the calls. For ratings, put them in the cache so that Firebase is never contacted.
+- Isolate global state: `t.Setenv("HOME", t.TempDir())` for anything that reads or writes the config directory, and `cache.OpenInMemory()` for the cache. Tests that use these or `startggtest` must not run in parallel.
 - `web/` uses React Testing Library + Jest via `react-scripts test`.
 - New feature → add tests. Bug fix → add a regression test that fails without your fix.
 
@@ -164,8 +168,8 @@ Always run `go test ./...` before declaring a task complete.
 
 - GraphQL via **Khan/genqlient**. Dev API at `https://api.start.gg/gql/alpha`, Bearer auth via `STARTGG_API_KEY`.
 - `startgg/prod/` is **unused scaffolding** generated against the web-prod schema (`https://www.start.gg/api/-/gql`). Zero Go files import it. Do not build features on it without first wiring it up.
-- `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). Consumers type-assert `.(float64)`. A non-float64 ID silently drops the record. When adding code that handles IDs, match the existing cast pattern in `tournament/tournament.go`.
-- Regenerating the client after a schema change is documented in `startgg/AGENTS.md`.
+- `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
+- To change a query, edit `startgg/genqlient.graphql` and run genqlient **v0.8.1** inside `startgg/`. It does not compile with recent Go versions, so install it with `GOTOOLCHAIN=go1.24.1 go install github.com/Khan/genqlient@v0.8.1`. Never edit `generated.go` by hand.
 
 ### Firebase (SchuStats ratings)
 
@@ -205,16 +209,24 @@ perf: cached getTournament responses
 
 ### start.gg
 
-- Only `startgg.GetSeedsPaginated` actually paginates. `GetParticipants` (perPage 100), `GetReportableSets` (perPage 500), and `GetSets` (perPage 100) are **single-page** and silently miss data beyond the first page. `tournament.FetchReportableSets` warns when exactly 500 sets are returned — treat that warning as a bug that needs fixing, not a normal state.
-- `startgg.ID` is `interface{}`. Assume every ID cast through `.(float64)` can drop the record.
+- Use the `startgg.All*` functions in `startgg/paginate.go` for lists. The generated query functions return a single page of at most 100 rows.
+- Before a bracket starts, set IDs are strings like `preview_123`. `tournament.FetchReportableSets` skips those sets.
+- start.gg answers an unknown slug with `null` and no error. `GetTournamentSlug` turns that into an error; other queries return empty results.
 - `cmd/attendees add` does not work (start.gg API does not permit it) and is explicitly stubbed with a warning.
 
+### API server
+
+- The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
+- Conflicts are deleted by their position in the list, so deleting from a stale page can remove the wrong one.
+
 ### Config and cache
+
+- Read and write files in the config directory with `config.ReadJSON` and `config.WriteJSON`. If a file can't be parsed, return the error; never treat it as empty and save over it.
 
 - `config.Load()` fatals if neither `~/.config/octagon/octagonrc` nor `./.env` is present.
 - `api/main.go` bypasses `config.Load()` and calls `godotenv.Load()` directly. Changes to config loading must update both call sites.
 - Cache is in `/tmp/octagon-cache` with a 90-day TTL. Wiped on system reboot. Do not rely on long-term persistence.
-- `cache.Open()` must run before any other package calls `cache.Set`/`Get`, or they nil-deref. `main.go` and `api/main.go` do this. Tests swap the global `db` in `TestMain`.
+- `cache.Open()` must run before any other package calls `cache.Set`/`Get`, or they nil-deref. `main.go` and `api/main.go` do this.
 
 ### Workflow dependencies
 
@@ -225,7 +237,7 @@ perf: cached getTournament responses
 ### Firebase and ratings
 
 - Firebase auth is API-key-only (`option.WithAPIKey`), no service-account JSON. `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` are both required for any rating or seeding flow.
-- Seeding continues silently with a 0 rating when Firebase fetch fails for a player. If seed quality drops mysteriously, check Firebase first.
+- Seeding continues with a 0 rating for players whose rating can't be fetched, and names them in a warning. If seed quality drops mysteriously, look for it.
 
 ### Terminology
 
@@ -235,13 +247,3 @@ perf: cached getTournament responses
 
 - `startgg/prod/` — unused scaffolding.
 - `cmd/attendees/add.go` — documented broken.
-- `AmazonQ.md` — references a non-existent `cmd/report/sets.go`. Slated for deletion.
-
-## Nested AGENTS.md files
-
-Consult these for subsystem-specific rules:
-
-- `startgg/AGENTS.md` — start.gg GraphQL client, schema regeneration
-- `web/AGENTS.md` — React frontend
-
-Agents should read the nearest `AGENTS.md` walking up from the file being edited; rules nested deeper override the root.
