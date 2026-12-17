@@ -24,6 +24,9 @@ type monteCarloResult struct {
 
 // ResolveConflicts uses Monte Carlo algorithm to find optimal seeding
 func ResolveConflicts(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []brackets.Player {
+	relevant := forPlayers(conflicts, players)
+	log.Debug("conflicts between entrants", "relevant", len(relevant), "skipped", len(conflicts)-len(relevant))
+	conflicts = relevant
 	cache := newConflictCache(players, bracket)
 
 	best := players
