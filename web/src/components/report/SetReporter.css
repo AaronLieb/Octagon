@@ -60,10 +60,19 @@
   text-align: right;
 }
 
+/* Rarely needed, so keep it out of the way until it's hovered or chosen. */
 .dq-btn {
-  padding: 4px 10px;
-  font-size: 13px;
+  padding: 2px 7px;
+  font-size: 11px;
+  opacity: 0.4;
+  transition: opacity 0.1s;
   touch-action: manipulation;
+}
+
+.dq-btn:hover,
+.dq-btn:focus-visible,
+.dq-btn.chosen {
+  opacity: 1;
 }
 
 .dq-btn.chosen,
@@ -277,7 +286,7 @@
   }
 
   .dq-btn {
-    min-height: 36px;
+    min-height: 30px;
   }
 
   /* Keep Undo and Submit in reach without scrolling. */
