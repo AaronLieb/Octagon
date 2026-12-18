@@ -85,7 +85,7 @@ func (st *Stats) Write(w io.Writer, r Report) {
 		fmt.Fprintln(w, "Nobody qualifies.")
 	}
 
-	fmt.Fprintf(w, "\n## Longest sets\n\nThe longest best-of-5 sets on average, from when they were started to when they were reported. Needs at least %d; sets under %v or over %v are left out as mistimed.\n\n", o.MinTimedSets, shortestSet, longestSet)
+	fmt.Fprintf(w, "\n## Longest sets\n\nThe longest best-of-5 sets on average, from when they were started to when they were reported. Needs at least %d. Sets under %d minutes or over %d are left out, as they weren't timed properly.\n\n", o.MinTimedSets, int(shortestSet.Minutes()), int(longestSet.Minutes()))
 	ranked(w, st.LongestSets(), r.Top, func(p *Player) any { return p.AverageBo5().Round(time.Second) }, func(p *Player) string {
 		return fmt.Sprintf("%s (%d sets)", minutes(p.AverageBo5()), p.TimedBo5s)
 	})
