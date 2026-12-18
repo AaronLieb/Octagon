@@ -5,18 +5,29 @@ import (
 	"slices"
 )
 
-// addGames counts comebacks from losing game 1, and deciding games.
+// addGames counts comebacks, and deciding games.
 func (st *Stats) addGames(s Set, players [2]*Player, won, played, bestOf int) {
 	games := slices.Clone(s.Games)
 	if len(games) == 0 || slices.ContainsFunc(games, func(g Game) bool { return g.Winner == "" }) {
 		return
 	}
 	slices.SortFunc(games, func(a, b Game) int { return cmp.Compare(a.Order, b.Order) })
-	// Who won game 1: 0 or 1, as entrants are numbered.
-	if first := slices.IndexFunc(s.Entrants, func(e Entrant) bool { return e.ID == games[0].Winner }); first >= 0 {
-		players[1-first].LostGame1++
-		if first != won {
-			players[won].Comebacks++
+	// A player is behind if they lost game 1 of a best-of-3, or games 1 and 2
+	// of a best-of-5: one game from losing the set.
+	behind := map[int]int{3: 1, 5: 2}[bestOf]
+	if behind > 0 && len(games) >= behind {
+		// Who won the opening games: 0 or 1, as entrants are numbered.
+		leader := slices.IndexFunc(s.Entrants, func(e Entrant) bool { return e.ID == games[0].Winner })
+		for _, g := range games[1:behind] {
+			if g.Winner != games[0].Winner {
+				leader = -1
+			}
+		}
+		if leader >= 0 {
+			players[1-leader].Behind++
+			if leader != won {
+				players[won].Comebacks++
+			}
 		}
 	}
 	if bestOf != 0 && played == bestOf {
@@ -37,25 +48,25 @@ func (p *Player) DeciderRate() float64 {
 	return float64(p.DecidersWon) / float64(p.Deciders)
 }
 
-// ComebackRate is the share of sets they lost game 1 in that they won anyway.
+// ComebackRate is the share of sets they were behind in that they won anyway.
 func (p *Player) ComebackRate() float64 {
-	if p.LostGame1 == 0 {
+	if p.Behind == 0 {
 		return 0
 	}
-	return float64(p.Comebacks) / float64(p.LostGame1)
+	return float64(p.Comebacks) / float64(p.Behind)
 }
 
-// ComebackKids returns eligible players who lost game 1 in enough sets, the
+// ComebackKids returns eligible players who were behind in enough sets, the
 // highest share of them won anyway first.
 func (st *Stats) ComebackKids() []*Player {
 	var out []*Player
 	for _, p := range st.Players {
-		if st.eligible(p) && p.LostGame1 >= st.Options.MinComebackSets {
+		if st.eligible(p) && p.Behind >= st.Options.MinComebackSets {
 			out = append(out, p)
 		}
 	}
 	slices.SortFunc(out, func(a, b *Player) int {
-		return cmp.Or(cmp.Compare(b.ComebackRate(), a.ComebackRate()), cmp.Compare(b.LostGame1, a.LostGame1), byTag(a, b))
+		return cmp.Or(cmp.Compare(b.ComebackRate(), a.ComebackRate()), cmp.Compare(b.Behind, a.Behind), byTag(a, b))
 	})
 	return out
 }

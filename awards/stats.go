@@ -19,7 +19,7 @@ type Options struct {
 	MaxRivalWinRate float64
 	// MinDeciders is how many deciding games a player needs for the clutch award.
 	MinDeciders int
-	// MinComebackSets is how many sets a player needs to have lost game 1 in
+	// MinComebackSets is how many sets a player needs to have been behind in
 	// for the comeback award.
 	MinComebackSets int
 	// MinImprovedAttended is how many Octagons a player needs for most improved,
@@ -45,8 +45,10 @@ type Player struct {
 	Bo5Sets, Game5s int
 	// CharacterSets is how many sets they played each character in, by character ID.
 	CharacterSets map[int]int
-	// Comebacks are sets they won after losing game 1, of LostGame1 sets.
-	Comebacks, LostGame1 int
+	// Behind is the sets they were one game from losing at the start: they lost
+	// game 1 of a best-of-3, or games 1 and 2 of a best-of-5. Comebacks are the
+	// ones they won anyway.
+	Comebacks, Behind int
 	// DecidersWon of Deciders: the last possible game of a set, like game 5 of a best-of-5.
 	Deciders, DecidersWon int
 	// Nights are the Octagons they played at, oldest first.

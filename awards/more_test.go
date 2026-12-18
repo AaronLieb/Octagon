@@ -26,29 +26,33 @@ func games(p, q, winners string, round int) Set {
 func TestComebacksAndDeciders(t *testing.T) {
 	ts := regulars(10, func(i int) []Set {
 		return []Set{
-			games("1", "2", "qpp", 1),   // P1 came back from losing game 1, in a deciding game 3
-			games("3", "4", "pp", 1),    // P4 lost game 1, and the set
-			games("5", "6", "qqppp", 1), // P5 reverse swept: a comeback and a deciding game 5
-			games("3", "5", "pqpp", 1),  // P5 lost a best-of-5 in four: not a decider
+			games("1", "2", "qpp", 1),   // best-of-3 LWW: P1 came back, in a deciding game 3
+			games("3", "4", "pp", 1),    // P4 was behind, and lost
+			games("5", "6", "qqppp", 1), // best-of-5 LLWWW: P5 reverse swept, in a deciding game 5
+			games("3", "5", "pqpp", 1),  // best-of-5 1-1 after two: nobody was behind
+			games("6", "3", "qppp", 1),  // best-of-5 LWWW: losing only game 1 isn't behind
+			games("2", "6", "qqq", 1),   // best-of-5 LLL: P2 was behind, and lost
 		}
 	})
 	st := Compute(ts, DefaultOptions)
 	for id, want := range map[string][4]int{
-		"1": {10, 10, 10, 10}, "2": {0, 0, 10, 0}, "4": {0, 10, 0, 0}, "5": {10, 20, 10, 10}, "3": {0, 0, 0, 0},
+		"1": {10, 10, 10, 10}, "2": {0, 10, 10, 0}, "3": {0, 0, 0, 0}, "4": {0, 10, 0, 0}, "5": {10, 10, 10, 10}, "6": {0, 0, 10, 0},
 	} {
 		p := st.Players[id]
-		if got := [4]int{p.Comebacks, p.LostGame1, p.Deciders, p.DecidersWon}; got != want {
-			t.Errorf("P%s comebacks, lost game 1, deciders, won = %v, want %v", id, got, want)
+		if got := [4]int{p.Comebacks, p.Behind, p.Deciders, p.DecidersWon}; got != want {
+			t.Errorf("P%s comebacks, behind, deciders, won = %v, want %v", id, got, want)
 		}
 	}
-	// P1 won all 10 sets they lost game 1 in, P5 10 of 20, P4 none of 10.
-	if got := tags(st.ComebackKids()); got != "P1 P5 P4" {
-		t.Errorf("comeback kids = %s, want P1, P5, P4", got)
+	if got := tags(st.ComebackKids()); got != "P1 P5 P2 P4" {
+		t.Errorf("comeback kids = %s, want P1 and P5 (every time), then P2 and P4 (never)", got)
 	}
 	opts := DefaultOptions
 	opts.MinComebackSets = 11
-	if got := tags(Compute(ts, opts).ComebackKids()); got != "P5" {
-		t.Errorf("with 11 sets needed, comeback kids = %s, want P5 only", got)
+	if got := st.Players["1"].ComebackRate(); got != 1 {
+		t.Errorf("P1's comeback rate = %v", got)
+	}
+	if got := Compute(ts, opts).ComebackKids(); len(got) != 0 {
+		t.Errorf("with 11 sets needed, comeback kids = %s, want nobody", tags(got))
 	}
 	if got := tags(st.ClutchPlayers()); got != "P1 P5 P2 P6" {
 		t.Errorf("clutch = %s", got)

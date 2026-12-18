@@ -52,9 +52,9 @@ func (st *Stats) Write(w io.Writer, r Report) {
 		fmt.Fprintf(w, "%d. %s vs %s: %d games in %d sets (%s %d - %d %s)\n", i+1, a.Tag, b.Tag, rv.Games, rv.Sets, a.Tag, rv.Wins[0], rv.Wins[1], b.Tag)
 	}
 
-	fmt.Fprintf(w, "\n## Comeback Kid\n\nOf the sets where they lost game 1, the share they won anyway. Needs at least %d such sets.\n\n", o.MinComebackSets)
-	ranked(w, st.ComebackKids(), r.Top, func(p *Player) any { return [2]int{p.Comebacks * 1000 / p.LostGame1, p.LostGame1} }, func(p *Player) string {
-		return fmt.Sprintf("%.0f%% (%d of %d)", 100*p.ComebackRate(), p.Comebacks, p.LostGame1)
+	fmt.Fprintf(w, "\n## Comeback Kid\n\nOf the sets where they lost game 1 of a best-of-3 or games 1 and 2 of a best-of-5, the share they won anyway (LWW or LLWWW). Needs at least %d such sets.\n\n", o.MinComebackSets)
+	ranked(w, st.ComebackKids(), r.Top, func(p *Player) any { return [2]int{p.Comebacks * 1000 / p.Behind, p.Behind} }, func(p *Player) string {
+		return fmt.Sprintf("%.0f%% (%d of %d)", 100*p.ComebackRate(), p.Comebacks, p.Behind)
 	})
 
 	fmt.Fprintf(w, "\n## Clutch Player\n\nThe best at winning deciding games: game 5 of a best-of-5, or game 3 of a best-of-3. Needs at least %d.\n\n", o.MinDeciders)
