@@ -1496,6 +1496,8 @@ type GetTournamentEventsTournament struct {
 	Name string `json:"name"`
 	// The slug used to form the url
 	Slug string `json:"slug"`
+	// The short slug used to form the url
+	ShortSlug string `json:"shortSlug"`
 	// When the tournament Starts
 	StartAt interface{} `json:"startAt"`
 	// State of the tournament, can be ActivityState::CREATED, ActivityState::ACTIVE, or ActivityState::COMPLETED
@@ -1508,6 +1510,9 @@ func (v *GetTournamentEventsTournament) GetName() string { return v.Name }
 
 // GetSlug returns GetTournamentEventsTournament.Slug, and is useful for accessing the field via an interface.
 func (v *GetTournamentEventsTournament) GetSlug() string { return v.Slug }
+
+// GetShortSlug returns GetTournamentEventsTournament.ShortSlug, and is useful for accessing the field via an interface.
+func (v *GetTournamentEventsTournament) GetShortSlug() string { return v.ShortSlug }
 
 // GetStartAt returns GetTournamentEventsTournament.StartAt, and is useful for accessing the field via an interface.
 func (v *GetTournamentEventsTournament) GetStartAt() interface{} { return v.StartAt }
@@ -3292,6 +3297,7 @@ query GetTournamentEvents ($slug: String) {
 	tournament(slug: $slug) {
 		name
 		slug
+		shortSlug
 		startAt
 		state
 		events {

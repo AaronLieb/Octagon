@@ -232,7 +232,7 @@ perf: cached getTournament responses
 ### API server
 
 - The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
-- `octagon awards download` saves each finished Octagon to `awards/octagon-<n>.json` in the config directory, one request a second, and skips ones already saved. It looks Octagons up by short slug (`octagon-104`), because recreated tournaments have a different full slug. Events count if they are finished Ultimate singles brackets named for singles or redemption.
+- `octagon awards download` saves each finished Octagon to `awards/octagon-<n>.json` in the config directory, one request a second, and skips ones already saved. It looks Octagons up by short slug (`octagon-104`), because recreated tournaments have a different full slug. start.gg's lookup prefers a tournament whose full slug matches, so an empty placeholder left by recreating an Octagon is found first: then `octagon-104-1` to `-3` are tried, and the one with the short slug is taken. Octagons without finished brackets aren't saved, so a rerun tries them again. Events count if they are finished Ultimate singles brackets named for singles or redemption.
 - Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
 - `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.

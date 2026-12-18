@@ -23,7 +23,16 @@ func tournaments(byShortSlug map[string]string) startggtest.Handler {
 }
 
 func tournamentJSON(fullSlug string, state int, events ...string) string {
-	return fmt.Sprintf(`{"name":"Octagon","slug":"tournament/%s","startAt":1740535200,"state":%d,"events":[%s]}`, fullSlug, state, strings.Join(events, ","))
+	return named("Octagon", fullSlug, "", state, events...)
+}
+
+// named is a tournament with a name and short slug, which may be empty.
+func named(name, fullSlug, shortSlug string, state int, events ...string) string {
+	short := "null"
+	if shortSlug != "" {
+		short = fmt.Sprintf("%q", shortSlug)
+	}
+	return fmt.Sprintf(`{"name":%q,"slug":"tournament/%s","shortSlug":%s,"startAt":1740535200,"state":%d,"events":[%s]}`, name, fullSlug, short, state, strings.Join(events, ","))
 }
 
 const set = `{"id":%d,"round":1,"fullRoundText":"Winners Round 1","state":3,"winnerId":11,"displayScore":"Alice 2 - Bob 1","totalGames":3,
@@ -55,17 +64,31 @@ func TestDownload(t *testing.T) {
 			// Recreated, so its full slug isn't its short one.
 			"octagon-102": tournamentJSON("octagon-102-1", 3,
 				fmt.Sprintf(event, 6, "octagon-102-1", "ultimate-singles", "7pm - Ultimate Singles (ALTERNATE STAGE LIST)", "COMPLETED", 1)),
-			// Recreated, and its own slug leads nowhere.
-			"octagon-105-1": strings.Replace(tournamentJSON("octagon-105-1", 3,
-				fmt.Sprintf(event, 8, "octagon-105-1", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)), `"Octagon"`, `"Octagon #105"`, 1),
+			// Recreated, and its short slug leads nowhere.
+			"octagon-105-1": named("Octagon #105", "octagon-105-1", "", 3,
+				fmt.Sprintf(event, 8, "octagon-105-1", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)),
 			// Not an Octagon, though its slug looks like a recreated one.
-			"octagon-106-1": strings.Replace(tournamentJSON("octagon-106-1", 3), `"Octagon"`, `"Octagon Arcadian #6"`, 1),
+			"octagon-106-1": named("Octagon Arcadian #6", "octagon-106-1", "", 3,
+				fmt.Sprintf(event, 9, "octagon-106-1", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)),
+			// Recreated, with the old one left empty at the same slug, which
+			// start.gg finds before the short slug.
+			"octagon-107": named("Octagon #107", "octagon-107", "", 3,
+				fmt.Sprintf(event, 10, "octagon-107", "ultimate-singles", "Ultimate Singles", "CREATED", 1)),
+			"octagon-107-1": named("Octagon #107 (again)", "octagon-107-1", "octagon-107", 3,
+				fmt.Sprintf(event, 11, "octagon-107-1", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)),
+			// Only ever empty.
+			"octagon-108": named("Octagon #108", "octagon-108", "", 3,
+				fmt.Sprintf(event, 12, "octagon-108", "ultimate-singles", "Ultimate Singles", "CREATED", 1)),
 			"octagon-104": tournamentJSON("octagon-104", 1,
 				fmt.Sprintf(event, 7, "octagon-104", "ultimate-singles", "Ultimate Singles", "ACTIVE", 1)),
 		}),
 		"GetEventSetsWithGames": sets,
 	})
-	if err := downloader().Download(context.Background(), 101, 106); err != nil {
+	// Saved by an earlier version without brackets, so downloaded again.
+	if err := save(Tournament{Number: 107, Slug: "tournament/octagon-107"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := downloader().Download(context.Background(), 101, 108); err != nil {
 		t.Fatal(err)
 	}
 
@@ -91,7 +114,10 @@ func TestDownload(t *testing.T) {
 	if t105, ok, _ := Load(105); !ok || t105.Slug != "tournament/octagon-105-1" {
 		t.Errorf("Octagon 105 = %+v, want the one at octagon-105-1", t105)
 	}
-	for _, n := range []int{103, 104, 106} {
+	if t107, ok, _ := Load(107); !ok || t107.Slug != "tournament/octagon-107-1" || len(t107.Events) != 1 {
+		t.Errorf("Octagon 107 = %+v, want the one with the short slug", t107)
+	}
+	for _, n := range []int{103, 104, 106, 108} {
 		if _, ok, _ := Load(n); ok {
 			t.Errorf("saved Octagon %d, which doesn't exist or hasn't finished", n)
 		}
@@ -107,8 +133,8 @@ func TestDownload(t *testing.T) {
 	if err := downloader().Download(context.Background(), 101, 104); err != nil {
 		t.Fatal(err)
 	}
-	// 103 and its recreated slugs, then 104.
-	if asked := fake.Calls("GetTournamentEvents")[before:]; len(asked) != 5 || asked[0].Vars["slug"] != "octagon-103" || asked[4].Vars["slug"] != "octagon-104" {
+	// 103 and 104, and their recreated slugs.
+	if asked := fake.Calls("GetTournamentEvents")[before:]; len(asked) != 8 || asked[0].Vars["slug"] != "octagon-103" || asked[4].Vars["slug"] != "octagon-104" {
 		t.Errorf("asked again about %v", asked)
 	}
 	// Unless asked to refresh.
@@ -127,12 +153,13 @@ func TestDownloadWaitsWhenRateLimited(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	refusals := 2
 	startggtest.Install(t, map[string]startggtest.Handler{
+		"GetEventSetsWithGames": sets,
 		"GetTournamentEvents": func(map[string]any) (string, error) {
 			if refusals > 0 {
 				refusals--
 				return "", []error{errors.New("returned error 429 Too Many Requests"), errors.New(`Post "https://api.start.gg/gql/alpha": context deadline exceeded`)}[refusals%2]
 			}
-			return `{"tournament":` + tournamentJSON("octagon-101", 3) + `}`, nil
+			return `{"tournament":` + tournamentJSON("octagon-101", 3, fmt.Sprintf(event, 1, "octagon-101", "ultimate-singles", "Ultimate Singles", "COMPLETED", 1)) + `}`, nil
 		},
 	})
 	if err := downloader().Download(context.Background(), 101, 101); err != nil {

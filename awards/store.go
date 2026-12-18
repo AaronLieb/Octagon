@@ -70,13 +70,14 @@ func fileName(number int) string {
 	return fmt.Sprintf("%s/octagon-%d.json", Dir, number)
 }
 
-// Load reads a downloaded Octagon. It reports false if it hasn't been downloaded.
+// Load reads a downloaded Octagon. It reports false if it hasn't been
+// downloaded, or was saved without brackets, so that it is downloaded again.
 func Load(number int) (Tournament, bool, error) {
 	var t Tournament
 	if err := config.ReadJSON(fileName(number), &t); err != nil {
 		return t, false, err
 	}
-	return t, t.Number != 0, nil
+	return t, t.Number != 0 && len(t.Events) > 0, nil
 }
 
 // LoadRange reads the downloaded Octagons from first to last, skipping missing ones.

@@ -406,6 +406,7 @@ query GetTournamentEvents($slug: String) {
   tournament(slug: $slug) {
     name
     slug
+    shortSlug
     startAt
     state
     events {

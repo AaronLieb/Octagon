@@ -69,14 +69,19 @@ func (d *Downloader) Download(ctx context.Context, first, last int) error {
 
 var errSkip = errors.New("skipped")
 
-// find looks an Octagon up by its slug, like octagon-104. A recreated
-// tournament's slug usually leads to it, but not always: then the recreated
-// slugs are tried, and accepted if the tournament is named for the Octagon.
+// find looks an Octagon up by its short slug, like octagon-104. start.gg's
+// lookup prefers a tournament whose full slug is the same, so an empty
+// tournament left behind when an Octagon was recreated can be found instead.
+// Then the recreated slugs (octagon-104-1...) are tried, and the one with the
+// short slug is taken, or else one named for the Octagon with brackets played.
+// It returns an empty tournament if none has brackets.
 func (d *Downloader) find(ctx context.Context, n int) (startgg.GetTournamentEventsTournament, error) {
+	shortSlug := fmt.Sprintf("octagon-%d", n)
+	var named startgg.GetTournamentEventsTournament
 	for i := 0; i <= recreations; i++ {
-		slug := fmt.Sprintf("octagon-%d", n)
+		slug := shortSlug
 		if i > 0 {
-			slug = fmt.Sprintf("octagon-%d-%d", n, i)
+			slug = fmt.Sprintf("%s-%d", shortSlug, i)
 		}
 		var resp *startgg.GetTournamentEventsResponse
 		err := d.call(ctx, func() (err error) {
@@ -87,14 +92,28 @@ func (d *Downloader) find(ctx context.Context, n int) (startgg.GetTournamentEven
 			return startgg.GetTournamentEventsTournament{}, err
 		}
 		info := resp.Tournament
-		if info.Slug == "" {
-			continue
-		}
-		if i == 0 || octagonNumber(info.Name) == n {
+		switch {
+		case info.Slug == "":
+		case info.ShortSlug == shortSlug:
 			return info, nil
+		case named.Slug == "" && played(info) && (i == 0 || octagonNumber(info.Name) == n):
+			named = info
+			if i == 0 {
+				return info, nil
+			}
 		}
 	}
-	return startgg.GetTournamentEventsTournament{}, nil
+	return named, nil
+}
+
+// played says whether any of a tournament's events count for the awards.
+func played(info startgg.GetTournamentEventsTournament) bool {
+	for _, e := range info.Events {
+		if _, ok := eventKind(e.Name, e.Type, e.Videogame.Id, string(e.State)); ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) {
@@ -103,7 +122,7 @@ func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) 
 		return Tournament{}, err
 	}
 	if info.Slug == "" {
-		log.Warn("start.gg has no such tournament", "octagon", n)
+		log.Warn("found no finished brackets: check its short slug on start.gg, then download again", "octagon", n)
 		return Tournament{}, errSkip
 	}
 	if info.State != 3 {
@@ -132,9 +151,7 @@ func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) 
 		names[i] = fmt.Sprintf("%s (%d sets)", e.Name, len(e.Sets))
 	}
 	log.Info("downloaded", "octagon", n, "events", strings.Join(names, ", "))
-	if len(t.Events) == 0 && len(info.Events) > 0 {
-		log.Warn("no bracket was played: saved as empty", "octagon", n)
-	} else if kinds[Singles] != 1 {
+	if kinds[Singles] != 1 {
 		log.Warn("expected one singles bracket: check the events above", "octagon", n, "found", kinds[Singles])
 	}
 	if kinds[Redemption] > 1 {
