@@ -1,0 +1,119 @@
+package awards
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+)
+
+// games makes a set between p and q from who won each game, like "qpp": q won
+// game 1, then p won two.
+func games(p, q, winners string, round int) Set {
+	a, b := strings.Count(winners, "p"), strings.Count(winners, "q")
+	s := play(p, q, a, b, 0)
+	s.Round = round
+	// Listed last game first, since start.gg doesn't promise an order.
+	for i := len(winners) - 1; i >= 0; i-- {
+		winner := "e" + p
+		if winners[i] == 'q' {
+			winner = "e" + q
+		}
+		s.Games = append(s.Games, Game{Order: i + 1, Winner: winner})
+	}
+	return s
+}
+
+func TestComebacksAndDeciders(t *testing.T) {
+	ts := regulars(10, func(i int) []Set {
+		return []Set{
+			games("1", "2", "qpp", 1),   // P1 came back from losing game 1, in a deciding game 3
+			games("3", "4", "pp", 1),    // P4 lost game 1, and the set
+			games("5", "6", "qqppp", 1), // P5 reverse swept: a comeback and a deciding game 5
+			games("3", "5", "pqpp", 1),  // P5 lost a best-of-5 in four: not a decider
+		}
+	})
+	st := Compute(ts, DefaultOptions)
+	for id, want := range map[string][4]int{
+		"1": {10, 10, 10, 10}, "2": {0, 0, 10, 0}, "4": {0, 10, 0, 0}, "5": {10, 20, 10, 10}, "3": {0, 0, 0, 0},
+	} {
+		p := st.Players[id]
+		if got := [4]int{p.Comebacks, p.LostGame1, p.Deciders, p.DecidersWon}; got != want {
+			t.Errorf("P%s comebacks, lost game 1, deciders, won = %v, want %v", id, got, want)
+		}
+	}
+	if got := tags(st.ComebackKids()); got != "P1 P5" {
+		t.Errorf("comeback kids = %s, want P1 (fewer games 1 lost), then P5", got)
+	}
+	if got := tags(st.ClutchPlayers()); got != "P1 P5 P2 P6" {
+		t.Errorf("clutch = %s", got)
+	}
+}
+
+func TestLosersRuns(t *testing.T) {
+	ts := regulars(10, nil)
+	// At Octagon 3, P1 wins three losers sets in singles, and two in redemption:
+	// that is a run of 3, not 5. Winners and grand finals sets don't count.
+	ts[2].Events = []Event{
+		{Kind: Singles, Sets: []Set{games("1", "2", "pp", -1), games("1", "3", "pp", -2), games("1", "4", "pp", -3), games("1", "5", "pp", 4), games("6", "1", "pp", -4)}},
+		{Kind: Redemption, Sets: []Set{games("1", "2", "pp", -1), games("1", "3", "pp", -2)}},
+	}
+	// At Octagon 5, P2 wins four in redemption.
+	ts[4].Events = append(ts[4].Events, Event{Kind: Redemption, Sets: []Set{
+		games("2", "3", "pp", -1), games("2", "4", "pp", -2), games("2", "5", "pp", -3), games("2", "6", "pp", -4)}})
+	st := Compute(ts, DefaultOptions)
+	if got := st.Players["1"].BestLosersRun; got != (LosersRun{Wins: 3, Octagon: 3, Kind: Singles}) {
+		t.Errorf("P1's run = %+v", got)
+	}
+	if got := tags(st.LosersRuns()); got != "P2 P1 P6" {
+		t.Errorf("losers runs = %s", got)
+	}
+}
+
+func TestMostImproved(t *testing.T) {
+	// P1 and P2 come to 20 Octagons. P1 loses every set at the first ten and
+	// wins every one at the last ten; P2 always wins. P3 comes to 14.
+	var ts []Tournament
+	for i := 1; i <= 20; i++ {
+		first := play("2", "1", 2, 0, 3)
+		if i > 10 {
+			first = play("1", "2", 2, 0, 3)
+		}
+		sets := []Set{first, play("2", "4", 2, 0, 3)}
+		if i <= 14 {
+			sets = append(sets, play("3", "4", 2, 0, 3))
+		}
+		ts = append(ts, octagon(i, sets))
+	}
+	st := Compute(ts, DefaultOptions)
+	got := st.MostImproved()
+	var out []string
+	for _, imp := range got {
+		out = append(out, fmt.Sprintf("%s %.0f>%.0f", imp.Player.Tag, 100*imp.First, 100*imp.Last))
+	}
+	if want := "P1 0>100 P4 0>0 P2 100>50"; strings.Join(out, " ") != want {
+		t.Errorf("most improved = %v, want %s", out, want)
+	}
+}
+
+func TestCharacterPopularity(t *testing.T) {
+	const mario, fox, pikachu = 1293, 1286, 1302
+	var sets []Set
+	twice := func(p, q string, pc, qc int) {
+		sets = append(sets, play(p, q, 2, 0, 3, [2]int{pc, qc}), play(p, q, 2, 0, 3, [2]int{pc, qc}))
+	}
+	twice("1", "2", mario, mario)
+	twice("3", "4", mario, fox)
+	twice("3", "4", mario, fox)
+	twice("5", "6", pikachu, random)
+	sets = append(sets, play("6", "1", 2, 0, 3, [2]int{pikachu, fox})) // one set each: doesn't count
+	st := Compute([]Tournament{octagon(1, sets)}, DefaultOptions)
+
+	chars := st.Characters()
+	if len(chars) != 3 || chars[0].Character != mario || len(chars[0].Players) != 3 || chars[0].Players[0].Tag != "P3" {
+		t.Fatalf("characters = %+v, want Mario first with 3 players, P3 the most", chars)
+	}
+	rare := st.RarestCharacters()
+	if len(rare) != 2 || rare[0].Character != fox || rare[1].Character != pikachu || rare[0].Players[0].Tag != "P4" {
+		t.Errorf("rarest = %+v, want Fox (P4, 4 sets) then Pikachu (P5)", rare)
+	}
+}

@@ -17,12 +17,20 @@ type Options struct {
 	MinCharacterSets int
 	// MaxRivalWinRate is the most sets either player of a rivalry may have won.
 	MaxRivalWinRate float64
+	// MinDeciders is how many deciding games a player needs for the clutch award.
+	MinDeciders int
+	// MinImprovedAttended is how many Octagons a player needs for most improved,
+	// and ImprovedWindow how many of their first and last are compared.
+	MinImprovedAttended, ImprovedWindow int
 	// Resolve maps a player's alternate account to their main one.
 	Resolve func(playerID string) string
 }
 
 // DefaultOptions are the rules for Octagon #200.
-var DefaultOptions = Options{MinAttended: 10, MinBo5Sets: 5, MinCharacterSets: 2, MaxRivalWinRate: 0.7}
+var DefaultOptions = Options{
+	MinAttended: 10, MinBo5Sets: 5, MinCharacterSets: 2, MaxRivalWinRate: 0.7,
+	MinDeciders: 10, MinImprovedAttended: 15, ImprovedWindow: 10,
+}
 
 // Player is what a player did over the Octagons.
 type Player struct {
@@ -34,6 +42,27 @@ type Player struct {
 	Bo5Sets, Game5s int
 	// CharacterSets is how many sets they played each character in, by character ID.
 	CharacterSets map[int]int
+	// Comebacks are sets they won after losing game 1, of LostGame1 sets.
+	Comebacks, LostGame1 int
+	// DecidersWon of Deciders: the last possible game of a set, like game 5 of a best-of-5.
+	Deciders, DecidersWon int
+	// Nights are the Octagons they played at, oldest first.
+	Nights []Night
+	// BestLosersRun is the most losers bracket sets they won in one bracket.
+	BestLosersRun LosersRun
+}
+
+// Night is how a player did at one Octagon.
+type Night struct {
+	Octagon    int
+	Wins, Sets int
+}
+
+// LosersRun is a player's losers bracket sets won in one bracket.
+type LosersRun struct {
+	Wins    int
+	Octagon int
+	Kind    Kind
 }
 
 // Game5Rate is the share of their best-of-5 sets that went to game 5.
@@ -81,14 +110,23 @@ func Compute(tournaments []Tournament, opts Options) *Stats {
 	}
 	st := &Stats{Options: opts, Tournaments: len(tournaments), Players: map[string]*Player{}, rivalries: map[[2]string]*Rivalry{}}
 	for _, t := range tournaments {
-		attended := map[string]bool{}
+		nights := map[string]*Night{}
 		for _, e := range t.Events {
+			losers := map[string]int{}
 			for _, s := range e.Sets {
-				st.addSet(s, attended)
+				st.addSet(s, nights, losers)
+			}
+			for id, wins := range losers {
+				if p := st.Players[id]; wins > p.BestLosersRun.Wins {
+					p.BestLosersRun = LosersRun{Wins: wins, Octagon: t.Number, Kind: e.Kind}
+				}
 			}
 		}
-		for id := range attended {
-			st.Players[id].Attended++
+		for id, night := range nights {
+			p := st.Players[id]
+			p.Attended++
+			night.Octagon = t.Number
+			p.Nights = append(p.Nights, *night)
 		}
 	}
 	return st
@@ -107,7 +145,9 @@ func (st *Stats) player(e Entrant) *Player {
 	return p
 }
 
-func (st *Stats) addSet(s Set, attended map[string]bool) {
+// addSet counts a set. nights collects how players did at its Octagon, and
+// losers the losers bracket sets they won in its bracket.
+func (st *Stats) addSet(s Set, nights map[string]*Night, losers map[string]int) {
 	if s.State != 3 || len(s.Entrants) != 2 || s.Entrants[0].PlayerID == "" || s.Entrants[1].PlayerID == "" {
 		return
 	}
@@ -119,9 +159,26 @@ func (st *Stats) addSet(s Set, attended map[string]bool) {
 	if players[0] == players[1] {
 		return
 	}
-	for _, p := range players {
-		attended[p.ID] = true
+	won := 0
+	if s.Entrants[1].ID == s.Winner {
+		won = 1
 	}
+	for i, p := range players {
+		n, ok := nights[p.ID]
+		if !ok {
+			n = &Night{}
+			nights[p.ID] = n
+		}
+		n.Sets++
+		if i == won {
+			n.Wins++
+		}
+	}
+	// start.gg numbers losers rounds below zero.
+	if s.Round < 0 {
+		losers[players[won].ID]++
+	}
+	st.addGames(s, players, won, a+b, bestOf(a, b))
 
 	if bestOf(a, b) == 5 {
 		for _, p := range players {
