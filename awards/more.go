@@ -37,17 +37,25 @@ func (p *Player) DeciderRate() float64 {
 	return float64(p.DecidersWon) / float64(p.Deciders)
 }
 
-// ComebackKids returns eligible players who won a set after losing game 1,
-// the most such sets first.
+// ComebackRate is the share of sets they lost game 1 in that they won anyway.
+func (p *Player) ComebackRate() float64 {
+	if p.LostGame1 == 0 {
+		return 0
+	}
+	return float64(p.Comebacks) / float64(p.LostGame1)
+}
+
+// ComebackKids returns eligible players who lost game 1 in enough sets, the
+// highest share of them won anyway first.
 func (st *Stats) ComebackKids() []*Player {
 	var out []*Player
 	for _, p := range st.Players {
-		if st.eligible(p) && p.Comebacks > 0 {
+		if st.eligible(p) && p.LostGame1 >= st.Options.MinComebackSets {
 			out = append(out, p)
 		}
 	}
 	slices.SortFunc(out, func(a, b *Player) int {
-		return cmp.Or(cmp.Compare(b.Comebacks, a.Comebacks), cmp.Compare(a.LostGame1, b.LostGame1), byTag(a, b))
+		return cmp.Or(cmp.Compare(b.ComebackRate(), a.ComebackRate()), cmp.Compare(b.LostGame1, a.LostGame1), byTag(a, b))
 	})
 	return out
 }

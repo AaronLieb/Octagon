@@ -19,6 +19,9 @@ type Options struct {
 	MaxRivalWinRate float64
 	// MinDeciders is how many deciding games a player needs for the clutch award.
 	MinDeciders int
+	// MinComebackSets is how many sets a player needs to have lost game 1 in
+	// for the comeback award.
+	MinComebackSets int
 	// MinImprovedAttended is how many Octagons a player needs for most improved,
 	// and ImprovedWindow how many of their first and last are compared.
 	MinImprovedAttended, ImprovedWindow int
@@ -29,7 +32,7 @@ type Options struct {
 // DefaultOptions are the rules for Octagon #200.
 var DefaultOptions = Options{
 	MinAttended: 10, MinBo5Sets: 5, MinCharacterSets: 2, MaxRivalWinRate: 0.7,
-	MinDeciders: 10, MinImprovedAttended: 15, ImprovedWindow: 10,
+	MinDeciders: 10, MinComebackSets: 10, MinImprovedAttended: 15, ImprovedWindow: 10,
 }
 
 // Player is what a player did over the Octagons.

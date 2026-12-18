@@ -64,6 +64,7 @@ func reportCommand() *cli.Command {
 			&cli.IntFlag{Name: "top", Aliases: []string{"t"}, Usage: "How many players to list for each award", Value: 10},
 			&cli.IntFlag{Name: "rivalries", Usage: "How many rivalries to list", Value: 3},
 			&cli.IntFlag{Name: "popular", Usage: "How many popular characters to list", Value: 10},
+			&cli.IntFlag{Name: "min-comeback-sets", Usage: "Sets lost game 1 in needed for the comeback award", Value: awards.DefaultOptions.MinComebackSets},
 			&cli.IntFlag{Name: "min-deciders", Usage: "Deciding games needed for the clutch award", Value: awards.DefaultOptions.MinDeciders},
 			&cli.IntFlag{Name: "min-attended", Aliases: []string{"m"}, Usage: "Octagons needed for every award but attendance", Value: awards.DefaultOptions.MinAttended},
 			&cli.IntFlag{Name: "min-bo5", Usage: "Best-of-5 sets needed for the game 5 award", Value: awards.DefaultOptions.MinBo5Sets},
@@ -83,6 +84,7 @@ func reportCommand() *cli.Command {
 			opts.MinBo5Sets = cmd.Int("min-bo5")
 			opts.MaxRivalWinRate = cmd.Float("max-rival-winrate")
 			opts.MinDeciders = cmd.Int("min-deciders")
+			opts.MinComebackSets = cmd.Int("min-comeback-sets")
 			opts.Resolve = func(id string) string { return startgg.ToString(config.ResolveAlias(startgg.ToID(id))) }
 			awards.Compute(tournaments, opts).Write(os.Stdout, awards.Report{
 				Top: cmd.Int("top"), Rivalries: cmd.Int("rivalries"), Popular: cmd.Int("popular"), Reps: 3, First: first, Last: last,

@@ -41,8 +41,14 @@ func TestComebacksAndDeciders(t *testing.T) {
 			t.Errorf("P%s comebacks, lost game 1, deciders, won = %v, want %v", id, got, want)
 		}
 	}
-	if got := tags(st.ComebackKids()); got != "P1 P5" {
-		t.Errorf("comeback kids = %s, want P1 (fewer games 1 lost), then P5", got)
+	// P1 won all 10 sets they lost game 1 in, P5 10 of 20, P4 none of 10.
+	if got := tags(st.ComebackKids()); got != "P1 P5 P4" {
+		t.Errorf("comeback kids = %s, want P1, P5, P4", got)
+	}
+	opts := DefaultOptions
+	opts.MinComebackSets = 11
+	if got := tags(Compute(ts, opts).ComebackKids()); got != "P5" {
+		t.Errorf("with 11 sets needed, comeback kids = %s, want P5 only", got)
 	}
 	if got := tags(st.ClutchPlayers()); got != "P1 P5 P2 P6" {
 		t.Errorf("clutch = %s", got)
