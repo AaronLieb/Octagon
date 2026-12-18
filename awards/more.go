@@ -3,6 +3,7 @@ package awards
 import (
 	"cmp"
 	"slices"
+	"time"
 )
 
 // addGames counts comebacks, and deciding games.
@@ -183,6 +184,29 @@ func (st *Stats) RarestCharacters() []CharacterPlayers {
 	}
 	slices.SortFunc(out, func(a, b CharacterPlayers) int {
 		return cmp.Or(cmp.Compare(b.Players[0].CharacterSets[b.Character], a.Players[0].CharacterSets[a.Character]), cmp.Compare(a.Character, b.Character))
+	})
+	return out
+}
+
+// AverageBo5 is how long their timed best-of-5 sets took on average.
+func (p *Player) AverageBo5() time.Duration {
+	if p.TimedBo5s == 0 {
+		return 0
+	}
+	return p.Bo5Time / time.Duration(p.TimedBo5s)
+}
+
+// LongestSets returns eligible players with enough timed best-of-5 sets, the
+// longest on average first.
+func (st *Stats) LongestSets() []*Player {
+	var out []*Player
+	for _, p := range st.Players {
+		if st.eligible(p) && p.TimedBo5s >= st.Options.MinTimedSets {
+			out = append(out, p)
+		}
+	}
+	slices.SortFunc(out, func(a, b *Player) int {
+		return cmp.Or(cmp.Compare(b.AverageBo5(), a.AverageBo5()), cmp.Compare(b.TimedBo5s, a.TimedBo5s), byTag(a, b))
 	})
 	return out
 }

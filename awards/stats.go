@@ -5,7 +5,24 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// Set times outside these are left out: a set reported without being started
+// takes no time, and one left open after it ended takes hours.
+const (
+	shortestSet = 3 * time.Minute
+	longestSet  = 60 * time.Minute
+)
+
+// setLength is how long a set took, and whether that can be believed.
+func setLength(s Set) (time.Duration, bool) {
+	if s.StartedAt.IsZero() || s.CompletedAt.IsZero() {
+		return 0, false
+	}
+	d := s.CompletedAt.Sub(s.StartedAt)
+	return d, d >= shortestSet && d <= longestSet
+}
 
 // Options are the rules for the awards.
 type Options struct {
@@ -19,6 +36,9 @@ type Options struct {
 	MaxRivalWinRate float64
 	// MinDeciders is how many deciding games a player needs for the clutch award.
 	MinDeciders int
+	// MinTimedSets is how many timed best-of-5 sets a player needs for the
+	// longest sets award.
+	MinTimedSets int
 	// MinComebackSets is how many sets a player needs to have been behind in
 	// for the comeback award.
 	MinComebackSets int
@@ -32,7 +52,7 @@ type Options struct {
 // DefaultOptions are the rules for Octagon #200.
 var DefaultOptions = Options{
 	MinAttended: 10, MinBo5Sets: 5, MinCharacterSets: 2, MaxRivalWinRate: 0.7,
-	MinDeciders: 10, MinComebackSets: 10, MinImprovedAttended: 15, ImprovedWindow: 10,
+	MinDeciders: 10, MinComebackSets: 10, MinTimedSets: 10, MinImprovedAttended: 15, ImprovedWindow: 10,
 }
 
 // Player is what a player did over the Octagons.
@@ -51,6 +71,10 @@ type Player struct {
 	Comebacks, Behind int
 	// DecidersWon of Deciders: the last possible game of a set, like game 5 of a best-of-5.
 	Deciders, DecidersWon int
+	// TimedBo5s are their best-of-5 sets with believable times, which took
+	// Bo5Time in all.
+	TimedBo5s int
+	Bo5Time   time.Duration
 	// Nights are the Octagons they played at, oldest first.
 	Nights []Night
 	// BestLosersRun is the most losers bracket sets they won in one bracket.
@@ -186,10 +210,15 @@ func (st *Stats) addSet(s Set, nights map[string]*Night, losers map[string]int) 
 	st.addGames(s, players, won, a+b, bestOf(a, b))
 
 	if bestOf(a, b) == 5 {
+		length, timed := setLength(s)
 		for _, p := range players {
 			p.Bo5Sets++
 			if a+b == 5 {
 				p.Game5s++
+			}
+			if timed {
+				p.TimedBo5s++
+				p.Bo5Time += length
 			}
 		}
 	}

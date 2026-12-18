@@ -130,7 +130,7 @@ func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) 
 		return Tournament{}, errSkip
 	}
 
-	t := Tournament{Number: n, Name: info.Name, Slug: info.Slug, StartAt: unixTime(info.StartAt), DownloadedAt: time.Now()}
+	t := Tournament{Version: version, Number: n, Name: info.Name, Slug: info.Slug, StartAt: unixTime(info.StartAt), DownloadedAt: time.Now()}
 	kinds := map[Kind]int{}
 	for _, e := range info.Events {
 		kind, ok := eventKind(e.Name, e.Type, e.Videogame.Id, string(e.State))
@@ -202,6 +202,7 @@ func convertSet(n startgg.GetEventSetsWithGamesEventSetsSetConnectionNodesSet) S
 	s := Set{
 		ID: startgg.ToString(n.Id), Round: n.Round, RoundText: n.FullRoundText, State: n.State,
 		Winner: idString(n.WinnerId), Score: n.DisplayScore, BestOf: n.TotalGames,
+		StartedAt: unixTime(n.StartedAt), CompletedAt: unixTime(n.CompletedAt),
 	}
 	for _, slot := range n.Slots {
 		e := Entrant{ID: startgg.ToString(slot.Entrant.Id)}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
@@ -35,7 +36,7 @@ func named(name, fullSlug, shortSlug string, state int, events ...string) string
 	return fmt.Sprintf(`{"name":%q,"slug":"tournament/%s","shortSlug":%s,"startAt":1740535200,"state":%d,"events":[%s]}`, name, fullSlug, short, state, strings.Join(events, ","))
 }
 
-const set = `{"id":%d,"round":1,"fullRoundText":"Winners Round 1","state":3,"winnerId":11,"displayScore":"Alice 2 - Bob 1","totalGames":3,
+const set = `{"id":%d,"round":1,"fullRoundText":"Winners Round 1","state":3,"winnerId":11,"displayScore":"Alice 2 - Bob 1","totalGames":3,"startedAt":1740535200,"completedAt":1740536100,
 	"slots":[{"entrant":{"id":11,"participants":[{"player":{"id":1,"gamerTag":"Alice"}}]}},{"entrant":{"id":22,"participants":[{"player":{"id":2,"gamerTag":"Bob"}}]}}],
 	"games":[{"orderNum":1,"winnerId":11,"selections":[{"entrant":{"id":11},"character":{"id":1293}},{"entrant":{"id":22},"character":{"id":1302}}]}]}`
 
@@ -103,6 +104,9 @@ func TestDownload(t *testing.T) {
 		t.Errorf("singles has %d sets, want both pages", n)
 	}
 	s := t101.Events[0].Sets[0]
+	if got := s.CompletedAt.Sub(s.StartedAt); got != 15*time.Minute {
+		t.Errorf("set took %v, want 15m", got)
+	}
 	if s.Winner != "11" || s.BestOf != 3 || s.Entrants[1].PlayerID != "2" || s.Entrants[1].Tag != "Bob" || s.Games[0].Characters["22"] != 1302 {
 		t.Errorf("set = %+v", s)
 	}
@@ -146,6 +150,25 @@ func TestDownload(t *testing.T) {
 	}
 	if len(fake.Calls("GetTournamentEvents")) != before+1 {
 		t.Error("refresh didn't download again")
+	}
+}
+
+// Octagons saved before a change to what is downloaded are downloaded again.
+func TestLoadOldFormat(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	old := Tournament{Version: version - 1, Number: 110, Events: []Event{{Kind: Singles}}}
+	if err := save(old); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := Load(110); ok || err != nil {
+		t.Errorf("old format: ok = %v, err = %v; want it treated as not downloaded", ok, err)
+	}
+	old.Version = version
+	if err := save(old); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := Load(110); !ok {
+		t.Error("current format not loaded")
 	}
 }
 

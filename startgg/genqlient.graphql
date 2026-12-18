@@ -438,6 +438,8 @@ query GetEventSetsWithGames($eventId: ID, $page: Int, $perPage: Int) {
         winnerId
         displayScore
         totalGames
+        startedAt
+        completedAt
         slots {
           entrant {
             id

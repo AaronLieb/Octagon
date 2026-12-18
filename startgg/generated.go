@@ -458,7 +458,10 @@ type GetEventSetsWithGamesEventSetsSetConnectionNodesSet struct {
 	WinnerId      int    `json:"winnerId"`
 	DisplayScore  string `json:"displayScore"`
 	// If setGamesType is in total games mode, this defined the number of games in the set.
-	TotalGames int `json:"totalGames"`
+	TotalGames int         `json:"totalGames"`
+	StartedAt  interface{} `json:"startedAt"`
+	// The time this set was marked as completed
+	CompletedAt interface{} `json:"completedAt"`
 	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
 	Slots []GetEventSetsWithGamesEventSetsSetConnectionNodesSetSlotsSetSlot `json:"slots"`
 	Games []GetEventSetsWithGamesEventSetsSetConnectionNodesSetGamesGame    `json:"games"`
@@ -489,6 +492,16 @@ func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetDisplayScore() 
 // GetTotalGames returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.TotalGames, and is useful for accessing the field via an interface.
 func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetTotalGames() int {
 	return v.TotalGames
+}
+
+// GetStartedAt returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.StartedAt, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetStartedAt() interface{} {
+	return v.StartedAt
+}
+
+// GetCompletedAt returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.CompletedAt, and is useful for accessing the field via an interface.
+func (v *GetEventSetsWithGamesEventSetsSetConnectionNodesSet) GetCompletedAt() interface{} {
+	return v.CompletedAt
 }
 
 // GetSlots returns GetEventSetsWithGamesEventSetsSetConnectionNodesSet.Slots, and is useful for accessing the field via an interface.
@@ -2701,6 +2714,8 @@ query GetEventSetsWithGames ($eventId: ID, $page: Int, $perPage: Int) {
 				winnerId
 				displayScore
 				totalGames
+				startedAt
+				completedAt
 				slots {
 					entrant {
 						id

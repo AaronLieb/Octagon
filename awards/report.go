@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"github.com/AaronLieb/octagon/characters"
 )
@@ -84,6 +85,11 @@ func (st *Stats) Write(w io.Writer, r Report) {
 		fmt.Fprintln(w, "Nobody qualifies.")
 	}
 
+	fmt.Fprintf(w, "\n## Longest sets\n\nThe longest best-of-5 sets on average, from when they were started to when they were reported. Needs at least %d; sets under %v or over %v are left out as mistimed.\n\n", o.MinTimedSets, shortestSet, longestSet)
+	ranked(w, st.LongestSets(), r.Top, func(p *Player) any { return p.AverageBo5().Round(time.Second) }, func(p *Player) string {
+		return fmt.Sprintf("%s (%d sets)", minutes(p.AverageBo5()), p.TimedBo5s)
+	})
+
 	fmt.Fprintf(w, "\n## Most popular characters\n\nPlayed by the most players, in at least %d sets each, with the players who played them most.\n\n", o.MinCharacterSets)
 	for i, c := range st.Characters() {
 		if i >= r.Popular {
@@ -104,6 +110,12 @@ func (st *Stats) Write(w io.Writer, r Report) {
 		}
 		fmt.Fprintf(w, "- %s: %s\n", characterName(c.Character), strings.Join(names, ", "))
 	}
+}
+
+// minutes formats a duration like "18 min 30 s".
+func minutes(d time.Duration) string {
+	d = d.Round(time.Second)
+	return fmt.Sprintf("%d min %d s", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 func characterName(id int) string {

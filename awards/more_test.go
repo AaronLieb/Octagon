@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // games makes a set between p and q from who won each game, like "qpp": q won
@@ -125,5 +126,30 @@ func TestCharacterPopularity(t *testing.T) {
 	rare := st.RarestCharacters()
 	if len(rare) != 2 || rare[0].Character != fox || rare[1].Character != pikachu || rare[0].Players[0].Tag != "P4" {
 		t.Errorf("rarest = %+v, want Fox (P4, 4 sets) then Pikachu (P5)", rare)
+	}
+}
+
+func TestLongestSets(t *testing.T) {
+	start := time.Date(2026, 1, 6, 19, 0, 0, 0, time.UTC)
+	timed := func(s Set, d time.Duration) Set {
+		s.StartedAt, s.CompletedAt = start, start.Add(d)
+		return s
+	}
+	ts := regulars(10, func(i int) []Set {
+		return []Set{
+			timed(play("1", "2", 3, 2, 5), 30*time.Minute),
+			timed(play("3", "4", 3, 0, 5), 10*time.Minute),
+			timed(play("1", "3", 2, 1, 3), 50*time.Minute), // best-of-3: doesn't count
+			timed(play("4", "5", 3, 1, 5), 0),              // reported without being started
+			timed(play("5", "6", 3, 1, 5), 12*time.Hour),   // left open
+			play("6", "1", 3, 0, 5),                        // no times
+		}
+	})
+	st := Compute(ts, DefaultOptions)
+	if p := st.Players["1"]; p.TimedBo5s != 10 || p.AverageBo5() != 30*time.Minute {
+		t.Errorf("P1: %d sets, %v on average", p.TimedBo5s, p.AverageBo5())
+	}
+	if got := tags(st.LongestSets()); got != "P1 P2 P3 P4" {
+		t.Errorf("longest sets = %s, want P1 and P2 (30 min), then P3 and P4 (10 min); P5 and P6 have no believable times", got)
 	}
 }
