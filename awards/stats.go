@@ -123,7 +123,7 @@ func (st *Stats) addSet(s Set, attended map[string]bool) {
 		attended[p.ID] = true
 	}
 
-	if bestOf(s, a, b) == 5 {
+	if bestOf(a, b) == 5 {
 		for _, p := range players {
 			p.Bo5Sets++
 			if a+b == 5 {
@@ -135,7 +135,7 @@ func (st *Stats) addSet(s Set, attended map[string]bool) {
 	for i, e := range s.Entrants {
 		played := map[int]bool{}
 		for _, g := range s.Games {
-			if c, ok := g.Characters[e.ID]; ok {
+			if c, ok := g.Characters[e.ID]; ok && c != random {
 				played[c] = true
 			}
 		}
@@ -220,18 +220,20 @@ func lastNumber(s string) (int, bool) {
 	return n, err == nil
 }
 
-// bestOf is 3 or 5 as start.gg reported it, or as the score shows.
-func bestOf(s Set, a, b int) int {
-	switch {
-	case s.BestOf == 3 || s.BestOf == 5:
-		return s.BestOf
-	case max(a, b) >= 3:
+// bestOf is 3 or 5, from the games the winner needed, or 0 if the score
+// doesn't say. start.gg's totalGames can't be used: it is 5 for every set.
+func bestOf(a, b int) int {
+	switch max(a, b) {
+	case 3:
 		return 5
-	case max(a, b) == 2:
+	case 2:
 		return 3
 	}
 	return 0
 }
+
+// random is start.gg's "character" for picking at random: not a character played.
+const random = 1746
 
 func (st *Stats) eligible(p *Player) bool {
 	return p.Attended >= st.Options.MinAttended

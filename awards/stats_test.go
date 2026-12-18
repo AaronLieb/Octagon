@@ -111,8 +111,8 @@ func TestGame5Rate(t *testing.T) {
 	ts := regulars(10, func(i int) []Set {
 		sets := []Set{
 			play("1", "2", 3, 2, 5), // game 5 for both
-			play("3", "4", 2, 1, 3), // a best-of-3 that went the distance: doesn't count
-			play("3", "5", 3, 0, 0), // best-of not reported: 3 wins means best-of-5
+			play("3", "4", 2, 1, 5), // a best-of-3 that went the distance, though start.gg says 5: doesn't count
+			play("3", "5", 3, 0, 5), // 3 wins means best-of-5
 		}
 		if i%2 == 0 {
 			sets = append(sets, play("3", "4", 3, 2, 5))
@@ -143,6 +143,8 @@ func TestMostCharacters(t *testing.T) {
 			return []Set{play("1", "3", 2, 1, 3, [2]int{1293, 1}, [2]int{1286, 1}, [2]int{1286, 1})}
 		case 3:
 			return []Set{play("1", "3", 2, 0, 3, [2]int{1302, 1}, [2]int{1302, 1})}
+		case 4, 5:
+			return []Set{play("1", "3", 2, 0, 3, [2]int{random, 1}, [2]int{random, 1})} // Random isn't a character
 		}
 		return nil
 	})

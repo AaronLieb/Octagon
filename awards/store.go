@@ -46,7 +46,7 @@ type Set struct {
 	State     int       `json:"state"`
 	Winner    string    `json:"winner"` // the winning entrant's ID
 	Score     string    `json:"score"`  // like "Alice 3 - Bob 2", or "DQ"
-	BestOf    int       `json:"bestOf"` // start.gg's totalGames: 3 or 5
+	BestOf    int       `json:"bestOf"` // start.gg's totalGames, which is 5 for every set
 	Entrants  []Entrant `json:"entrants"`
 	Games     []Game    `json:"games"`
 }
