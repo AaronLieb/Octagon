@@ -41,6 +41,9 @@ export function NavBar() {
           <Link to="/report" className={isActive('/report') ? 'btn btn-primary' : 'btn btn-secondary'}>
             Report
           </Link>
+          <Link to="/results" className={isActive('/results') ? 'btn btn-primary' : 'btn btn-secondary'}>
+            Results
+          </Link>
         </div>
       </div>
       <div className="tournament-selector">

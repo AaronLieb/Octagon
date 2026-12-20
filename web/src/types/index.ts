@@ -108,3 +108,36 @@ export interface Bias {
 export interface ConflictsResponse {
   conflicts: Conflict[];
 }
+
+/** Where a player is in a bracket. */
+export type ResultStatus = 'champion' | 'winners' | 'losers' | 'out' | 'waiting';
+
+export interface ResultLoss {
+  opponent: string;
+  round: string;
+  /** The loser's games first, like "1-3"; "DQ" for a DQ. */
+  score: string;
+  dq?: boolean;
+}
+
+export interface ResultStanding {
+  id: string;
+  name: string;
+  seed?: number;
+  status: ResultStatus;
+  /** Final once they're out or have won; until then the worst they can finish. Missing before the bracket starts. */
+  placement?: number;
+  /** Seed performance rating: groups of tied placements better than their seed. */
+  spr: number;
+  /** Whether spr is final; while they're still in, it can only go up. */
+  sprFinal: boolean;
+  wins: number;
+  losses: number;
+  lostTo: ResultLoss[];
+}
+
+export interface ResultsResponse {
+  started: boolean;
+  finished: boolean;
+  standings: ResultStanding[];
+}

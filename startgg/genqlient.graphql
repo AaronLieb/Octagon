@@ -467,3 +467,41 @@ query GetEventSetsWithGames($eventId: ID, $page: Int, $perPage: Int) {
     }
   }
 }
+
+# Every set in an event, for its results. Pages are smaller than in
+# GetReportableSets, as the extra fields count towards start.gg's limit of
+# 1000 objects a request.
+query GetResultSets($slug: String, $page: Int) {
+  event(slug: $slug) {
+    state
+    sets(page: $page, perPage: 50, sortType: CALL_ORDER) {
+      pageInfo {
+        totalPages
+      }
+      # @genqlient(typename: "ResultSet")
+      nodes {
+        id
+        round
+        fullRoundText
+        state
+        winnerId
+        displayScore
+        slots {
+          # The set (or seed) this slot's player comes from.
+          prereqId
+          prereqType
+          entrant {
+            id
+            name
+            participants {
+              player {
+                gamerTag
+                id
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

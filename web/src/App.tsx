@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Attendees from './components/Attendees';
 import Seeds from './components/Seeds';
 import Conflicts from './components/Conflicts';
+import Results from './components/Results';
 import { Report } from './components/report/Report';
 import { Login } from './components/Login';
 import { NavBar } from './components/NavBar';
@@ -18,6 +19,7 @@ function App() {
             <Route path="/seeds" element={<Seeds />} />
             <Route path="/conflicts" element={<Conflicts />} />
             <Route path="/report" element={<Report />} />
+            <Route path="/results" element={<Results />} />
             <Route path="/login" element={<Login />} />
           </Routes>
         </>

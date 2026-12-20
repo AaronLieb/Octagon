@@ -1,0 +1,197 @@
+.results.page-container {
+  padding-top: 10px;
+  max-width: 960px;
+}
+
+.results-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.results-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.results-header .event-switch {
+  margin-left: auto;
+}
+
+.results .refreshing {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--bg-tertiary);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: results-spin 0.8s linear infinite;
+}
+
+@keyframes results-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.results-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.results-summary .hint {
+  font-size: 13px;
+}
+
+.results-table th {
+  padding: 4px 10px;
+}
+
+.results-table td {
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.results-table .col-num {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table td.seed {
+  color: var(--text-secondary);
+}
+
+.results-table td.place {
+  font-weight: 600;
+}
+
+/* Still in: the place can still get better. */
+.results-table tr.status-winners td.place,
+.results-table tr.status-losers td.place {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+.results-table tr.status-champion td:first-child {
+  box-shadow: inset 3px 0 0 #fbbf24;
+}
+
+.results-table tr.status-winners td:first-child {
+  box-shadow: inset 3px 0 0 var(--accent-green);
+}
+
+.results-table tr.status-losers td:first-child {
+  box-shadow: inset 3px 0 0 #f59e0b;
+}
+
+.results-table tr.status-out td {
+  color: var(--text-secondary);
+}
+
+.results-table .player-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.results-table .name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.results .tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.results .tag.champion {
+  background-color: rgba(251, 191, 36, 0.15);
+  color: #fbbf24;
+}
+
+.results .tag.winners {
+  background-color: rgba(74, 222, 128, 0.15);
+  color: var(--accent-green);
+}
+
+.results .tag.losers {
+  background-color: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+
+.results-table .spr.up {
+  color: var(--accent-green);
+  font-weight: 600;
+}
+
+.results-table .spr.down {
+  color: var(--error-text);
+  font-weight: 600;
+}
+
+.results-table td.lost-to {
+  font-size: 13px;
+}
+
+.results-table .lost-inline {
+  display: none;
+}
+
+.results-table .loss {
+  display: inline-block;
+  margin-right: 10px;
+  white-space: nowrap;
+}
+
+.results-table .loss-score {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.results-table .loss.dq .loss-score {
+  color: var(--error-text);
+}
+
+@media (max-width: 768px) {
+  .results.page-container {
+    padding: 8px;
+  }
+
+  .results-header .event-switch {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .results-table th,
+  .results-table td {
+    padding: 4px 6px;
+  }
+
+  /* Losses go under the player's name, as there's no room for their column. */
+  .results-table .lost-to {
+    display: none;
+  }
+
+  .results-table .lost-inline {
+    display: block;
+    flex-basis: 100%;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .results-table .lost-inline .name {
+    font-weight: 400;
+  }
+}

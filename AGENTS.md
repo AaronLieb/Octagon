@@ -58,6 +58,7 @@ seeding/                     seeding algorithm (ratings + conflicts)
 tournament/                  set fetching + reporting wrapper around startgg
 ratings/                     SchuStats ratings via Firebase Realtime DB
 awards/                      statistics over many Octagons for an awards ceremony
+results/                     where each player stands in a bracket, live: place, SPR, record, losses
 payments/                    who is checked in to a tournament, how they paid, and notes on them
 cache/                       Badger v4 key-value cache (singleton global db)
 characters/                  SSBU character metadata + fuzzy name lookup
@@ -182,6 +183,8 @@ Always run `go test ./...` before declaring a task complete.
 - `startgg.ID` is `type ID any` (binds GraphQL `ID` to `interface{}`). The same ID may be a `float64` (from JSON), an `int`, or a `string`, so compare IDs with `startgg.ToString`, never `==`.
 - To change a query, edit `startgg/genqlient.graphql` and run `go tool genqlient` inside `startgg/`. Never edit `generated.go` by hand.
 - `startgg/schema.graphql` is start.gg's public schema, printed from an introspection query. If a field start.gg documents is missing from it, download it again rather than working around it.
+- A query's fields count towards start.gg's limit of 1000 objects a request, scalars included, so adding fields to a 100-set page can break it on a big bracket. Measure on a big Octagon (#101 has 95 sets) before adding any. `GetResultSets`, for the results page, has its own smaller pages for this reason.
+- start.gg returns sets in call order, which isn't the order they were played: a losers set can come before the winners set its player lost.
 - Stream sets: `reportBracketSet` without a winner saves a set's games so far (`tournament.SaveProgress`), replacing the ones saved before, and leaves the set in progress. An empty game list is ignored, so 0 - 0 is saved as one game with no winner. `assignStream` with stream `0` takes a set off stream.
 
 ### Firebase (SchuStats ratings)
@@ -233,6 +236,7 @@ perf: cached getTournament responses
 
 - The API has no authentication of its own. In production Caddy adds it, so the API port must not be reachable from the internet.
 - `octagon awards download` saves each finished Octagon to `awards/octagon-<n>.json` in the config directory, one request a second, and skips ones already saved. It looks Octagons up by short slug (`octagon-104`), because recreated tournaments have a different full slug. start.gg's lookup prefers a tournament whose full slug matches, so an empty placeholder left by recreating an Octagon is found first: then `octagon-104-1` to `-3` are tried, and the one with the short slug is taken. Octagons without finished brackets aren't saved, so a rerun tries them again. Events count if they are finished Ultimate singles brackets named for singles or redemption.
+- `GET /api/results` works out placements itself (`results/`), so that players still in have one: the worst they can finish. Players knocked out in the same losers round tie, behind everyone knocked out later; start.gg leaves out sets with a bye, so this matches its standings. SPR counts groups of tied placements (1, 2, 3, 4, 5, 7, 9, 13…) between seed and placement, and is only final once a player is out or has won.
 - Conflicts are identified by `Conflict.Key()`, a hash of their contents. It is computed on read and not stored in `conflicts.json`.
 - `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.

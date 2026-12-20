@@ -118,6 +118,21 @@ func AllReportableSets(ctx context.Context, eventSlug string) (sets []Reportable
 	return sets, state, err
 }
 
+// AllResultSets returns every set in an event with its result, and the event's
+// state.
+func AllResultSets(ctx context.Context, eventSlug string) (sets []ResultSet, state ActivityState, err error) {
+	sets, err = collectPages(func(page int) ([]ResultSet, int, error) {
+		resp, err := GetResultSets(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		state = resp.Event.State
+		s := resp.Event.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+	return sets, state, err
+}
+
 // AllSeeds returns the ID and seeds of an event's first phase. The phase ID is
 // nil if the event has no phases.
 func AllSeeds(ctx context.Context, eventSlug string) (ID, []Seed, error) {

@@ -240,12 +240,17 @@ input[type="checkbox"] {
     flex-wrap: nowrap;
     justify-content: space-between;
     gap: 4px;
+    min-width: 0;
+    /* On the narrowest phones, scroll rather than cut a page off. */
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .nav-links .btn {
     display: inline-block;
-    padding: 8px;
-    font-size: 13px;
+    padding: 8px 5px;
+    font-size: 12px;
+    white-space: nowrap;
   }
 
   .tournament-selector,
@@ -259,4 +264,29 @@ input[type="checkbox"] {
   .input {
     font-size: 16px;
   }
+}
+
+/* A choice of event, as on the seeding and results pages. */
+.event-switch {
+  display: flex;
+}
+
+.event-switch .btn {
+  padding: 5px 12px;
+  font-size: 13px;
+  border-radius: 0;
+}
+
+.event-switch .btn:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.event-switch .btn:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.event-switch .btn.chosen {
+  background-color: var(--accent-blue);
+  border-color: var(--accent-blue);
+  color: var(--bg-primary);
 }
