@@ -83,6 +83,7 @@ type Loss struct {
 	Round    string
 	Score    string // the loser's games first, like "1-3"; "DQ" for a DQ
 	DQ       bool
+	Losers   bool // lost in the losers bracket
 	round    int
 }
 
@@ -130,7 +131,7 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 				p.Losses++
 			}
 			opponent := s.Slots[1-side].Entrant
-			p.LostTo = append(p.LostTo, Loss{Opponent: opponent.Tag, Round: s.RoundText, Score: loserScore(s, side), DQ: dq, round: s.Round})
+			p.LostTo = append(p.LostTo, Loss{Opponent: opponent.Tag, Round: s.RoundText, Score: loserScore(s, side), DQ: dq, Losers: s.Round < 0, round: s.Round})
 		}
 	}
 	for _, p := range players {

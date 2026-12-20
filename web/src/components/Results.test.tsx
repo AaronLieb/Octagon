@@ -28,7 +28,7 @@ beforeEach(() => {
       standing('Bo', { status: 'losers', placement: 4, seed: 1, spr: -3, sprFinal: false, wins: 1, losses: 1, lostTo: [{ opponent: 'Ann', round: 'Winners Semi-Final', score: '1-3' }] }),
       standing('Cy', {
         placement: 5, seed: 2, spr: -2, wins: 0, losses: 1,
-        lostTo: [{ opponent: 'Ann', round: 'Winners Round 1', score: '0-2' }, { opponent: 'Bo', round: 'Losers Round 1', score: 'DQ', dq: true }],
+        lostTo: [{ opponent: 'Ann', round: 'Winners Round 1', score: '0-2' }, { opponent: 'Bo', round: 'Losers Round 1', score: 'DQ', dq: true, losers: true }],
       }),
     ],
   };
@@ -53,6 +53,9 @@ test('shows each player’s place, seed, SPR, record and who they lost to', asyn
   expect(cells('Bo')).toEqual(['4th', 'BoLosers sideAnn', '1', '—', '1–1', 'Ann']);
   // The round is on hover; losses are also under the name, for phones.
   expect(within(row('Bo')).getAllByTitle('Winners Semi-Final').map(el => el.textContent)).toEqual(['Ann', 'Ann']);
+  // Losses are coloured by side: green in winners, red in losers.
+  expect(within(row('Cy')).getAllByTitle('Winners Round 1')[0]).toHaveClass('winners');
+  expect(within(row('Cy')).getAllByTitle('Losers Round 1')[0]).toHaveClass('losers');
   expect(cells('Cy')).toEqual(['5th', 'CyAnnBo (DQ)', '2', '−2', '0–1', 'AnnBo (DQ)']);
 });
 

@@ -38,7 +38,7 @@ function Losses({ standing }: { standing: ResultStanding }) {
   return (
     <>
       {standing.lostTo.map((l, i) => (
-        <span key={i} className={`loss ${l.dq ? 'dq' : ''}`} title={l.round}>
+        <span key={i} className={`loss ${l.losers ? 'losers' : 'winners'}`} title={l.round}>
           {l.opponent}{l.dq && <span className="loss-dq"> (DQ)</span>}
         </span>
       ))}

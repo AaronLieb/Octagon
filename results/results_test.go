@@ -85,6 +85,11 @@ func summary(s Standing) string {
 	if s.SPRFinal {
 		final = "!"
 	}
+	for i, l := range s.LostTo {
+		if l.Losers {
+			lost[i] += "L"
+		}
+	}
 	return fmt.Sprintf("%s %s %d %d-%d spr%d%s lost:%s", s.Tag, s.Status, s.Placement, s.Wins, s.Losses, s.SPR, final, strings.Join(lost, ","))
 }
 
@@ -118,13 +123,13 @@ func TestCompute(t *testing.T) {
 			"A winners 3 1-0 spr-2 lost:",
 			"B winners 3 1-0 spr-1 lost:",
 			"C losers 3 1-1 spr0 lost:B(1-2,Winners Semi-Final)",
-			"D out 4 0-2 spr0! lost:A(0-2,Winners Semi-Final),C(0-2,Losers Semi-Final)",
+			"D out 4 0-2 spr0! lost:A(0-2,Winners Semi-Final),C(0-2,Losers Semi-Final)L",
 		}},
 		{"finished after a reset", final, true, []string{
 			"A champion 1 3-1 spr0! lost:B(1-3,Grand Final)",
 			"B out 2 3-2 spr0! lost:A(2-3,Winners Final),A(2-3,Grand Final Reset)",
-			"C out 3 1-2 spr0! lost:B(1-2,Winners Semi-Final),B(0-3,Losers Final)",
-			"D out 4 0-2 spr0! lost:A(0-2,Winners Semi-Final),C(0-2,Losers Semi-Final)",
+			"C out 3 1-2 spr0! lost:B(1-2,Winners Semi-Final),B(0-3,Losers Final)L",
+			"D out 4 0-2 spr0! lost:A(0-2,Winners Semi-Final),C(0-2,Losers Semi-Final)L",
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -149,7 +154,7 @@ func TestComputeDQ(t *testing.T) {
 	for _, s := range Compute(fourPlayers(done), seeds, true) {
 		switch s.Tag {
 		case "D":
-			if got := summary(s); got != "D out 4 0-1 spr0! lost:A(0-2,Winners Semi-Final),C(DQ,Losers Semi-Final)" || !s.LostTo[1].DQ {
+			if got := summary(s); got != "D out 4 0-1 spr0! lost:A(0-2,Winners Semi-Final),C(DQ,Losers Semi-Final)L" || !s.LostTo[1].DQ {
 				t.Errorf("D: %s", got)
 			}
 		case "C":
