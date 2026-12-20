@@ -222,17 +222,50 @@ func TestValidateSetScore(t *testing.T) {
 	}
 	for p1 := range 6 {
 		for p2 := range 6 {
+			// The set's winner wins the last game.
 			var games []GameResult
+			first, second := GameResult{Winner: 1}, GameResult{Winner: 2}
+			if p1 > p2 {
+				p1, p2, first, second = p2, p1, second, first
+			}
 			for range p1 {
-				games = append(games, GameResult{Winner: 1})
+				games = append(games, first)
 			}
 			for range p2 {
-				games = append(games, GameResult{Winner: 2})
+				games = append(games, second)
+			}
+			if first.Winner == 2 {
+				p1, p2 = p2, p1
 			}
 			games = append(games, GameResult{}) // unplayed games are ignored
 			if err := ValidateSetScore(games); (err == nil) != valid[[2]int{p1, p2}] {
 				t.Errorf("%d-%d: err = %v", p1, p2, err)
 			}
+		}
+	}
+}
+
+// Once a player has won, the set is over: their win must be the last game.
+func TestValidateSetScoreOrder(t *testing.T) {
+	for _, tt := range []struct {
+		winners []int
+		valid   bool
+	}{
+		{[]int{1, 2, 1}, true},
+		{[]int{2, 1, 1}, true},
+		{[]int{1, 1, 2}, false},       // WWL: over after two games
+		{[]int{1, 1, 1, 2, 2}, false}, // WWWLL: over after three
+		{[]int{2, 2, 1, 1, 1}, true},  // a reverse sweep
+		{[]int{1, 1, 2, 1, 2}, false}, // 3-2, but over after four
+		{[]int{2, 1, 1, 0, 0}, true},  // unplayed games don't count
+		{[]int{1, 1, 2, 0, 0}, false},
+	} {
+		var games []GameResult
+		for _, w := range tt.winners {
+			games = append(games, GameResult{Winner: w})
+		}
+		if err := ValidateSetScore(games); (err == nil) != tt.valid {
+			t.Errorf("%v: err = %v, want valid %v", tt.winners, err, tt.valid)
 		}
 	}
 }

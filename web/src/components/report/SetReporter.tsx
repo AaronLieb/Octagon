@@ -22,10 +22,20 @@ const MAX_GAMES = 5;
 const SHORTCUTS_KEY = 'showShortcuts';
 
 /** Whether a score finishes a best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2). */
-export const isFinished = (p1Wins: number, p2Wins: number) => {
+/** Why the games aren't a finished best-of-3 or best-of-5, or '' if they are. */
+export function scoreProblem(games: { winner: 1 | 2 }[]) {
+  const p1Wins = games.filter(g => g.winner === 1).length;
+  const p2Wins = games.length - p1Wins;
   const [winner, loser] = [Math.max(p1Wins, p2Wins), Math.min(p1Wins, p2Wins)];
-  return (winner === 2 || winner === 3) && loser < winner;
-};
+  if ((winner !== 2 && winner !== 3) || loser >= winner) {
+    return 'Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)';
+  }
+  // The set was over once its winner won, so no game can come after: not WWL or WWWLL.
+  if (games[games.length - 1].winner !== (p1Wins > p2Wins ? 1 : 2)) {
+    return "Invalid score: the set's winner must win the last game. Undo the games after the set was won.";
+  }
+  return '';
+}
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
@@ -163,11 +173,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   // Whether the score here has changed since it was last saved for the stream.
   const unsaved = !sameGames(games, saved);
   const p2Wins = games.length - p1Wins;
+  const problem = scoreProblem(games);
 
   const submitSet = async () => {
     if (submittingRef.current) return;
-    if (!dq && !isFinished(p1Wins, p2Wins)) {
-      setError('Invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)');
+    if (!dq && problem) {
+      setError(problem);
       return;
     }
 
@@ -338,8 +349,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             type="button"
             onClick={submitSet}
             className="submit-btn"
-            disabled={submitting || (!dq && !isFinished(p1Wins, p2Wins))}
-            title={dq || isFinished(p1Wins, p2Wins) ? undefined : 'Enter a best-of-3 or best-of-5 win to submit'}
+            disabled={submitting || (!dq && !!problem)}
+            title={dq || !problem ? undefined : problem.includes('last game') ? problem.replace('Invalid score: t', 'T') : 'Enter a best-of-3 or best-of-5 win to submit'}
           >
             {submitting ? 'Submitting...' : dq ? `Submit DQ: ${playerName(dq === 1 ? 2 : 1)} wins` : 'Submit Set'}
           </button>

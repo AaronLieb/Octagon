@@ -311,6 +311,8 @@ describe('the Submit button', () => {
 
   test.each([
     ['', false], ['j', false], ['jj', true], ['jkj', true], ['jkjk', false], ['jkjkj', true], ['jjj', true], ['kkk', true],
+    // The set was over before the last game.
+    ['jjk', false], ['kkj', false], ['jjjkk', false], ['jjkjk', false], ['kkjjj', true],
   ])('after %p: enabled %p', (keys, enabled) => {
     renderReporter();
     keys.split('').filter(Boolean).forEach(key);
@@ -322,6 +324,15 @@ describe('the Submit button', () => {
     key('j');
     fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
     expect(submit()).toBeEnabled();
+  });
+
+  test('says why a game after the set was won can’t be submitted', () => {
+    renderReporter();
+    'jjk'.split('').forEach(key);
+    expect(submit()).toHaveAttribute('title', expect.stringMatching(/winner must win the last game/));
+    key('Enter');
+    expect(screen.getByRole('alert')).toHaveTextContent(/winner must win the last game/);
+    expect(report).not.toHaveBeenCalled();
   });
 
   test('Enter on an unfinished score still says why', () => {

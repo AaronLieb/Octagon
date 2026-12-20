@@ -246,10 +246,25 @@ func countWins(gameResults []GameResult) (p1Wins, p2Wins int) {
 func ValidateSetScore(gameResults []GameResult) error {
 	p1Wins, p2Wins := countWins(gameResults)
 	winner, loser := max(p1Wins, p2Wins), min(p1Wins, p2Wins)
-	if (winner == 2 || winner == 3) && loser < winner {
-		return nil
+	if (winner != 2 && winner != 3) || loser >= winner {
+		return errors.New("invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)")
 	}
-	return errors.New("invalid score: must be best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2)")
+	// The set ends when its winner wins their last game, so no game comes after
+	// it: WWL or WWWLL can't happen.
+	setWinner := 1
+	if p2Wins > p1Wins {
+		setWinner = 2
+	}
+	for _, result := range slices.Backward(gameResults) {
+		if result.Winner == 0 {
+			continue // unplayed
+		}
+		if result.Winner != setWinner {
+			return errors.New("invalid score: the set's winner must win the last game, as the set was over once they won")
+		}
+		break
+	}
+	return nil
 }
 
 // ReportSet reports a set's result to start.gg. A completed set is reset first
