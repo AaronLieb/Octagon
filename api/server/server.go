@@ -39,6 +39,7 @@ func New() *gin.Engine {
 	r.DELETE("/api/attendees/:participantId", attendees.remove)
 	r.POST("/api/seed", runSeeding)
 	r.POST("/api/seed/publish", publishSeeding)
+	r.POST("/api/seed/check", newCheckHandler().check)
 	r.GET("/api/conflicts", getConflicts)
 	r.POST("/api/conflicts", addConflict)
 	r.DELETE("/api/conflicts/:id", deleteConflict)

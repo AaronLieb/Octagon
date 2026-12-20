@@ -261,6 +261,7 @@ perf: cached getTournament responses
 - Conflict priority is signed: `1..3` = conflict (avoid pairing), `-1..-3` = set request (prefer pairing). Same field, sign flips semantics.
 - A conflict can list any number of players: it is broken when any two of them meet. A set request is always between two. The web page calls them "Keep apart" and "Must play".
 - Seeding ignores conflicts with fewer than two entrants, and set requests with anyone who isn't entered (`forPlayers` in `conflicts/`).
+- The seeding page can be reordered by hand. Each change is checked with `POST /api/seed/check` (`seeding.Check`), against the same conflicts as `seeding.Generate`: saved ones are read every time, and recent matchups from start.gg are kept a minute.
 - A player has at most one rating bias: `config.SaveBias` replaces the last one.
 
 ### Firebase and ratings

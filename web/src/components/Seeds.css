@@ -170,6 +170,78 @@
   color: #fbbf24;
 }
 
+.seeds-hint {
+  margin: 0 0 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.seeds-summary .edited {
+  display: inline-flex;
+  gap: 8px;
+  color: var(--accent-blue);
+  font-weight: 600;
+}
+
+.seeds .link-button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 400;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.seeds-summary .checking {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.seeds-summary .checking .spinner {
+  border-color: var(--bg-tertiary);
+  border-top-color: var(--accent-blue);
+}
+
+.seeds-table .col-handle {
+  width: 1%;
+  padding-right: 0;
+}
+
+.seeds-table .drag-handle {
+  padding: 2px 6px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1;
+  cursor: grab;
+  /* Touch drags move the row, not the page. */
+  touch-action: none;
+}
+
+.seeds-table .drag-handle:hover,
+.seeds-table .drag-handle:focus-visible {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.seeds-table .drag-handle:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.seeds-table tr.dragging td {
+  background-color: var(--bg-tertiary);
+}
+
+.seeds-table tr.dragging .drag-handle {
+  cursor: grabbing;
+}
+
 .seeds-table th {
   padding: 4px 10px;
 }

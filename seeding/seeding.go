@@ -75,13 +75,7 @@ func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles [
 		return Result{}, err
 	}
 
-	var cons []conflicts.Conflict
-	if previous, ok := previousEventSlug(fullTournamentSlug, event); ok {
-		cons = conflicts.CreateConflictsForSetsPlayed(ctx, previous)
-	} else {
-		log.Warn("can't tell which tournament came before this one: recent matchups won't be avoided", "tournament", fullTournamentSlug)
-	}
-	cons = append(cons, conflicts.GetConflicts(conflictFiles)...)
+	cons := append(RecentMatchups(ctx, fullTournamentSlug, event), conflicts.GetConflicts(conflictFiles)...)
 
 	eventSlug := startgg.EventSlug(fullTournamentSlug, event)
 	entrants, err := startgg.AllEntrants(ctx, eventSlug)
@@ -106,6 +100,27 @@ func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles [
 		result.Seeds = append(result.Seeds, Seed{Player: p, RatingSeed: ratingSeed[id], Unrated: unrated[id]})
 	}
 	return result, nil
+}
+
+// RecentMatchups returns conflicts for the matchups an event's seeding should
+// avoid repeating: last week's, or tonight's for the redemption bracket. It
+// reads them from start.gg.
+func RecentMatchups(ctx context.Context, fullTournamentSlug, event string) []conflicts.Conflict {
+	previous, ok := previousEventSlug(fullTournamentSlug, event)
+	if !ok {
+		log.Warn("can't tell which tournament came before this one: recent matchups won't be avoided", "tournament", fullTournamentSlug)
+		return nil
+	}
+	return conflicts.CreateConflictsForSetsPlayed(ctx, previous)
+}
+
+// Check returns the conflicts and set requests that a seeding, strongest
+// first, goes against.
+func Check(players []brackets.Player, cons []conflicts.Conflict) []conflicts.Unresolved {
+	if len(players) < 2 {
+		return nil
+	}
+	return conflicts.ListUnresolved(brackets.CreateBracket(len(players)), cons, players)
 }
 
 // ratePlayers looks up each entrant's rating and returns them strongest first.

@@ -9,6 +9,7 @@ import (
 
 	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/config"
+	"github.com/AaronLieb/octagon/conflicts"
 	"github.com/AaronLieb/octagon/seeding"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/gin-gonic/gin"
@@ -88,8 +89,19 @@ func runSeeding(c *gin.Context) {
 		}
 	}
 
-	unresolved := make([]unresolvedConflict, 0, len(result.Unresolved))
-	for _, u := range result.Unresolved {
+	c.JSON(http.StatusOK, gin.H{
+		"tournament": tournamentSlug,
+		"event":      event,
+		"seeds":      seeds,
+		"unresolved": unresolvedResponse(result.Unresolved, names),
+	})
+}
+
+// unresolvedResponse describes unresolved conflicts for the page. names gives
+// player names by ID, for conflicts saved without them.
+func unresolvedResponse(list []conflicts.Unresolved, names map[string]string) []unresolvedConflict {
+	unresolved := make([]unresolvedConflict, 0, len(list))
+	for _, u := range list {
 		out := unresolvedConflict{Priority: u.Priority, Reason: u.Reason, Request: u.Priority < 0, Meets: []string{}}
 		for _, p := range u.Players {
 			id := startgg.ToString(p.ID)
@@ -106,13 +118,58 @@ func runSeeding(c *gin.Context) {
 		}
 		unresolved = append(unresolved, out)
 	}
+	return unresolved
+}
 
-	c.JSON(http.StatusOK, gin.H{
-		"tournament": tournamentSlug,
-		"event":      event,
-		"seeds":      seeds,
-		"unresolved": unresolved,
+// checkRequest is a seeding, strongest first, to check for conflicts.
+type checkRequest struct {
+	Tournament string       `json:"tournament"`
+	Redemption bool         `json:"redemption"`
+	Players    []seedPlayer `json:"players"`
+}
+
+// matchupsTTL is how long the recent matchups are kept for checking a seeding
+// by hand, which may be checked after every change.
+const matchupsTTL = time.Minute
+
+// checkHandler checks seedings changed by hand.
+type checkHandler struct {
+	matchups *memo[[]conflicts.Conflict]
+}
+
+func newCheckHandler() *checkHandler {
+	return &checkHandler{matchups: newMemo[[]conflicts.Conflict](matchupsTTL)}
+}
+
+// check returns the conflicts a seeding goes against. Saved conflicts are read
+// each time; recent matchups come from start.gg, so they are kept a minute.
+func (h *checkHandler) check(c *gin.Context) {
+	var req checkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	tournamentSlug, ok := resolveTournament(c, req.Tournament)
+	if !ok {
+		return
+	}
+	event := startgg.EventName(req.Redemption)
+	recent, err := h.matchups.get(c.Request.Context(), tournamentSlug+" "+event, func(ctx context.Context) ([]conflicts.Conflict, error) {
+		return seeding.RecentMatchups(ctx, tournamentSlug, event), nil
 	})
+	if err != nil {
+		serverError(c, "fetch recent matchups", err)
+		return
+	}
+
+	names := map[string]string{}
+	players := make([]brackets.Player, len(req.Players))
+	for i, p := range req.Players {
+		names[p.ID] = p.Name
+		players[i] = brackets.Player{Name: p.Name, ID: startgg.ToID(p.ID)}
+	}
+	cons := append(slices.Clone(recent), conflicts.GetConflicts(nil)...)
+	c.JSON(http.StatusOK, gin.H{"unresolved": unresolvedResponse(seeding.Check(players, cons), names)})
 }
 
 func publishSeeding(c *gin.Context) {

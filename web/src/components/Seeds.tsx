@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
@@ -14,7 +14,22 @@ interface Seeding {
   event: string;
   seeds: SeedResult[];
   unresolved: UnresolvedConflict[];
+  /** The seeding as generated, to go back to after changing it by hand. */
+  generated: { seeds: SeedResult[]; unresolved: UnresolvedConflict[] };
 }
+
+/** How long after the last change by keyboard a seeding is checked. */
+export const CHECK_DELAY_MS = 300;
+
+/** Moves a seed from one place to another, renumbering them all. */
+export function moveSeed(seeds: SeedResult[], from: number, to: number) {
+  const out = [...seeds];
+  const [moving] = out.splice(from, 1);
+  out.splice(to, 0, moving);
+  return out.map((s, i) => ({ ...s, seed: i + 1 }));
+}
+
+const order = (seeds: SeedResult[]) => seeds.map(s => s.id).join(' ');
 
 /** How many seeds conflicts moved a player: positive is up, to a better seed. */
 export const moved = (s: SeedResult) => (s.ratingSeed ? s.ratingSeed - s.seed : 0);
@@ -43,6 +58,13 @@ const Seeds: React.FC = () => {
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState('');
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [dragging, setDragging] = useState<string | null>(null);
+  // Only the latest check's answer counts.
+  const checkSeq = useRef(0);
+  const checkTimer = useRef<number | undefined>(undefined);
+  const dragStart = useRef('');
+  const tbody = useRef<HTMLTableSectionElement>(null);
 
   // A seeding is for one tournament and event.
   useEffect(() => {
@@ -50,7 +72,11 @@ const Seeds: React.FC = () => {
     setConfirming(false);
     setPublished('');
     setError('');
+    checkSeq.current++;
+    setChecking(false);
   }, [tournament, redemption]);
+
+  useEffect(() => () => window.clearTimeout(checkTimer.current), []);
 
   const eventName = EVENTS.find(e => e.redemption === redemption)!.name;
 
@@ -61,7 +87,10 @@ const Seeds: React.FC = () => {
     setConfirming(false);
     try {
       const data = await post<{ seeds?: SeedResult[]; unresolved?: UnresolvedConflict[] }>('/api/seed', { tournament, redemption });
-      setSeeding({ event: eventName, seeds: data.seeds ?? [], unresolved: data.unresolved ?? [] });
+      const generated = { seeds: data.seeds ?? [], unresolved: data.unresolved ?? [] };
+      checkSeq.current++;
+      setChecking(false);
+      setSeeding({ event: eventName, ...generated, generated });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -84,7 +113,90 @@ const Seeds: React.FC = () => {
     }
   };
 
+  /** Checks a seeding changed by hand for conflicts. */
+  const check = async (seeds: SeedResult[]) => {
+    window.clearTimeout(checkTimer.current);
+    const seq = ++checkSeq.current;
+    setChecking(true);
+    try {
+      const data = await post<{ unresolved?: UnresolvedConflict[] }>('/api/seed/check', {
+        tournament, redemption, players: seeds.map(({ id, name }) => ({ id, name })),
+      });
+      if (seq !== checkSeq.current) return;
+      setSeeding(s => s && order(s.seeds) === order(seeds) ? { ...s, unresolved: data.unresolved ?? [] } : s);
+      setError('');
+    } catch (err) {
+      if (seq === checkSeq.current) setError(`Couldn't check the new order for conflicts: ${errorMessage(err)}`);
+    } finally {
+      if (seq === checkSeq.current) setChecking(false);
+    }
+  };
+
+  /** Moves a player by keyboard, and checks the new order once the keys stop. */
+  const moveByKey = (from: number, to: number) => {
+    if (!seeding || to < 0 || to >= seeding.seeds.length || from === to) return;
+    const seeds = moveSeed(seeding.seeds, from, to);
+    setSeeding({ ...seeding, seeds });
+    setConfirming(false);
+    setPublished('');
+    window.clearTimeout(checkTimer.current);
+    checkSeq.current++; // an earlier answer is about another order
+    setChecking(true);
+    checkTimer.current = window.setTimeout(() => check(seeds), CHECK_DELAY_MS);
+  };
+
+  const revert = () => {
+    if (!seeding) return;
+    window.clearTimeout(checkTimer.current);
+    checkSeq.current++;
+    setChecking(false);
+    setSeeding({ ...seeding, ...seeding.generated });
+    setConfirming(false);
+  };
+
+  // Dragging: by mouse, pen or touch, from the handle at the start of the row.
+  const onDragStart = (e: React.PointerEvent, id: string) => {
+    if (e.button > 0 || !seeding) return; // the main button, or a touch
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragStart.current = order(seeding.seeds);
+    setDragging(id);
+  };
+
+  const onDragMove = (e: React.PointerEvent) => {
+    if (!dragging || !seeding || !tbody.current) return;
+    const rows = Array.from(tbody.current.rows);
+    const y = e.clientY;
+    // Several moves can come between renders, so work from the latest order.
+    setSeeding(current => {
+      if (!current) return current;
+      const from = current.seeds.findIndex(s => s.id === dragging);
+      // The place to move to is after every other row whose middle is above the pointer.
+      let to = 0;
+      rows.forEach((row, i) => {
+        const box = row.getBoundingClientRect();
+        if (i !== from && y > box.top + box.height / 2) to++;
+      });
+      return from === to ? current : { ...current, seeds: moveSeed(current.seeds, from, to) };
+    });
+    setConfirming(false);
+  };
+
+  const onDragEnd = () => {
+    if (!dragging || !seeding) return;
+    setDragging(null);
+    if (order(seeding.seeds) !== dragStart.current) check(seeding.seeds);
+  };
+
+  const onHandleKey = (e: React.KeyboardEvent, i: number) => {
+    const to = { ArrowUp: i - 1, ArrowDown: i + 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    moveByKey(i, to);
+  };
+
   const seeds = seeding?.seeds ?? [];
+  const edited = !!seeding && order(seeding.seeds) !== order(seeding.generated.seeds);
   const unresolved = seeding?.unresolved ?? [];
   // The unresolved conflicts each player is in, by player ID.
   const conflictsOf = new Map<string, UnresolvedConflict[]>();
@@ -138,11 +250,19 @@ const Seeds: React.FC = () => {
         <>
           <p className="seeds-summary" aria-label="Summary">
             <span>{plural(seeds.length, 'player')}</span>
-            <span>{plural(movedCount, 'moved', 'moved')} for conflicts</span>
+            <span>{plural(movedCount, 'moved', 'moved')}{edited ? '' : ' for conflicts'}</span>
             {unresolved.length > 0 && <span className="bad">{unresolved.length} unresolved</span>}
             {biased > 0 && <span>{plural(biased, 'bias', 'biases')}</span>}
             {unrated.length > 0 && <span className="warn">{unrated.length} without a rating</span>}
+            {edited && (
+              <span className="edited">
+                Changed by hand
+                <button type="button" className="link-button" disabled={publishing} onClick={revert}>Undo changes</button>
+              </span>
+            )}
+            {checking && <span className="checking" role="status"><span className="spinner" aria-hidden="true" /> Checking conflicts…</span>}
           </p>
+          <p className="seeds-hint">Drag players by ⠿ to reorder them, or focus it and use the arrow keys. Conflicts are checked again after each change.</p>
 
           {unrated.length > 0 && (
             <p className="seeds-warning" role="status">
@@ -153,7 +273,7 @@ const Seeds: React.FC = () => {
 
           {unresolved.length > 0 && (
             <section className="unresolved" aria-label="Unresolved conflicts">
-              <h2>{plural(unresolved.length, "conflict couldn't", "conflicts couldn't")} be avoided</h2>
+              <h2>{edited ? `${plural(unresolved.length, 'conflict')} in this order` : `${plural(unresolved.length, "conflict couldn't", "conflicts couldn't")} be avoided`}</h2>
               <ul>
                 {unresolved.map((u, i) => (
                   <li key={i}>
@@ -170,18 +290,33 @@ const Seeds: React.FC = () => {
           <table className="table seeds-table">
             <thead>
               <tr>
+                <th className="col-handle"><span className="visually-hidden">Reorder</span></th>
                 <th className="col-seed">Seed</th>
                 <th>Player</th>
-                <th className="col-moved" title="Seeds moved by conflicts">Moved</th>
+                <th className="col-moved" title="Seeds moved from rating order, by conflicts or by hand">Moved</th>
                 <th className="col-rating">Rating</th>
               </tr>
             </thead>
-            <tbody>
-              {seeds.map(s => {
+            <tbody ref={tbody}>
+              {seeds.map((s, i) => {
                 const theirs = conflictsOf.get(s.id) ?? [];
                 const n = moved(s);
                 return (
-                  <tr key={s.id} className={theirs.length ? 'has-conflict' : ''}>
+                  <tr key={s.id} className={[theirs.length ? 'has-conflict' : '', dragging === s.id ? 'dragging' : ''].join(' ').trim() || undefined}>
+                    <td className="col-handle">
+                      <button
+                        type="button"
+                        className="drag-handle"
+                        aria-label={`Move ${s.name}, seed ${s.seed}`}
+                        title="Drag to reorder, or use the arrow keys"
+                        disabled={generating || publishing}
+                        onPointerDown={e => onDragStart(e, s.id)}
+                        onPointerMove={onDragMove}
+                        onPointerUp={onDragEnd}
+                        onPointerCancel={onDragEnd}
+                        onKeyDown={e => onHandleKey(e, i)}
+                      >⠿</button>
+                    </td>
                     <td className="col-seed">{s.seed}</td>
                     <td className="col-player"><div className="player-cell">
                       <span className="name">{s.name}</span>

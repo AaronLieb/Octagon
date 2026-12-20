@@ -2,9 +2,14 @@ package server
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
+	"github.com/AaronLieb/octagon/conflicts"
+	"github.com/gin-gonic/gin"
 	"math"
 	"net/http"
+	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -83,5 +88,58 @@ func TestRunSeeding(t *testing.T) {
 	u := got.Unresolved[0]
 	if u.Request || len(u.Meets) == 0 || len(u.Players) != 2 || u.Players[0].Name != "P1" || !strings.Contains(u.Reason, "recently played") {
 		t.Errorf("unresolved = %+v", u)
+	}
+}
+
+// A seeding changed by hand is checked against recent matchups and saved
+// conflicts. Recent matchups are fetched from start.gg once, not every check.
+func TestCheckSeeding(t *testing.T) {
+	// Last week, P1 played P4.
+	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
+	set := `{"id":1,"round":1,"displayScore":"2-0","slots":[` + fmt.Sprintf(slot, 1, 1) + `,` + fmt.Sprintf(slot, 4, 4) + `]}`
+	fake := setup(t, handlers{"GetSets": startggtest.JSON(`{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[` + set + `]}}}`)})
+	if err := conflicts.SaveConflict(conflicts.Conflict{Priority: 3, Reason: "roommates", Players: []conflicts.Player{{ID: "2"}, {ID: "3"}}}); err != nil {
+		t.Fatal(err)
+	}
+
+	h := newCheckHandler()
+	r := gin.New()
+	r.POST("/api/seed/check", h.check)
+	check := func(order ...int) []unresolvedConflict {
+		t.Helper()
+		var players []string
+		for _, n := range order {
+			players = append(players, fmt.Sprintf(`{"id":"%d","name":"P%d"}`, n, n))
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("POST", "/api/seed/check", strings.NewReader(`{"tournament":"octagon","players":[`+strings.Join(players, ",")+`]}`)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("check %v = %d: %s", order, w.Code, w.Body)
+		}
+		var got struct{ Unresolved []unresolvedConflict }
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Unresolved
+	}
+	summary := func(list []unresolvedConflict) string {
+		var out []string
+		for _, u := range list {
+			out = append(out, fmt.Sprintf("%s-%s %s %v", u.Players[0].Name, u.Players[1].Name, u.Reason, u.Meets))
+		}
+		slices.Sort(out)
+		return strings.Join(out, "; ")
+	}
+
+	// Seeded 1 to 4, P1 meets P4 and P2 meets P3 in the first round.
+	if got := summary(check(1, 2, 3, 4)); !strings.Contains(got, "P1-P4") || !strings.Contains(got, "P2-P3 roommates [WR1") {
+		t.Errorf("1 2 3 4: %s", got)
+	}
+	// Swapping P3 and P4 keeps everyone apart until later rounds.
+	if got := summary(check(1, 2, 4, 3)); strings.Contains(got, "[WR1") {
+		t.Errorf("1 2 4 3: %s", got)
+	}
+	if n := len(fake.Calls("GetSets")); n != 1 {
+		t.Errorf("last week's sets fetched %d times, want once", n)
 	}
 }
