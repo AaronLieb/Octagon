@@ -57,30 +57,19 @@ func Get(ctx context.Context, userID startgg.ID) (float64, error) {
 
 	cached, found := checkCache(userID)
 	if found && cached.fresh() {
-		return applyBias(userID, cached.value), nil
+		return cached.value, nil
 	}
 
 	rating, err := fetch(ctx, userID)
 	if err != nil {
 		if found {
 			log.Warn("couldn't refresh a rating, using the last known one", "player", startgg.ToString(userID), "rating", cached.value, "err", err)
-			return applyBias(userID, cached.value), nil
+			return cached.value, nil
 		}
 		return 0, fmt.Errorf("failed to fetch rating for player %s: %w", startgg.ToString(userID), err)
 	}
 	log.Debug("Fetched rating", "player", userID, "rating", rating)
 
 	updateCache(userID, rating, time.Now())
-	return applyBias(userID, rating), nil
-}
-
-func applyBias(userID startgg.ID, rating float64) float64 {
-	ratio := config.GetBiasForPlayer(userID)
-	if ratio == 1.0 {
-		return rating
-	}
-
-	biasedRating := max(1, rating) * ratio
-	log.Debug("Applied bias", "userId", userID, "original", rating, "ratio", ratio, "biased", biasedRating)
-	return biasedRating
+	return rating, nil
 }

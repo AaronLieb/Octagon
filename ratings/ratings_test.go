@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/AaronLieb/octagon/cache"
-	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/startgg"
 )
 
@@ -45,23 +44,6 @@ func TestGetUsesCache(t *testing.T) {
 	for _, id := range []any{float64(1234567), 1234567, "1234567"} {
 		if got, err := Get(context.Background(), id); err != nil || got != 42.5 {
 			t.Errorf("Get(%T) = %v, %v; want 42.5", id, got, err)
-		}
-	}
-}
-
-func TestGetAppliesBias(t *testing.T) {
-	setup(t)
-	updateCache(1, 10, time.Now())
-	updateCache(2, 0, time.Now())
-	for _, id := range []string{"1", "2"} {
-		if err := config.SaveBias(config.Bias{PlayerID: id, Ratio: 1.5}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Ratings under 1 count as 1, so that a bias can lift an unrated player.
-	for id, want := range map[int]float64{1: 15, 2: 1.5} {
-		if got, err := Get(context.Background(), id); err != nil || got != want {
-			t.Errorf("Get(%d) = %v, %v; want %v", id, got, err, want)
 		}
 	}
 }

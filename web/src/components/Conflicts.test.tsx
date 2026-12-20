@@ -96,17 +96,19 @@ test('lists conflicts as the server orders them, newest first, and deletes by ID
 });
 
 test('saves, lists and deletes rating biases', async () => {
-  biases = [{ playerId: '22', name: 'Bob', ratio: 0.8, reason: 'sandbagging' }];
+  biases = [{ playerId: '22', name: 'Bob', spr: -1, reason: 'sandbagging' }];
   await renderPage();
-  expect(screen.getByText('×0.8')).toBeInTheDocument();
+  expect(screen.getByText('−1')).toHaveAttribute('title', 'Seeded 1 placement group worse than their rating');
 
   fireEvent.change(biasForm().getByLabelText('Player'), { target: { value: '11' } });
-  fireEvent.change(biasForm().getByLabelText('Multiplier'), { target: { value: '0' } });
-  expect(biasForm().getByRole('button', { name: 'Save bias' })).toBeDisabled();
-  fireEvent.change(biasForm().getByLabelText('Multiplier'), { target: { value: '1.25' } });
+  for (const bad of ['0', '6', '-5.5', '']) {
+    fireEvent.change(biasForm().getByLabelText('Placement groups'), { target: { value: bad } });
+    expect(biasForm().getByRole('button', { name: 'Save bias' })).toBeDisabled();
+  }
+  fireEvent.change(biasForm().getByLabelText('Placement groups'), { target: { value: '1.5' } });
   fireEvent.change(biasForm().getByLabelText('Reason'), { target: { value: 'won a regional' } });
   await click(biasForm().getByRole('button', { name: 'Save bias' }));
-  expect(body('POST')).toEqual({ playerId: '11', name: 'Alice', ratio: 1.25, reason: 'won a regional', expiration: null });
+  expect(body('POST')).toEqual({ playerId: '11', name: 'Alice', spr: 1.5, reason: 'won a regional', expiration: null });
 
   await click(screen.getByRole('button', { name: "Delete Bob's bias" }));
   expect(requests('DELETE')[0][0]).toMatch(/\/api\/biases\/22$/);

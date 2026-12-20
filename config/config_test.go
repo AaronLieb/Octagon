@@ -62,21 +62,21 @@ func TestBiases(t *testing.T) {
 	useTempConfig(t)
 	past, future := time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
 	for _, b := range []Bias{
-		{PlayerID: "1", Ratio: 0.5, Expiration: &past},
-		{PlayerID: "1", Ratio: 2, Expiration: &future},
-		{PlayerID: "2", Ratio: 3},
+		{PlayerID: "1", SPR: -1, Expiration: &past},
+		{PlayerID: "1", SPR: 2, Expiration: &future},
+		{PlayerID: "2", SPR: 0.5},
 	} {
 		if err := SaveBias(b); err != nil {
 			t.Fatal(err)
 		}
 	}
 	// IDs arrive as float64 from start.gg and int from the command line.
-	for id, want := range map[any]float64{1: 2, float64(2): 3, 3: 1} {
-		if got := GetBiasForPlayer(id); got != want {
-			t.Errorf("bias for %v = %v, want %v", id, got, want)
+	for id, want := range map[any]float64{1: 2, float64(2): 0.5} {
+		if got, ok := ActiveBias(id); !ok || got.SPR != want {
+			t.Errorf("bias for %v = %+v, %v; want %v", id, got, ok, want)
 		}
 	}
-	if b, ok := ActiveBias(1); !ok || b.Ratio != 2 {
+	if b, ok := ActiveBias(1); !ok || b.SPR != 2 {
 		t.Errorf("ActiveBias(1) = %+v, %v; want the unexpired one", b, ok)
 	}
 	if _, ok := ActiveBias(3); ok {
@@ -87,16 +87,16 @@ func TestBiases(t *testing.T) {
 func TestBiasReplaceAndDelete(t *testing.T) {
 	useTempConfig(t)
 	for _, b := range []Bias{
-		{PlayerID: "1", Name: "Alice", Ratio: 1.2},
-		{PlayerID: "2", Name: "Bob", Ratio: 0.8},
-		{PlayerID: "1", Name: "Alice", Ratio: 1.5, Reason: "won a regional"},
+		{PlayerID: "1", Name: "Alice", SPR: 1},
+		{PlayerID: "2", Name: "Bob", SPR: -1},
+		{PlayerID: "1", Name: "Alice", SPR: 1.5, Reason: "won a regional"},
 	} {
 		if err := SaveBias(b); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got := ActiveBiases()
-	if len(got) != 2 || got[0].PlayerID != "2" || got[1].Ratio != 1.5 || got[1].Name != "Alice" {
+	if len(got) != 2 || got[0].PlayerID != "2" || got[1].SPR != 1.5 || got[1].Name != "Alice" {
 		t.Fatalf("biases = %+v, want Bob's, then Alice's latest", got)
 	}
 	if err := DeleteBias("2"); err != nil {
@@ -114,7 +114,7 @@ func TestBiasReplaceAndDelete(t *testing.T) {
 func TestSaveBiasKeepsInvalidFile(t *testing.T) {
 	path := filepath.Join(useTempConfig(t), BiasFile)
 	write(t, path, `[{"playerId":"1",}]`)
-	if err := SaveBias(Bias{PlayerID: "2", Ratio: 1}); err == nil {
+	if err := SaveBias(Bias{PlayerID: "2", SPR: 1}); err == nil {
 		t.Error("expected an error")
 	}
 	if got, _ := os.ReadFile(path); string(got) != `[{"playerId":"1",}]` {

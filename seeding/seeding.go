@@ -234,7 +234,7 @@ func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) (players 
 	slices.SortStableFunc(players, func(a, b brackets.Player) int {
 		return cmp.Compare(b.Rating, a.Rating)
 	})
-	return players, unrated
+	return applyBiases(players, activeBias), unrated
 }
 
 // PublishSeeding updates the seeding on start.gg

@@ -4,6 +4,7 @@ import { api, errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import { Attendee, Bias, Conflict } from '../types';
 import './Conflicts.css';
+import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How long a conflict or bias lasts, from now. */
@@ -78,7 +79,7 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
 }
 
 const emptyConflict = { kind: 'apart' as Kind, players: [] as Player[], strictness: 2, round: '', expiry: 0, reason: '' };
-const emptyBias = { player: '', ratio: '1.2', reason: '', expiry: 0 };
+const emptyBias = { player: '', spr: '1', reason: '', expiry: 0 };
 
 const Conflicts: React.FC = () => {
   const [tournament] = useTournament();
@@ -141,16 +142,16 @@ const Conflicts: React.FC = () => {
     if (saved) setForm({ ...emptyConflict, kind: form.kind, strictness: form.strictness });
   };
 
-  const ratio = parseFloat(biasForm.ratio);
+  const spr = parseFloat(biasForm.spr);
   const biasPlayer = attendees.find(a => a.playerId === biasForm.player);
-  const canSaveBias = !!biasPlayer && ratio > 0 && ratio <= 10 && !saving;
+  const canSaveBias = !!biasPlayer && !!spr && Math.abs(spr) <= MAX_BIAS_SPR && !saving;
 
   const saveBias = async () => {
     if (!biasPlayer) return;
     const saved = await change('Bias not saved', () => post('/api/biases', {
       playerId: biasPlayer.playerId,
       name: biasPlayer.gamerTag,
-      ratio,
+      spr,
       reason: biasForm.reason.trim(),
       expiration: expiresAt(biasForm.expiry),
     }));
@@ -278,15 +279,15 @@ const Conflicts: React.FC = () => {
             </select>
           </label>
           <label>
-            Multiplier
+            Placement groups
             <input
-              className="input ratio"
+              className="input spr"
               type="number"
-              step="0.05"
-              min="0.05"
-              max="10"
-              value={biasForm.ratio}
-              onChange={e => setBiasForm({ ...biasForm, ratio: e.target.value })}
+              step="0.5"
+              min={-MAX_BIAS_SPR}
+              max={MAX_BIAS_SPR}
+              value={biasForm.spr}
+              onChange={e => setBiasForm({ ...biasForm, spr: e.target.value })}
             />
           </label>
           <label>
@@ -302,15 +303,16 @@ const Conflicts: React.FC = () => {
           <button type="button" className="btn btn-primary" disabled={!canSaveBias} onClick={saveBias}>Save bias</button>
         </div>
         <p className="hint">
-          Multiplies a player's rating when seeding: 1.2 seeds them as if 20% stronger, 0.8 as if 20% weaker. A player
-          has one bias; saving another replaces it.
+          Seeds a player as if they'll finish better or worse than their rating says, in the placement groups SPR
+          counts (1st, 2nd, 3rd, 4th, 5th, 7th, 9th, 13th…): +1 seeds a 9th seed 7th, −1 seeds them 13th, and +0.5
+          halfway, 8th. A player has one bias; saving another replaces it.
         </p>
       </section>
       {biases?.length === 0 && <p className="empty">No rating biases.</p>}
       {!!biases?.length && (
         <table className="table saved-table">
           <thead>
-            <tr><th>Player</th><th>Multiplier</th><th>Reason</th><th>Expires</th><th /></tr>
+            <tr><th>Player</th><th>Bias</th><th>Reason</th><th>Expires</th><th /></tr>
           </thead>
           <tbody>
             {biases.map(b => {
@@ -318,7 +320,7 @@ const Conflicts: React.FC = () => {
               return (
                 <tr key={b.playerId}>
                   <td className="col-players">{name}</td>
-                  <td><span className={`tag ${b.ratio >= 1 ? 'up' : 'down'}`}>×{b.ratio}</span></td>
+                  <td><span className={`tag ${b.spr > 0 ? 'up' : 'down'}`} title={biasMeaning(b.spr)}>{biasText(b.spr)}</span></td>
                   <td className="col-reason">{b.reason}</td>
                   <td className="col-date" data-label="Expires">{b.expiration ? dateTime(b.expiration) : 'Never'}</td>
                   <td>

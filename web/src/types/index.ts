@@ -67,7 +67,8 @@ export interface SeedResult {
   /** Their rating couldn't be fetched, so it is 0. */
   unrated?: boolean;
   /** A TO's multiplier on their rating, already in `rating`. */
-  bias?: { ratio: number; reason: string; expiration?: string };
+  /** In placement groups: +1 seeds them a group better than their rating. */
+  bias?: { spr: number; reason: string; expiration?: string };
 }
 
 /** A conflict, or set request, that a seeding goes against. */
@@ -100,7 +101,8 @@ export interface Conflict {
 export interface Bias {
   playerId: string;
   name: string;
-  ratio: number;
+  /** In placement groups: +1 seeds them a group better than their rating, -1 a group worse. */
+  spr: number;
   reason: string;
   expiration?: string;
 }

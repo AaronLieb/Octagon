@@ -46,7 +46,7 @@ cmd/                         CLI subcommands (urfave/cli/v3)
   cache/                     inspect, populate, clear local cache
   login/                     log in to start.gg's website (macOS window, swiftc) for startgg/prod
   conflicts/                 create/list manual conflicts and set requests
-  rating/                    player rating lookups + per-player bias multipliers
+  rating/                    player rating lookups + per-player rating biases
   internal/cliutil/          shared y/N prompt and duration parsing
   report/                    interactive set reporting (bubbletea TUI)
 startgg/                     start.gg GraphQL client (genqlient) — dev API, in use
@@ -262,7 +262,7 @@ perf: cached getTournament responses
 - A conflict can list any number of players: it is broken when any two of them meet. A set request is always between two. The web page calls them "Keep apart" and "Must play".
 - Seeding ignores conflicts with fewer than two entrants, and set requests with anyone who isn't entered (`forPlayers` in `conflicts/`).
 - The seeding page can be reordered by hand. Each change is checked with `POST /api/seed/check` (`seeding.Check`), against the same conflicts as `seeding.Generate`: saved ones are read every time, and recent matchups from start.gg are kept a minute.
-- A player has at most one rating bias: `config.SaveBias` replaces the last one.
+- A player has at most one rating bias: `config.SaveBias` replaces the last one. A bias is in SPR's placement groups (`brackets.PlacementGroup`), not a multiplier: +1 seeds a 9th seed 7th. It needs everyone's ratings, so seeding applies it (`seeding.applyBiases`), not `ratings.Get`, which returns ratings as they are.
 
 ### Firebase and ratings
 

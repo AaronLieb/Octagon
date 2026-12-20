@@ -4,6 +4,7 @@ import { errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import { SeedResult, UnresolvedConflict } from '../types';
 import './Seeds.css';
+import { biasMeaning, biasText } from '../utils/bias';
 
 const EVENTS = [
   { redemption: false, name: 'Ultimate Singles' },
@@ -330,7 +331,7 @@ const Seeds: React.FC = () => {
                       })}
                       {s.bias && (
                         <span className="tag bias" title={biasTitle(s.bias)}>
-                          ×{s.bias.ratio}{s.bias.reason && <span className="bias-reason"> {s.bias.reason}</span>}
+                          {biasText(s.bias.spr)}{s.bias.reason && <span className="bias-reason"> {s.bias.reason}</span>}
                         </span>
                       )}
                       {s.unrated && <span className="tag unrated">no rating</span>}
@@ -375,7 +376,7 @@ const Seeds: React.FC = () => {
 };
 
 function biasTitle(bias: NonNullable<SeedResult['bias']>) {
-  const parts = [`Rating × ${bias.ratio}`];
+  const parts = [biasMeaning(bias.spr)];
   if (bias.reason) parts.push(bias.reason);
   if (bias.expiration) parts.push(`until ${new Date(bias.expiration).toLocaleDateString()}`);
   return parts.join(': ');

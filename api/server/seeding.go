@@ -37,9 +37,9 @@ type seedResult struct {
 	Bias       *seedBias `json:"bias,omitempty"`
 }
 
-// seedBias is a TO's multiplier on a player's rating, already in Rating.
+// seedBias is a TO's bias on a player's seed, in placement groups, already in Rating.
 type seedBias struct {
-	Ratio      float64    `json:"ratio"`
+	SPR        float64    `json:"spr"`
 	Reason     string     `json:"reason"`
 	Expiration *time.Time `json:"expiration,omitempty"`
 }
@@ -85,7 +85,7 @@ func runSeeding(c *gin.Context) {
 		names[id] = s.Name
 		seeds[i] = seedResult{Name: s.Name, Rating: s.Rating, Seed: i + 1, ID: id, RatingSeed: s.RatingSeed, Unrated: s.Unrated}
 		if b, ok := config.ActiveBias(s.ID); ok {
-			seeds[i].Bias = &seedBias{Ratio: b.Ratio, Reason: b.Reason, Expiration: b.Expiration}
+			seeds[i].Bias = &seedBias{SPR: b.SPR, Reason: b.Reason, Expiration: b.Expiration}
 		}
 	}
 

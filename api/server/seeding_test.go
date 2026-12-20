@@ -45,7 +45,7 @@ func TestRunSeeding(t *testing.T) {
 		"GetUsersForEvent": startggtest.JSON(`{"event":{"entrants":{"pageInfo":{"totalPages":1},"nodes":[` + strings.Join(nodes, ",") + `]}}}`),
 	})
 	cacheRatings(t, 50, 40, 30, 20)
-	if err := config.SaveBias(config.Bias{PlayerID: "3", Ratio: 1.5, Reason: "sandbagging online"}); err != nil {
+	if err := config.SaveBias(config.Bias{PlayerID: "3", SPR: 1, Reason: "sandbagging online"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,7 +56,7 @@ func TestRunSeeding(t *testing.T) {
 			Seed       int
 			RatingSeed int
 			Bias       *struct {
-				Ratio  float64
+				SPR    float64
 				Reason string
 			}
 		}
@@ -78,8 +78,8 @@ func TestRunSeeding(t *testing.T) {
 		if (s.Bias != nil) != (s.ID == "3") {
 			t.Errorf("%s: bias %+v", s.Name, s.Bias)
 		}
-		if s.ID == "3" && (s.Bias.Ratio != 1.5 || s.Bias.Reason != "sandbagging online" || s.Rating != 45) {
-			t.Errorf("P3 = %+v, want its 1.5 bias and a rating of 45", s)
+		if s.ID == "3" && (s.Bias.SPR != 1 || s.Bias.Reason != "sandbagging online" || s.Rating != 45) {
+			t.Errorf("P3 = %+v, want its +1 bias and a rating of 45, between seeds 1 and 2", s)
 		}
 	}
 	if len(got.Unresolved) == 0 {

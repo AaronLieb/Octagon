@@ -13,7 +13,7 @@ import (
 type biasBody struct {
 	PlayerID   string  `json:"playerId"`
 	Name       string  `json:"name"`
-	Ratio      float64 `json:"ratio"`
+	SPR        float64 `json:"spr"`
 	Reason     string  `json:"reason"`
 	Expiration *string `json:"expiration"`
 }
@@ -22,7 +22,7 @@ type biasBody struct {
 func getBiases(c *gin.Context) {
 	out := []biasBody{}
 	for _, b := range slices.Backward(config.ActiveBiases()) {
-		body := biasBody{PlayerID: b.PlayerID, Name: b.Name, Ratio: b.Ratio, Reason: b.Reason}
+		body := biasBody{PlayerID: b.PlayerID, Name: b.Name, SPR: b.SPR, Reason: b.Reason}
 		if b.Expiration != nil {
 			expiration := b.Expiration.Format(time.RFC3339)
 			body.Expiration = &expiration
@@ -43,11 +43,11 @@ func addBias(c *gin.Context) {
 		badRequest(c, "Choose a player")
 		return
 	}
-	if req.Ratio <= 0 || req.Ratio > 10 {
-		badRequest(c, "The multiplier must be more than 0 and at most 10, like 1.2 to seed them higher")
+	if err := config.CheckBiasSPR(req.SPR); err != nil {
+		badRequest(c, err.Error()+", like 1 to seed them a group higher")
 		return
 	}
-	bias := config.Bias{PlayerID: req.PlayerID, Name: req.Name, Ratio: req.Ratio, Reason: req.Reason}
+	bias := config.Bias{PlayerID: req.PlayerID, Name: req.Name, SPR: req.SPR, Reason: req.Reason}
 	if req.Expiration != nil && *req.Expiration != "" {
 		// The offset is required: the server's time zone isn't the TO's.
 		expiration, err := time.Parse(time.RFC3339, *req.Expiration)

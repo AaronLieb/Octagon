@@ -8,7 +8,7 @@ const ok = (body: any) => ({ ok: true, json: async () => body });
 const seeding = {
   seeds: [
     { seed: 1, id: '1', name: 'Alice', rating: 50, ratingSeed: 1 },
-    { seed: 2, id: '3', name: 'Cat', rating: 45, ratingSeed: 3, bias: { ratio: 1.5, reason: 'sandbagging online' } },
+    { seed: 2, id: '3', name: 'Cat', rating: 45, ratingSeed: 3, bias: { spr: 1, reason: 'sandbagging online' } },
     { seed: 3, id: '2', name: 'Bob', rating: 40, ratingSeed: 2 },
     { seed: 4, id: '4', name: 'Dan', rating: 0, ratingSeed: 4, unrated: true },
   ],
@@ -71,7 +71,8 @@ test('marks unresolved conflicts, biases and missing ratings', async () => {
   expect(row('Alice')).toHaveClass('has-conflict');
   expect(row('Alice')).toHaveTextContent('meets Dan');
   expect(row('Cat')).toHaveTextContent('wants Bob');
-  expect(row('Cat')).toHaveTextContent('×1.5 sandbagging online');
+  expect(row('Cat')).toHaveTextContent('+1 sandbagging online');
+  expect(within(row('Cat')).getByTitle(/^Seeded 1 placement group better than their rating/)).toBeInTheDocument();
   expect(row('Dan')).toHaveTextContent('no rating');
   expect(screen.getByRole('status')).toHaveTextContent("Couldn't fetch a rating for Dan");
 });

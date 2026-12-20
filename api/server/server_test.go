@@ -440,26 +440,26 @@ func TestBiasesRoundTrip(t *testing.T) {
 	if got := request(t, "GET", "/api/biases", "", http.StatusOK, nil); got != `{"biases":[]}` {
 		t.Errorf("empty list = %s", got)
 	}
-	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","ratio":1.2,"reason":"won a regional","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
-	request(t, "POST", "/api/biases", `{"playerId":"2","name":"Bob","ratio":0.8}`, http.StatusOK, nil)
-	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","ratio":1.5}`, http.StatusOK, nil)
+	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","spr":1,"reason":"won a regional","expiration":"2999-01-02T15:04:00-08:00"}`, http.StatusOK, nil)
+	request(t, "POST", "/api/biases", `{"playerId":"2","name":"Bob","spr":-1}`, http.StatusOK, nil)
+	request(t, "POST", "/api/biases", `{"playerId":"1","name":"Alice","spr":1.5}`, http.StatusOK, nil)
 
 	var body struct{ Biases []biasBody }
 	request(t, "GET", "/api/biases", "", http.StatusOK, &body)
-	if len(body.Biases) != 2 || body.Biases[0].Name != "Alice" || body.Biases[0].Ratio != 1.5 || body.Biases[1].Name != "Bob" {
+	if len(body.Biases) != 2 || body.Biases[0].Name != "Alice" || body.Biases[0].SPR != 1.5 || body.Biases[1].Name != "Bob" {
 		t.Fatalf("biases = %+v, want Alice's latest, then Bob's", body.Biases)
 	}
-	if config.GetBiasForPlayer("1") != 1.5 {
+	if b, ok := config.ActiveBias("1"); !ok || b.SPR != 1.5 {
 		t.Error("seeding doesn't use the new bias")
 	}
 
 	request(t, "DELETE", "/api/biases/1", "", http.StatusOK, nil)
 	request(t, "DELETE", "/api/biases/1", "", http.StatusNotFound, nil)
-	if config.GetBiasForPlayer("1") != 1 {
+	if _, ok := config.ActiveBias("1"); ok {
 		t.Error("the deleted bias is still used")
 	}
 
-	for _, bad := range []string{`{"ratio":1.2}`, `{"playerId":"1","ratio":0}`, `{"playerId":"1","ratio":-1}`, `{"playerId":"1","ratio":1.2,"expiration":"tomorrow"}`} {
+	for _, bad := range []string{`{"spr":1}`, `{"playerId":"1","spr":0}`, `{"playerId":"1","spr":-6}`, `{"playerId":"1","spr":5.5}`, `{"playerId":"1","spr":1,"expiration":"tomorrow"}`} {
 		request(t, "POST", "/api/biases", bad, http.StatusBadRequest, nil)
 	}
 }

@@ -28,7 +28,7 @@ func biasCommand() *cli.Command {
 func addBiasCommand() *cli.Command {
 	return &cli.Command{
 		Name:  "add",
-		Usage: "Add a rating bias: octagon rating bias add playerId ratio reason",
+		Usage: "Add a rating bias, in placement groups: octagon rating bias add player spr reason (+1 seeds them a group better, like 9th to 7th; -1 a group worse)",
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:    "expires",
@@ -51,11 +51,11 @@ func listBiasCommand() *cli.Command {
 func addBias(ctx context.Context, cmd *cli.Command) error {
 	args := cmd.Args().Slice()
 	if len(args) < 3 {
-		return fmt.Errorf("usage: octagon rating bias add playerId ratio reason")
+		return fmt.Errorf("usage: octagon rating bias add player spr reason")
 	}
 
 	playerInput := args[0]
-	ratioStr := args[1]
+	sprStr := strings.TrimPrefix(args[1], "+")
 	reason := strings.Join(args[2:], " ")
 
 	// Try to find player by name, fall back to ID
@@ -64,13 +64,12 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("could not resolve player '%s': %v", playerInput, err)
 	}
 
-	ratio, err := strconv.ParseFloat(ratioStr, 64)
+	spr, err := strconv.ParseFloat(sprStr, 64)
 	if err != nil {
-		return fmt.Errorf("invalid ratio: %v", err)
+		return fmt.Errorf("invalid bias %q: give a number of placement groups, like 1, -1 or 0.5", args[1])
 	}
-
-	if ratio <= 0 {
-		return fmt.Errorf("ratio must be positive")
+	if err := config.CheckBiasSPR(spr); err != nil {
+		return err
 	}
 
 	var expiration *time.Time
@@ -85,7 +84,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 
 	bias := config.Bias{
 		PlayerID:   playerID,
-		Ratio:      ratio,
+		SPR:        spr,
 		Reason:     reason,
 		Expiration: expiration,
 	}
@@ -95,7 +94,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("failed to save bias: %v", err)
 	}
 
-	fmt.Printf("Added bias for player %s: %.2fx (%s)\n", playerID, ratio, reason)
+	fmt.Printf("Added bias for player %s: %+g placement groups (%s)\n", playerID, spr, reason)
 	if expiration != nil {
 		fmt.Printf("Expires: %s\n", expiration.Format("2006-01-02 15:04:05"))
 	}
@@ -126,7 +125,7 @@ func listBiases(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
-	fmt.Printf("%-15s %-10s %-20s %s\n", "Player ID", "Ratio", "Expires", "Reason")
+	fmt.Printf("%-15s %-10s %-20s %s\n", "Player ID", "SPR", "Expires", "Reason")
 	fmt.Println(strings.Repeat("-", 70))
 
 	for _, bias := range biases {
@@ -135,8 +134,8 @@ func listBiases(ctx context.Context, cmd *cli.Command) error {
 			expiresStr = bias.Expiration.Local().Format("2006-01-02 15:04")
 		}
 
-		fmt.Printf("%-15s %8.2fx %-20s %s\n",
-			bias.PlayerID, bias.Ratio, expiresStr, bias.Reason)
+		fmt.Printf("%-15s %-10s %-20s %s\n",
+			bias.PlayerID, fmt.Sprintf("%+g", bias.SPR), expiresStr, bias.Reason)
 	}
 
 	return nil

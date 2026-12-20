@@ -1,5 +1,7 @@
 package results
 
+import "github.com/AaronLieb/octagon/brackets"
+
 // bracket answers questions about the shape of a bracket.
 type bracket struct {
 	sets []Set
@@ -100,20 +102,7 @@ func (b bracket) unfinished() bool {
 	return false
 }
 
-// tier is which group of tied placements a placement (or seed) is in, counting
-// from 0: 1st, 2nd, 3rd, 4th, 5th, 7th, 9th, 13th, 17th, 25th and so on. After
-// 4th, the groups are 2, 2, 4, 4, 8, 8... places wide.
+// tier is which group of tied placements a placement (or seed) is in.
 func tier(place int) int {
-	if place <= 4 {
-		return max(place, 1) - 1
-	}
-	t, start, width := 4, 5, 2
-	for start+width <= place {
-		start += width
-		t++
-		if t%2 == 0 {
-			width *= 2
-		}
-	}
-	return t
+	return brackets.PlacementTier(place)
 }
