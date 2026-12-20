@@ -43,17 +43,17 @@ afterEach(() => {
   global.fetch = originalFetch;
 });
 
-test('shows each player’s place, seed, SPR, record and losses', async () => {
+test('shows each player’s place, seed, SPR, record and who they lost to', async () => {
   render(<Results />);
   await tick(0);
 
   expect(screen.getByLabelText('Summary')).toHaveTextContent('2 of 3 still in');
   // Players still in: the worst they can finish, and SPR only once it's above their seed.
   expect(cells('Ann')).toEqual(['3rd', 'AnnWinners side', '4', '≥ +1', '2–0', '']);
-  expect(cells('Bo')).toEqual(['4th', 'BoLosers sideAnn 1-3', '1', '—', '1–1', 'Ann 1-3']);
+  expect(cells('Bo')).toEqual(['4th', 'BoLosers sideAnn', '1', '—', '1–1', 'Ann']);
   // The round is on hover; losses are also under the name, for phones.
-  expect(within(row('Bo')).getAllByTitle('Winners Semi-Final').map(el => el.textContent)).toEqual(['Ann 1-3', 'Ann 1-3']);
-  expect(cells('Cy')).toEqual(['5th', 'CyAnn 0-2Bo DQ', '2', '−2', '0–1', 'Ann 0-2Bo DQ']);
+  expect(within(row('Bo')).getAllByTitle('Winners Semi-Final').map(el => el.textContent)).toEqual(['Ann', 'Ann']);
+  expect(cells('Cy')).toEqual(['5th', 'CyAnnBo (DQ)', '2', '−2', '0–1', 'AnnBo (DQ)']);
 });
 
 test('switches to the redemption bracket, before it has started', async () => {
@@ -74,7 +74,7 @@ test('keeps up with the bracket', async () => {
   singles = { started: true, finished: true, standings: [standing('Ann', { status: 'champion', placement: 1, seed: 4, spr: 3, wins: 4 })] };
   await tick(15_000);
   expect(screen.getByLabelText('Summary')).toHaveTextContent('Finished, 1 players.');
-  expect(cells('Ann')).toEqual(['1st', 'AnnChampion', '4', '+3', '4–0', '']);
+  expect(cells('Ann')).toEqual(['1st', 'Ann', '4', '+3', '4–0', '']);
 });
 
 test('ordinal', () => {

@@ -116,11 +116,6 @@
   white-space: nowrap;
 }
 
-.results .tag.champion {
-  background-color: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-}
-
 .results .tag.winners {
   background-color: rgba(74, 222, 128, 0.15);
   color: var(--accent-green);
@@ -155,12 +150,7 @@
   white-space: nowrap;
 }
 
-.results-table .loss-score {
-  color: var(--text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.results-table .loss.dq .loss-score {
+.results-table .loss-dq {
   color: var(--error-text);
 }
 

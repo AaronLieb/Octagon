@@ -29,18 +29,17 @@ export function sprText(s: ResultStanding) {
 }
 
 const STATUS_TAGS: Partial<Record<ResultStanding['status'], string>> = {
-  champion: 'Champion',
   winners: 'Winners side',
   losers: 'Losers side',
 };
 
-/** Who a player lost to, with the score from their side. */
+/** Who a player lost to, marking DQs. */
 function Losses({ standing }: { standing: ResultStanding }) {
   return (
     <>
       {standing.lostTo.map((l, i) => (
         <span key={i} className={`loss ${l.dq ? 'dq' : ''}`} title={l.round}>
-          {l.opponent} <span className="loss-score">{l.score}</span>
+          {l.opponent}{l.dq && <span className="loss-dq"> (DQ)</span>}
         </span>
       ))}
     </>
