@@ -177,6 +177,7 @@ query GetSets($slug: String, $page: Int) {
 query GetReportableSets($slug: String, $page: Int) {
   event(slug: $slug) {
     state
+    numEntrants
     sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
       pageInfo {
         totalPages

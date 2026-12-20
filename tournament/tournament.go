@@ -70,9 +70,14 @@ type EventSets struct {
 	Sets []Set
 	// Building means the event has started, but start.gg is still making its sets.
 	Building bool
-	// Startable means the event hasn't started, but its bracket is laid out.
+	// Startable means the event hasn't started, but its bracket is laid out,
+	// with enough players: see MinRedemptionEntrants.
 	Startable bool
 }
+
+// MinRedemptionEntrants is how many players a redemption bracket needs before
+// it is offered to be started. With fewer, it usually isn't run.
+const MinRedemptionEntrants = 4
 
 // FetchReportableSets returns the sets in an event that have two known players
 // and haven't finished, plus the finished ones if includeCompleted is set.
@@ -89,7 +94,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		states = append(states, StateCompleted)
 	}
 
-	nodes, state, err := startgg.AllReportableSets(ctx, eventSlug)
+	nodes, state, entrants, err := startgg.AllReportableSets(ctx, eventSlug)
 	if err != nil {
 		return EventSets{}, fmt.Errorf("failed to fetch sets: %w", err)
 	}
@@ -117,7 +122,8 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		Building: state == startgg.ActivityStateActive && len(nodes) == 0,
 		// start.gg lays out some brackets before anyone is in them, so it takes
 		// a set with two players for there to be anything to call once started.
-		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers),
+		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers) &&
+			(!isRedemption || entrants >= MinRedemptionEntrants),
 	}, nil
 }
 

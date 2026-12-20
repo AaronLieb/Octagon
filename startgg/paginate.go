@@ -104,18 +104,18 @@ func AllSets(ctx context.Context, eventSlug string) ([]EventSet, error) {
 }
 
 // AllReportableSets returns every set in an event, in call order, and the
-// event's state.
-func AllReportableSets(ctx context.Context, eventSlug string) (sets []ReportableSet, state ActivityState, err error) {
+// event's state and number of entrants.
+func AllReportableSets(ctx context.Context, eventSlug string) (sets []ReportableSet, state ActivityState, entrants int, err error) {
 	sets, err = collectPages(func(page int) ([]ReportableSet, int, error) {
 		resp, err := GetReportableSets(ctx, eventSlug, page)
 		if err != nil {
 			return nil, 0, err
 		}
-		state = resp.Event.State
+		state, entrants = resp.Event.State, resp.Event.NumEntrants
 		s := resp.Event.Sets
 		return s.Nodes, s.PageInfo.TotalPages, nil
 	})
-	return sets, state, err
+	return sets, state, entrants, err
 }
 
 // AllResultSets returns every set in an event with its result, and the event's

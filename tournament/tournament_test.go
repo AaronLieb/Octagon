@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/AaronLieb/octagon/config"
+	"github.com/AaronLieb/octagon/startgg"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
@@ -124,6 +125,28 @@ func TestFetchEventSetsStartable(t *testing.T) {
 		got, err := FetchEventSets(context.Background(), "e", false)
 		if err != nil || got.Startable != tt.want {
 			t.Errorf("%s: startable = %v, %v; want %v", tt.name, got.Startable, err, tt.want)
+		}
+	}
+}
+
+// A redemption bracket is only offered to be started with at least 4 players;
+// singles always is.
+func TestFetchEventSetsStartableRedemption(t *testing.T) {
+	preview := strings.Replace(readySet, `"id":100`, `"id":"preview_1_2"`, 1)
+	for _, tt := range []struct {
+		event    string
+		entrants int
+		want     bool
+	}{
+		{startgg.EventRedemptionBracket, 3, false},
+		{startgg.EventRedemptionBracket, 4, true},
+		{startgg.EventUltimateSingles, 3, true},
+	} {
+		page := fmt.Sprintf(`{"event":{"state":"CREATED","numEntrants":%d,"sets":{"pageInfo":{"totalPages":1},"nodes":[%s]}}}`, tt.entrants, preview)
+		startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(page)})
+		got, err := FetchEventSets(context.Background(), startgg.EventSlug("tournament/octagon-7", tt.event), false)
+		if err != nil || got.Startable != tt.want {
+			t.Errorf("%s with %d: startable = %v, %v; want %v", tt.event, tt.entrants, got.Startable, err, tt.want)
 		}
 	}
 }

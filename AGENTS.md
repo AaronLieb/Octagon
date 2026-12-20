@@ -227,6 +227,7 @@ perf: cached getTournament responses
 
 - Use the `startgg.All*` functions in `startgg/paginate.go` for lists. The generated query functions return a single page of at most 100 rows.
 - Before a bracket starts, set IDs are strings like `preview_123`. `tournament.FetchReportableSets` skips those sets.
+- The report page offers to start a bracket that is laid out but not started. Redemption is only offered with at least 4 entrants (`tournament.MinRedemptionEntrants`), as with fewer it usually isn't run.
 - After a bracket is started, start.gg takes up to a minute to make its sets; until then the event is `ACTIVE` with no sets, through every API. `GET /api/sets` reports such events in `building`. Later changes (reports, calls) show up within a second, despite the `max-age=60` header start.gg sends.
 - Never filter sets in a start.gg query (`filters: {state, hideEmpty, showByes}`). Filtered queries are answered from data that can be seconds to half a minute old, so a set that just became ready was missing. Fetch every set and filter in Go, as `tournament.FetchEventSets` does.
 - start.gg answers an unknown slug with `null` and no error. `GetTournamentSlug` turns that into an error; other queries return empty results.

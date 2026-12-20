@@ -872,12 +872,17 @@ func (v *GetReportableSetResponse) GetSet() ReportableSet { return v.Set }
 type GetReportableSetsEvent struct {
 	// The state of the Event.
 	State ActivityState `json:"state"`
+	// Gets the number of entrants in this event
+	NumEntrants int `json:"numEntrants"`
 	// Paginated sets for this Event
 	Sets GetReportableSetsEventSetsSetConnection `json:"sets"`
 }
 
 // GetState returns GetReportableSetsEvent.State, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsEvent) GetState() ActivityState { return v.State }
+
+// GetNumEntrants returns GetReportableSetsEvent.NumEntrants, and is useful for accessing the field via an interface.
+func (v *GetReportableSetsEvent) GetNumEntrants() int { return v.NumEntrants }
 
 // GetSets returns GetReportableSetsEvent.Sets, and is useful for accessing the field via an interface.
 func (v *GetReportableSetsEvent) GetSets() GetReportableSetsEventSetsSetConnection { return v.Sets }
@@ -3085,6 +3090,7 @@ const GetReportableSets_Operation = `
 query GetReportableSets ($slug: String, $page: Int) {
 	event(slug: $slug) {
 		state
+		numEntrants
 		sets(page: $page, perPage: 100, sortType: CALL_ORDER) {
 			pageInfo {
 				totalPages
