@@ -150,14 +150,6 @@
   white-space: nowrap;
 }
 
-.results-table .loss.winners {
-  color: #86efac;
-}
-
-.results-table .loss.losers {
-  color: #fca5a5;
-}
-
 .results-table .loss-dq {
   color: var(--error-text);
 }

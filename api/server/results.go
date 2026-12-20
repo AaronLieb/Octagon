@@ -36,7 +36,6 @@ type resultLoss struct {
 	Round    string `json:"round"`
 	Score    string `json:"score"`
 	DQ       bool   `json:"dq,omitempty"`
-	Losers   bool   `json:"losers,omitempty"` // lost in the losers bracket
 }
 
 // resultsHandler serves the results page.
@@ -75,7 +74,7 @@ func (h *resultsHandler) get(c *gin.Context) {
 			SPR: s.SPR, SPRFinal: s.SPRFinal, Wins: s.Wins, Losses: s.Losses, LostTo: []resultLoss{},
 		}
 		for _, l := range s.LostTo {
-			r.LostTo = append(r.LostTo, resultLoss{Opponent: l.Opponent, Round: l.Round, Score: l.Score, DQ: l.DQ, Losers: l.Losers})
+			r.LostTo = append(r.LostTo, resultLoss{Opponent: l.Opponent, Round: l.Round, Score: l.Score, DQ: l.DQ})
 		}
 		out.Standings = append(out.Standings, r)
 	}

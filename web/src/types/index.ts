@@ -118,8 +118,6 @@ export interface ResultLoss {
   /** The loser's games first, like "1-3"; "DQ" for a DQ. */
   score: string;
   dq?: boolean;
-  /** Lost in the losers bracket; otherwise winners side or grand finals. */
-  losers?: boolean;
 }
 
 export interface ResultStanding {
