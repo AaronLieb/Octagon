@@ -52,24 +52,6 @@ func names(players []brackets.Player) string {
 
 const noSets = `{"event":{"sets":{"nodes":[]}}}`
 
-func TestPreviousEventSlug(t *testing.T) {
-	const main, redemption = startgg.EventUltimateSingles, startgg.EventRedemptionBracket
-	tests := []struct{ slug, event, want string }{
-		{"tournament/octagon-136", main, "tournament/octagon-135/event/ultimate-singles"},
-		{"tournament/octagon-136", "squad-strike", "tournament/octagon-135/event/ultimate-singles"},
-		{"tournament/octagon-136", redemption, "tournament/octagon-136/event/ultimate-singles"},
-		{"tournament/octagon-1", main, ""},
-		{"tournament/one-off", main, ""},
-		{"tournament/one-off", redemption, ""},
-	}
-	for _, tt := range tests {
-		got, ok := previousEventSlug(tt.slug, tt.event)
-		if got != tt.want || ok != (tt.want != "") {
-			t.Errorf("previousEventSlug(%q, %q) = %q, %v; want %q", tt.slug, tt.event, got, ok, tt.want)
-		}
-	}
-}
-
 func TestGenerateSeedingOrdersByRating(t *testing.T) {
 	setup(t, 10, 40, 30, 20)
 	fake := startggtest.Install(t, map[string]startggtest.Handler{
@@ -98,7 +80,7 @@ func TestGenerateSeedingOrdersByRating(t *testing.T) {
 func TestGenerateSeedingAvoidsLastWeeksMatchups(t *testing.T) {
 	setup(t, 80, 70, 60, 50, 40, 30, 20, 10)
 	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P"}}]}}`
-	sets := fmt.Sprintf(`{"event":{"sets":{"nodes":[{"id":1,"round":1,"displayScore":"2-0","slots":[`+slot+`,`+slot+`]}]}}}`, 4, 5)
+	sets := fmt.Sprintf(`{"event":{"sets":{"nodes":[{"id":1,"round":1,"state":3,"displayScore":"2-0","slots":[`+slot+`,`+slot+`]}]}}}`, 4, 5)
 	startggtest.Install(t, map[string]startggtest.Handler{
 		"GetTournament":    startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`),
 		"GetSets":          startggtest.JSON(sets),
@@ -126,7 +108,7 @@ func TestGenerateReportsRatingSeedsAndUnresolved(t *testing.T) {
 	// P1 played everyone last week, so some rematch in WR1 can't be avoided.
 	setup(t, 50, 40, 30, 20)
 	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
-	set := `{"id":%d,"round":1,"displayScore":"2-0","slots":[` + slot + `,` + slot + `]}`
+	set := `{"id":%d,"round":1,"state":3,"displayScore":"2-0","slots":[` + slot + `,` + slot + `]}`
 	sets := `{"event":{"sets":{"nodes":[` + fmt.Sprintf(set, 1, 1, 1, 2, 2) + `,` + fmt.Sprintf(set, 2, 1, 1, 3, 3) + `,` + fmt.Sprintf(set, 3, 1, 1, 4, 4) + `]}}}`
 	startggtest.Install(t, map[string]startggtest.Handler{
 		"GetTournament":    startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`),
@@ -207,5 +189,55 @@ func TestPublishSeedingNoPhases(t *testing.T) {
 	startggtest.Install(t, map[string]startggtest.Handler{"GetSeedsPaginated": startggtest.JSON(`{"event":{"phases":[]}}`)})
 	if err := PublishSeeding(context.Background(), "e", nil); err == nil {
 		t.Error("expected an error")
+	}
+}
+
+func TestRecentMatchups(t *testing.T) {
+	setup(t)
+	played := func(a, b int) string {
+		slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
+		return fmt.Sprintf(`{"id":1,"round":1,"state":3,"displayScore":"2-0","slots":[`+slot+`,`+slot+`]}`, a, a, b, b)
+	}
+	// Each event's sets, by slug; any other has none.
+	events := map[string]string{
+		"tournament/octagon-191/event/ultimate-singles":   played(1, 2),
+		"tournament/octagon-190-1/event/ultimate-singles": played(3, 4), // recreated
+		"tournament/octagon-190-2/event/ultimate-singles": played(5, 6), // another Octagon's, also recreated
+		"tournament/octagon-189/event/ultimate-singles":   played(7, 8),
+		"tournament/octagon-188/event/ultimate-singles":   played(9, 10), // too long ago
+		"tournament/octagon-192/event/ultimate-singles":   played(11, 12),
+		"tournament/octagon-190/event/redemption-bracket": played(13, 14), // none at #191
+		"tournament/octagon-189/event/redemption-bracket": played(15, 16), // not the last one
+	}
+	names := map[string]string{"octagon-190-1": "Octagon #190", "octagon-190-2": "Octagon #19 rematch"}
+	fake := startggtest.Install(t, map[string]startggtest.Handler{
+		"GetSets": func(vars map[string]any) (string, error) {
+			return `{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[` + events[vars["slug"].(string)] + `]}}}`, nil
+		},
+		"GetTournament": func(vars map[string]any) (string, error) {
+			return fmt.Sprintf(`{"tournament":{"name":%q}}`, names[vars["slug"].(string)]), nil
+		},
+	})
+	matchups := func(event string) string {
+		var out []string
+		for _, c := range RecentMatchups(context.Background(), "tournament/octagon-192", event) {
+			out = append(out, fmt.Sprintf("%s-%s %s", c.Players[0].Name, c.Players[1].Name, c.Reason))
+		}
+		return strings.Join(out, ", ")
+	}
+
+	if got, want := matchups(startgg.EventUltimateSingles), "P1-P2 recently played in Octagon #191 singles, P3-P4 recently played in Octagon #190 singles, P7-P8 recently played in Octagon #189 singles"; got != want {
+		t.Errorf("singles:\n got %s\nwant %s", got, want)
+	}
+	for _, call := range fake.Calls("GetSets") {
+		if slug := call.Vars["slug"].(string); strings.Contains(slug, "octagon-188") {
+			t.Errorf("read %s: only the last 3 Octagons count", slug)
+		}
+	}
+	if got, want := matchups(startgg.EventRedemptionBracket), "P11-P12 recently played in Octagon #192 singles, P13-P14 recently played in Octagon #190 redemption"; got != want {
+		t.Errorf("redemption:\n got %s\nwant %s", got, want)
+	}
+	if got := RecentMatchups(context.Background(), "tournament/one-off", startgg.EventUltimateSingles); got != nil {
+		t.Errorf("a tournament without a number: %v", got)
 	}
 }

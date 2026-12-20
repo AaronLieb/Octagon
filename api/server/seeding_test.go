@@ -34,7 +34,7 @@ func cacheRatings(t *testing.T, ratings ...float64) {
 func TestRunSeeding(t *testing.T) {
 	// P1 played everyone last week, so one rematch can't be avoided.
 	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
-	set := `{"id":%d,"round":1,"displayScore":"2-0","slots":[` + slot + `,` + slot + `]}`
+	set := `{"id":%d,"round":1,"state":3,"displayScore":"2-0","slots":[` + slot + `,` + slot + `]}`
 	sets := `{"event":{"sets":{"nodes":[` + fmt.Sprintf(set, 1, 1, 1, 2, 2) + `,` + fmt.Sprintf(set, 2, 1, 1, 3, 3) + `,` + fmt.Sprintf(set, 3, 1, 1, 4, 4) + `]}}}`
 	var nodes []string
 	for i := 1; i <= 4; i++ {
@@ -92,11 +92,11 @@ func TestRunSeeding(t *testing.T) {
 }
 
 // A seeding changed by hand is checked against recent matchups and saved
-// conflicts. Recent matchups are fetched from start.gg once, not every check.
+// conflicts. Recent matchups are fetched from start.gg for the first check, not every one.
 func TestCheckSeeding(t *testing.T) {
 	// Last week, P1 played P4.
 	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
-	set := `{"id":1,"round":1,"displayScore":"2-0","slots":[` + fmt.Sprintf(slot, 1, 1) + `,` + fmt.Sprintf(slot, 4, 4) + `]}`
+	set := `{"id":1,"round":1,"state":3,"displayScore":"2-0","slots":[` + fmt.Sprintf(slot, 1, 1) + `,` + fmt.Sprintf(slot, 4, 4) + `]}`
 	fake := setup(t, handlers{"GetSets": startggtest.JSON(`{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[` + set + `]}}}`)})
 	if err := conflicts.SaveConflict(conflicts.Conflict{Priority: 3, Reason: "roommates", Players: []conflicts.Player{{ID: "2"}, {ID: "3"}}}); err != nil {
 		t.Fatal(err)
@@ -132,14 +132,16 @@ func TestCheckSeeding(t *testing.T) {
 	}
 
 	// Seeded 1 to 4, P1 meets P4 and P2 meets P3 in the first round.
+	fetched := func() int { return len(fake.Calls("GetSets")) }
 	if got := summary(check(1, 2, 3, 4)); !strings.Contains(got, "P1-P4") || !strings.Contains(got, "P2-P3 roommates [WR1") {
 		t.Errorf("1 2 3 4: %s", got)
 	}
+	afterFirst := fetched()
 	// Swapping P3 and P4 keeps everyone apart until later rounds.
 	if got := summary(check(1, 2, 4, 3)); strings.Contains(got, "[WR1") {
 		t.Errorf("1 2 4 3: %s", got)
 	}
-	if n := len(fake.Calls("GetSets")); n != 1 {
-		t.Errorf("last week's sets fetched %d times, want once", n)
+	if n := fetched() - afterFirst; n != 0 {
+		t.Errorf("recent sets fetched again %d times for the second check, want none", n)
 	}
 }

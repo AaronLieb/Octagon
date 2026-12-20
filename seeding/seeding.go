@@ -19,23 +19,28 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-var firstNumber = regexp.MustCompile("[0-9]+")
+var (
+	firstNumber = regexp.MustCompile("[0-9]+")
+	octagonName = regexp.MustCompile(`^Octagon #(\d+)\b`)
+)
 
-// previousEventSlug returns the main event whose matchups should not be repeated:
-// tonight's for the redemption bracket, or last week's for any other event. It reports false
-// if the tournament isn't numbered or is the first in its series.
-func previousEventSlug(tournamentSlug, event string) (string, bool) {
-	number, err := strconv.Atoi(firstNumber.FindString(tournamentSlug))
-	if err != nil {
-		return "", false
-	}
-	if event != startgg.EventRedemptionBracket {
-		number--
-	}
-	if number < 1 {
-		return "", false
-	}
-	return fmt.Sprintf(startgg.TournamentEventSlugFormat, fmt.Sprintf("octagon-%d", number), startgg.EventUltimateSingles), true
+const (
+	// singlesHistory is how many Octagons back a singles seeding looks for
+	// matchups not to repeat.
+	singlesHistory = 3
+	// redemptionHistory is how many Octagons back the redemption seeding looks
+	// for the last redemption bracket that was run.
+	redemptionHistory = 3
+	// recreations is how many times an Octagon may have been recreated on
+	// start.gg, as octagon-N-1, octagon-N-2...
+	recreations = 3
+)
+
+// octagonNumber is the number of a tournament like "tournament/octagon-191", or
+// false if it isn't numbered.
+func octagonNumber(tournamentSlug string) (int, bool) {
+	n, err := strconv.Atoi(firstNumber.FindString(tournamentSlug))
+	return n, err == nil
 }
 
 // Seed is a player's place in a seeding.
@@ -103,15 +108,88 @@ func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles [
 }
 
 // RecentMatchups returns conflicts for the matchups an event's seeding should
-// avoid repeating: last week's, or tonight's for the redemption bracket. It
-// reads them from start.gg.
+// avoid repeating: pairs who played each other the last time they were both in
+// a recent bracket (see conflicts.MatchupConflicts). Singles looks at the last
+// three Octagons' singles; redemption at tonight's singles and the last
+// redemption bracket. Sets are read from start.gg.
 func RecentMatchups(ctx context.Context, fullTournamentSlug, event string) []conflicts.Conflict {
-	previous, ok := previousEventSlug(fullTournamentSlug, event)
+	n, ok := octagonNumber(fullTournamentSlug)
 	if !ok {
 		log.Warn("can't tell which tournament came before this one: recent matchups won't be avoided", "tournament", fullTournamentSlug)
 		return nil
 	}
-	return conflicts.CreateConflictsForSetsPlayed(ctx, previous)
+	var past []conflicts.PastBracket
+	if event == startgg.EventRedemptionBracket {
+		tonight := startgg.EventSlug(fullTournamentSlug, startgg.EventUltimateSingles)
+		if sets := fetchSets(ctx, tonight); len(sets) > 0 {
+			past = append(past, conflicts.PastBracket{Name: fmt.Sprintf("Octagon #%d singles", n), Sets: sets})
+		}
+		for k := 1; k <= redemptionHistory; k++ {
+			if b, ok := pastBracket(ctx, n-k, startgg.EventRedemptionBracket); ok {
+				past = append(past, b)
+				break
+			}
+		}
+	} else {
+		for k := 1; k <= singlesHistory; k++ {
+			if b, ok := pastBracket(ctx, n-k, startgg.EventUltimateSingles); ok {
+				past = append(past, b)
+			}
+		}
+	}
+	if len(past) == 0 {
+		log.Warn("no recent brackets found: recent matchups won't be avoided", "tournament", fullTournamentSlug, "event", event)
+	}
+	return conflicts.MatchupConflicts(past)
+}
+
+// pastBracket finds an event of Octagon #n with sets. An Octagon recreated on
+// start.gg keeps its short slug, but looking it up by that finds the empty
+// tournament left behind, or nothing; so octagon-n-1 to -3 are tried too, when
+// named "Octagon #n".
+func pastBracket(ctx context.Context, n int, event string) (conflicts.PastBracket, bool) {
+	if n < 1 {
+		return conflicts.PastBracket{}, false
+	}
+	name := fmt.Sprintf("Octagon #%d", n)
+	if event == startgg.EventRedemptionBracket {
+		name += " redemption"
+	} else {
+		name += " singles"
+	}
+	for i := 0; i <= recreations; i++ {
+		slug := fmt.Sprintf("octagon-%d", n)
+		if i > 0 {
+			slug = fmt.Sprintf("octagon-%d-%d", n, i)
+		}
+		sets := fetchSets(ctx, fmt.Sprintf(startgg.TournamentEventSlugFormat, slug, event))
+		if len(sets) == 0 {
+			continue
+		}
+		if i > 0 {
+			t, err := startgg.GetTournament(ctx, slug)
+			if err != nil || !isOctagon(t.Tournament.Name, n) {
+				continue
+			}
+		}
+		return conflicts.PastBracket{Name: name, Sets: sets}, true
+	}
+	return conflicts.PastBracket{}, false
+}
+
+// isOctagon reports whether a tournament's name is Octagon #n's.
+func isOctagon(name string, n int) bool {
+	m := octagonName.FindStringSubmatch(name)
+	return m != nil && m[1] == strconv.Itoa(n)
+}
+
+// fetchSets reads an event's sets, or none if it can't.
+func fetchSets(ctx context.Context, eventSlug string) []startgg.EventSet {
+	sets, err := startgg.AllSets(ctx, eventSlug)
+	if err != nil {
+		log.Error("unable to fetch past sets: their matchups won't be avoided", "event", eventSlug, "err", err)
+	}
+	return sets
 }
 
 // Check returns the conflicts and set requests that a seeding, strongest
