@@ -331,7 +331,7 @@ const Seeds: React.FC = () => {
                       })}
                       {s.bias && (
                         <span className="tag bias" title={biasTitle(s.bias)}>
-                          {biasText(s.bias.spr)}{s.bias.reason && <span className="bias-reason"> {s.bias.reason}</span>}
+                          {biasText(s.bias.spr)} SPR Bias{s.bias.reason && <span className="bias-reason"> {s.bias.reason}</span>}
                         </span>
                       )}
                       {s.unrated && <span className="tag unrated">no rating</span>}

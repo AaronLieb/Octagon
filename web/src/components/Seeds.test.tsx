@@ -71,7 +71,7 @@ test('marks unresolved conflicts, biases and missing ratings', async () => {
   expect(row('Alice')).toHaveClass('has-conflict');
   expect(row('Alice')).toHaveTextContent('meets Dan');
   expect(row('Cat')).toHaveTextContent('wants Bob');
-  expect(row('Cat')).toHaveTextContent('+1 sandbagging online');
+  expect(row('Cat')).toHaveTextContent('+1 SPR Bias sandbagging online');
   expect(within(row('Cat')).getByTitle(/^Seeded 1 placement group better than their rating/)).toBeInTheDocument();
   expect(row('Dan')).toHaveTextContent('no rating');
   expect(screen.getByRole('status')).toHaveTextContent("Couldn't fetch a rating for Dan");

@@ -102,10 +102,10 @@ test('saves, lists and deletes rating biases', async () => {
 
   fireEvent.change(biasForm().getByLabelText('Player'), { target: { value: '11' } });
   for (const bad of ['0', '6', '-5.5', '']) {
-    fireEvent.change(biasForm().getByLabelText('Placement groups'), { target: { value: bad } });
+    fireEvent.change(biasForm().getByLabelText('SPR bias'), { target: { value: bad } });
     expect(biasForm().getByRole('button', { name: 'Save bias' })).toBeDisabled();
   }
-  fireEvent.change(biasForm().getByLabelText('Placement groups'), { target: { value: '1.5' } });
+  fireEvent.change(biasForm().getByLabelText('SPR bias'), { target: { value: '1.5' } });
   fireEvent.change(biasForm().getByLabelText('Reason'), { target: { value: 'won a regional' } });
   await click(biasForm().getByRole('button', { name: 'Save bias' }));
   expect(body('POST')).toEqual({ playerId: '11', name: 'Alice', spr: 1.5, reason: 'won a regional', expiration: null });

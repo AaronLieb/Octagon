@@ -279,7 +279,7 @@ const Conflicts: React.FC = () => {
             </select>
           </label>
           <label>
-            Placement groups
+            SPR bias
             <input
               className="input spr"
               type="number"
