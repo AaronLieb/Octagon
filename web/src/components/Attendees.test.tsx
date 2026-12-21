@@ -25,7 +25,7 @@ const other = (tag: string) => screen.getByRole('combobox', { name: `Other payme
 const choose = (tag: string, value: string) => act(async () => { fireEvent.change(other(tag), { target: { value } }); });
 const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
-const breakdown = () => screen.getByRole('region', { name: 'Payment breakdown' });
+const breakdown = () => screen.getByRole('complementary', { name: 'Payment breakdown' });
 
 const renderPage = async () => {
   render(<Attendees />);

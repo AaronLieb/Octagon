@@ -152,39 +152,77 @@
   margin-top: 16px;
 }
 
+/* The table, with the money beside it, or below it on a phone. */
+.attendees.page-container {
+  max-width: 1440px;
+}
+
+.attendees-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.attendees-main {
+  flex: 999 1 640px;
+  min-width: 0;
+}
+
 .breakdown {
-  margin-top: 24px;
+  flex: 1 1 260px;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 16px;
   background-color: var(--bg-secondary);
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .breakdown h2 {
   margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.breakdown-collected {
+  margin: 4px 0 0;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .breakdown .detail {
-  font-size: 14px;
+  margin: 0;
+  font-size: 13px;
   font-weight: 400;
   color: var(--text-secondary);
 }
 
-.breakdown-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 48px;
-}
-
 .breakdown dl {
-  margin: 0;
+  margin: 12px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
 }
 
 .breakdown-line {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 0;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.breakdown-line dt .detail {
+  display: block;
+  font-size: 12px;
+}
+
+.breakdown-line.total dt .detail {
+  font-weight: 400;
 }
 
 .breakdown-line dd {
@@ -193,7 +231,7 @@
 }
 
 .breakdown-line.total {
-  font-size: 18px;
+  font-size: 15px;
   font-weight: 700;
 }
 
@@ -315,9 +353,5 @@
     height: 36px;
     padding: 0 4px;
     font-size: 12px;
-  }
-
-  .breakdown-columns {
-    grid-template-columns: 1fr;
   }
 }

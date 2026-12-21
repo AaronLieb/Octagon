@@ -22,28 +22,27 @@ const Line = ({ label, detail, amount, total }: LineProps) => (
 export function PaymentBreakdown({ attendees }: { attendees: Attendee[] }) {
   const p = payout(attendees);
   return (
-    <section className="breakdown" aria-label="Payment breakdown">
-      <h2>Payment Breakdown</h2>
+    <aside className="breakdown" aria-label="Payment breakdown">
+      <h2>Money</h2>
+      <p className="breakdown-collected">{dollars(p.collected)}</p>
       <p className="detail">
-        {p.checkedIn} of {attendees.length} checked in
+        collected · {p.checkedIn} of {attendees.length} checked in
       </p>
-      <div className="breakdown-columns">
-        <dl>
-          <Line label="Prize pot" detail={`${p.entrants} in Ultimate Singles × $5`} amount={dollars(p.pot)} total />
-          {p.places.map(({ percent, amount }, i) => (
-            <Line key={i} label={ORDINALS[i]} detail={`${percent}%`} amount={dollars(amount)} />
-          ))}
-        </dl>
-        <dl>
-          <Line label="Collected" amount={dollars(p.collected)} />
-          <Line label="Prize pot" amount={dollars(-p.pot)} />
-          <Line label="Venue" detail={`${p.fifteens} × $5`} amount={dollars(-p.venue)} />
-          <Line label="TOs take home" amount={dollars(p.tos)} total />
-          {p.unpaid > 0 && (
-            <Line label={`Once the ${p.unpaid} unpaid pay`} amount={dollars(p.tosOncePaid)} />
-          )}
-        </dl>
-      </div>
-    </section>
+      <dl>
+        <Line label="Prize pot" detail={`${p.entrants} in Ultimate Singles × $5`} amount={dollars(p.pot)} total />
+        {p.places.map(({ percent, amount }, i) => (
+          <Line key={i} label={ORDINALS[i]} detail={`${percent}%`} amount={dollars(amount)} />
+        ))}
+      </dl>
+      <dl>
+        <Line label="Collected" amount={dollars(p.collected)} />
+        <Line label="Prize pot" amount={dollars(-p.pot)} />
+        <Line label="Venue" detail={`${p.fifteens} × $5`} amount={dollars(-p.venue)} />
+        <Line label="TOs take home" amount={dollars(p.tos)} total />
+        {p.unpaid > 0 && (
+          <Line label={`Once the ${p.unpaid} unpaid pay`} amount={dollars(p.tosOncePaid)} />
+        )}
+      </dl>
+    </aside>
   );
 }

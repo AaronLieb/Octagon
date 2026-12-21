@@ -141,126 +141,130 @@ const Attendees: React.FC = () => {
 
   return (
     <div className="page-container attendees">
-      <div className="attendees-header">
-        <h1>Attendees ({shown.length})</h1>
-        <label>
-          Event:{' '}
-          <select className="input" value={filter} onChange={e => setEventFilter(e.target.value)}>
-            <option value="">All events ({attendees.length})</option>
-            {events.map(([slug, name]) => (
-              <option key={slug} value={slug}>{name} ({inEvent(slug).length})</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
-      {session?.expired && (
-        <p className="startgg-login expired" role="status">
-          The website's start.gg login{session.user ? ` (${session.user})` : ''} has expired, so
-          players can't be added or removed from here. To log in again, on a Mac,
-          run <code>octagon login --server {window.location.origin}</code>
-        </p>
-      )}
-      {session && !session.connected && !session.expired && (
-        <p className="startgg-login">
-          To add or remove players from here, log the website in to start.gg: on a Mac,
-          run <code>octagon login --server {window.location.origin}</code>
-        </p>
-      )}
-      {value.events && value.events.length > 0 && (
-        <AddAttendee
-          tournament={tournament}
-          events={value.events}
-          canAdd={!!session?.connected && !session.expired}
-          onAdded={refresh}
-        />
-      )}
-      <DataTable
-        data={shown}
-        columns={[
-          { key: 'gamerTag', label: 'Gamer Tag' },
-          {
-            key: 'name',
-            label: 'Name',
-            render: (a) => `${a.firstName} ${a.lastName}`
-          },
-          {
-            key: 'payment',
-            label: 'Check-in',
-            render: (a) => (
-              <div className="payment-options" role="group" aria-label={`Payment for ${a.gamerTag}`}>
-                {PAYMENTS.map(({ value: payment, label }) => {
-                  const chosen = a.payment === payment;
+      <div className="attendees-layout">
+        <div className="attendees-main">
+          <div className="attendees-header">
+            <h1>Attendees ({shown.length})</h1>
+            <label>
+              Event:{' '}
+              <select className="input" value={filter} onChange={e => setEventFilter(e.target.value)}>
+                <option value="">All events ({attendees.length})</option>
+                {events.map(([slug, name]) => (
+                  <option key={slug} value={slug}>{name} ({inEvent(slug).length})</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
+          {session?.expired && (
+            <p className="startgg-login expired" role="status">
+              The website's start.gg login{session.user ? ` (${session.user})` : ''} has expired, so
+              players can't be added or removed from here. To log in again, on a Mac,
+              run <code>octagon login --server {window.location.origin}</code>
+            </p>
+          )}
+          {session && !session.connected && !session.expired && (
+            <p className="startgg-login">
+              To add or remove players from here, log the website in to start.gg: on a Mac,
+              run <code>octagon login --server {window.location.origin}</code>
+            </p>
+          )}
+          {value.events && value.events.length > 0 && (
+            <AddAttendee
+              tournament={tournament}
+              events={value.events}
+              canAdd={!!session?.connected && !session.expired}
+              onAdded={refresh}
+            />
+          )}
+          <DataTable
+            data={shown}
+            columns={[
+              { key: 'gamerTag', label: 'Gamer Tag' },
+              {
+                key: 'name',
+                label: 'Name',
+                render: (a) => `${a.firstName} ${a.lastName}`
+              },
+              {
+                key: 'payment',
+                label: 'Check-in',
+                render: (a) => (
+                  <div className="payment-options" role="group" aria-label={`Payment for ${a.gamerTag}`}>
+                    {PAYMENTS.map(({ value: payment, label }) => {
+                      const chosen = a.payment === payment;
+                      return (
+                        <button
+                          key={payment}
+                          type="button"
+                          className={`btn btn-secondary payment-${payment} ${chosen ? 'chosen' : ''}`}
+                          aria-pressed={chosen}
+                          disabled={a.playerId in saving}
+                          onClick={() => savePayment(a, chosen ? '' : payment)}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                    {(() => {
+                      const other = OTHER_PAYMENTS.some(p => p.value === a.payment) ? a.payment : '';
+                      return (
+                        <select
+                          className={`input payment-other ${other ? `chosen payment-${other}` : ''}`}
+                          aria-label={`Other payment for ${a.gamerTag}`}
+                          value={other}
+                          disabled={a.playerId in saving}
+                          onChange={e => savePayment(a, e.target.value as Payment)}
+                        >
+                          <option value="">{other ? 'Clear' : 'More'}</option>
+                          {OTHER_PAYMENTS.map(({ value: payment, label }) => (
+                            <option key={payment} value={payment}>{label}</option>
+                          ))}
+                        </select>
+                      );
+                    })()}
+                  </div>
+                )
+              },
+              ...(redemption ? [{
+                key: 'redemption',
+                label: redemption.name,
+                render: (a: Attendee) => {
+                  const pending = a.id in moving;
+                  const inRedemption = pending ? moving[a.id] : a.events.some(e => e.slug === REDEMPTION);
                   return (
                     <button
-                      key={payment}
                       type="button"
-                      className={`btn btn-secondary payment-${payment} ${chosen ? 'chosen' : ''}`}
-                      aria-pressed={chosen}
-                      disabled={a.playerId in saving}
-                      onClick={() => savePayment(a, chosen ? '' : payment)}
+                      className={`btn btn-secondary redemption-toggle ${inRedemption ? 'chosen' : ''}`}
+                      aria-pressed={inRedemption}
+                      aria-label={`${a.gamerTag} in ${redemption.name}`}
+                      title={inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
+                      disabled={pending}
+                      onClick={() => setRedemption(a, !inRedemption)}
                     >
-                      {label}
+                      <span className="long">{inRedemption ? 'In redemption' : 'Add to redemption'}</span>
+                      <span className="short">R</span>
                     </button>
                   );
-                })}
-                {(() => {
-                  const other = OTHER_PAYMENTS.some(p => p.value === a.payment) ? a.payment : '';
-                  return (
-                    <select
-                      className={`input payment-other ${other ? `chosen payment-${other}` : ''}`}
-                      aria-label={`Other payment for ${a.gamerTag}`}
-                      value={other}
-                      disabled={a.playerId in saving}
-                      onChange={e => savePayment(a, e.target.value as Payment)}
-                    >
-                      <option value="">{other ? 'Clear' : 'More'}</option>
-                      {OTHER_PAYMENTS.map(({ value: payment, label }) => (
-                        <option key={payment} value={payment}>{label}</option>
-                      ))}
-                    </select>
-                  );
-                })()}
-              </div>
-            )
-          },
-          ...(redemption ? [{
-            key: 'redemption',
-            label: redemption.name,
-            render: (a: Attendee) => {
-              const pending = a.id in moving;
-              const inRedemption = pending ? moving[a.id] : a.events.some(e => e.slug === REDEMPTION);
-              return (
-                <button
-                  type="button"
-                  className={`btn btn-secondary redemption-toggle ${inRedemption ? 'chosen' : ''}`}
-                  aria-pressed={inRedemption}
-                  aria-label={`${a.gamerTag} in ${redemption.name}`}
-                  title={inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
-                  disabled={pending}
-                  onClick={() => setRedemption(a, !inRedemption)}
-                >
-                  <span className="long">{inRedemption ? 'In redemption' : 'Add to redemption'}</span>
-                  <span className="short">R</span>
-                </button>
-              );
-            }
-          }] : []),
-          {
-            key: 'notes',
-            label: 'Notes',
-            render: (a) => <Notes player={a.gamerTag} saved={a.notes} onSave={notes => save(a, 'notes', { notes })} />
-          },
-          {
-            key: 'remove',
-            label: '',
-            render: (a) => <RemoveAttendee key={a.id} attendee={a} onRemove={remove} />
-          }
-        ]}
-        keyExtractor={(a) => a.id}
-      />
-      {saveError && <div className="save-error" role="alert"><ErrorMessage message={saveError} /></div>}
-      <PaymentBreakdown attendees={attendees} />
+                }
+              }] : []),
+              {
+                key: 'notes',
+                label: 'Notes',
+                render: (a) => <Notes player={a.gamerTag} saved={a.notes} onSave={notes => save(a, 'notes', { notes })} />
+              },
+              {
+                key: 'remove',
+                label: '',
+                render: (a) => <RemoveAttendee key={a.id} attendee={a} onRemove={remove} />
+              }
+            ]}
+            keyExtractor={(a) => a.id}
+          />
+          {saveError && <div className="save-error" role="alert"><ErrorMessage message={saveError} /></div>}
+        </div>
+        <PaymentBreakdown attendees={attendees} />
+      </div>
     </div>
   );
 };
