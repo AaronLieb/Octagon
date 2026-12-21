@@ -97,7 +97,8 @@ test('lists conflicts as the server orders them, newest first, and deletes by ID
   expect(rows[0]).toHaveTextContent('X & YMust play R2WR2rivals');
   expect(rows[1]).toHaveTextContent('P, Q, RKeep apart P3AnycrewNever');
 
-  await click(screen.getByRole('button', { name: 'Delete P, Q, R' }));
+  await click(screen.getByRole('button', { name: 'More for P, Q, R' }));
+  await click(screen.getByRole('menuitem', { name: 'Delete conflict' }));
   expect(requests('DELETE')[0][0]).toMatch(/\/api\/conflicts\/a$/);
 
   await click(toggle);
@@ -119,7 +120,8 @@ test('saves, lists and deletes rating biases', async () => {
   await click(biasForm().getByRole('button', { name: 'Save bias' }));
   expect(body('POST')).toEqual({ playerId: '11', name: 'Alice', spr: 1.5, reason: 'won a regional', expiration: null });
 
-  await click(screen.getByRole('button', { name: "Delete Bob's bias" }));
+  await click(screen.getByRole('button', { name: "More for Bob's bias" }));
+  await click(screen.getByRole('menuitem', { name: 'Delete bias' }));
   expect(requests('DELETE')[0][0]).toMatch(/\/api\/biases\/22$/);
 });
 

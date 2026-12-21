@@ -161,18 +161,6 @@
   }
 }
 
-.remove-toggle {
-  padding: 2px 9px;
-  font-size: 15px;
-  line-height: 1.2;
-  color: var(--text-muted);
-  touch-action: manipulation;
-}
-
-.remove-toggle:hover {
-  color: var(--danger);
-}
-
 .remove-confirm {
   display: inline-flex;
   align-items: center;
@@ -321,7 +309,7 @@
   .attendees tr {
     display: grid;
     /* The last column is fixed, so a row asking to remove a player lines up. */
-    grid-template-columns: minmax(0, 1fr) auto auto auto 28px;
+    grid-template-columns: minmax(0, 1fr) auto auto auto 36px;
     column-gap: 4px;
     align-items: center;
     padding: 3px 8px;
@@ -360,12 +348,6 @@
   .attendees td.col-remove {
     grid-area: 1 / 5 / 3 / 6;
     overflow: visible;
-  }
-
-  .remove-toggle {
-    width: 28px;
-    height: 36px;
-    padding: 0;
   }
 
   /* Asking takes a line of its own under the player. */

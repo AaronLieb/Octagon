@@ -1,0 +1,69 @@
+.more-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.more-button:hover,
+.more-button[aria-expanded='true'] {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.more-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.more-menu {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background-color: var(--bg-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.more-menu [role='menuitem'] {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.more-menu [role='menuitem']:hover,
+.more-menu [role='menuitem']:focus-visible {
+  outline: none;
+  background-color: var(--bg-tertiary);
+}
+
+.more-menu [role='menuitem'].danger {
+  color: var(--danger);
+}
+
+.more-menu [role='menuitem']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

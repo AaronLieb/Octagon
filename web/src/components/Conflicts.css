@@ -208,17 +208,6 @@
   color: var(--ok);
 }
 
-.saved-table .delete {
-  padding: 2px 9px;
-  font-size: 15px;
-  line-height: 1.2;
-  color: var(--text-muted);
-}
-
-.saved-table .delete:hover {
-  color: var(--danger);
-}
-
 @media (max-width: 768px) {
   .conflicts-page.page-container {
     padding: 8px;

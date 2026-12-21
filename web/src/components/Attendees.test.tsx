@@ -274,21 +274,25 @@ describe('redemption', () => {
 });
 
 describe('removing a player from the tournament', () => {
-  const removeButton = (tag: string) => screen.getByRole('button', { name: `Remove ${tag}` });
+  const menuButton = (tag: string) => screen.getByRole('button', { name: `More for ${tag}` });
+  const removeButton = async (tag: string) => {
+    await click(menuButton(tag));
+    return screen.getByRole('menuitem', { name: 'Remove from tournament…' });
+  };
   const confirm = (tag: string) => screen.getByRole('group', { name: `Remove ${tag} from the tournament?` });
 
   test('asks on the page first, and Cancel keeps them', async () => {
-    await click(removeButton('Alice'));
+    await click(await removeButton('Alice'));
     expect(confirm('Alice')).toHaveTextContent('Remove from tournament?');
     await click(within(confirm('Alice')).getByRole('button', { name: 'Cancel' }));
     expect(del).not.toHaveBeenCalled();
-    expect(removeButton('Alice')).toBeInTheDocument();
+    expect(menuButton('Alice')).toBeInTheDocument();
   });
 
   test('removes them on start.gg and from the list', async () => {
     const stale = server; // start.gg's list may still have them for a while
     del.mockImplementationOnce(async () => ok({ removed: true }));
-    await click(removeButton('Alice'));
+    await click(await removeButton('Alice'));
     await click(within(confirm('Alice')).getByRole('button', { name: 'Remove' }));
     expect(del.mock.calls[0][0]).toMatch(/\/api\/attendees\/p1$/);
     expect(screen.queryByText('Alice')).not.toBeInTheDocument();
@@ -305,10 +309,10 @@ describe('removing a player from the tournament', () => {
 
   test('says why when start.gg refuses, and keeps them', async () => {
     del.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
-    await click(removeButton('Bob'));
+    await click(await removeButton('Bob'));
     await click(within(confirm('Bob')).getByRole('button', { name: 'Remove' }));
     expect(screen.getByRole('alert')).toHaveTextContent("Bob not removed: the website's start.gg login has expired");
     expect(screen.getByText('Bob')).toBeInTheDocument();
-    expect(removeButton('Bob')).toBeInTheDocument();
+    expect(menuButton('Bob')).toBeInTheDocument();
   });
 });

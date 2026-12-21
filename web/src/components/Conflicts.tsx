@@ -3,6 +3,7 @@ import { useTournament } from '../utils/tournament';
 import { api, errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import { Attendee, Bias, Conflict } from '../types';
+import { MoreMenu } from './common/MoreMenu';
 import './Conflicts.css';
 import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
 
@@ -267,15 +268,10 @@ const Conflicts: React.FC = () => {
                   <td className="col-date" data-label="Added">{c.created ? shortDate(c.created) : ''}</td>
                   <td className="col-date" data-label="Expires">{c.expiration ? dateTime(c.expiration) : 'Never'}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-secondary delete"
-                      aria-label={`Delete ${names.join(', ')}`}
-                      disabled={saving}
-                      onClick={() => change('Conflict not deleted', () => api(`/api/conflicts/${c.id}`, { method: 'DELETE' }))}
-                    >
-                      ×
-                    </button>
+                    <MoreMenu
+                      label={`More for ${names.join(', ')}`}
+                      items={[{ label: 'Delete conflict', danger: true, disabled: saving, onSelect: () => change('Conflict not deleted', () => api(`/api/conflicts/${c.id}`, { method: 'DELETE' })) }]}
+                    />
                   </td>
                 </tr>
               );
@@ -340,15 +336,10 @@ const Conflicts: React.FC = () => {
                   <td className="col-reason">{b.reason}</td>
                   <td className="col-date" data-label="Expires">{b.expiration ? dateTime(b.expiration) : 'Never'}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-secondary delete"
-                      aria-label={`Delete ${name}'s bias`}
-                      disabled={saving}
-                      onClick={() => change('Bias not deleted', () => api(`/api/biases/${encodeURIComponent(b.playerId)}`, { method: 'DELETE' }))}
-                    >
-                      ×
-                    </button>
+                    <MoreMenu
+                      label={`More for ${name}'s bias`}
+                      items={[{ label: 'Delete bias', danger: true, disabled: saving, onSelect: () => change('Bias not deleted', () => api(`/api/biases/${encodeURIComponent(b.playerId)}`, { method: 'DELETE' })) }]}
+                    />
                   </td>
                 </tr>
               );

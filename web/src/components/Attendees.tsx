@@ -5,6 +5,7 @@ import { usePolling } from '../utils/usePolling';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
 import { Notes } from './Notes';
+import { MoreMenu } from './common/MoreMenu';
 import { PaymentBreakdown } from './PaymentBreakdown';
 import { AddAttendee, REDEMPTION, TournamentEvent } from './AddAttendee';
 import { Attendee, Payment } from '../types';
@@ -281,15 +282,10 @@ function RemoveAttendee({ attendee, onRemove }: { attendee: Attendee; onRemove: 
 
   if (!confirming) {
     return (
-      <button
-        type="button"
-        className="btn btn-secondary remove-toggle"
-        aria-label={`Remove ${gamerTag}`}
-        title="Remove from the tournament"
-        onClick={() => setConfirming(true)}
-      >
-        ×
-      </button>
+      <MoreMenu
+        label={`More for ${gamerTag}`}
+        items={[{ label: 'Remove from tournament…', danger: true, onSelect: () => setConfirming(true) }]}
+      />
     );
   }
   return (
