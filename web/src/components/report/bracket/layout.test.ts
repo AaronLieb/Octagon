@@ -1,5 +1,5 @@
 import { layoutBracket, Section, SET_H } from './layout';
-import { fourPlayers, p, pools, set } from './fixtures';
+import { fourPlayers, from, p, pools, set } from './fixtures';
 
 const centre = (section: Section, id: string) => {
   const placed = section.sets.filter(p => p.set.id === id);
@@ -80,4 +80,20 @@ test("a pool's last sets go in bracket order, each pair joined to the top bracke
   expect(order).toEqual(['q1', 'q4', 'q2', 'q3']);
   expect(centre(winners, 't1')).toBe((centre(winners, 'q1') + centre(winners, 'q4')) / 2);
   expect(centre(winners, 't2')).toBe((centre(winners, 'q2') + centre(winners, 'q3')) / 2);
+});
+
+test("a top bracket's losers sets sit between the pool sets their players leave from, through unlisted byes", () => {
+  const pool = { phase: 'Pools', pool: 'Pool 1' };
+  const sets = [
+    set('l1', -1, 'LR1', [p('A', 5), p('B', 6)], pool),
+    set('l2', -1, 'LR1', [p('C', 7), p('D', 8)], pool),
+    set('l3', -1, 'LR1', [p('E', 9), p('F', 10)], pool),
+    set('w', 1, 'WR1', [p('X', 1), p('Y', 2)], { phase: 'Pools', pool: 'Pool 2' }),
+    // Each takes two players through byes start.gg doesn't list.
+    set('t1', -3, 'LR2', [from('bye1'), from('bye2')], { phase: 'Top 8' }),
+  ];
+  const source: Record<string, string> = { bye1: 'l1', bye2: 'l3' };
+  const [, losers] = layoutBracket(sets, id => source[id]);
+  expect(centre(losers, 't1')).toBe((centre(losers, 'l1') + centre(losers, 'l3')) / 2);
+  expect(losers.lines.filter(l => l.x === column(losers, 'l1') + 176)).toHaveLength(2);
 });

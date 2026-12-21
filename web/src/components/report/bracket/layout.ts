@@ -68,9 +68,13 @@ export function layoutBracket(sets: BracketSet[], sourceOf: (seedId: string) => 
   const pooled = (phase: string) => sets.some(s => s.phase === phase && s.pool);
   const fed = (phase: string) => sets.some(s => s.phase === phase && s.slots.some(slot => slot.fromPool));
   phases.sort((a, b) => Number(!pooled(a)) - Number(!pooled(b)) || Number(fed(a)) - Number(fed(b)));
-  // The pool sets whose winners play in a later phase's set, like a Top 16's.
+  // The pool sets whose players play in a later phase's set, like a Top 16's:
+  // by its seeds, or the byes start.gg doesn't list.
   const sources = (s: BracketSet) =>
-    Array.from(new Set(s.slots.map(slot => slot.seedId && sourceOf(slot.seedId)).filter((id): id is string => !!id && byId.has(id))));
+    Array.from(new Set(s.slots.map(slot => {
+      if (slot.seedId) return sourceOf(slot.seedId);
+      return slot.from && !byId.has(slot.from) ? sourceOf(slot.from) : undefined;
+    }).filter((id): id is string => !!id && byId.has(id))));
   const byId = new Map(sets.map(s => [s.id, s]));
 
   return (['winners', 'losers'] as Side[]).flatMap(side => {
@@ -136,17 +140,38 @@ export function layoutBracket(sets: BracketSet[], sourceOf: (seedId: string) => 
         const spacing = spread ? Math.max(ROW, height / tree.count) : ROW;
         const bandH = spacing * tree.count;
         const top = spread ? HEAD + Math.max(0, (height - bandH) / 2) : y + (boxed ? PAD_TOP : 0);
+        // A later phase's first sets sit between the pool sets that feed them,
+        // pushed apart where two would overlap.
+        const wanted = new Map<string, number>();
+        if (spread) {
+          const leaves: BracketSet[] = [];
+          const collect = (s: BracketSet) => {
+            const kids = tree.children(s);
+            if (kids.length) kids.forEach(collect);
+            else leaves.push(s);
+          };
+          tree.roots.forEach(collect);
+          const fed = leaves
+            .map(s => ({ s, from: sources(s).map(id => centre.get(id)!).filter(Boolean) }))
+            .filter(e => e.from.length)
+            .map(e => ({ s: e.s, cy: e.from.reduce((a, f) => a + f.cy, 0) / e.from.length }));
+          const columns = new Map<number, typeof fed>();
+          fed.forEach(e => columns.set(colX(e.s), [...(columns.get(colX(e.s)) ?? []), e]));
+          columns.forEach(column => {
+            column.sort((a, b) => a.cy - b.cy);
+            column.forEach((e, i) => {
+              if (i > 0) e.cy = Math.max(e.cy, column[i - 1].cy + ROW);
+              wanted.set(e.s.id, e.cy);
+            });
+          });
+        }
         let leaf = 0;
         const place = (s: BracketSet): number => {
           const kids = tree.children(s);
-          // A later phase's first sets sit between the pool sets that feed them.
-          const fedBy = spread && !kids.length ? sources(s).map(id => centre.get(id)).filter(Boolean) : [];
-          if (!kids.length && spread && !fedBy.length) firsts.push(s);
+          if (!kids.length && spread && !wanted.has(s.id)) firsts.push(s);
           const cy = kids.length
             ? kids.map(place).reduce((a, b) => a + b, 0) / kids.length
-            : fedBy.length
-              ? fedBy.reduce((a, f) => a + f!.cy, 0) / fedBy.length
-              : top + (leaf++ + 0.5) * spacing;
+            : wanted.get(s.id) ?? top + (leaf++ + 0.5) * spacing;
           centre.set(s.id, { x: colX(s), cy });
           placed.push({ set: s, x: colX(s), y: Math.round(cy - SET_H / 2) });
           return cy;
