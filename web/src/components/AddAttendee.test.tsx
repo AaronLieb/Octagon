@@ -111,10 +111,9 @@ test('adds a player without a start.gg account', async () => {
   await click(screen.getByRole('button', { name: 'No start.gg account' }));
   const submit = screen.getByRole('button', { name: 'Add to Ultimate Singles' });
   expect(submit).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Prefix'), { target: { value: 'SEA' } });
   fireEvent.change(screen.getByLabelText('Tag'), { target: { value: ' New Guy ' } });
   await click(submit);
-  expect(JSON.parse(add.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', prefix: 'SEA', gamerTag: 'New Guy' });
+  expect(JSON.parse(add.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', gamerTag: 'New Guy' });
   expect(screen.getByLabelText('Tag')).toHaveValue('');
 });
 

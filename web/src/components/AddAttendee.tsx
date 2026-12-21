@@ -259,11 +259,10 @@ function Avatar({ player }: { player: FoundPlayer }) {
 interface GuestFormProps {
   disabled: boolean;
   eventName?: string;
-  onAdd: (player: { prefix: string; gamerTag: string }) => Promise<boolean>;
+  onAdd: (player: { gamerTag: string }) => Promise<boolean>;
 }
 
 function GuestForm({ disabled, eventName, onAdd }: GuestFormProps) {
-  const [prefix, setPrefix] = useState('');
   const [gamerTag, setGamerTag] = useState('');
 
   return (
@@ -271,16 +270,11 @@ function GuestForm({ disabled, eventName, onAdd }: GuestFormProps) {
       className="add-attendee-guest"
       onSubmit={async e => {
         e.preventDefault();
-        if (await onAdd({ prefix: prefix.trim(), gamerTag: gamerTag.trim() })) {
-          setPrefix('');
+        if (await onAdd({ gamerTag: gamerTag.trim() })) {
           setGamerTag('');
         }
       }}
     >
-      <label>
-        Prefix
-        <input className="input prefix" value={prefix} maxLength={15} onChange={e => setPrefix(e.target.value)} />
-      </label>
       <label>
         Tag
         <input className="input" value={gamerTag} maxLength={25} required onChange={e => setGamerTag(e.target.value)} />
