@@ -136,6 +136,8 @@ func TestComputePoolsGoing(t *testing.T) {
 	sets := append(pool("a", p[1], p[4], p[5], p[8]),
 		played("bw1", 1, 1, p[2], p[7], nil), played("bw2", 1, 1, p[3], p[6], nil),
 		played("bwf", 1, 2, nil, nil, nil), played("bl1", 1, -1, nil, nil, nil), played("blf", 1, -2, nil, nil, nil))
+	// Pool B's first-round losers go to its losers round.
+	sets[len(sets)-2].Slots = [2]Slot{{PrereqType: "set", PrereqID: "bw1"}, {PrereqType: "set", PrereqID: "bw2"}}
 	// The top bracket's first round, waiting for its four players.
 	sets = append(sets, played("w1", 2, 1, nil, nil, nil), played("w2", 2, 1, nil, nil, nil))
 	got := map[string]Standing{}
@@ -152,5 +154,49 @@ func TestComputePoolsGoing(t *testing.T) {
 		if s := got[tag]; s.Status != Winners || s.Placement < 5 {
 			t.Errorf("%s, in pool B's first round: %s %d, want still in, at worst 5th or below", tag, s.Status, s.Placement)
 		}
+	}
+}
+
+// Regression: on Octagon #200, start.gg's Top 16 takes half its players into
+// its losers side through sets it doesn't list, so only the other half were
+// counted: everyone in pools was 9th, not 17th. And a player sure to go on to
+// the Top 16 can do no worse than its last place.
+func TestComputePoolsIntoHiddenSets(t *testing.T) {
+	p := make([]*Entrant, 6)
+	var seeds []Seed
+	for i := 1; i <= 5; i++ {
+		p[i] = player(i)
+		seeds = append(seeds, Seed{PlayerID: p[i].PlayerID, Tag: p[i].Tag, Seed: i})
+	}
+	link := func(s Set, from ...string) Set {
+		for i, id := range from {
+			s.Slots[i] = Slot{PrereqType: "set", PrereqID: id}
+		}
+		return s
+	}
+	sets := []Set{
+		// Pools: aw's loser goes through a set with a bye, which start.gg
+		// doesn't list, to al, where they can still be knocked out. aq's loser
+		// goes on to the top bracket's losers side whatever happens.
+		played("aw", 1, 1, p[1], p[2], nil),
+		link(played("al", 1, -1, nil, nil, nil), "aw-bye", ""),
+		played("aq", 1, 2, p[4], p[5], nil),
+		// The top bracket: four places, two from seeds and two from sets
+		// start.gg doesn't list.
+		played("tw", 2, 1, nil, nil, nil),
+		link(played("tl1", 2, -1, nil, nil, nil), "preview_1", "preview_2"),
+		link(played("tl2", 2, -2, nil, nil, nil), "tw", "tl1"),
+		link(played("gf", 2, 2, nil, nil, nil), "tw", "tl2"),
+	}
+	sets[1].Slots[1] = Slot{PrereqType: "seed", Entrant: p[3]}
+	got := map[string]int{}
+	for _, s := range Compute(sets, seeds, true) {
+		got[s.Tag] = s.Placement
+	}
+	// Knocked out in pools: behind the top bracket's four. Sure to go on: at
+	// worst out in the top bracket's first losers round, 4th.
+	want := map[string]int{"P1": 5, "P2": 5, "P3": 5, "P4": 4, "P5": 4}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("placements %v, want %v", got, want)
 	}
 }

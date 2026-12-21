@@ -135,23 +135,31 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		}
 		first, final = min(first, order), max(final, order)
 	}
+	known := map[string]bool{}
+	for _, s := range sets {
+		known[s.ID] = true
+	}
 	// Each phase's places start after everyone in a later phase.
 	for order, ph := range phases {
 		if order == final {
 			continue
 		}
 		later := map[string]bool{}
-		seedSlots := 0
+		seedSlots := 0 // the later phases' places, from seeds, or sets start.gg doesn't list
+		next := final
 		for o, sets := range byPhase {
 			if o <= order {
 				continue
 			}
+			next = min(next, o)
 			for _, s := range sets {
 				for _, slot := range s.Slots {
 					if slot.Entrant != nil {
 						later[slot.Entrant.PlayerID] = true
 					}
-					if slot.PrereqType == "seed" {
+					// A Top 16 takes its losers side's players through sets of its
+					// own that start.gg doesn't list.
+					if slot.PrereqType == "seed" || slot.PrereqType == "set" && slot.PrereqID != "" && !known[slot.PrereqID] {
 						seedSlots++
 					}
 				}
@@ -160,6 +168,7 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		// Until the earlier phase finishes, a later one's players aren't all known.
 		ph.ahead = max(len(later), seedSlots)
 		ph.pools = true
+		ph.qualified = phases[next].worst(ph.ahead)
 		phases[order] = ph
 	}
 
@@ -243,6 +252,11 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		default:
 			p.Placement = ph.place(ph.dropsTo(next.ID))
 		}
+		// In pools, a player who can't be knocked out of them any more goes on to
+		// the next phase, and can do no worse than its last place.
+		if ph.pools && (!ok && ph.after(p) == 0 || ok && next.Round >= 0 && ph.dropsTo(next.ID) == 0) {
+			p.Placement = ph.qualified
+		}
 	}
 	if len(alive) == 1 && started && !phases[final].unfinished() {
 		alive[0].Status, alive[0].Placement = Champion, 1
@@ -290,6 +304,23 @@ type phase struct {
 	// ahead is how many players are in later phases, so placed ahead of
 	// everyone knocked out of this one.
 	ahead int
+	// qualified is the worst placement of a player sure to go on to the next phase.
+	qualified int
+}
+
+// worst is the worst placement in a phase: knocked out in its first losers
+// round. Without one, it is the given number of players.
+func (ph phase) worst(players int) int {
+	first := 0
+	for r := range ph.losersSets {
+		if first == 0 || r < first {
+			first = r
+		}
+	}
+	if first == 0 {
+		return players
+	}
+	return ph.place(-first)
 }
 
 // place is the placement of a player knocked out of this phase in a round, as

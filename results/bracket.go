@@ -54,16 +54,40 @@ func (b bracket) pending(entrant string) (Set, bool) {
 }
 
 // dropsTo is the losers round that the loser of a winners set goes to, or 0 if
-// it has none, as for grand finals.
+// it has none, as for grand finals or a pool's player sure to go on.
+//
+// start.gg leaves out sets with a bye, and in losers those take the first
+// winners round's losers: so a first-round loser with nowhere listed to go
+// goes through one, to the earliest losers round fed by a set not listed.
 func (b bracket) dropsTo(setID string) int {
+	listed := map[string]bool{}
+	first := 0 // the first winners round
+	for _, s := range b.sets {
+		listed[s.ID] = true
+		if s.Round > 0 && (first == 0 || s.Round < first) {
+			first = s.Round
+		}
+	}
+	viaBye := 0
 	for _, s := range b.sets {
 		if s.Round >= 0 {
 			continue
 		}
 		for _, slot := range s.Slots {
-			if slot.PrereqType == "set" && slot.PrereqID == setID {
+			if slot.PrereqType != "set" {
+				continue
+			}
+			if slot.PrereqID == setID {
 				return s.Round
 			}
+			if slot.PrereqID != "" && !listed[slot.PrereqID] && (viaBye == 0 || s.Round > viaBye) {
+				viaBye = s.Round
+			}
+		}
+	}
+	for _, s := range b.sets {
+		if s.ID == setID && s.Round == first {
+			return viaBye
 		}
 	}
 	return 0
