@@ -19,7 +19,7 @@ let onAdded: jest.Mock;
 const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const type = async (text: string) => {
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: text } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: text } });
   await tick(SEARCH_DELAY_MS);
 };
 const eventButton = (name: RegExp) => within(screen.getByRole('group', { name: 'Add to' })).getByRole('button', { name });
@@ -55,7 +55,7 @@ test('defaults to the main bracket until it starts', () => {
 
 test('searches for a one-character tag', async () => {
   renderAdd();
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: '1' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: '1' } });
   await tick(SEARCH_DELAY_MS);
   expect(search).toHaveBeenCalledTimes(1);
   expect(search.mock.calls[0][0]).toContain('q=1');
@@ -63,13 +63,13 @@ test('searches for a one-character tag', async () => {
 
 test('searches once typing stops, and shows who was found', async () => {
   renderAdd();
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: ' ' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: ' ' } });
   await tick(SEARCH_DELAY_MS);
   expect(search).not.toHaveBeenCalled(); // nothing to search
 
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'b' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: 'b' } });
   await tick(100);
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'bo' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: 'bo' } });
   await tick(100);
   await type('bob');
   expect(search).toHaveBeenCalledTimes(1);
@@ -79,6 +79,7 @@ test('searches once typing stops, and shows who was found', async () => {
   const rows = within(list).getAllByRole('listitem').filter(li => li.classList.contains('found-player'));
   expect(rows.map(r => r.textContent)).toEqual([
     expect.stringContaining('Bobby'), expect.stringContaining('Boba'), expect.stringContaining('PDX Bobo'),
+    expect.stringContaining('No start.gg account'),
   ]);
   expect(rows[0]).toHaveTextContent('Seattle, WA · 12 Octagons · formerly Bob');
   expect(rows[0].querySelector('img')).toHaveAttribute('src', 'https://img/7.png');
@@ -116,25 +117,35 @@ test('adds to redemption once the main bracket has started', async () => {
   expect(JSON.parse(add.mock.calls[0][1].body).event).toBe('redemption-bracket');
 });
 
-test('adds a player without a start.gg account', async () => {
+test('adds a player without a start.gg account, by the tag typed', async () => {
   renderAdd();
-  await click(screen.getByRole('button', { name: 'No start.gg account' }));
-  const submit = screen.getByRole('button', { name: 'Add to Ultimate Singles' });
-  expect(submit).toBeDisabled();
-  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: ' New Guy ' } });
-  await click(submit);
+  await type(' New Guy ');
+  const guest = screen.getByRole('button', { name: 'Add New Guy without a start.gg account' });
+  // Offered last, after everyone start.gg found.
+  const rows = within(screen.getByRole('list', { name: 'Players found' })).getAllByRole('listitem');
+  expect(rows[rows.length - 1]).toContainElement(guest);
+  await click(guest);
   expect(JSON.parse(add.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', gamerTag: 'New Guy' });
-  expect(screen.getByLabelText('Tag')).toHaveValue('');
+  expect(screen.getByRole('searchbox', { name: 'Add a player' })).toHaveValue('');
+});
+
+test('offers to add by tag even while searching, or when no one is found', async () => {
+  search.mockImplementation(async () => ok({ players: [] }));
+  renderAdd();
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: 'Zed' } });
+  expect(screen.getByRole('button', { name: 'Add Zed without a start.gg account' })).toBeInTheDocument();
+  await tick(SEARCH_DELAY_MS);
+  expect(screen.getByText(/No one on start.gg is named “Zed”/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Add Zed without a start.gg account' })).toBeInTheDocument();
 });
 
 test('explains why a player was not added', async () => {
   add.mockImplementation(async () => fail(409, 'someone named Alice is already registered'));
   renderAdd();
-  await click(screen.getByRole('button', { name: 'No start.gg account' }));
-  fireEvent.change(screen.getByLabelText('Tag'), { target: { value: 'alice' } });
-  await click(screen.getByRole('button', { name: 'Add to Ultimate Singles' }));
+  await type('alice');
+  await click(screen.getByRole('button', { name: 'Add alice without a start.gg account' }));
   expect(screen.getByText(/alice not added: someone named Alice is already registered/)).toBeInTheDocument();
-  expect(screen.getByLabelText('Tag')).toHaveValue('alice'); // kept, to fix
+  expect(screen.getByRole('searchbox', { name: 'Add a player' })).toHaveValue('alice'); // kept, to fix
   expect(onAdded).not.toHaveBeenCalled();
 });
 
@@ -142,6 +153,7 @@ test("can't add without a start.gg login, but can still search", async () => {
   renderAdd([singles, redemption], false);
   await type('bob');
   expect(screen.getByRole('button', { name: 'Add Bobby' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Add bob without a start.gg account' })).toBeDisabled();
 });
 
 test('ignores an older search that answers late', async () => {

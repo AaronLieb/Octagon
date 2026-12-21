@@ -8,6 +8,8 @@ export const REDEMPTION = 'redemption-bracket';
 /** How long to wait after typing stops before searching. */
 export const SEARCH_DELAY_MS = 300;
 export const MIN_SEARCH = 1;
+/** start.gg's longest tag. */
+export const MAX_TAG = 25;
 
 export interface TournamentEvent {
   name: string;
@@ -63,9 +65,8 @@ interface Props {
   onAdded: () => void;
 }
 
-/** Adds a player to the tournament on start.gg, with a start.gg account or without one. */
+/** Adds a player to the tournament on start.gg: one found there, or, by tag alone, one without an account. */
 export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
-  const [mode, setMode] = useState<'account' | 'guest'>('account');
   const [chosen, setChosen] = useState('');
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState('');
@@ -97,50 +98,35 @@ export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
   };
 
   return (
-    <section className="add-attendee" aria-labelledby="add-attendee-heading">
-      <div className="add-attendee-header">
-        <h2 id="add-attendee-heading">Add attendee</h2>
-        <div className="event-switch" role="group" aria-label="Who to add">
-          {([['account', 'Has a start.gg account'], ['guest', 'No start.gg account']] as const).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              className={`btn btn-secondary ${mode === m ? 'chosen' : ''}`}
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
+    <section className="add-attendee" aria-label="Add attendee">
       {event ? (
-        <div className="add-attendee-event">
-          <span id="add-attendee-event">Add to</span>
-          <div className="event-switch" role="group" aria-labelledby="add-attendee-event">
-            {events.map(e => (
-              <button
-                key={e.slug}
-                type="button"
-                className={`btn btn-secondary ${e.slug === event.slug ? 'chosen' : ''}`}
-                aria-pressed={e.slug === event.slug}
-                disabled={e.started}
-                title={e.started ? `${e.name} has started` : undefined}
-                onClick={() => setChosen(e.slug)}
-              >
-                {e.name}{e.started ? ' (started)' : ''}
-              </button>
-            ))}
-          </div>
-        </div>
+        <PlayerSearch
+          tournament={tournament}
+          justAdded={justAdded}
+          disabled={!canAdd || adding}
+          eventName={event.name}
+          onAdd={add}
+          events={
+            <div className="add-attendee-events" role="group" aria-label="Add to">
+              {events.map(e => (
+                <button
+                  key={e.slug}
+                  type="button"
+                  className={e.slug === event.slug ? 'chosen' : ''}
+                  aria-pressed={e.slug === event.slug}
+                  disabled={e.started}
+                  title={e.started ? `${e.name} has started` : `Add to ${e.name}`}
+                  onClick={() => setChosen(e.slug)}
+                >
+                  {e.name}{e.started ? ' (started)' : ''}
+                </button>
+              ))}
+            </div>
+          }
+        />
       ) : (
         <p className="add-attendee-note">Every event has started, so no one can join.</p>
       )}
-
-      {event && (mode === 'account'
-        ? <AccountSearch tournament={tournament} justAdded={justAdded} disabled={!canAdd || adding} eventName={event.name} onAdd={add} />
-        : <GuestForm disabled={!canAdd || adding} eventName={event.name} onAdd={add} />)}
 
       {added && <p className="add-attendee-done" role="status">{added}</p>}
       {error && <ErrorMessage message={error} />}
@@ -148,15 +134,17 @@ export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
   );
 }
 
-interface AccountSearchProps {
+interface PlayerSearchProps {
   tournament: string;
   justAdded: Record<string, boolean>;
   disabled: boolean;
   eventName?: string;
-  onAdd: (player: { playerId: string; prefix?: string; gamerTag: string }) => Promise<boolean>;
+  /** The choice of event, shown at the end of the search box. */
+  events: React.ReactNode;
+  onAdd: (player: { playerId?: string; prefix?: string; gamerTag: string }) => Promise<boolean>;
 }
 
-function AccountSearch({ tournament, justAdded, disabled, eventName, onAdd }: AccountSearchProps) {
+function PlayerSearch({ tournament, justAdded, disabled, eventName, events, onAdd }: PlayerSearchProps) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [searching, setSearching] = useState(false);
@@ -188,21 +176,25 @@ function AccountSearch({ tournament, justAdded, disabled, eventName, onAdd }: Ac
   }, [query, tournament]);
 
   const players = result?.players ?? [];
+  const guestTag = query.slice(0, MAX_TAG);
   return (
     <div className="add-attendee-search">
-      <input
-        className="input"
-        type="search"
-        placeholder="Search start.gg by tag"
-        aria-label="Search players"
-        value={text}
-        onChange={e => setText(e.target.value)}
-      />
+      <div className="add-attendee-bar">
+        <span className="add-attendee-plus" aria-hidden="true">+</span>
+        <input
+          type="search"
+          placeholder="Add a player: search start.gg, or type a new tag"
+          aria-label="Add a player"
+          value={text}
+          onChange={e => setText(e.target.value)}
+        />
+        {events}
+      </div>
       {searching && <span className="add-attendee-note" role="status">Searching…</span>}
       {error && <ErrorMessage message={`Search failed: ${error}`} />}
       {result?.error && <p className="add-attendee-note">{result.error}</p>}
-      {result && !searching && players.length === 0 && <p className="add-attendee-note">No players found named “{query}”</p>}
-      {players.length > 0 && (
+      {result && !searching && players.length === 0 && <p className="add-attendee-note">No one on start.gg is named “{query}”</p>}
+      {query && (
         <ul className="found-players" aria-label="Players found">
           {players.map((p, i) => {
             const registered = p.registered || justAdded[p.playerId];
@@ -242,6 +234,25 @@ function AccountSearch({ tournament, justAdded, disabled, eventName, onAdd }: Ac
               </React.Fragment>
             );
           })}
+          <li className="found-player found-guest">
+            <span className="found-avatar initial" aria-hidden="true">+</span>
+            <div className="found-name">
+              <span>{guestTag}</span>
+              <span className="found-details">No start.gg account: added by tag alone</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={disabled}
+              aria-label={`Add ${guestTag} without a start.gg account`}
+              title={eventName ? `Add to ${eventName}` : undefined}
+              onClick={async () => {
+                if (await onAdd({ gamerTag: guestTag })) setText('');
+              }}
+            >
+              Add
+            </button>
+          </li>
         </ul>
       )}
     </div>
@@ -254,34 +265,4 @@ function Avatar({ player }: { player: FoundPlayer }) {
     return <img className="found-avatar" src={player.image} alt="" loading="lazy" onError={() => setFailed(true)} />;
   }
   return <span className="found-avatar initial" aria-hidden="true">{player.gamerTag.charAt(0).toUpperCase()}</span>;
-}
-
-interface GuestFormProps {
-  disabled: boolean;
-  eventName?: string;
-  onAdd: (player: { gamerTag: string }) => Promise<boolean>;
-}
-
-function GuestForm({ disabled, eventName, onAdd }: GuestFormProps) {
-  const [gamerTag, setGamerTag] = useState('');
-
-  return (
-    <form
-      className="add-attendee-guest"
-      onSubmit={async e => {
-        e.preventDefault();
-        if (await onAdd({ gamerTag: gamerTag.trim() })) {
-          setGamerTag('');
-        }
-      }}
-    >
-      <label>
-        Tag
-        <input className="input" value={gamerTag} maxLength={25} required onChange={e => setGamerTag(e.target.value)} />
-      </label>
-      <button type="submit" className="btn btn-primary" disabled={disabled || !gamerTag.trim()}>
-        Add{eventName ? ` to ${eventName}` : ''}
-      </button>
-    </form>
-  );
 }
