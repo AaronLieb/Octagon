@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { setTournament, getTournament } from '../utils/tournament';
 
+const PAGES = [
+  ['/attendees', 'Attendees'],
+  ['/seeds', 'Seeds'],
+  ['/conflicts', 'Conflicts'],
+  ['/report', 'Report'],
+  ['/results', 'Results'],
+];
+
 export function NavBar() {
   const location = useLocation();
   const [tournamentInput, setTournamentInput] = useState(getTournament());
@@ -25,30 +33,21 @@ export function NavBar() {
   const isActive = (path: string) => location.pathname === path || (path === '/report' && location.pathname === '/');
 
   return (
-    <nav className="navbar">
+    <nav className="navbar" aria-label="Pages">
       <div className="nav-container">
         <img src="/octagon-logo.png" alt="Octagon" className="nav-logo" />
         <div className="nav-links">
-          <Link to="/attendees" className={isActive('/attendees') ? 'btn btn-primary' : 'btn btn-secondary'}>
-            Attendees
-          </Link>
-          <Link to="/seeds" className={isActive('/seeds') ? 'btn btn-primary' : 'btn btn-secondary'}>
-            Seeds
-          </Link>
-          <Link to="/conflicts" className={isActive('/conflicts') ? 'btn btn-primary' : 'btn btn-secondary'}>
-            Conflicts
-          </Link>
-          <Link to="/report" className={isActive('/report') ? 'btn btn-primary' : 'btn btn-secondary'}>
-            Report
-          </Link>
-          <Link to="/results" className={isActive('/results') ? 'btn btn-primary' : 'btn btn-secondary'}>
-            Results
-          </Link>
+          {PAGES.map(([path, label]) => (
+            <Link key={path} to={path} className="nav-tab" aria-current={isActive(path) ? 'page' : undefined}>
+              {label}
+            </Link>
+          ))}
         </div>
       </div>
       <div className="tournament-selector">
-        <label>Tournament:</label>
+        <label htmlFor="tournament">Tournament</label>
         <input
+          id="tournament"
           type="text"
           value={tournamentInput}
           onChange={e => setTournamentInput(e.target.value)}
