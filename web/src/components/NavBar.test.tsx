@@ -15,6 +15,11 @@ test('marks the page you are on, and only that one', () => {
   expect(nav).toContainElement(others[0]);
 });
 
+test('lists the pages in the order of a tournament night, conflicts last', () => {
+  renderAt('/report');
+  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['Attendees', 'Seeds', 'Report', 'Results', 'Conflicts']);
+});
+
 test('the home page is the report page', () => {
   renderAt('/');
   expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute('aria-current', 'page');

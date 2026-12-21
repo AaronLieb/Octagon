@@ -5,9 +5,9 @@ import { setTournament, getTournament } from '../utils/tournament';
 const PAGES = [
   ['/attendees', 'Attendees'],
   ['/seeds', 'Seeds'],
-  ['/conflicts', 'Conflicts'],
   ['/report', 'Report'],
   ['/results', 'Results'],
+  ['/conflicts', 'Conflicts'], // the least used
 ];
 
 export function NavBar() {
