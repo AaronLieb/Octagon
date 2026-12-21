@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/AaronLieb/octagon/brackets"
-	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
 	"github.com/AaronLieb/octagon/conflicts"
+	"github.com/AaronLieb/octagon/players"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/urfave/cli/v3"
 )
@@ -85,20 +85,20 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	}
 
 	// Find player IDs
-	player1, err := cache.FindPlayer(player1Name)
+	player1, err := players.Find(player1Name)
 	if err != nil {
 		return fmt.Errorf("could not find player '%s': %v", player1Name, err)
 	}
 
-	player2, err := cache.FindPlayer(player2Name)
+	player2, err := players.Find(player2Name)
 	if err != nil {
 		return fmt.Errorf("could not find player '%s': %v", player2Name, err)
 	}
 
 	// Confirm players
 	fmt.Printf("Create %s between:\n", label)
-	fmt.Printf("  Player 1: %s (ID: %s)\n", player1.Name, startgg.ToString(player1.ID))
-	fmt.Printf("  Player 2: %s (ID: %s)\n", player2.Name, startgg.ToString(player2.ID))
+	fmt.Printf("  Player 1: %s (ID: %s)\n", player1.Tag, player1.ID)
+	fmt.Printf("  Player 2: %s (ID: %s)\n", player2.Tag, player2.ID)
 	fmt.Printf("  Priority: %d\n", priority)
 	if round != nil {
 		fmt.Printf("  Round: %s\n", round)
@@ -123,8 +123,8 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		Expiration: expiration,
 		Round:      round,
 		Players: []conflicts.Player{
-			{Name: player1.Name, ID: player1.ID},
-			{Name: player2.Name, ID: player2.ID},
+			{Name: player1.Tag, ID: startgg.ToID(player1.ID)},
+			{Name: player2.Tag, ID: startgg.ToID(player2.ID)},
 		},
 	}
 

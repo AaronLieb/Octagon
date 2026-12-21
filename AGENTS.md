@@ -61,6 +61,7 @@ awards/                      statistics over many Octagons for an awards ceremon
 results/                     where each player stands in a bracket, live: place, SPR, record, losses
 payments/                    who is checked in to a tournament, how they paid, and notes on them
 cache/                       Badger v4 key-value cache (singleton global db)
+players/                     everyone who has entered an Octagon, with their old tags (aliases); lasts, unlike cache/
 characters/                  SSBU character metadata + fuzzy name lookup
 config/                      env loading + aliases.json + bias.json
 api/                         HTTP API entry point — consumed by web/
@@ -166,7 +167,7 @@ Always run `go test ./...` before declaring a task complete.
 - Default TTL is 90 days. Use `cache.Set` / `cache.Get` from `cache/`.
 - Ratings are refreshed after 24 hours (`maxAge` in `ratings/cache.go`). Older ones are only used if Firebase can't be reached.
 - Cache anything slow and deterministic (tournament metadata, player data). Do not cache anything with per-request auth state or PII beyond public tournament data.
-- `octagon cache clear` drops the whole cache.
+- `octagon cache clear` drops the whole cache. It doesn't touch the player list, `players.json` in the config directory (`players/`), which `octagon cache populate` fills from every Octagon on start.gg and the attendees list updates whenever it loads an Octagon.
 
 ## External backends
 
@@ -176,6 +177,8 @@ Always run `go test ./...` before declaring a task complete.
 - `startgg/prod/` (package `startggprod`) talks to the website's API at `https://www.start.gg/api/-/gql`, the only way to change which events a player is in. It authenticates with a TO's login cookies, saved by `octagon login` in `startgg-session.json` in the config directory (mode 0600, written with `config.WriteJSONPrivate`). Never log, return or commit the cookie: `GET /api/startgg/session` reports only who is logged in.
 - Its public schema hides admin fields; the ones used are hand-written in `startgg/prod/admin.graphql`, copied from start.gg's own admin pages. Run `go tool genqlient` inside `startgg/prod/`. Its `ID` binds to `int`, unlike the dev client.
 - Starting a bracket without calling a set is only possible through the website's REST API: `POST /api/-/rest/phase_group/{id}/start` (`startggprod.StartPhaseGroup`). Never send `publishBrackets` with it.
+- Adding a player is the admin mutation `registerPlayer` (`startggprod.Register`), with the player's ID or, for someone without a start.gg account, only a tag. Its answer is just the participant's ID, so their events are read back to confirm. The admin page finds players with `players(query: {filter: {searchField}})`, which ranks by name alone.
+- A participant's `gamerTag` is the tag they registered under, kept as it was; `player.gamerTag` is their tag now, even on old brackets. Aliases come from the difference.
 - Removing a player from a tournament is the admin mutation `deleteParticipant` (`startggprod.RemoveParticipant`). Its answer isn't documented, so the participant is read back to confirm.
 - `updateParticipantRegistration` replaces all of a participant's events at once. Always go through `startggprod.SetEvent`, which reads them first and changes one. In tests, use `startggtest.InstallProd`.
 - The website API answers reads even with an expired or missing login, as if logged out: `currentUser` is null and admin-only fields (like `eventsInfo.paid`) are null. Check `currentUser` before acting, and treat a null admin field as "not an admin", never as false.
@@ -256,7 +259,8 @@ perf: cached getTournament responses
 
 ### Workflow dependencies
 
-- `octagon conflicts create` uses fuzzy-matching against the player cache. Run `octagon cache populate` first, or creation will fail to resolve names.
+- `octagon conflicts create` and `octagon rating bias add` match names, old tags included, against the player list (`players.Find`). Run `octagon cache populate` once first, or names won't resolve.
+- `GET /api/players/search` lists players to add: ones who have been to an Octagon first (from `players.json`), then start.gg's search, sorted Washington, Oregon, Vancouver (Canada), then everyone else. start.gg is asked for 100 and the best 25 are shown. Searching works without the start.gg login for past Octagon players; `POST /api/attendees` needs it, and refuses events that have started and players already registered.
 - Seeding avoids recent matchups (`seeding.RecentMatchups`): a pair gets a conflict if they played each other the last time both were in one of the recent brackets (`conflicts.MatchupConflicts`). Singles looks at the last 3 Octagons' singles; redemption at tonight's singles and the last redemption run, up to 3 Octagons back. Past Octagons are found by number from the slug (`octagon-<n>`), trying `octagon-<n>-1` to `-3` for recreated ones, named "Octagon #<n>". Non-standard slugs get no history.
 - Conflict priority is signed: `1..3` = conflict (avoid pairing), `-1..-3` = set request (prefer pairing). Same field, sign flips semantics.
 - A conflict can list any number of players: it is broken when any two of them meet. A set request is always between two. The web page calls them "Keep apart" and "Must play".

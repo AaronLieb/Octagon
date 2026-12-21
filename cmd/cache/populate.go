@@ -2,36 +2,42 @@ package cache
 
 import (
 	"context"
+	"fmt"
 
-	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/players"
 	"github.com/urfave/cli/v3"
 )
 
 func PopulateCommand() *cli.Command {
 	return &cli.Command{
 		Name:    "populate",
-		Usage:   "Populate player cache from tournament history",
+		Usage:   "Save who entered past Octagons, and every tag they entered under",
 		Aliases: []string{"p"},
 		Flags: []cli.Flag{
-			&cli.StringFlag{
-				Name:    "tournament",
-				Aliases: []string{"t"},
-				Usage:   "Tournament slug (e.g., octagon-136)",
-				Value:   "octagon",
-			},
 			&cli.IntFlag{
 				Name:  "history",
-				Usage: "Number of tournaments to check",
-				Value: 5,
+				Usage: "How many Octagons back to read, up to the current one (0 reads them all)",
+				Value: 0,
 			},
 		},
-		Action: populateCache,
+		Action: populate,
 	}
 }
 
-func populateCache(ctx context.Context, cmd *cli.Command) error {
-	tournament := cmd.String("tournament")
-	history := cmd.Int("history")
-
-	return cache.PopulatePlayerCache(ctx, tournament, history)
+func populate(ctx context.Context, cmd *cli.Command) error {
+	latest, err := players.Latest(ctx)
+	if err != nil {
+		return fmt.Errorf("couldn't find the current Octagon: %w", err)
+	}
+	from := 1
+	if h := int(cmd.Int("history")); h > 0 {
+		from = max(latest-h+1, 1)
+	}
+	fmt.Printf("Reading Octagons #%d to #%d, one a second...\n", from, latest)
+	recorded, err := players.Sync(ctx, from, latest)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Saved the players of %d Octagons\n", recorded)
+	return nil
 }

@@ -7,11 +7,6 @@ import (
 
 type ID any
 
-type CachedPlayer struct {
-	Name string `json:"name"`
-	ID   ID     `json:"id"`
-}
-
 func ToString(value any) string {
 	switch v := value.(type) {
 	case float64:

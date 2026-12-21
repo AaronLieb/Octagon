@@ -9,7 +9,9 @@ import (
 
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/payments"
+	"github.com/AaronLieb/octagon/players"
 	"github.com/AaronLieb/octagon/startgg"
+	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
 )
 
@@ -44,15 +46,25 @@ func newAttendeesHandler(session *sessionHandler) *attendeesHandler {
 	return &attendeesHandler{registrations: newMemo[registrations](attendeesTTL), session: session}
 }
 
-func (h *attendeesHandler) list(c *gin.Context) {
-	short := tournamentParam(c)
-	reg, err := h.registrations.get(c.Request.Context(), short, func(ctx context.Context) (registrations, error) {
+// fetch returns a tournament's registrations, and saves its players' tags for
+// later searches if it is an Octagon.
+func (h *attendeesHandler) fetch(ctx context.Context, short string) (registrations, error) {
+	return h.registrations.get(ctx, short, func(ctx context.Context) (registrations, error) {
 		info, participants, err := startgg.AllParticipants(ctx, short)
 		if err == nil && info.Slug == "" {
 			err = fmt.Errorf("no tournament found for %q: check the tournament slug", short)
 		}
+		if err == nil {
+			if err := players.RecordTournament(info, participants); err != nil {
+				log.Error("couldn't save the players' tags", "tournament", info.Name, "err", err)
+			}
+		}
 		return registrations{info, participants}, err
 	})
+}
+
+func (h *attendeesHandler) list(c *gin.Context) {
+	reg, err := h.fetch(c.Request.Context(), tournamentParam(c))
 	if err != nil {
 		serverError(c, "fetch attendees", err)
 		return

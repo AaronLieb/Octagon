@@ -38,15 +38,18 @@ func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err er
 // TournamentInfo identifies a tournament. Slug is the full one, like
 // "tournament/octagon-136", even if it was looked up by a short one.
 type TournamentInfo struct {
-	Name, Slug string
-	Events     []EventInfo
+	ID, Name, Slug string
+	Events         []EventInfo
 }
 
 // EventInfo is an event of a tournament. Slug is the last part of the event's
 // slug, like "ultimate-singles".
 type EventInfo struct {
+	ID   string `json:"-"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+	// Started says its bracket has begun (or ended), so new players can't join it.
+	Started bool `json:"started,omitempty"`
 }
 
 // AllParticipants returns a tournament and everyone registered for it.
@@ -57,9 +60,15 @@ func AllParticipants(ctx context.Context, tournamentSlug string) (TournamentInfo
 		if err != nil {
 			return nil, 0, err
 		}
-		info = TournamentInfo{Name: resp.Tournament.Name, Slug: resp.Tournament.Slug}
-		for _, e := range resp.Tournament.Events {
-			info.Events = append(info.Events, EventInfo{Name: e.Name, Slug: path.Base(e.Slug)})
+		t := resp.Tournament
+		info = TournamentInfo{ID: ToString(t.Id), Name: t.Name, Slug: t.Slug}
+		for _, e := range t.Events {
+			info.Events = append(info.Events, EventInfo{
+				ID:      ToString(e.Id),
+				Name:    e.Name,
+				Slug:    path.Base(e.Slug),
+				Started: e.State != "" && e.State != ActivityStateCreated,
+			})
 		}
 		p := resp.Tournament.Participants
 		return p.Nodes, p.PageInfo.TotalPages, nil

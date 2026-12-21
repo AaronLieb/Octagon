@@ -340,3 +340,62 @@ func TestRemoveParticipant(t *testing.T) {
 		})
 	}
 }
+
+func TestRegister(t *testing.T) {
+	registration := func(eventID int) startggtest.Handler {
+		return startggtest.JSON(fmt.Sprintf(`{"participant":{"id":600,"gamerTag":"New","events":[{"id":%d}],"eventsInfo":[],"tournament":{"events":[]}}}`, eventID))
+	}
+	tests := []struct {
+		name       string
+		player     startggprod.NewPlayer
+		user       string
+		register   startggtest.Handler
+		eventAfter int
+		wantID     int
+		wantErr    string
+		wantSent   string
+	}{
+		{"account", startggprod.NewPlayer{PlayerID: 7, GamerTag: "Bobby"}, `{"id":5}`,
+			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 31, 600, "", `{"events":[{"eventId":31}],"player":{"gamerTag":"Bobby","id":7}}`},
+		{"no account", startggprod.NewPlayer{Prefix: " SEA ", GamerTag: " New "}, `{"id":5}`,
+			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 31, 600, "", `{"events":[{"eventId":31}],"player":{"gamerTag":"New","prefix":"SEA"}}`},
+		{"no tag", startggprod.NewPlayer{GamerTag: " "}, `{"id":5}`, nil, 0, 0, "needs a tag", ""},
+		{"logged out", startggprod.NewPlayer{GamerTag: "New"}, `null`, nil, 0, 0, startggprod.ErrNotLoggedIn.Error(), ""},
+		{"refused", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
+			startggtest.Error(errors.New("not allowed")), 0, 0, "refused to add New", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
+		{"added elsewhere", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
+			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 32, 600, "not to the event", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
+		{"no answer", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
+			startggtest.JSON(`{"registerPlayer":null}`), 0, 0, "didn't say", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handlers := map[string]startggtest.Handler{
+				"GetCurrentUser":             startggtest.JSON(`{"currentUser":` + tt.user + `}`),
+				"GetParticipantRegistration": registration(tt.eventAfter),
+			}
+			if tt.register != nil {
+				handlers["RegisterPlayer"] = tt.register
+			}
+			fake := startggtest.InstallProd(t, handlers)
+			id, err := startggprod.Register(context.Background(), 900, 31, tt.player)
+			if id != tt.wantID || (err == nil) != (tt.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
+				t.Errorf("Register = %d, %v; want %d, %q", id, err, tt.wantID, tt.wantErr)
+			}
+			calls := fake.Calls("RegisterPlayer")
+			if tt.wantSent == "" {
+				if len(calls) != 0 {
+					t.Errorf("sent %v, want nothing", calls)
+				}
+				return
+			}
+			if len(calls) != 1 {
+				t.Fatalf("%d registrations sent, want 1", len(calls))
+			}
+			sent, _ := json.Marshal(calls[0].Vars["fields"])
+			if string(sent) != tt.wantSent {
+				t.Errorf("sent %s, want %s", sent, tt.wantSent)
+			}
+		})
+	}
+}

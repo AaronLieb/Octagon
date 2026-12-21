@@ -55,3 +55,54 @@ mutation UpdateParticipantEvents($participantId: ID!, $eventIds: [ID], $paidEven
 mutation DeleteParticipant($participantId: ID!) {
   deleteParticipant(participantId: $participantId)
 }
+
+# Players matching a search, as start.gg's admin page finds them to add as
+# attendees: by tag or name.
+query SearchPlayers($search: String!, $tournamentId: ID!, $perPage: Int) {
+  players(query: {page: 1, perPage: $perPage, filter: {searchField: $search}}) {
+    nodes {
+      ...FoundPlayer
+    }
+  }
+}
+
+# Players by ID, to show ones already known to the Octagon as they are now.
+query GetPlayers($ids: [ID], $tournamentId: ID!) {
+  players(query: {page: 1, perPage: 100, filter: {ids: $ids}}) {
+    nodes {
+      ...FoundPlayer
+    }
+  }
+}
+
+fragment FoundPlayer on Player {
+  id
+  prefix
+  gamerTag
+  isInTournament(tournamentId: $tournamentId)
+  user {
+    id
+    slug
+    images(type: "profile") {
+      url
+    }
+    location {
+      city
+      state
+      country
+    }
+  }
+}
+
+# start.gg answers with the new participant. A player without an account has
+# no id.
+# @genqlient(for: "RegisterPlayerPlayer.id", pointer: true, omitempty: true)
+# @genqlient(for: "RegisterPlayerPlayer.prefix", omitempty: true)
+mutation RegisterPlayer(
+  $tournamentId: ID!
+  $fields: RegisterPlayerData!
+) {
+  registerPlayer(tournamentId: $tournamentId, fields: $fields) {
+    id
+  }
+}

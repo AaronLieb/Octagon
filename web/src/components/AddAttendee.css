@@ -1,0 +1,156 @@
+.add-attendee {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.add-attendee-header,
+.add-attendee-event {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.add-attendee-header {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.add-attendee h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.add-attendee-event {
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.add-attendee-search > .input {
+  width: 100%;
+  max-width: 360px;
+  padding: 5px 8px;
+}
+
+.add-attendee-note,
+.add-attendee-done {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.add-attendee-done {
+  color: var(--accent-green);
+}
+
+.add-attendee-search > .add-attendee-note[role='status'] {
+  margin-left: 8px;
+}
+
+.found-players {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 420px;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-color);
+}
+
+.found-region {
+  padding: 6px 4px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.found-player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.found-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background-color: var(--bg-tertiary);
+}
+
+.found-avatar.initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.found-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.found-prefix,
+.found-details {
+  color: var(--text-muted);
+}
+
+.found-details {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.found-player .btn {
+  padding: 4px 14px;
+  font-size: 13px;
+}
+
+.found-registered {
+  font-size: 12px;
+  color: var(--accent-green);
+}
+
+.add-attendee-guest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.add-attendee-guest label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.add-attendee-guest .input {
+  padding: 5px 8px;
+}
+
+.add-attendee-guest .input.prefix {
+  width: 90px;
+}
+
+.add-attendee-guest .btn {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+.add-attendee .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

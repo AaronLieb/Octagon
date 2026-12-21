@@ -723,16 +723,25 @@ func (v *GetParticipantsTournament) GetParticipants() GetParticipantsTournamentP
 //
 // An event in a tournament
 type GetParticipantsTournamentEventsEvent struct {
+	Id interface{} `json:"id"`
 	// Title of event set by organizer
 	Name string `json:"name"`
 	Slug string `json:"slug"`
+	// The state of the Event.
+	State ActivityState `json:"state"`
 }
+
+// GetId returns GetParticipantsTournamentEventsEvent.Id, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentEventsEvent) GetId() interface{} { return v.Id }
 
 // GetName returns GetParticipantsTournamentEventsEvent.Name, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournamentEventsEvent) GetName() string { return v.Name }
 
 // GetSlug returns GetParticipantsTournamentEventsEvent.Slug, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournamentEventsEvent) GetSlug() string { return v.Slug }
+
+// GetState returns GetParticipantsTournamentEventsEvent.State, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentEventsEvent) GetState() ActivityState { return v.State }
 
 // GetParticipantsTournamentParticipantsParticipantConnection includes the requested fields of the GraphQL type ParticipantConnection.
 type GetParticipantsTournamentParticipantsParticipantConnection struct {
@@ -838,12 +847,18 @@ func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticip
 //
 // A player
 type GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer struct {
-	Id interface{} `json:"id"`
+	Id       interface{} `json:"id"`
+	GamerTag string      `json:"gamerTag"`
 }
 
 // GetId returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer.Id, and is useful for accessing the field via an interface.
 func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer) GetId() interface{} {
 	return v.Id
+}
+
+// GetGamerTag returns GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *GetParticipantsTournamentParticipantsParticipantConnectionNodesParticipantPlayer) GetGamerTag() string {
+	return v.GamerTag
 }
 
 // GetParticipantsTournamentParticipantsParticipantConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
@@ -2966,8 +2981,10 @@ query GetParticipants ($slug: String, $page: Int) {
 		slug
 		shortSlug
 		events {
+			id
 			name
 			slug
+			state
 		}
 		participants(query: {page:$page,perPage:100}) {
 			pageInfo {
@@ -2982,6 +2999,7 @@ query GetParticipants ($slug: String, $page: Int) {
 				}
 				player {
 					id
+					gamerTag
 				}
 				events {
 					name

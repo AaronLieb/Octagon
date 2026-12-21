@@ -11,6 +11,9 @@ extend type Mutation {
     regData: [UpdateParticipantRegData]
     entrantData: UpdateParticipantEntrantData
   ): Participant
+
+  """Registers a player for the tournament, as "Add attendee" does."""
+  registerPlayer(tournamentId: ID!, fields: RegisterPlayerData!): Participant
 }
 
 input UpdateParticipantRegData {
@@ -27,4 +30,26 @@ input UpdateParticipantEntrantData {
   eventPartnerIds: [JSON]
   phaseDest: [JSON]
   phaseGroupDest: [JSON]
+}
+
+"""
+Who to register and for which events. start.gg's page also sends email (to
+invite a player without an account), adminNotes, venueFeePaid, passTypeId and
+registrationOptions.
+"""
+input RegisterPlayerData {
+  player: RegisterPlayerPlayer!
+  events: [RegisterPlayerEvent]!
+}
+
+"""A player with a start.gg account has an id; one without just a tag."""
+input RegisterPlayerPlayer {
+  id: ID
+  prefix: String
+  gamerTag: String!
+}
+
+"""Also takes paid, phaseId and phaseGroupId."""
+input RegisterPlayerEvent {
+  eventId: ID!
 }

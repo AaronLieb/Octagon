@@ -6,6 +6,7 @@ import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
 import { Notes } from './Notes';
 import { PaymentBreakdown } from './PaymentBreakdown';
+import { AddAttendee, REDEMPTION, TournamentEvent } from './AddAttendee';
 import { Attendee, Payment } from '../types';
 import './Attendees.css';
 
@@ -23,13 +24,12 @@ const OTHER_PAYMENTS: { value: Payment; label: string }[] = [
   { value: 'unpaid', label: 'Unpaid' },
 ];
 
-export const REDEMPTION = 'redemption-bracket';
 /** How long a removed player stays hidden while start.gg's list catches up. */
 export const REMOVED_MS = 2 * 60_000;
 
 interface AttendeesResponse {
   slug: string;
-  events: { name: string; slug: string }[] | null;
+  events: TournamentEvent[] | null;
   attendees: Attendee[];
 }
 
@@ -154,18 +154,26 @@ const Attendees: React.FC = () => {
         </label>
       </div>
       {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
-      {redemption && session?.expired && (
+      {session?.expired && (
         <p className="startgg-login expired" role="status">
           The website's start.gg login{session.user ? ` (${session.user})` : ''} has expired, so
-          players can't be added to {redemption.name} from here. To log in again, on a Mac,
+          players can't be added or removed from here. To log in again, on a Mac,
           run <code>octagon login --server {window.location.origin}</code>
         </p>
       )}
-      {redemption && session && !session.connected && !session.expired && (
+      {session && !session.connected && !session.expired && (
         <p className="startgg-login">
-          To add players to {redemption.name} from here, log the website in to start.gg: on a Mac,
+          To add or remove players from here, log the website in to start.gg: on a Mac,
           run <code>octagon login --server {window.location.origin}</code>
         </p>
+      )}
+      {value.events && value.events.length > 0 && (
+        <AddAttendee
+          tournament={tournament}
+          events={value.events}
+          canAdd={!!session?.connected && !session.expired}
+          onAdded={refresh}
+        />
       )}
       <DataTable
         data={shown}

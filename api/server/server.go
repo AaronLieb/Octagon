@@ -33,6 +33,8 @@ func New() *gin.Engine {
 
 	attendees := newAttendeesHandler(session)
 	r.GET("/api/attendees", attendees.list)
+	r.POST("/api/attendees", attendees.add)
+	r.GET("/api/players/search", attendees.searchPlayers)
 	r.PUT("/api/attendees/payment", setPayment)
 	r.PUT("/api/attendees/notes", setNotes)
 	r.PUT("/api/attendees/event", attendees.setEvent)

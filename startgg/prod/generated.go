@@ -20,6 +20,88 @@ func (v *DeleteParticipantResponse) GetDeleteParticipant() json.RawMessage {
 	return v.DeleteParticipant
 }
 
+// FoundPlayer includes the GraphQL fields of Player requested by the fragment FoundPlayer.
+// The GraphQL type's documentation follows.
+//
+// A player
+type FoundPlayer struct {
+	Id       int    `json:"id"`
+	Prefix   string `json:"prefix"`
+	GamerTag string `json:"gamerTag"`
+	// Whether this Player is an attendee for X tournament
+	IsInTournament bool            `json:"isInTournament"`
+	User           FoundPlayerUser `json:"user"`
+}
+
+// GetId returns FoundPlayer.Id, and is useful for accessing the field via an interface.
+func (v *FoundPlayer) GetId() int { return v.Id }
+
+// GetPrefix returns FoundPlayer.Prefix, and is useful for accessing the field via an interface.
+func (v *FoundPlayer) GetPrefix() string { return v.Prefix }
+
+// GetGamerTag returns FoundPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *FoundPlayer) GetGamerTag() string { return v.GamerTag }
+
+// GetIsInTournament returns FoundPlayer.IsInTournament, and is useful for accessing the field via an interface.
+func (v *FoundPlayer) GetIsInTournament() bool { return v.IsInTournament }
+
+// GetUser returns FoundPlayer.User, and is useful for accessing the field via an interface.
+func (v *FoundPlayer) GetUser() FoundPlayerUser { return v.User }
+
+// FoundPlayerUser includes the requested fields of the GraphQL type User.
+// The GraphQL type's documentation follows.
+//
+// A user
+type FoundPlayerUser struct {
+	Id     int                          `json:"id"`
+	Slug   string                       `json:"slug"`
+	Images []FoundPlayerUserImagesImage `json:"images"`
+	// Public location info for this user
+	Location FoundPlayerUserLocationAddress `json:"location"`
+}
+
+// GetId returns FoundPlayerUser.Id, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUser) GetId() int { return v.Id }
+
+// GetSlug returns FoundPlayerUser.Slug, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUser) GetSlug() string { return v.Slug }
+
+// GetImages returns FoundPlayerUser.Images, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUser) GetImages() []FoundPlayerUserImagesImage { return v.Images }
+
+// GetLocation returns FoundPlayerUser.Location, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUser) GetLocation() FoundPlayerUserLocationAddress { return v.Location }
+
+// FoundPlayerUserImagesImage includes the requested fields of the GraphQL type Image.
+// The GraphQL type's documentation follows.
+//
+// An image
+type FoundPlayerUserImagesImage struct {
+	Url string `json:"url"`
+}
+
+// GetUrl returns FoundPlayerUserImagesImage.Url, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUserImagesImage) GetUrl() string { return v.Url }
+
+// FoundPlayerUserLocationAddress includes the requested fields of the GraphQL type Address.
+// The GraphQL type's documentation follows.
+//
+// A user's address
+type FoundPlayerUserLocationAddress struct {
+	City    string `json:"city"`
+	State   string `json:"state"`
+	Country string `json:"country"`
+}
+
+// GetCity returns FoundPlayerUserLocationAddress.City, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUserLocationAddress) GetCity() string { return v.City }
+
+// GetState returns FoundPlayerUserLocationAddress.State, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUserLocationAddress) GetState() string { return v.State }
+
+// GetCountry returns FoundPlayerUserLocationAddress.Country, and is useful for accessing the field via an interface.
+func (v *FoundPlayerUserLocationAddress) GetCountry() string { return v.Country }
+
 // GetCurrentUserCurrentUser includes the requested fields of the GraphQL type User.
 // The GraphQL type's documentation follows.
 //
@@ -168,6 +250,278 @@ func (v *GetParticipantRegistrationResponse) GetParticipant() GetParticipantRegi
 	return v.Participant
 }
 
+// GetPlayersPlayersPlayerConnection includes the requested fields of the GraphQL type PlayerConnection.
+type GetPlayersPlayersPlayerConnection struct {
+	Nodes []GetPlayersPlayersPlayerConnectionNodesPlayer `json:"nodes"`
+}
+
+// GetNodes returns GetPlayersPlayersPlayerConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnection) GetNodes() []GetPlayersPlayersPlayerConnectionNodesPlayer {
+	return v.Nodes
+}
+
+// GetPlayersPlayersPlayerConnectionNodesPlayer includes the requested fields of the GraphQL type Player.
+// The GraphQL type's documentation follows.
+//
+// A player
+type GetPlayersPlayersPlayerConnectionNodesPlayer struct {
+	FoundPlayer `json:"-"`
+}
+
+// GetId returns GetPlayersPlayersPlayerConnectionNodesPlayer.Id, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) GetId() int { return v.FoundPlayer.Id }
+
+// GetPrefix returns GetPlayersPlayersPlayerConnectionNodesPlayer.Prefix, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) GetPrefix() string {
+	return v.FoundPlayer.Prefix
+}
+
+// GetGamerTag returns GetPlayersPlayersPlayerConnectionNodesPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) GetGamerTag() string {
+	return v.FoundPlayer.GamerTag
+}
+
+// GetIsInTournament returns GetPlayersPlayersPlayerConnectionNodesPlayer.IsInTournament, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) GetIsInTournament() bool {
+	return v.FoundPlayer.IsInTournament
+}
+
+// GetUser returns GetPlayersPlayersPlayerConnectionNodesPlayer.User, and is useful for accessing the field via an interface.
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) GetUser() FoundPlayerUser {
+	return v.FoundPlayer.User
+}
+
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*GetPlayersPlayersPlayerConnectionNodesPlayer
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.GetPlayersPlayersPlayerConnectionNodesPlayer = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.FoundPlayer)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalGetPlayersPlayersPlayerConnectionNodesPlayer struct {
+	Id int `json:"id"`
+
+	Prefix string `json:"prefix"`
+
+	GamerTag string `json:"gamerTag"`
+
+	IsInTournament bool `json:"isInTournament"`
+
+	User FoundPlayerUser `json:"user"`
+}
+
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *GetPlayersPlayersPlayerConnectionNodesPlayer) __premarshalJSON() (*__premarshalGetPlayersPlayersPlayerConnectionNodesPlayer, error) {
+	var retval __premarshalGetPlayersPlayersPlayerConnectionNodesPlayer
+
+	retval.Id = v.FoundPlayer.Id
+	retval.Prefix = v.FoundPlayer.Prefix
+	retval.GamerTag = v.FoundPlayer.GamerTag
+	retval.IsInTournament = v.FoundPlayer.IsInTournament
+	retval.User = v.FoundPlayer.User
+	return &retval, nil
+}
+
+// GetPlayersResponse is returned by GetPlayers on success.
+type GetPlayersResponse struct {
+	// Paginated, filterable list of players
+	Players GetPlayersPlayersPlayerConnection `json:"players"`
+}
+
+// GetPlayers returns GetPlayersResponse.Players, and is useful for accessing the field via an interface.
+func (v *GetPlayersResponse) GetPlayers() GetPlayersPlayersPlayerConnection { return v.Players }
+
+// Who to register and for which events. start.gg's page also sends email (to
+// invite a player without an account), adminNotes, venueFeePaid, passTypeId and
+// registrationOptions.
+type RegisterPlayerData struct {
+	Player RegisterPlayerPlayer  `json:"player"`
+	Events []RegisterPlayerEvent `json:"events"`
+}
+
+// GetPlayer returns RegisterPlayerData.Player, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerData) GetPlayer() RegisterPlayerPlayer { return v.Player }
+
+// GetEvents returns RegisterPlayerData.Events, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerData) GetEvents() []RegisterPlayerEvent { return v.Events }
+
+// Also takes paid, phaseId and phaseGroupId.
+type RegisterPlayerEvent struct {
+	EventId int `json:"eventId"`
+}
+
+// GetEventId returns RegisterPlayerEvent.EventId, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerEvent) GetEventId() int { return v.EventId }
+
+// A player with a start.gg account has an id; one without just a tag.
+type RegisterPlayerPlayer struct {
+	Id       *int   `json:"id,omitempty"`
+	Prefix   string `json:"prefix,omitempty"`
+	GamerTag string `json:"gamerTag"`
+}
+
+// GetId returns RegisterPlayerPlayer.Id, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerPlayer) GetId() *int { return v.Id }
+
+// GetPrefix returns RegisterPlayerPlayer.Prefix, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerPlayer) GetPrefix() string { return v.Prefix }
+
+// GetGamerTag returns RegisterPlayerPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerPlayer) GetGamerTag() string { return v.GamerTag }
+
+// RegisterPlayerRegisterPlayerParticipant includes the requested fields of the GraphQL type Participant.
+// The GraphQL type's documentation follows.
+//
+// A participant of a tournament; either a spectator or competitor
+type RegisterPlayerRegisterPlayerParticipant struct {
+	Id int `json:"id"`
+}
+
+// GetId returns RegisterPlayerRegisterPlayerParticipant.Id, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerRegisterPlayerParticipant) GetId() int { return v.Id }
+
+// RegisterPlayerResponse is returned by RegisterPlayer on success.
+type RegisterPlayerResponse struct {
+	// Registers a player for the tournament, as "Add attendee" does.
+	RegisterPlayer RegisterPlayerRegisterPlayerParticipant `json:"registerPlayer"`
+}
+
+// GetRegisterPlayer returns RegisterPlayerResponse.RegisterPlayer, and is useful for accessing the field via an interface.
+func (v *RegisterPlayerResponse) GetRegisterPlayer() RegisterPlayerRegisterPlayerParticipant {
+	return v.RegisterPlayer
+}
+
+// SearchPlayersPlayersPlayerConnection includes the requested fields of the GraphQL type PlayerConnection.
+type SearchPlayersPlayersPlayerConnection struct {
+	Nodes []SearchPlayersPlayersPlayerConnectionNodesPlayer `json:"nodes"`
+}
+
+// GetNodes returns SearchPlayersPlayersPlayerConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnection) GetNodes() []SearchPlayersPlayersPlayerConnectionNodesPlayer {
+	return v.Nodes
+}
+
+// SearchPlayersPlayersPlayerConnectionNodesPlayer includes the requested fields of the GraphQL type Player.
+// The GraphQL type's documentation follows.
+//
+// A player
+type SearchPlayersPlayersPlayerConnectionNodesPlayer struct {
+	FoundPlayer `json:"-"`
+}
+
+// GetId returns SearchPlayersPlayersPlayerConnectionNodesPlayer.Id, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) GetId() int { return v.FoundPlayer.Id }
+
+// GetPrefix returns SearchPlayersPlayersPlayerConnectionNodesPlayer.Prefix, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) GetPrefix() string {
+	return v.FoundPlayer.Prefix
+}
+
+// GetGamerTag returns SearchPlayersPlayersPlayerConnectionNodesPlayer.GamerTag, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) GetGamerTag() string {
+	return v.FoundPlayer.GamerTag
+}
+
+// GetIsInTournament returns SearchPlayersPlayersPlayerConnectionNodesPlayer.IsInTournament, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) GetIsInTournament() bool {
+	return v.FoundPlayer.IsInTournament
+}
+
+// GetUser returns SearchPlayersPlayersPlayerConnectionNodesPlayer.User, and is useful for accessing the field via an interface.
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) GetUser() FoundPlayerUser {
+	return v.FoundPlayer.User
+}
+
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*SearchPlayersPlayersPlayerConnectionNodesPlayer
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.SearchPlayersPlayersPlayerConnectionNodesPlayer = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.FoundPlayer)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalSearchPlayersPlayersPlayerConnectionNodesPlayer struct {
+	Id int `json:"id"`
+
+	Prefix string `json:"prefix"`
+
+	GamerTag string `json:"gamerTag"`
+
+	IsInTournament bool `json:"isInTournament"`
+
+	User FoundPlayerUser `json:"user"`
+}
+
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *SearchPlayersPlayersPlayerConnectionNodesPlayer) __premarshalJSON() (*__premarshalSearchPlayersPlayersPlayerConnectionNodesPlayer, error) {
+	var retval __premarshalSearchPlayersPlayersPlayerConnectionNodesPlayer
+
+	retval.Id = v.FoundPlayer.Id
+	retval.Prefix = v.FoundPlayer.Prefix
+	retval.GamerTag = v.FoundPlayer.GamerTag
+	retval.IsInTournament = v.FoundPlayer.IsInTournament
+	retval.User = v.FoundPlayer.User
+	return &retval, nil
+}
+
+// SearchPlayersResponse is returned by SearchPlayers on success.
+type SearchPlayersResponse struct {
+	// Paginated, filterable list of players
+	Players SearchPlayersPlayersPlayerConnection `json:"players"`
+}
+
+// GetPlayers returns SearchPlayersResponse.Players, and is useful for accessing the field via an interface.
+func (v *SearchPlayersResponse) GetPlayers() SearchPlayersPlayersPlayerConnection { return v.Players }
+
 // UpdateParticipantEventsResponse is returned by UpdateParticipantEvents on success.
 type UpdateParticipantEventsResponse struct {
 	// Changes which events a participant is in, among other things.
@@ -225,6 +579,46 @@ type __GetParticipantRegistrationInput struct {
 
 // GetParticipantId returns __GetParticipantRegistrationInput.ParticipantId, and is useful for accessing the field via an interface.
 func (v *__GetParticipantRegistrationInput) GetParticipantId() int { return v.ParticipantId }
+
+// __GetPlayersInput is used internally by genqlient
+type __GetPlayersInput struct {
+	Ids          []int `json:"ids"`
+	TournamentId int   `json:"tournamentId"`
+}
+
+// GetIds returns __GetPlayersInput.Ids, and is useful for accessing the field via an interface.
+func (v *__GetPlayersInput) GetIds() []int { return v.Ids }
+
+// GetTournamentId returns __GetPlayersInput.TournamentId, and is useful for accessing the field via an interface.
+func (v *__GetPlayersInput) GetTournamentId() int { return v.TournamentId }
+
+// __RegisterPlayerInput is used internally by genqlient
+type __RegisterPlayerInput struct {
+	TournamentId int                `json:"tournamentId"`
+	Fields       RegisterPlayerData `json:"fields"`
+}
+
+// GetTournamentId returns __RegisterPlayerInput.TournamentId, and is useful for accessing the field via an interface.
+func (v *__RegisterPlayerInput) GetTournamentId() int { return v.TournamentId }
+
+// GetFields returns __RegisterPlayerInput.Fields, and is useful for accessing the field via an interface.
+func (v *__RegisterPlayerInput) GetFields() RegisterPlayerData { return v.Fields }
+
+// __SearchPlayersInput is used internally by genqlient
+type __SearchPlayersInput struct {
+	Search       string `json:"search"`
+	TournamentId int    `json:"tournamentId"`
+	PerPage      int    `json:"perPage"`
+}
+
+// GetSearch returns __SearchPlayersInput.Search, and is useful for accessing the field via an interface.
+func (v *__SearchPlayersInput) GetSearch() string { return v.Search }
+
+// GetTournamentId returns __SearchPlayersInput.TournamentId, and is useful for accessing the field via an interface.
+func (v *__SearchPlayersInput) GetTournamentId() int { return v.TournamentId }
+
+// GetPerPage returns __SearchPlayersInput.PerPage, and is useful for accessing the field via an interface.
+func (v *__SearchPlayersInput) GetPerPage() int { return v.PerPage }
 
 // __UpdateParticipantEventsInput is used internally by genqlient
 type __UpdateParticipantEventsInput struct {
@@ -363,6 +757,176 @@ func GetParticipantRegistration(
 	}
 
 	data_ = &GetParticipantRegistrationResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetPlayers.
+const GetPlayers_Operation = `
+query GetPlayers ($ids: [ID], $tournamentId: ID!) {
+	players(query: {page:1,perPage:100,filter:{ids:$ids}}) {
+		nodes {
+			... FoundPlayer
+		}
+	}
+}
+fragment FoundPlayer on Player {
+	id
+	prefix
+	gamerTag
+	isInTournament(tournamentId: $tournamentId)
+	user {
+		id
+		slug
+		images(type: "profile") {
+			url
+		}
+		location {
+			city
+			state
+			country
+		}
+	}
+}
+`
+
+// Players by ID, to show ones already known to the Octagon as they are now.
+func GetPlayers(
+	ctx_ context.Context,
+	ids []int,
+	tournamentId int,
+) (data_ *GetPlayersResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetPlayers",
+		Query:  GetPlayers_Operation,
+		Variables: &__GetPlayersInput{
+			Ids:          ids,
+			TournamentId: tournamentId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetPlayersResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by RegisterPlayer.
+const RegisterPlayer_Operation = `
+mutation RegisterPlayer ($tournamentId: ID!, $fields: RegisterPlayerData!) {
+	registerPlayer(tournamentId: $tournamentId, fields: $fields) {
+		id
+	}
+}
+`
+
+// start.gg answers with the new participant. A player without an account has
+// no id.
+func RegisterPlayer(
+	ctx_ context.Context,
+	tournamentId int,
+	fields RegisterPlayerData,
+) (data_ *RegisterPlayerResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RegisterPlayer",
+		Query:  RegisterPlayer_Operation,
+		Variables: &__RegisterPlayerInput{
+			TournamentId: tournamentId,
+			Fields:       fields,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &RegisterPlayerResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by SearchPlayers.
+const SearchPlayers_Operation = `
+query SearchPlayers ($search: String!, $tournamentId: ID!, $perPage: Int) {
+	players(query: {page:1,perPage:$perPage,filter:{searchField:$search}}) {
+		nodes {
+			... FoundPlayer
+		}
+	}
+}
+fragment FoundPlayer on Player {
+	id
+	prefix
+	gamerTag
+	isInTournament(tournamentId: $tournamentId)
+	user {
+		id
+		slug
+		images(type: "profile") {
+			url
+		}
+		location {
+			city
+			state
+			country
+		}
+	}
+}
+`
+
+// Players matching a search, as start.gg's admin page finds them to add as
+// attendees: by tag or name.
+func SearchPlayers(
+	ctx_ context.Context,
+	search string,
+	tournamentId int,
+	perPage int,
+) (data_ *SearchPlayersResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "SearchPlayers",
+		Query:  SearchPlayers_Operation,
+		Variables: &__SearchPlayersInput{
+			Search:       search,
+			TournamentId: tournamentId,
+			PerPage:      perPage,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &SearchPlayersResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

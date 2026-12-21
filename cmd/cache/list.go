@@ -3,36 +3,38 @@ package cache
 import (
 	"context"
 	"fmt"
+	"strings"
 
-	"github.com/AaronLieb/octagon/cache"
-	"github.com/AaronLieb/octagon/startgg"
+	"github.com/AaronLieb/octagon/players"
 	"github.com/urfave/cli/v3"
 )
 
 func ListCommand() *cli.Command {
 	return &cli.Command{
 		Name:    "list",
-		Usage:   "List cached players",
+		Usage:   "List players who have entered an Octagon",
 		Aliases: []string{"l", "ls"},
-		Action:  listCache,
+		Action:  listPlayers,
 	}
 }
 
-func listCache(ctx context.Context, cmd *cli.Command) error {
-	players, err := cache.GetAllCachedPlayers()
+func listPlayers(ctx context.Context, cmd *cli.Command) error {
+	all, err := players.All()
 	if err != nil {
 		return err
 	}
-
-	if len(players) == 0 {
-		fmt.Println("No players in cache")
+	if len(all) == 0 {
+		fmt.Println("No players saved yet: run 'octagon cache populate'")
 		return nil
 	}
 
-	fmt.Printf("Found %d cached players:\n\n", len(players))
-	for _, player := range players {
-		fmt.Printf("%-30s %s\n", player.Name, startgg.ToString(player.ID))
+	fmt.Printf("%d players, the most Octagons first:\n\n", len(all))
+	for _, p := range all {
+		aliases := ""
+		if len(p.Aliases) > 0 {
+			aliases = "formerly " + strings.Join(p.Aliases, ", ")
+		}
+		fmt.Printf("%-25s %-9s %4d  %s\n", p.Tag, p.ID, len(p.Octagons), aliases)
 	}
-
 	return nil
 }

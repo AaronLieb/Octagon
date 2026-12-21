@@ -7,10 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/cmd/internal/cliutil"
 	"github.com/AaronLieb/octagon/config"
-	"github.com/AaronLieb/octagon/startgg"
+	"github.com/AaronLieb/octagon/players"
 	"github.com/urfave/cli/v3"
 )
 
@@ -104,9 +103,9 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 
 func resolvePlayerInput(input string) (string, error) {
 	// Try to find player by name first
-	player, err := cache.FindPlayer(input)
+	player, err := players.Find(input)
 	if err == nil {
-		return startgg.ToString(player.ID), nil
+		return player.ID, nil
 	}
 
 	// Fall back to treating input as ID

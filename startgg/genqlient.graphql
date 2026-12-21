@@ -28,8 +28,10 @@ query GetParticipants($slug: String, $page: Int) {
     slug
     shortSlug
     events {
+      id
       name
       slug
+      state
     }
     participants(query: {
         page: $page
@@ -47,6 +49,8 @@ query GetParticipants($slug: String, $page: Int) {
         }
         player {
           id
+          # their tag now, where the participant's is the one they entered under
+          gamerTag
         }
         events {
           name
