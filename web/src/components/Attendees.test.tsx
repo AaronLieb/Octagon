@@ -71,13 +71,23 @@ afterEach(() => {
   global.fetch = originalFetch;
 });
 
-test('filters by event', () => {
+const view = (name: RegExp) => within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name });
+
+test('shows everyone, the players not here yet, or the redemption bracket', async () => {
   expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText('Event:'), { target: { value: 'redemption-bracket' } });
+  expect(view(/Everyone 3/)).toHaveAttribute('aria-pressed', 'true');
+
+  await click(view(/Redemption 2/));
   expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
   expect(screen.queryByText('Alice')).not.toBeInTheDocument();
   // The money is for the whole tournament.
   expect(breakdown()).toHaveTextContent('0 of 3 checked in');
+
+  // Not here yet: not checked in. Checking someone in takes them off the list.
+  await click(view(/Not here yet 3/));
+  await click(payment('Alice', '$10'));
+  expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+  expect(view(/Not here yet 2/)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('checks people in, changes how they paid, and undoes it', async () => {
@@ -188,7 +198,7 @@ describe('redemption', () => {
     await click(toggle('Alice'));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: 'redemption-bracket', in: true });
     expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.change(screen.getByLabelText('Event:'), { target: { value: 'redemption-bracket' } });
+    await click(view(/Redemption/));
     expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
   });
 

@@ -17,8 +17,40 @@
   padding-top: 10px;
 }
 
-.attendees-header .input {
-  padding: 4px 8px;
+/* Everyone, Not here yet, Redemption. */
+.attendee-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.attendee-views button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attendee-views button:hover {
+  color: var(--text-primary);
+}
+
+.attendee-views button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.attendee-views .count {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
 }
 
 .attendees .table th {

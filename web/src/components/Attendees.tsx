@@ -24,6 +24,9 @@ const OTHER_PAYMENTS: { value: Payment; label: string }[] = [
   { value: 'unpaid', label: 'Unpaid' },
 ];
 
+/** Which attendees the table shows. Not here yet: not checked in. */
+type View = 'everyone' | 'absent' | 'redemption';
+
 /** How long a removed player stays hidden while start.gg's list catches up. */
 export const REMOVED_MS = 2 * 60_000;
 
@@ -43,7 +46,7 @@ const Attendees: React.FC = () => {
   const [tournament] = useTournament();
   const { value, error, refresh, update } =
     usePolling<AttendeesResponse>(`/api/attendees?${new URLSearchParams({ tournament })}`, tournament, REFRESH_MS);
-  const [eventFilter, setEventFilter] = useState('');
+  const [view, setView] = useState<View>('everyone');
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
   const [saving, setSaving] = useState<Record<string, Payment>>({});
   const [saveError, setSaveError] = useState('');
@@ -59,12 +62,14 @@ const Attendees: React.FC = () => {
   const attendees = value.attendees
     .filter(a => !(Date.now() - (removed[a.id] ?? -Infinity) < REMOVED_MS))
     .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
-  const events = Array.from(new Map(attendees.flatMap(a => a.events).map(e => [e.slug, e.name])));
-  // The chosen event may not exist in another tournament.
-  const filter = events.some(([slug]) => slug === eventFilter) ? eventFilter : '';
-  const inEvent = (slug: string) => attendees.filter(a => a.events.some(e => e.slug === slug));
-  const shown = filter ? inEvent(filter) : attendees;
   const redemption = value.events?.find(e => e.slug === REDEMPTION);
+  const views: [View, string, Attendee[]][] = [
+    ['everyone', 'Everyone', attendees],
+    ['absent', 'Not here yet', attendees.filter(a => !a.payment)],
+    ...(redemption ? [['redemption', 'Redemption', attendees.filter(a => a.events.some(e => e.slug === REDEMPTION))] as [View, string, Attendee[]]] : []),
+  ];
+  // Redemption may not exist in another tournament.
+  const [shownView, , shown] = views.find(([v]) => v === view) ?? views[0];
 
   // Save one field of an attendee, and report whether it worked.
   const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
@@ -145,15 +150,13 @@ const Attendees: React.FC = () => {
         <div className="attendees-main">
           <div className="attendees-header">
             <h1>Attendees ({shown.length})</h1>
-            <label>
-              Event:{' '}
-              <select className="input" value={filter} onChange={e => setEventFilter(e.target.value)}>
-                <option value="">All events ({attendees.length})</option>
-                {events.map(([slug, name]) => (
-                  <option key={slug} value={slug}>{name} ({inEvent(slug).length})</option>
-                ))}
-              </select>
-            </label>
+            <div className="attendee-views" role="group" aria-label="Show">
+              {views.map(([v, label, list]) => (
+                <button key={v} type="button" aria-pressed={v === shownView} onClick={() => setView(v)}>
+                  {label} <span className="count">{list.length}</span>
+                </button>
+              ))}
+            </div>
           </div>
           {error && <ErrorMessage message={`${error}. This list may be out of date.`} />}
           {session?.expired && (
