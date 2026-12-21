@@ -58,6 +58,28 @@ test('a top bracket\'s losers side expects the rest of each pool, through the by
   expect(losers2.slots.map(slot => name(predicted(losers2, slot)))).toEqual(['P2s7 (7)', 'P2s6 (6)']);
 });
 
+test("a pool's losers sets expect the losers start.gg passes on through unlisted byes", () => {
+  // Each losers round with byes takes a winners round's losers: in ID order,
+  // then in reverse.
+  const pool = { phase: 'Pools', pool: 'Pool 1' };
+  const sets = [
+    set('1', 1, 'WR1', [p('A', 1), p('B', 8)], pool),
+    set('2', 1, 'WR1', [p('C', 4), p('D', 5)], pool),
+    set('3', 2, 'WR2', [from('1'), from('2')], pool),
+    set('4', 2, 'WR2', [p('E', 2), p('F', 3)], pool),
+    set('9', 3, 'WF', [from('3'), from('4')], pool),
+    set('5', -1, 'LR1', [from('bye1'), from('bye2')], pool),
+    set('6', -2, 'LR2', [from('bye3'), from('5')], pool),
+    set('7', -2, 'LR2', [from('bye4'), from('9')], pool),
+    set('x', 1, 'WR1', [p('X', 20), p('Y', 21)], { phase: 'Pools', pool: 'Pool 2' }),
+  ];
+  const predicted = predictor(sets);
+  const at = (id: string, i: number) => predicted(sets.find(s => s.id === id)!, sets.find(s => s.id === id)!.slots[i])?.name;
+  expect([at('5', 0), at('5', 1)]).toEqual(['B', 'D']);
+  // LR2 takes WR2's losers in reverse: set 4's (F), then set 3's (C, who lost to A).
+  expect([at('6', 0), at('7', 0)]).toEqual(['F', 'C']);
+});
+
 test('bracket order', () => {
   expect(bracketOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
   expect(bracketOrder(2)).toEqual([1, 2]);

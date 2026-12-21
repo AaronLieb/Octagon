@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BracketSet, BracketSlot, EventBracket, READY_STATES, STARTED_STATES, COMPLETED, Set } from '../../../types';
 import { elapsed, LONG_SET_MS, useNow } from '../SetList';
-import { COL, layoutBracket, SET_H } from './layout';
+import { COL, layoutBracket, SET_H, withoutUnplayedReset } from './layout';
 import { findPlayer, predictor, setsOf } from './predict';
 import './Bracket.css';
 
@@ -84,7 +84,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     () => (bracket ? layoutBracket(bracket.sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined) : []),
     [bracket, predicted],
   );
-  const found = bracket && name ? setsOf(bracket.sets, name) : [];
+  const found = bracket && name ? setsOf(withoutUnplayedReset(bracket.sets), name) : [];
   const target = found.length ? found[step % found.length] : undefined;
   const listed = useMemo(() => new Map((sets ?? []).map(s => [s.id, s])), [sets]);
 

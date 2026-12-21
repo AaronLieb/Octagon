@@ -16,19 +16,32 @@ test('one bracket: winners and losers, each set between the sets that feed it, n
   expect(winners.side).toBe('winners');
   expect(losers.side).toBe('losers');
   expect(winners.boxes).toEqual([]);
-  expect(winners.headers.map(h => h.label)).toEqual(['WR1', 'WF', 'GF', 'GFR']);
+  // Grand finals reset isn't drawn until it is played.
+  expect(winners.headers.map(h => h.label)).toEqual(['WR1', 'WF', 'GF']);
   expect(centre(winners, 'wf')).toBe((centre(winners, 'w1') + centre(winners, 'w2')) / 2);
-  // The reset takes both players from grand finals, so it is drawn once, beside them.
-  expect(centre(winners, 'gfr')).toBe(centre(winners, 'gf'));
-  expect(column(winners, 'gfr')).toBeGreaterThan(column(winners, 'gf'));
   // Losers: a set fed from winners only starts a line of its own.
   expect(centre(losers, 'lf')).toBe(centre(losers, 'l1'));
   expect(losers.lines.length).toBe(3);
 });
 
+// The player from losers won grand finals: Bea, who came from the losers final.
+const reset = fourPlayers.map(s => (s.id === 'gf' ? { ...s, state: 3, winner: 2 as const } : s));
+
 test('rounds go left to right in the order they are played', () => {
-  const [winners] = layoutBracket([...fourPlayers].reverse());
+  const [winners] = layoutBracket([...reset].reverse());
   expect(winners.headers.map(h => h.label)).toEqual(['WR1', 'WF', 'GF', 'GFR']);
+});
+
+test('grand finals reset is drawn once it is played, once, beside grand finals', () => {
+  const [winners] = layoutBracket(reset);
+  // The reset takes both players from grand finals, so it is drawn once.
+  expect(centre(winners, 'gfr')).toBe(centre(winners, 'gf'));
+  expect(column(winners, 'gfr')).toBeGreaterThan(column(winners, 'gf'));
+  // Not when the player from winners won grand finals, unless it was started anyway.
+  const won = fourPlayers.map(s => (s.id === 'gf' ? { ...s, state: 3, winner: 1 as const } : s));
+  expect(layoutBracket(won)[0].headers.map(h => h.label)).toEqual(['WR1', 'WF', 'GF']);
+  const started = won.map(s => (s.id === 'gfr' ? { ...s, state: 2 } : s));
+  expect(layoutBracket(started)[0].headers.map(h => h.label)).toContain('GFR');
 });
 
 test('pools: a named box each, in the same columns, and the top bracket joined to them', () => {

@@ -24,7 +24,12 @@ export function predictor(sets: BracketSet[]) {
     if (slot.player) return actual(slot);
     if (slot.seedId && fromPools().has(slot.seedId)) return fromPools().get(slot.seedId);
     const from = slot.from ? byId.get(slot.from) : undefined;
-    if (!from) return slot.from ? fromPools().get(slot.from) : undefined;
+    if (!from) {
+      if (!slot.from) return undefined;
+      const dropped = byes().get(slot.from);
+      if (dropped) return outcome(dropped)[1];
+      return fromPools().get(slot.from);
+    }
     const [winner, loser] = outcome(from);
     return takesLoser(set, from) ? loser : winner;
   };
@@ -105,6 +110,45 @@ export function predictor(sets: BracketSet[]) {
       });
     }
     return pooled;
+  }
+
+  // A pool's losers sets take some players through byes start.gg doesn't
+  // list: the losers of its winners sets that no listed set takes. Each
+  // losers round with byes takes the next winners round's losers, in ID order
+  // and then in reverse, alternately (as on #100). Unlisted bye → winners set.
+  let dropped: Map<string, BracketSet> | undefined;
+  function byes() {
+    if (dropped) return dropped;
+    dropped = new Map();
+    const numeric = (a: BracketSet | string, b: BracketSet | string) =>
+      (typeof a === 'string' ? a : a.id).localeCompare(typeof b === 'string' ? b : b.id, undefined, { numeric: true });
+    const pools = new Set(sets.map(s => s.pool).filter(Boolean));
+    pools.forEach(pool => {
+      const ofPool = sets.filter(s => s.pool === pool);
+      const winners = ofPool.filter(s => sideOf(s) === 'winners');
+      const losers = ofPool.filter(s => sideOf(s) === 'losers');
+      const taken = new Set(losers.flatMap(s => s.slots.map(slot => slot.from)));
+      const fed = new Set(winners.flatMap(s => s.slots.map(slot => slot.from)));
+      // By round: winners sets whose losers go through an unlisted bye, and those byes.
+      const dropping = new Map<number, BracketSet[]>();
+      winners
+        .filter(s => !taken.has(s.id) && fed.has(s.id))
+        .forEach(s => dropping.set(s.round, [...(dropping.get(s.round) ?? []), s]));
+      const waiting = new Map<number, string[]>();
+      losers.forEach(s => s.slots.forEach(slot => {
+        if (slot.from && !byId.has(slot.from)) waiting.set(s.round, [...(waiting.get(s.round) ?? []), slot.from]);
+      }));
+      const from = Array.from(dropping.keys()).sort((a, b) => a - b);
+      const into = Array.from(waiting.keys()).sort((a, b) => b - a); // -4, then -5
+      into.forEach((round, i) => {
+        const sources = (dropping.get(from[i]) ?? []).sort(numeric);
+        const ids = waiting.get(round)!.sort(numeric);
+        if (sources.length !== ids.length) return;
+        if (i % 2 === 1) sources.reverse();
+        ids.forEach((id, j) => dropped!.set(id, sources[j]));
+      });
+    });
+    return dropped;
   }
 
   // The set's winner and loser: as reported, or as expected by seed.

@@ -61,7 +61,8 @@ const bestSeed = (set: BracketSet) =>
  * like a Top 16, carries on to the right, each set joined to the pool its
  * players come from.
  */
-export function layoutBracket(sets: BracketSet[], sourceOf: (seedId: string) => string | undefined = () => undefined): Section[] {
+export function layoutBracket(all: BracketSet[], sourceOf: (seedId: string) => string | undefined = () => undefined): Section[] {
+  const sets = withoutUnplayedReset(all);
   // Phases in order: the pools first, then the phase they feed.
   const phases: string[] = [];
   sets.forEach(s => phases.includes(s.phase) || phases.push(s.phase));
@@ -242,4 +243,20 @@ export function bracketOrder(n: number): number[] | undefined {
     order = order.flatMap(s => [s, size + 1 - s]);
   }
   return order;
+}
+
+/**
+ * The sets without grand finals reset, unless it is played: the player from
+ * losers won grand finals, or the reset has been called or started.
+ */
+export function withoutUnplayedReset(sets: BracketSet[]): BracketSet[] {
+  const byId = new Map(sets.map(s => [s.id, s]));
+  return sets.filter(reset => {
+    if (reset.roundText !== 'GFR' || [2, 3, 6].includes(reset.state)) return true;
+    const final = reset.slots.map(slot => slot.from && byId.get(slot.from)).find(Boolean);
+    if (!final || !final.winner) return false;
+    const from = final.slots[final.winner - 1].from;
+    const winnerCameFrom = from ? byId.get(from) : undefined;
+    return !!winnerCameFrom && sideOf(winnerCameFrom) === 'losers';
+  });
 }
