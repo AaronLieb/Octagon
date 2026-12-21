@@ -491,6 +491,12 @@ query GetResultSets($slug: String, $page: Int) {
         state
         winnerId
         displayScore
+        # Pools, then a top bracket: the phase's place in the event.
+        phaseGroup {
+          phase {
+            phaseOrder
+          }
+        }
         slots {
           # The set (or seed) this slot's player comes from.
           prereqId

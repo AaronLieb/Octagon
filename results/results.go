@@ -28,7 +28,8 @@ const (
 // Set is a set in the bracket, finished or not.
 type Set struct {
 	ID        string
-	Round     int // negative in losers
+	Phase     int // the phase's order: pools come before the top bracket
+	Round     int // negative in losers, numbered within the phase
 	RoundText string
 	State     int
 	Winner    string // the winning entrant's ID, if finished
@@ -83,15 +84,24 @@ type Loss struct {
 	Round    string
 	Score    string // the loser's games first, like "1-3"; "DQ" for a DQ
 	DQ       bool
+	phase    int
 	round    int
+	// fromLosers is whether they reached the set from a losers set: lost in a
+	// winners round, it was grand finals, which knocks them out.
+	fromLosers bool
 }
 
 // Compute works out every player's standing. Players in no set and with no seed
 // are left out. started is whether the bracket has started.
+//
+// An event can have phases, like pools and then a top bracket, each a bracket of
+// its own. A player is placed by the last phase they reached, and only their
+// losses in it count: everyone knocked out of an earlier phase is behind
+// everyone who made a later one.
 func Compute(sets []Set, seeds []Seed, started bool) []Standing {
-	b := newBracket(sets)
 	players := map[string]*Standing{}
 	entrantOf := map[string]string{} // player ID → entrant ID
+	lastPhase := map[string]int{}    // player ID → the last phase they're in
 	add := func(id, tag string) *Standing {
 		if p, ok := players[id]; ok {
 			return p
@@ -103,15 +113,60 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 	for _, s := range seeds {
 		add(s.PlayerID, s.Tag).Seed = s.Seed
 	}
+	byPhase := map[int][]Set{}
 	for _, s := range sets {
+		byPhase[s.Phase] = append(byPhase[s.Phase], s)
 		for _, slot := range s.Slots {
 			if e := slot.Entrant; e != nil {
 				add(e.PlayerID, e.Tag)
 				entrantOf[e.PlayerID] = e.ID
+				if last, ok := lastPhase[e.PlayerID]; !ok || s.Phase > last {
+					lastPhase[e.PlayerID] = s.Phase
+				}
 			}
 		}
 	}
+	phases := map[int]phase{}
+	first, final := 0, 0
+	for order, sets := range byPhase {
+		phases[order] = phase{bracket: newBracket(sets)}
+		if len(phases) == 1 {
+			first, final = order, order
+		}
+		first, final = min(first, order), max(final, order)
+	}
+	// Each phase's places start after everyone in a later phase.
+	for order, ph := range phases {
+		if order == final {
+			continue
+		}
+		later := map[string]bool{}
+		seedSlots := 0
+		for o, sets := range byPhase {
+			if o <= order {
+				continue
+			}
+			for _, s := range sets {
+				for _, slot := range s.Slots {
+					if slot.Entrant != nil {
+						later[slot.Entrant.PlayerID] = true
+					}
+					if slot.PrereqType == "seed" {
+						seedSlots++
+					}
+				}
+			}
+		}
+		// Until the earlier phase finishes, a later one's players aren't all known.
+		ph.ahead = max(len(later), seedSlots)
+		ph.pools = true
+		phases[order] = ph
+	}
 
+	roundOf := map[string]int{}
+	for _, s := range sets {
+		roundOf[s.ID] = s.Round
+	}
 	// Who lost each finished set. start.gg's order isn't the order they were played.
 	for _, s := range sets {
 		if s.State != stateCompleted || s.Slots[0].Entrant == nil || s.Slots[1].Entrant == nil {
@@ -130,13 +185,18 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 				p.Losses++
 			}
 			opponent := s.Slots[1-side].Entrant
-			p.LostTo = append(p.LostTo, Loss{Opponent: opponent.Tag, Round: s.RoundText, Score: loserScore(s, side), DQ: dq, round: s.Round})
+			fromLosers := slot.PrereqType == "set" && roundOf[slot.PrereqID] < 0
+			p.LostTo = append(p.LostTo, Loss{
+				Opponent: opponent.Tag, Round: s.RoundText, Score: loserScore(s, side), DQ: dq,
+				phase: s.Phase, round: s.Round, fromLosers: fromLosers,
+			})
 		}
 	}
 	for _, p := range players {
-		// Winners side first, then losers; grand finals is the highest winners round.
+		// By phase; in each, winners side first, then losers; grand finals is the
+		// highest winners round.
 		slices.SortStableFunc(p.LostTo, func(a, b Loss) int {
-			return cmp.Or(cmp.Compare(losersFirst(b.round), losersFirst(a.round)), cmp.Compare(abs(a.round), abs(b.round)))
+			return cmp.Or(cmp.Compare(a.phase, b.phase), cmp.Compare(losersFirst(b.round), losersFirst(a.round)), cmp.Compare(abs(a.round), abs(b.round)))
 		})
 	}
 
@@ -145,32 +205,46 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		if !started {
 			continue
 		}
-		if len(p.LostTo) >= 2 {
-			// A losers round loss is the one that knocked them out; with none,
-			// they lost grand finals.
-			p.Status, p.Placement = Out, b.eliminatedIn(p.LostTo[len(p.LostTo)-1].round)
+		order, inSet := lastPhase[p.PlayerID]
+		if !inSet {
+			order = first // seeded, but in no set yet
+		}
+		ph := phases[order]
+		var losses []Loss
+		for _, l := range p.LostTo {
+			if l.phase == order {
+				losses = append(losses, l)
+			}
+		}
+		// A loss in losers knocks a player out, even their first in this phase:
+		// a top bracket can take players into its losers side. With none, two
+		// losses are grand finals and its reset.
+		if l, ok := knockedOut(losses); ok {
+			p.Status, p.Placement = Out, ph.place(l.round)
 			continue
 		}
-		alive = append(alive, p)
-		next, ok := b.pending(entrantOf[p.PlayerID])
+		if order == final {
+			alive = append(alive, p)
+		}
+		next, ok := ph.pending(entrantOf[p.PlayerID])
 		switch {
-		case len(p.LostTo) > 0:
+		case len(losses) > 0, ok && next.Round < 0, ph.playedInLosers(p.PlayerID):
 			p.Status = Losers
 		default:
 			p.Status = Winners
 		}
 		switch {
 		case !ok:
-			p.Placement = b.eliminatedIn(-b.after(p))
+			p.Placement = ph.place(-ph.after(p))
 		case next.Round < 0:
-			p.Placement = b.eliminatedIn(next.Round)
-		case len(p.LostTo) > 0:
-			p.Placement = 2 // in grand finals from losers
+			p.Placement = ph.place(next.Round)
+		case len(losses) > 0:
+			p.Placement = ph.place(1) // in grand finals from losers
 		default:
-			p.Placement = b.eliminatedIn(b.dropsTo(next.ID))
+			p.Placement = ph.place(ph.dropsTo(next.ID))
 		}
 	}
-	if len(alive) == 1 && started && !b.unfinished() {
+	if len(alive) == 1 && started && !phases[final].unfinished() {
 		alive[0].Status, alive[0].Placement = Champion, 1
 	}
 
@@ -191,6 +265,44 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		)
 	})
 	return standings
+}
+
+// knockedOut is the loss that knocked a player out of a phase, if one did: one
+// in losers, or in grand finals from losers, or else their second, in grand
+// finals' reset.
+func knockedOut(losses []Loss) (Loss, bool) {
+	for _, l := range losses {
+		if l.round < 0 || l.fromLosers {
+			return l, true
+		}
+	}
+	if len(losses) >= 2 {
+		return losses[len(losses)-1], true
+	}
+	return Loss{}, false
+}
+
+// phase is one phase of an event, like pools or the top bracket.
+type phase struct {
+	bracket
+	// pools is whether a later phase follows, which this one's best players go on to.
+	pools bool
+	// ahead is how many players are in later phases, so placed ahead of
+	// everyone knocked out of this one.
+	ahead int
+}
+
+// place is the placement of a player knocked out of this phase in a round, as
+// eliminatedIn has it for the last phase. In an earlier phase there is no grand
+// final: the best placement is just behind everyone in later phases.
+func (ph phase) place(round int) int {
+	if !ph.pools {
+		return ph.eliminatedIn(round)
+	}
+	if round >= 0 {
+		return ph.ahead + 1
+	}
+	return ph.ahead + ph.eliminatedIn(round) - 2
 }
 
 // losersFirst is 1 for a losers round, which sorts after the winners side

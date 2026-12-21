@@ -47,7 +47,7 @@ func Fetch(ctx context.Context, eventSlug string) (Event, error) {
 
 func convertSet(n startgg.ResultSet) Set {
 	s := Set{
-		ID: startgg.ToString(n.Id), Round: n.Round, RoundText: n.FullRoundText, State: n.State, Score: n.DisplayScore,
+		ID: startgg.ToString(n.Id), Phase: n.PhaseGroup.Phase.PhaseOrder, Round: n.Round, RoundText: n.FullRoundText, State: n.State, Score: n.DisplayScore,
 	}
 	if n.WinnerId != 0 {
 		s.Winner = strconv.Itoa(n.WinnerId)

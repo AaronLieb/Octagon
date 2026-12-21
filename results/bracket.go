@@ -92,6 +92,22 @@ func (b bracket) after(p *Standing) int {
 	return next
 }
 
+// playedInLosers reports whether a player has been in a losers set, as one
+// who came into this phase on the losers side has.
+func (b bracket) playedInLosers(playerID string) bool {
+	for _, s := range b.sets {
+		if s.Round >= 0 {
+			continue
+		}
+		for _, slot := range s.Slots {
+			if slot.Entrant != nil && slot.Entrant.PlayerID == playerID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // unfinished reports whether a set with both players known is still to play.
 func (b bracket) unfinished() bool {
 	for _, s := range b.sets {

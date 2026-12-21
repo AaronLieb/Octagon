@@ -2097,6 +2097,8 @@ type ResultSet struct {
 	State         int    `json:"state"`
 	WinnerId      int    `json:"winnerId"`
 	DisplayScore  string `json:"displayScore"`
+	// Phase group that this Set belongs to.
+	PhaseGroup ResultSetPhaseGroup `json:"phaseGroup"`
 	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
 	Slots []ResultSetSlotsSetSlot `json:"slots"`
 }
@@ -2119,8 +2121,35 @@ func (v *ResultSet) GetWinnerId() int { return v.WinnerId }
 // GetDisplayScore returns ResultSet.DisplayScore, and is useful for accessing the field via an interface.
 func (v *ResultSet) GetDisplayScore() string { return v.DisplayScore }
 
+// GetPhaseGroup returns ResultSet.PhaseGroup, and is useful for accessing the field via an interface.
+func (v *ResultSet) GetPhaseGroup() ResultSetPhaseGroup { return v.PhaseGroup }
+
 // GetSlots returns ResultSet.Slots, and is useful for accessing the field via an interface.
 func (v *ResultSet) GetSlots() []ResultSetSlotsSetSlot { return v.Slots }
+
+// ResultSetPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type ResultSetPhaseGroup struct {
+	// The phase associated with this phase group
+	Phase ResultSetPhaseGroupPhase `json:"phase"`
+}
+
+// GetPhase returns ResultSetPhaseGroup.Phase, and is useful for accessing the field via an interface.
+func (v *ResultSetPhaseGroup) GetPhase() ResultSetPhaseGroupPhase { return v.Phase }
+
+// ResultSetPhaseGroupPhase includes the requested fields of the GraphQL type Phase.
+// The GraphQL type's documentation follows.
+//
+// A phase in an event
+type ResultSetPhaseGroupPhase struct {
+	// The order of this phase within its event, following progressions: a phase comes before the phases it progresses into
+	PhaseOrder int `json:"phaseOrder"`
+}
+
+// GetPhaseOrder returns ResultSetPhaseGroupPhase.PhaseOrder, and is useful for accessing the field via an interface.
+func (v *ResultSetPhaseGroupPhase) GetPhaseOrder() int { return v.PhaseOrder }
 
 // ResultSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
 // The GraphQL type's documentation follows.
@@ -3193,6 +3222,11 @@ query GetResultSets ($slug: String, $page: Int) {
 				state
 				winnerId
 				displayScore
+				phaseGroup {
+					phase {
+						phaseOrder
+					}
+				}
 				slots {
 					prereqId
 					prereqType
