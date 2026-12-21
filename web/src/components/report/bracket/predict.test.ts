@@ -1,4 +1,5 @@
-import { bracketOrder, findPlayer, predictor, setsOf } from './predict';
+import { findPlayer, predictor, setsOf } from './predict';
+import { bracketOrder } from './layout';
 import { fourPlayers, from, p, pools, set } from './fixtures';
 
 const byId = (id: string) => fourPlayers.find(s => s.id === id)!;

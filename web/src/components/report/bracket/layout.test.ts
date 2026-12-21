@@ -1,5 +1,5 @@
 import { layoutBracket, Section, SET_H } from './layout';
-import { fourPlayers, pools } from './fixtures';
+import { fourPlayers, p, pools, set } from './fixtures';
 
 const centre = (section: Section, id: string) => {
   const placed = section.sets.filter(p => p.set.id === id);
@@ -60,4 +60,24 @@ test('before start.gg says which pool feeds the top bracket, the top half is joi
   const [one, two] = winners.boxes;
   expect(outOf(winners, one)).toHaveLength(1);
   expect(outOf(winners, two)).toHaveLength(1);
+});
+
+test("a pool's last sets go in bracket order, each pair joined to the top bracket set they feed", () => {
+  // A pool of eight, whose four last winners sets each send a player on.
+  const pool = { phase: 'Pools', pool: 'Pool 1' };
+  const other = { phase: 'Pools', pool: 'Pool 2' };
+  const last = [1, 2, 3, 4].map(s => set(`q${s}`, 1, 'WR1', [p(`A${s}`, s), p(`B${s}`, 9 - s)], pool));
+  const sets = [
+    ...last,
+    set('o1', 1, 'WR1', [p('X', 20), p('Y', 21)], other),
+    set('t1', 1, 'WQF', [{ seedId: '1' }, { seedId: '2' }], { phase: 'Top 8' }),
+    set('t2', 1, 'WQF', [{ seedId: '3' }, { seedId: '4' }], { phase: 'Top 8' }),
+  ];
+  // The top bracket's 1 v 4 is fed by the pool's sets of seeds 1 and 4, 2 v 3 by 2 and 3.
+  const source: Record<string, string> = { 1: 'q1', 2: 'q4', 3: 'q2', 4: 'q3' };
+  const [winners] = layoutBracket(sets, id => source[id]);
+  const order = winners.sets.filter(s => s.set.pool === 'Pool 1').sort((a, b) => a.y - b.y).map(s => s.set.id);
+  expect(order).toEqual(['q1', 'q4', 'q2', 'q3']);
+  expect(centre(winners, 't1')).toBe((centre(winners, 'q1') + centre(winners, 'q4')) / 2);
+  expect(centre(winners, 't2')).toBe((centre(winners, 'q2') + centre(winners, 'q3')) / 2);
 });

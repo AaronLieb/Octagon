@@ -61,12 +61,16 @@ const bestSeed = (set: BracketSet) =>
  * like a Top 16, carries on to the right, each set joined to the pool its
  * players come from.
  */
-export function layoutBracket(sets: BracketSet[]): Section[] {
-  // Phases in order: one fed by another's pools comes after it.
+export function layoutBracket(sets: BracketSet[], sourceOf: (seedId: string) => string | undefined = () => undefined): Section[] {
+  // Phases in order: the pools first, then the phase they feed.
   const phases: string[] = [];
   sets.forEach(s => phases.includes(s.phase) || phases.push(s.phase));
+  const pooled = (phase: string) => sets.some(s => s.phase === phase && s.pool);
   const fed = (phase: string) => sets.some(s => s.phase === phase && s.slots.some(slot => slot.fromPool));
-  phases.sort((a, b) => Number(fed(a)) - Number(fed(b)));
+  phases.sort((a, b) => Number(!pooled(a)) - Number(!pooled(b)) || Number(fed(a)) - Number(fed(b)));
+  // The pool sets whose winners play in a later phase's set, like a Top 16's.
+  const sources = (s: BracketSet) =>
+    Array.from(new Set(s.slots.map(slot => slot.seedId && sourceOf(slot.seedId)).filter((id): id is string => !!id && byId.has(id))));
   const byId = new Map(sets.map(s => [s.id, s]));
 
   return (['winners', 'losers'] as Side[]).flatMap(side => {
@@ -113,7 +117,14 @@ export function layoutBracket(sets: BracketSet[]): Section[] {
           if (!best.has(s.id)) best.set(s.id, Math.min(bestSeed(s), ...children(s).map(subtreeBest)));
           return best.get(s.id)!;
         };
-        const roots = group.filter(s => !isChild.has(s.id)).sort((a, b) => subtreeBest(a) - subtreeBest(b));
+        // Sets that end a pool, like the last winners sets before a Top 16, go
+        // in bracket order (1, 8, 4, 5), so that the two feeding the same set
+        // of the next phase are together.
+        const ranked = group.filter(s => !isChild.has(s.id)).sort((a, b) => subtreeBest(a) - subtreeBest(b));
+        let size = 2;
+        while (size < ranked.length) size *= 2;
+        const order = bracketOrder(size);
+        const roots = order && ranked.length > 2 ? order.filter(r => r <= ranked.length).map(r => ranked[r - 1]) : ranked;
         const leaves = (s: BracketSet): number => children(s).reduce((n, c) => n + leaves(c), 0) || 1;
         return { pool, roots, children, count: roots.reduce((n, r) => n + leaves(r), 0) };
       });
@@ -128,10 +139,14 @@ export function layoutBracket(sets: BracketSet[]): Section[] {
         let leaf = 0;
         const place = (s: BracketSet): number => {
           const kids = tree.children(s);
-          if (!kids.length && spread) firsts.push(s);
+          // A later phase's first sets sit between the pool sets that feed them.
+          const fedBy = spread && !kids.length ? sources(s).map(id => centre.get(id)).filter(Boolean) : [];
+          if (!kids.length && spread && !fedBy.length) firsts.push(s);
           const cy = kids.length
             ? kids.map(place).reduce((a, b) => a + b, 0) / kids.length
-            : top + (leaf++ + 0.5) * spacing;
+            : fedBy.length
+              ? fedBy.reduce((a, f) => a + f!.cy, 0) / fedBy.length
+              : top + (leaf++ + 0.5) * spacing;
           centre.set(s.id, { x: colX(s), cy });
           placed.push({ set: s, x: colX(s), y: Math.round(cy - SET_H / 2) });
           return cy;
@@ -166,9 +181,16 @@ export function layoutBracket(sets: BracketSet[]): Section[] {
           elbow(f.x + COL, f.cy, x, cy);
         }
       });
-      // A top bracket's set, from the pool its players come from. Until start.gg
-      // says, as while the pools are played, it is the pool beside it: start.gg
-      // snakes the top bracket's seeds, so the top half comes from Pool 1.
+      // A top bracket's set, from the pool sets whose winners play in it.
+      const fedBy = sources(set).filter(id => centre.has(id));
+      fedBy.forEach(id => {
+        const f = centre.get(id)!;
+        elbow(f.x + COL, f.cy, x, cy);
+      });
+      if (fedBy.length) return;
+      // Otherwise from the pool its players come from. Until start.gg says, as
+      // while the pools are played, it is the pool beside it: start.gg snakes
+      // the top bracket's seeds, so the top half comes from Pool 1.
       let from = Array.from(new Set(set.slots.map(s => s.fromPool).filter((p): p is string => !!p)));
       const i = firsts.indexOf(set);
       if (!from.length && i >= 0 && boxes.length > 1) from = [boxes[Math.floor((i * boxes.length) / firsts.length)].label];
@@ -181,4 +203,18 @@ export function layoutBracket(sets: BracketSet[]): Section[] {
     const width = Math.max(...placed.map(p => p.x + COL)) + 2;
     return [{ side, width, height: HEAD + height + 4, sets: placed, lines, boxes, headers }];
   });
+}
+
+/**
+ * Seeds 1 to n in bracket order, each pair a first-round set: 1, 8, 4, 5, 2,
+ * 7, 3, 6 for eight. Undefined unless n is a power of two.
+ */
+export function bracketOrder(n: number): number[] | undefined {
+  if (n < 2 || (n & (n - 1)) !== 0) return undefined;
+  let order = [1];
+  while (order.length < n) {
+    const size = order.length * 2;
+    order = order.flatMap(s => [s, size + 1 - s]);
+  }
+  return order;
 }

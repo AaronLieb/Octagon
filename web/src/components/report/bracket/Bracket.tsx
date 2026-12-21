@@ -79,8 +79,11 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     sessionStorage.setItem(EVENT_KEY, elsewhereEvent);
   }, [elsewhereEvent]);
 
-  const sections = useMemo(() => (bracket ? layoutBracket(bracket.sets) : []), [bracket]);
   const predicted = useMemo(() => (bracket ? predictor(bracket.sets) : () => undefined), [bracket]);
+  const sections = useMemo(
+    () => (bracket ? layoutBracket(bracket.sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined) : []),
+    [bracket, predicted],
+  );
   const found = bracket && name ? setsOf(bracket.sets, name) : [];
   const target = found.length ? found[step % found.length] : undefined;
   const listed = useMemo(() => new Map((sets ?? []).map(s => [s.id, s])), [sets]);
