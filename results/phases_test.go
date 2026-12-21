@@ -122,3 +122,35 @@ func TestComputeTopBracketFromLosers(t *testing.T) {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
+
+// While the pools are on, the top bracket is laid out with no one in it yet,
+// and players knocked out of pools are still placed behind its places.
+func TestComputePoolsGoing(t *testing.T) {
+	p := make([]*Entrant, 9)
+	var seeds []Seed
+	for i := 1; i <= 8; i++ {
+		p[i] = player(i)
+		seeds = append(seeds, Seed{PlayerID: p[i].PlayerID, Tag: p[i].Tag, Seed: i})
+	}
+	// Pool A is done; pool B is still in its first round.
+	sets := append(pool("a", p[1], p[4], p[5], p[8]),
+		played("bw1", 1, 1, p[2], p[7], nil), played("bw2", 1, 1, p[3], p[6], nil),
+		played("bwf", 1, 2, nil, nil, nil), played("bl1", 1, -1, nil, nil, nil), played("blf", 1, -2, nil, nil, nil))
+	// The top bracket's first round, waiting for its four players.
+	sets = append(sets, played("w1", 2, 1, nil, nil, nil), played("w2", 2, 1, nil, nil, nil))
+	got := map[string]Standing{}
+	for _, s := range Compute(sets, seeds, true) {
+		got[s.Tag] = s
+	}
+	if s := got["P8"]; s.Status != Out || s.Placement != 7 {
+		t.Errorf("P8, out of pool A first: %s %d, want out 7th", s.Status, s.Placement)
+	}
+	if s := got["P4"]; s.Status != Out || s.Placement != 5 {
+		t.Errorf("P4: %s %d, want out 5th", s.Status, s.Placement)
+	}
+	for _, tag := range []string{"P2", "P3", "P6", "P7"} {
+		if s := got[tag]; s.Status != Winners || s.Placement < 5 {
+			t.Errorf("%s, in pool B's first round: %s %d, want still in, at worst 5th or below", tag, s.Status, s.Placement)
+		}
+	}
+}
