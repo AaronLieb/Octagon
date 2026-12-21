@@ -109,12 +109,7 @@ func TestSeeds(t *testing.T) {
 // Round 1". A pool's first losers round, fed by a listed set, keeps its name.
 func TestRoundsAfterMissingByes(t *testing.T) {
 	set := func(id string, round int, text, phase string, from ...string) string {
-		slots := make([]string, len(from))
-		for i, f := range from {
-			slots[i] = `{"prereqType":"set","prereqId":"` + f + `"}`
-		}
-		return `{"id":"` + id + `","round":` + strconv.Itoa(round) + `,"fullRoundText":"` + text + `","state":1,
-			"phaseGroup":{"displayIdentifier":"1","phase":{"name":"` + phase + `"}},"slots":[` + strings.Join(slots, ",") + `]}`
+		return inPool(id, round, text, phase, "1", from...)
 	}
 	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
 		set("w", 1, "Winners Quarter-Final", "Top 16"),
@@ -134,4 +129,38 @@ func TestRoundsAfterMissingByes(t *testing.T) {
 	if want := []string{"w WQF", "a LR2", "b LR3", "pw WR1", "pl LR1"}; !reflect.DeepEqual(rounds, want) {
 		t.Errorf("rounds %q, want %q", rounds, want)
 	}
+}
+
+// Regression: start.gg names a pool's last winners round "Winners
+// Quarter-Final", like the Top 16's first, so the bracket showed WQF twice.
+func TestPoolRoundsAreNumbered(t *testing.T) {
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
+		inPool("p1", 1, "Winners Round 1", "Pools", "1"),
+		inPool("p2", 2, "Winners Quarter-Final", "Pools", "1"),
+		inPool("p3", 2, "Winners Quarter-Final", "Pools", "2"),
+		inPool("p4", -4, "Losers Round 1", "Pools", "1", "p1", "bye"),
+		inPool("p5", -5, "Losers Quarter-Final", "Pools", "1", "p4", "p2"),
+		inPool("t1", 1, "Winners Quarter-Final", "Top 16", "1"),
+	))})
+	got, err := FetchEventSets(context.Background(), "e", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rounds []string
+	for _, s := range got.Bracket {
+		rounds = append(rounds, s.ID+" "+s.RoundText)
+	}
+	if want := []string{"p1 WR1", "p2 WR2", "p3 WR2", "p4 LR1", "p5 LR2", "t1 WQF"}; !reflect.DeepEqual(rounds, want) {
+		t.Errorf("rounds %q, want %q", rounds, want)
+	}
+}
+
+// inPool is a set in a pool of a phase, with the sets its players come from.
+func inPool(id string, round int, text, phase, pool string, from ...string) string {
+	slots := make([]string, len(from))
+	for i, f := range from {
+		slots[i] = `{"prereqType":"set","prereqId":"` + f + `"}`
+	}
+	return `{"id":"` + id + `","round":` + strconv.Itoa(round) + `,"fullRoundText":"` + text + `","state":1,
+		"phaseGroup":{"displayIdentifier":"` + pool + `","phase":{"name":"` + phase + `"}},"slots":[` + strings.Join(slots, ",") + `]}`
 }

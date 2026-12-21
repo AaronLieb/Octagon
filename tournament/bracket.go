@@ -227,9 +227,27 @@ func roundLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) stri
 			missing[group(node)] = true
 		}
 	}
+	// A pool's last rounds aren't the bracket's: start.gg names a pool's last
+	// winners round "Winners Quarter-Final", like the Top 16's first. Rounds
+	// of a phase with pools are numbered instead.
+	pools := map[string]map[string]bool{} // phase → its pools
+	for _, node := range nodes {
+		phase := node.PhaseGroup.Phase.Name
+		if pools[phase] == nil {
+			pools[phase] = map[string]bool{}
+		}
+		pools[phase][node.PhaseGroup.DisplayIdentifier] = true
+	}
 	return func(node startgg.ReportableSet) string {
 		label := brackets.RoundLabel(node.FullRoundText, node.Round)
-		if m := losersRound.FindStringSubmatch(label); m != nil && missing[group(node)] {
+		g := group(node)
+		if len(pools[node.PhaseGroup.Phase.Name]) > 1 && !losersRound.MatchString(label) && node.Round != 0 {
+			if node.Round > 0 {
+				return "WR" + strconv.Itoa(node.Round)
+			}
+			label = "LR" + strconv.Itoa(first[g]-node.Round+1)
+		}
+		if m := losersRound.FindStringSubmatch(label); m != nil && missing[g] {
 			n, _ := strconv.Atoi(m[1])
 			return "LR" + strconv.Itoa(n+1)
 		}
