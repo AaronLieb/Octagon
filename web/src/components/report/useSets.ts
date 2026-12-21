@@ -16,7 +16,11 @@ export const SETTING_UP_MS = 3 * 60_000;
 export interface StartableEvent {
   event: string; // like "redemption-bracket"
   title: string;
+  phase?: string; // the phase to start, like "Top 16" after pools; none for the bracket
 }
+
+/** Which bracket a start is for: an event, or a phase of one. */
+const startKey = ({ event, phase }: StartableEvent) => (phase ? `${event} ${phase}` : event);
 
 /** A tournament's sets, kept up to date. */
 export function useSets(tournament: string, includeCompleted: boolean) {
@@ -28,7 +32,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   const reported = useRef(new Map<number, number>());
   const started = useRef(new Map<number, number>());
   // Brackets started from this page, by event, until start.gg shows their sets.
-  const startedBrackets = useRef(new Map<string, { title: string; at: number }>());
+  const startedBrackets = useRef(new Map<string, StartableEvent & { at: number }>());
   const followUp = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(followUp.current), []);
@@ -62,10 +66,10 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   }, [refreshAfterChange, update]);
 
   /** Start an event's bracket on start.gg. Throws if that fails. */
-  const startBracket = useCallback(async ({ event, title }: StartableEvent) => {
+  const startBracket = useCallback(async (bracket: StartableEvent) => {
     try {
-      await post('/api/brackets/start', { tournament, event });
-      startedBrackets.current.set(event, { title, at: Date.now() });
+      await post('/api/brackets/start', { tournament, event: bracket.event, ...(bracket.phase && { phase: bracket.phase }) });
+      startedBrackets.current.set(startKey(bracket), { ...bracket, at: Date.now() });
     } finally {
       refreshAfterChange();
     }
@@ -79,10 +83,11 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   // A bracket just started may still look unstarted, or have no sets yet, for a
   // minute or so: show it as being set up until its sets arrive.
   const settingUp: string[] = [];
-  startedBrackets.current.forEach(({ title, at }, event) => {
+  startedBrackets.current.forEach(({ title, at, event, phase }, key) => {
     const redemption = event === 'redemption-bracket';
-    if (Date.now() - at > SETTING_UP_MS || sets?.some(s => s.isRedemption === redemption)) {
-      startedBrackets.current.delete(event);
+    const arrived = phase ? sets?.some(s => s.pool === phase) : sets?.some(s => s.isRedemption === redemption);
+    if (Date.now() - at > SETTING_UP_MS || arrived) {
+      startedBrackets.current.delete(key);
     } else {
       settingUp.push(title);
     }
@@ -95,7 +100,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     warning: value?.warning ?? '',
     building,
     streams: value?.streams ?? [],
-    startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(e.event)),
+    startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(startKey(e))),
     refresh,
     markReported,
     startSet,

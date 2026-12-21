@@ -153,7 +153,7 @@ const Attendees: React.FC = () => {
           <div className="attendees-header">
             <h1>Attendees ({shown.length})</h1>
             <Freshness updatedAt={updatedAt} error={error} />
-            <div className="attendee-views" role="group" aria-label="Show">
+            <div className="filter-chips attendee-views" role="group" aria-label="Show">
               {views.map(([v, label, list]) => (
                 <button key={v} type="button" aria-pressed={v === shownView} onClick={() => setView(v)}>
                   {label} <span className="count">{list.length}</span>

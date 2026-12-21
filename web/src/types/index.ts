@@ -15,6 +15,7 @@ export interface Set {
   p1Char?: string;
   p2Char?: string;
   isRedemption: boolean;
+  pool?: string; // like "Pool 1" or "Top 16", when the bracket has more than one
   startedAt?: string; // RFC 3339, once the set is started
   waiting?: string[]; // players in a later set, waiting on this one
   stream?: Stream; // the stream the set is on

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -119,12 +120,55 @@ func TestFetchEventSetsStartable(t *testing.T) {
 		{"laid out, nobody in it", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + noPlayers + `]}}}`, false},
 		{"laid out, one player", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + onePlayer + `]}}}`, false},
 		{"started", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `]}}}`, false},
+		// After pools, the Top 16 has its players but no sets until started.
+		{"pools over", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + inPhase(preview, "Top 16", "1") + `]}}}`, true},
+		{"pools going", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `,` + inPhase(noPlayers, "Top 16", "1") + `]}}}`, false},
 	}
 	for _, tt := range tests {
 		startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(tt.page)})
 		got, err := FetchEventSets(context.Background(), "e", false)
 		if err != nil || got.Startable != tt.want {
 			t.Errorf("%s: startable = %v, %v; want %v", tt.name, got.Startable, err, tt.want)
+		}
+		// Only a phase after the first is named.
+		if want := map[bool]string{true: "Top 16"}[tt.name == "pools over"]; got.StartablePhase != want {
+			t.Errorf("%s: phase %q, want %q", tt.name, got.StartablePhase, want)
+		}
+	}
+}
+
+// inPhase puts a set in a pool of a phase.
+func inPhase(set, phase, pool string) string {
+	return strings.Replace(set, `"slots"`, fmt.Sprintf(`"phaseGroup":{"displayIdentifier":%q,"phase":{"name":%q}},"slots"`, pool, phase), 1)
+}
+
+// When the bracket has pools, each set says which one it's in, as rounds have
+// the same names in each. One bracket says nothing.
+func TestFetchEventSetsPools(t *testing.T) {
+	set := func(id int, phase, pool string) string {
+		return inPhase(strings.Replace(readySet, `"id":100`, fmt.Sprintf(`"id":%d`, id), 1), phase, pool)
+	}
+	for _, tt := range []struct {
+		name  string
+		nodes []string
+		want  string
+	}{
+		{"one bracket", []string{set(1, "Bracket", "1"), set(2, "Bracket", "1")}, ", "},
+		{"pools", []string{set(1, "Bracket", "1"), set(2, "Bracket", "2"), set(3, "Top 16", "1")}, "Pool 1, Pool 2, Top 16"},
+		{"no pool", []string{readySet}, ""},
+	} {
+		startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1, tt.nodes...))})
+		got, err := FetchEventSets(context.Background(), "e", false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pools []string
+		for _, s := range got.Sets {
+			pools = append(pools, s.Pool)
+		}
+		slices.Sort(pools)
+		if strings.Join(pools, ", ") != tt.want {
+			t.Errorf("%s: pools %q, want %q", tt.name, strings.Join(pools, ", "), tt.want)
 		}
 	}
 }
@@ -172,21 +216,28 @@ func fakeStartGGSite(t *testing.T) *[]string {
 }
 
 func TestStartBracket(t *testing.T) {
-	pools := `"phases":[{"id":1,"phaseGroups":{"nodes":[{"id":3568147,"state":1},{"id":3568148,"state":2}]}},{"id":2,"phaseGroups":{"nodes":[{"id":9,"state":1}]}}]`
+	pools := `"phases":[{"id":1,"name":"Bracket","phaseGroups":{"nodes":[{"id":3568147,"state":1},{"id":3568148,"state":2}]}},{"id":2,"name":"Top 16","phaseGroups":{"nodes":[{"id":9,"state":1}]}}]`
+	poolsOver := strings.Replace(pools, `{"id":3568147,"state":1}`, `{"id":3568147,"state":3}`, 1)
+	topStarted := strings.Replace(poolsOver, `{"id":9,"state":1}`, `{"id":9,"state":2}`, 1)
 	tests := []struct {
-		name, event string
-		want        []string
-		wantErr     error
+		name, event, phase string
+		want               []string
+		wantErr            error
 	}{
 		// Only the first phase's pools that haven't started.
-		{"not started", `{"event":{"state":"CREATED",` + pools + `}}`, []string{"/phase_group/3568147/start"}, nil},
-		{"already started", `{"event":{"state":"ACTIVE",` + pools + `}}`, nil, ErrAlreadyStarted},
+		{"not started", `{"event":{"state":"CREATED",` + pools + `}}`, "", []string{"/phase_group/3568147/start"}, nil},
+		// Regression: with two TOs, one may click "Start bracket" just after the
+		// other has. That mustn't start the Top 16.
+		{"already started", `{"event":{"state":"ACTIVE",` + pools + `}}`, "", nil, ErrAlreadyStarted},
+		{"already started, pools over", `{"event":{"state":"ACTIVE",` + poolsOver + `}}`, "", nil, ErrAlreadyStarted},
+		{"top 16", `{"event":{"state":"ACTIVE",` + poolsOver + `}}`, "Top 16", []string{"/phase_group/9/start"}, nil},
+		{"top 16 started", `{"event":{"state":"ACTIVE",` + topStarted + `}}`, "Top 16", nil, ErrAlreadyStarted},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			started := fakeStartGGSite(t)
 			startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": startggtest.JSON(tt.event)})
-			err := StartBracket(context.Background(), "tournament/octagon-193/event/redemption-bracket")
+			err := StartBracket(context.Background(), "tournament/octagon-193/event/redemption-bracket", tt.phase)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("err = %v, want %v", err, tt.wantErr)
 			}
@@ -198,8 +249,15 @@ func TestStartBracket(t *testing.T) {
 
 	started := fakeStartGGSite(t)
 	startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": startggtest.JSON(`{"event":{"state":"CREATED","phases":[]}}`)})
-	if err := StartBracket(context.Background(), "e"); err == nil || len(*started) != 0 {
+	if err := StartBracket(context.Background(), "e", ""); err == nil || len(*started) != 0 {
 		t.Errorf("no bracket: err = %v, started %v", err, *started)
+	}
+	// The Top 16 can't start before the pools, nor a phase that isn't there.
+	for _, phase := range []string{"Top 16", "Top 8"} {
+		startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": startggtest.JSON(`{"event":{"state":"CREATED",` + pools + `}}`)})
+		if err := StartBracket(context.Background(), "e", phase); err == nil || len(*started) != 0 {
+			t.Errorf("%s before pools: err = %v, started %v", phase, err, *started)
+		}
 	}
 }
 

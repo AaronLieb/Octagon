@@ -195,6 +195,13 @@ query GetReportableSets($slug: String, $page: Int) {
         fullRoundText
         state
         startedAt
+        # Which pool, when the bracket has pools: see tournament.poolLabels.
+        phaseGroup {
+          displayIdentifier
+          phase {
+            name
+          }
+        }
         stream {
           id
           streamName
@@ -226,6 +233,12 @@ query GetReportableSet($setId: ID!) {
     fullRoundText
     state
     startedAt
+    phaseGroup {
+      displayIdentifier
+      phase {
+        name
+      }
+    }
     stream {
       id
       streamName
@@ -370,6 +383,7 @@ query GetEventPhaseGroups($slug: String) {
     state
     phases {
       id
+      name
       phaseGroups {
         nodes {
           id

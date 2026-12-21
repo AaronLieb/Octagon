@@ -355,12 +355,17 @@ func (v *GetEventPhaseGroupsEvent) GetPhases() []GetEventPhaseGroupsEventPhasesP
 // A phase in an event
 type GetEventPhaseGroupsEventPhasesPhase struct {
 	Id interface{} `json:"id"`
+	// Name of phase e.g. Round 1 Pools
+	Name string `json:"name"`
 	// Phase groups under this phase, paginated
 	PhaseGroups GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection `json:"phaseGroups"`
 }
 
 // GetId returns GetEventPhaseGroupsEventPhasesPhase.Id, and is useful for accessing the field via an interface.
 func (v *GetEventPhaseGroupsEventPhasesPhase) GetId() interface{} { return v.Id }
+
+// GetName returns GetEventPhaseGroupsEventPhasesPhase.Name, and is useful for accessing the field via an interface.
+func (v *GetEventPhaseGroupsEventPhasesPhase) GetName() string { return v.Name }
 
 // GetPhaseGroups returns GetEventPhaseGroupsEventPhasesPhase.PhaseGroups, and is useful for accessing the field via an interface.
 func (v *GetEventPhaseGroupsEventPhasesPhase) GetPhaseGroups() GetEventPhaseGroupsEventPhasesPhasePhaseGroupsPhaseGroupConnection {
@@ -1948,6 +1953,8 @@ type ReportableSet struct {
 	FullRoundText string      `json:"fullRoundText"`
 	State         int         `json:"state"`
 	StartedAt     interface{} `json:"startedAt"`
+	// Phase group that this Set belongs to.
+	PhaseGroup ReportableSetPhaseGroup `json:"phaseGroup"`
 	// Tournament event stream for a set
 	Stream ReportableSetStreamStreams `json:"stream"`
 	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
@@ -1969,11 +1976,43 @@ func (v *ReportableSet) GetState() int { return v.State }
 // GetStartedAt returns ReportableSet.StartedAt, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetStartedAt() interface{} { return v.StartedAt }
 
+// GetPhaseGroup returns ReportableSet.PhaseGroup, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetPhaseGroup() ReportableSetPhaseGroup { return v.PhaseGroup }
+
 // GetStream returns ReportableSet.Stream, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetStream() ReportableSetStreamStreams { return v.Stream }
 
 // GetSlots returns ReportableSet.Slots, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetSlots() []ReportableSetSlotsSetSlot { return v.Slots }
+
+// ReportableSetPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type ReportableSetPhaseGroup struct {
+	// Unique identifier for this group within the context of its phase
+	DisplayIdentifier string `json:"displayIdentifier"`
+	// The phase associated with this phase group
+	Phase ReportableSetPhaseGroupPhase `json:"phase"`
+}
+
+// GetDisplayIdentifier returns ReportableSetPhaseGroup.DisplayIdentifier, and is useful for accessing the field via an interface.
+func (v *ReportableSetPhaseGroup) GetDisplayIdentifier() string { return v.DisplayIdentifier }
+
+// GetPhase returns ReportableSetPhaseGroup.Phase, and is useful for accessing the field via an interface.
+func (v *ReportableSetPhaseGroup) GetPhase() ReportableSetPhaseGroupPhase { return v.Phase }
+
+// ReportableSetPhaseGroupPhase includes the requested fields of the GraphQL type Phase.
+// The GraphQL type's documentation follows.
+//
+// A phase in an event
+type ReportableSetPhaseGroupPhase struct {
+	// Name of phase e.g. Round 1 Pools
+	Name string `json:"name"`
+}
+
+// GetName returns ReportableSetPhaseGroupPhase.Name, and is useful for accessing the field via an interface.
+func (v *ReportableSetPhaseGroupPhase) GetName() string { return v.Name }
 
 // ReportableSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
 // The GraphQL type's documentation follows.
@@ -2876,6 +2915,7 @@ query GetEventPhaseGroups ($slug: String) {
 		state
 		phases {
 			id
+			name
 			phaseGroups {
 				nodes {
 					id
@@ -3081,6 +3121,12 @@ query GetReportableSet ($setId: ID!) {
 		fullRoundText
 		state
 		startedAt
+		phaseGroup {
+			displayIdentifier
+			phase {
+				name
+			}
+		}
 		stream {
 			id
 			streamName
@@ -3148,6 +3194,12 @@ query GetReportableSets ($slug: String, $page: Int) {
 				fullRoundText
 				state
 				startedAt
+				phaseGroup {
+					displayIdentifier
+					phase {
+						name
+					}
+				}
 				stream {
 					id
 					streamName

@@ -418,3 +418,12 @@
     animation: none;
   }
 }
+
+.pool-filter {
+  margin-bottom: 12px;
+}
+
+/* A set's pool, which matters as much as its round when there are pools. */
+.tag.pool {
+  color: var(--text-primary);
+}

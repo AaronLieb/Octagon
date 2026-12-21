@@ -39,6 +39,9 @@ type setResponse struct {
 	P1Char       string `json:"p1Char,omitempty"`
 	P2Char       string `json:"p2Char,omitempty"`
 	IsRedemption bool   `json:"isRedemption"`
+	// Pool is the pool or phase the set is in, like "Pool 1", when the bracket
+	// has more than one.
+	Pool string `json:"pool,omitempty"`
 	// When the set was started, in RFC 3339; missing until it is.
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	// Players already in a later set, waiting on this one.
@@ -91,6 +94,9 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 type eventRef struct {
 	Event string `json:"event"` // like "redemption-bracket"
 	Title string `json:"title"`
+	// Phase is the phase to start, like "Top 16" once the pools are over; empty
+	// for the bracket itself.
+	Phase string `json:"phase,omitempty"`
 }
 
 // tournamentSets are the sets of both of a tournament's events.
@@ -141,7 +147,11 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			out.building = append(out.building, event.title)
 		}
 		if results[i].Startable {
-			out.startable = append(out.startable, eventRef{event.name, event.title})
+			ref := eventRef{Event: event.name, Title: event.title}
+			if phase := results[i].StartablePhase; phase != "" {
+				ref.Phase, ref.Title = phase, event.title+" "+phase
+			}
+			out.startable = append(out.startable, ref)
 		}
 	}
 	if failed == len(events) {
@@ -184,6 +194,7 @@ func (h *setsHandler) list(c *gin.Context) {
 			P1Char:       p1Char,
 			P2Char:       p2Char,
 			IsRedemption: set.IsRedemption,
+			Pool:         set.Pool,
 			Waiting:      set.Waiting,
 		}
 		if !set.StartedAt.IsZero() {
@@ -371,6 +382,7 @@ func (h *setsHandler) start(c *gin.Context) {
 type startBracketRequest struct {
 	Tournament string `json:"tournament"` // short or full slug, as for GET /api/sets
 	Event      string `json:"event"`      // like "redemption-bracket"
+	Phase      string `json:"phase"`      // the phase to start, if not the first: see tournament.StartBracket
 }
 
 // startBracket starts an event's bracket on start.gg, so that its first sets are
@@ -397,7 +409,7 @@ func (h *setsHandler) startBracket(c *gin.Context) {
 		return
 	}
 
-	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event))
+	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event), req.Phase)
 	h.sets.clear()
 	switch {
 	case errors.Is(err, startggprod.ErrNotLoggedIn):

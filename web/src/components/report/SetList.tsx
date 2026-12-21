@@ -23,8 +23,16 @@ interface SetListProps {
   onStartSet: (set: Set) => void;
 }
 
-/** Both events have the same round names, so say which one a set is from. */
-export const roundLabel = (set: Set) => (set.isRedemption ? `Redemption ${set.round}` : set.round);
+/** Both events, and each pool, have the same round names, so say which one a set is from. */
+export const roundLabel = (set: Set) => [set.isRedemption && 'Redemption', set.pool, set.round].filter(Boolean).join(' ');
+
+/** The pool chosen to show, kept while the page is open in this tab. */
+const POOL_KEY = 'report-pool';
+
+/** The pools the sets are in, like "Pool 1", "Pool 2" and "Top 16", in order. */
+const poolsOf = (sets: Set[]) =>
+  Array.from(new globalThis.Set(sets.map(s => s.pool).filter((p): p is string => !!p)))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
 /** The least time the refresh spinner shows, so that a quick answer is noticed. */
 export const MIN_SPIN_MS = 500;
@@ -174,6 +182,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
           )}
           {set.stream && <span className="tag stream" title="On stream">{set.stream.name}</span>}
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
+          {set.pool && <span className="tag pool">{set.pool}</span>}
           <span className="tag">{set.round}</span>
           {!onCall && <span className="chevron" aria-hidden="true">›</span>}
         </span>
@@ -207,7 +216,18 @@ export function SetList({
     highlightedRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [highlightedId]);
 
-  const shown = (sets ?? []).filter(matches(query));
+  // A TO running one pool can show only its sets. With one bracket there's no choice.
+  const [chosenPool, setChosenPool] = useState(() => window.sessionStorage.getItem(POOL_KEY) ?? '');
+  const pools = poolsOf(sets ?? []);
+  const pool = pools.length > 1 && pools.includes(chosenPool) ? chosenPool : '';
+  const choosePool = (p: string) => {
+    setChosenPool(p);
+    window.sessionStorage.setItem(POOL_KEY, p);
+    setHighlightedId(null);
+  };
+  const open = (sets ?? []).filter(s => s.state !== COMPLETED);
+
+  const shown = (sets ?? []).filter(s => !pool || s.pool === pool).filter(matches(query));
   const ready = shown.filter(s => READY_STATES.includes(s.state));
   // Ready sets come from the server in the order to call them.
   const playing = shown.filter(s => STARTED_STATES.includes(s.state)).sort(byStartTime);
@@ -288,6 +308,16 @@ export function SetList({
           </button>
         </div>
       </div>
+
+      {pools.length > 1 && (
+        <div className="filter-chips pool-filter" role="group" aria-label="Pool">
+          {['', ...pools].map(p => (
+            <button key={p} type="button" aria-pressed={p === pool} onClick={() => choosePool(p)}>
+              {p || 'All'} <span className="count">{open.filter(s => !p || s.pool === p).length}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {notice && (
         <div className="report-notice" role="status">

@@ -43,8 +43,11 @@ type Set struct {
 	Entrant2     int
 	State        int // one of the State constants
 	IsRedemption bool
-	StartedAt    time.Time // zero until the set is started
-	Stream       Stream    // the stream it's on, if any
+	// Pool is the pool or phase the set is in, like "Pool 1" or "Top 16", when
+	// the bracket has more than one; otherwise empty.
+	Pool      string
+	StartedAt time.Time // zero until the set is started
+	Stream    Stream    // the stream it's on, if any
 	// Waiting names the players already in a later set who are waiting on
 	// this one's result.
 	Waiting []string
@@ -71,8 +74,11 @@ type EventSets struct {
 	// Building means the event has started, but start.gg is still making its sets.
 	Building bool
 	// Startable means the event hasn't started, but its bracket is laid out,
-	// with enough players: see MinRedemptionEntrants.
-	Startable bool
+	// with enough players: see MinRedemptionEntrants. It also means the next
+	// phase, like a Top 16 after pools, has its players and hasn't started:
+	// then StartablePhase names it.
+	Startable      bool
+	StartablePhase string
 }
 
 // MinRedemptionEntrants is how many players a redemption bracket needs before
@@ -102,6 +108,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 	isRedemption := strings.Contains(eventSlug, startgg.EventRedemptionBracket)
 
 	waiting := waitingPlayers(nodes)
+	pool := poolLabels(nodes)
 	var sets []Set
 	for _, node := range nodes {
 		if !slices.Contains(states, node.State) {
@@ -109,11 +116,24 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		}
 		if set, ok := parseSet(node); ok {
 			set.IsRedemption = isRedemption
+			set.Pool = pool(node)
 			set.Waiting = waiting[setKey(set.ID)]
 			sets = append(sets, set)
 		}
 	}
 	SortForCalling(sets)
+
+	// Once the pools are over, the next phase's sets have players, but they
+	// aren't sets yet (their IDs are like "preview_1") until it is started.
+	next := ""
+	if state == startgg.ActivityStateActive {
+		for _, node := range nodes {
+			if _, made := node.Id.(float64); !made && hasTwoPlayers(node) {
+				next = node.PhaseGroup.Phase.Name
+				break
+			}
+		}
+	}
 
 	log.Debug("Found reportable sets", "event", eventSlug, "n", len(sets), "skipped", len(nodes)-len(sets), "state", state)
 	return EventSets{
@@ -123,8 +143,37 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		// start.gg lays out some brackets before anyone is in them, so it takes
 		// a set with two players for there to be anything to call once started.
 		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers) &&
-			(!isRedemption || entrants >= MinRedemptionEntrants),
+			(!isRedemption || entrants >= MinRedemptionEntrants) || next != "",
+		StartablePhase: next,
 	}, nil
+}
+
+// poolLabels returns the label of a set's pool: "Pool 1" for a phase split
+// into pools, the phase's name (like "Top 16") for one that isn't, and nothing
+// for an event that is one bracket.
+func poolLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) string {
+	groups := map[string]map[string]bool{} // phase → its pools
+	count := 0
+	for _, node := range nodes {
+		phase, id := node.PhaseGroup.Phase.Name, node.PhaseGroup.DisplayIdentifier
+		if groups[phase] == nil {
+			groups[phase] = map[string]bool{}
+		}
+		if !groups[phase][id] {
+			groups[phase][id] = true
+			count++
+		}
+	}
+	return func(node startgg.ReportableSet) string {
+		phase := node.PhaseGroup.Phase.Name
+		switch {
+		case count < 2:
+			return ""
+		case len(groups[phase]) > 1:
+			return "Pool " + node.PhaseGroup.DisplayIdentifier
+		}
+		return phase
+	}
 }
 
 // hasTwoPlayers reports whether both of a set's players are known.
@@ -135,20 +184,36 @@ func hasTwoPlayers(node startgg.ReportableSet) bool {
 // StartBracket starts an event's bracket on start.gg without calling any set, so
 // that its first sets are ready to call. It needs the start.gg login (see
 // startggprod), and doesn't publish the bracket.
-func StartBracket(ctx context.Context, eventSlug string) error {
+//
+// With phase empty, it starts the first phase, the bracket or its pools, if the
+// event hasn't started. Otherwise it starts the phase of that name, like the
+// Top 16 after pools, once the event has started. Naming it means a click on
+// an old page that still offers to start the bracket can't start the next phase.
+func StartBracket(ctx context.Context, eventSlug, phase string) error {
 	resp, err := startgg.GetEventPhaseGroups(ctx, eventSlug)
 	if err != nil {
 		return fmt.Errorf("failed to read the bracket: %w", err)
 	}
-	if len(resp.Event.Phases) == 0 {
+	phases := resp.Event.Phases
+	if len(phases) == 0 {
 		return fmt.Errorf("%s has no bracket on start.gg", eventSlug)
 	}
-	if resp.Event.State != startgg.ActivityStateCreated {
+	created := resp.Event.State == startgg.ActivityStateCreated
+	i := 0
+	switch {
+	case phase == "" && !created:
 		return ErrAlreadyStarted
+	case phase != "":
+		i = slices.IndexFunc(phases, func(p startgg.GetEventPhaseGroupsEventPhasesPhase) bool { return p.Name == phase })
+		if i < 0 {
+			return fmt.Errorf("%s has no phase named %q", eventSlug, phase)
+		}
+		if created {
+			return fmt.Errorf("start the bracket before %s", phase)
+		}
 	}
-	// The first phase is the bracket; later ones are started from its results.
 	started := 0
-	for _, group := range resp.Event.Phases[0].PhaseGroups.Nodes {
+	for _, group := range phases[i].PhaseGroups.Nodes {
 		if group.State != StateNotStarted {
 			continue
 		}
@@ -164,7 +229,7 @@ func StartBracket(ctx context.Context, eventSlug string) error {
 	if started == 0 {
 		return ErrAlreadyStarted
 	}
-	log.Info("Started bracket", "event", eventSlug, "pools", started)
+	log.Info("Started bracket", "event", eventSlug, "phase", phases[i].Name, "pools", started)
 	return nil
 }
 

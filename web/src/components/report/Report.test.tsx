@@ -362,6 +362,59 @@ describe('starting a bracket', () => {
   });
 });
 
+describe('pools', () => {
+  const poolFilter = () => screen.queryByRole('group', { name: 'Pool' });
+  const chip = (name: RegExp) => within(poolFilter()!).getByRole('button', { name });
+  const pool1 = makeSet(3, 'Eve', 'Fay', { state: 1, pool: 'Pool 1' });
+  const pool2 = makeSet(4, 'Gus', 'Hal', { state: 1, pool: 'Pool 2' });
+  const pool2Going = makeSet(5, 'Ida', 'Jo', { pool: 'Pool 2' });
+  beforeEach(() => sessionStorage.clear());
+
+  test('one bracket has no pools to choose', async () => {
+    renderReport();
+    await tick(0);
+    expect(poolFilter()).not.toBeInTheDocument();
+    expect(document.querySelector('.tag.pool')).not.toBeInTheDocument();
+  });
+
+  test('each set says its pool, and a TO can show only theirs', async () => {
+    getSets.mockResolvedValue(ok({ sets: [pool1, pool2, pool2Going] }));
+    const { unmount } = renderReport();
+    await tick(0);
+    expect(within(poolFilter()!).getAllByRole('button').map(b => b.textContent)).toEqual(['All 3', 'Pool 1 1', 'Pool 2 2']);
+    expect(chip(/All/)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Report Eve vs Fay' })).toHaveTextContent('Pool 1');
+
+    fireEvent.click(chip(/Pool 2/));
+    expect(options()).toEqual(['Gus vs Hal', 'Ida vs Jo']);
+
+    // Still chosen after a reload of the page.
+    unmount();
+    renderReport();
+    await tick(0);
+    expect(chip(/Pool 2/)).toHaveAttribute('aria-pressed', 'true');
+    expect(options()).toEqual(['Gus vs Hal', 'Ida vs Jo']);
+
+    // Once only the Top 16 is left, there's nothing to choose, and it's all shown.
+    getSets.mockResolvedValue(ok({ sets: [makeSet(6, 'Kim', 'Lu', { pool: 'Top 16' })] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await tick(0);
+    expect(poolFilter()).not.toBeInTheDocument();
+    expect(options()).toEqual(['Kim vs Lu']);
+  });
+
+  test('the Top 16 is started by name once the pools are over', async () => {
+    getSets.mockResolvedValue(ok({ sets: [], startable: [{ event: 'ultimate-singles', title: 'Ultimate Singles Top 16', phase: 'Top 16' }] }));
+    renderReport();
+    await tick(0);
+    const brackets = screen.getByLabelText('Brackets');
+    expect(brackets).toHaveTextContent("Ultimate Singles Top 16 hasn't started");
+    fireEvent.click(within(brackets).getByRole('button', { name: 'Start bracket' }));
+    await act(async () => { fireEvent.click(within(brackets).getByRole('button', { name: 'Start now' })); });
+    expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', phase: 'Top 16' });
+  });
+});
+
 describe('how long sets have been going', () => {
   test('in minutes, then hours', () => {
     const at = Date.parse('2026-12-16T22:00:00-08:00');

@@ -131,6 +131,7 @@ func TestGetSetsSaysWhenStartGGIsBuildingTheBracket(t *testing.T) {
 func TestStartBracket(t *testing.T) {
 	notStarted := `{"event":{"state":"CREATED","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":77,"state":1}]}}]}}`
 	started := `{"event":{"state":"ACTIVE","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":77,"state":2}]}}]}}`
+	poolsOver := `{"event":{"state":"ACTIVE","phases":[{"id":1,"name":"Bracket","phaseGroups":{"nodes":[{"id":77,"state":3}]}},{"id":2,"name":"Top 16","phaseGroups":{"nodes":[{"id":78,"state":1}]}}]}}`
 	tests := []struct {
 		name, event, body string
 		user              string
@@ -140,6 +141,9 @@ func TestStartBracket(t *testing.T) {
 		{"already started", started, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusConflict, 0},
 		{"logged out", notStarted, `{"event":"redemption-bracket"}`, `{"currentUser":null}`, http.StatusForbidden, 0},
 		{"unknown event", notStarted, `{"event":"squad-strike"}`, `{"currentUser":{"id":5}}`, http.StatusBadRequest, 0},
+		{"top 16", poolsOver, `{"event":"redemption-bracket","phase":"Top 16"}`, `{"currentUser":{"id":5}}`, http.StatusOK, 1},
+		// Starting the bracket after the pools have, as from an old page, doesn't start the Top 16.
+		{"bracket after pools", poolsOver, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusConflict, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -178,6 +182,26 @@ func TestGetSetsSaysWhichBracketsCanStart(t *testing.T) {
 	got := request(t, "GET", "/api/sets", "", http.StatusOK, nil)
 	if !strings.Contains(got, `"startable":[{"event":"ultimate-singles","title":"Ultimate Singles"}]`) {
 		t.Errorf("got %s", got)
+	}
+}
+
+// After the pools, the report page offers to start the Top 16, and says which
+// pool each set is in.
+func TestGetSetsPools(t *testing.T) {
+	inPool := func(set, phase, pool string) string {
+		return strings.Replace(set, `"slots"`, fmt.Sprintf(`"phaseGroup":{"displayIdentifier":%q,"phase":{"name":%q}},"slots"`, pool, phase), 1)
+	}
+	top16 := inPool(strings.Replace(setNode(1, 1), `"id":1,`, `"id":"preview_1",`, 1), "Top 16", "1")
+	setup(t, handlers{"GetReportableSets": perEvent(
+		startggtest.JSON(`{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[`+inPool(setNode(2, 1), "Bracket", "2")+`,`+inPool(setNode(3, 3), "Bracket", "1")+`,`+top16+`]}}}`),
+		startggtest.JSON(`{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`),
+	)})
+	got := request(t, "GET", "/api/sets", "", http.StatusOK, nil)
+	if !strings.Contains(got, `"startable":[{"event":"ultimate-singles","title":"Ultimate Singles Top 16","phase":"Top 16"}]`) {
+		t.Errorf("startable: %s", got)
+	}
+	if !strings.Contains(got, `"pool":"Pool 2"`) {
+		t.Errorf("pool: %s", got)
 	}
 }
 

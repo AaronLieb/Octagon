@@ -332,3 +332,40 @@ input[type="checkbox"] {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* A choice of what a list shows, like "Everyone" or "Pool 1", with how many
+   each has. */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-chips button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.filter-chips button:hover {
+  color: var(--text-primary);
+}
+
+.filter-chips button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.filter-chips .count {
+  margin-left: 2px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
