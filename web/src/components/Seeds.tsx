@@ -239,12 +239,6 @@ const Seeds: React.FC = () => {
         </p>
       )}
 
-      {!seeding && !generating && (
-        <p className="seeds-empty">
-          Seeds {eventName} by SchuStats rating, then moves players apart who shouldn't meet early: last week's
-          matchups and the conflicts on the Conflicts page. Nothing changes on start.gg until you publish.
-        </p>
-      )}
       {generating && !seeding && <p className="seeds-empty">Fetching ratings and resolving conflicts…</p>}
 
       {seeding && (
