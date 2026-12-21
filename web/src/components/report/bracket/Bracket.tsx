@@ -80,7 +80,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   }, [elsewhereEvent]);
 
   const sections = useMemo(() => (bracket ? layoutBracket(bracket.sets) : []), [bracket]);
-  const hint = useMemo(() => (bracket ? predictor(bracket.sets) : () => ''), [bracket]);
+  const predicted = useMemo(() => (bracket ? predictor(bracket.sets) : () => undefined), [bracket]);
   const found = bracket && name ? setsOf(bracket.sets, name) : [];
   const target = found.length ? found[step % found.length] : undefined;
   const listed = useMemo(() => new Map((sets ?? []).map(s => [s.id, s])), [sets]);
@@ -122,13 +122,15 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   const slotRow = (set: BracketSet, slot: BracketSlot, i: number) => {
     const won = set.winner === i + 1;
     const lost = !!set.winner && !won;
-    const tip = hint(set, slot);
+    // An empty slot shows who is expected there while the set is hovered.
+    const likely = predicted(set, slot);
+    const shown = slot.player ?? likely;
+    const seed = slot.player ? slot.seed : likely?.seed;
     return (
-      <span key={i} className={`bk-slot ${slot.player ? '' : 'empty'} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`}>
-        <span className="bk-seed">{slot.player && slot.seed ? slot.seed : ''}</span>
-        <span className="bk-tag">{slot.player?.name ?? ''}</span>
+      <span key={i} className={`bk-slot ${slot.player ? '' : 'empty'} ${likely ? 'predicted' : ''} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`}>
+        <span className="bk-seed">{shown && seed ? seed : ''}</span>
+        <span className="bk-tag">{shown?.name ?? ''}</span>
         <span className="bk-score">{set.state === COMPLETED ? set.scores?.[i] ?? (won ? 'W' : '') : ''}</span>
-        {tip && <span className="bk-tip" role="tooltip">{tip}</span>}
       </span>
     );
   };

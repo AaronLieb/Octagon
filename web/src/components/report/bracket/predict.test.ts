@@ -3,27 +3,29 @@ import { fourPlayers, p, set } from './fixtures';
 
 const byId = (id: string) => fourPlayers.find(s => s.id === id)!;
 
-test('an empty slot names the two who could get there, once both are known', () => {
-  const hint = predictor(fourPlayers);
+const name = (player?: { name: string; seed?: number }) => player && `${player.name} (${player.seed})`;
+
+test('an empty slot expects the better seed of the set that decides it', () => {
+  const predicted = predictor(fourPlayers);
   const wf = byId('wf');
-  expect(hint(wf, wf.slots[0])).toBe(''); // already decided
-  expect(hint(wf, wf.slots[1])).toBe('Bea (2) or Cal (3)');
+  expect(predicted(wf, wf.slots[0])).toBeUndefined(); // already decided
+  expect(name(predicted(wf, wf.slots[1]))).toBe('Bea (2)');
 });
 
-test('further on, the better seed is expected to win', () => {
-  const hint = predictor(fourPlayers);
+test('further on too, and a losers slot expects the set\'s expected loser', () => {
+  const predicted = predictor(fourPlayers);
   const lf = byId('lf');
   // Ace (1) is expected to beat Bea (2) in winners finals, so Bea drops.
-  expect(hint(lf, lf.slots[0])).toBe('Likely Bea (2)');
+  expect(name(predicted(lf, lf.slots[0]))).toBe('Bea (2)');
   // Losers round 1: Dee (4) against the loser of Bea and Cal, Cal (3).
-  expect(hint(lf, lf.slots[1])).toBe('Likely Cal (3)');
+  expect(name(predicted(lf, lf.slots[1]))).toBe('Cal (3)');
   const gf = byId('gf');
-  expect(hint(gf, gf.slots[0])).toBe('Likely Ace (1)');
+  expect(name(predicted(gf, gf.slots[0]))).toBe('Ace (1)');
 });
 
-test('a top bracket slot says which pool its player comes from', () => {
+test('nobody is expected where start.gg says nothing yet', () => {
   const top = set('t', 1, 'WSF', [{ fromPool: 'Pool 2' }, p('Ace', 1)]);
-  expect(predictor([top])(top, top.slots[0])).toBe('From Pool 2');
+  expect(predictor([top])(top, top.slots[0])).toBeUndefined();
 });
 
 test("a player's latest losers set comes first, then their latest winners set", () => {

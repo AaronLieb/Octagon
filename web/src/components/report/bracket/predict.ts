@@ -1,15 +1,14 @@
 import { BracketSet, BracketSlot, Player } from '../../../types';
 import { sideOf } from './layout';
 
-type Seeded = Player & { seed?: number };
+export type Seeded = Player & { seed?: number };
 
 const seedOf = (p?: Seeded) => p?.seed || Infinity;
-const describe = (p: Seeded) => (p.seed ? `${p.name} (${p.seed})` : p.name);
 
 /**
  * Who is likely to play in a bracket's empty slots, by seed: the better seed
- * is expected to win each set. Returns a slot's hint, like "Pax (8) or Rook
- * (9)" when the set that decides it has both players, or "Likely Kestrel (1)".
+ * is expected to win each set. Returns the player expected in a slot that is
+ * still empty, if anyone can be.
  */
 export function predictor(sets: BracketSet[]) {
   const byId = new Map(sets.map(s => [s.id, s]));
@@ -47,16 +46,7 @@ export function predictor(sets: BracketSet[]) {
     return result;
   }
 
-  return (set: BracketSet, slot: BracketSlot): string => {
-    if (slot.player) return '';
-    if (slot.fromPool && !slot.from) return `From ${slot.fromPool}`;
-    const from = slot.from ? byId.get(slot.from) : undefined;
-    if (!from) return '';
-    const [a, b] = from.slots;
-    if (a.player && b.player && !from.winner) return `${describe(actual(a)!)} or ${describe(actual(b)!)}`;
-    const likely = playerIn(set, slot);
-    return likely ? `Likely ${describe(likely)}` : '';
-  };
+  return (set: BracketSet, slot: BracketSlot): Seeded | undefined => (slot.player ? undefined : playerIn(set, slot));
 }
 
 /** The sets to show for a player, in turn: their latest losers set, then their latest winners set. */

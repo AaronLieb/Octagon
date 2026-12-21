@@ -232,25 +232,18 @@
   color: var(--text-secondary);
 }
 
-/* Who is likely to play here, shown on hover. */
-.bk-tip {
-  display: none;
-  position: absolute;
-  left: 8px;
-  bottom: calc(100% + 4px);
-  z-index: 5;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--text-primary);
-  color: var(--on-accent);
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-  pointer-events: none;
+/* Who is expected in an empty slot, by seed, shown while the set is hovered. */
+.bk-slot.predicted .bk-seed,
+.bk-slot.predicted .bk-tag {
+  visibility: hidden;
+  color: var(--text-secondary);
+  font-style: italic;
+  font-weight: 400;
 }
 
-.bk-slot.empty:hover .bk-tip {
-  display: block;
+.bk-card:hover .bk-slot.predicted .bk-seed,
+.bk-card:hover .bk-slot.predicted .bk-tag {
+  visibility: visible;
 }
 
 .bk-side {
