@@ -79,10 +79,16 @@ func TestSearchPlayers(t *testing.T) {
 		t.Errorf("GetPlayers calls = %v, want one for player 7", calls)
 	}
 
-	// Too short to search.
-	request(t, "GET", "/api/players/search?q=b", "", http.StatusOK, &resp)
+	// Nothing to search.
+	request(t, "GET", "/api/players/search?q=+", "", http.StatusOK, &resp)
 	if len(resp.Players) != 0 || len(prod.Calls("SearchPlayers")) != 1 {
-		t.Errorf("a one-letter search found %v", resp.Players)
+		t.Errorf("an empty search found %v", resp.Players)
+	}
+
+	// One character is enough: there is a player called 1.
+	request(t, "GET", "/api/players/search?q=b", "", http.StatusOK, &resp)
+	if len(prod.Calls("SearchPlayers")) != 2 {
+		t.Errorf("a one-letter search wasn't sent to start.gg")
 	}
 }
 

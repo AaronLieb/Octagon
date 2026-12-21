@@ -27,7 +27,7 @@ const (
 	// maxFound is how many other start.gg players a search shows.
 	maxFound = 25
 	// minSearch is the shortest search sent to start.gg.
-	minSearch = 2
+	minSearch = 1
 )
 
 // Regions, in the order a search shows them: players who have been to an

@@ -137,6 +137,27 @@ func TestSearch(t *testing.T) {
 	}
 }
 
+// A one-character tag is found first, ahead of tags that start with it.
+func TestSearchExactFirst(t *testing.T) {
+	isolate(t)
+	if err := Record(193, []Entry{{ID: "4", Tag: "10x"}, {ID: "5", Tag: "Gen1us"}, {ID: "6", Tag: "1"}, {ID: "7", Tag: "Ness!", Current: "Ness!"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := Record(192, []Entry{{ID: "7", Tag: "1"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(must(Search("1"))); got != "7,6,4,5" {
+		t.Errorf(`Search("1") = %s, want 7,6,4,5`, got)
+	}
+}
+
+func must[T any](v T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return v
+}
+
 func TestFind(t *testing.T) {
 	isolate(t)
 	if _, err := Find("anyone"); err != ErrEmpty {

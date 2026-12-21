@@ -7,7 +7,7 @@ export const MAIN = 'ultimate-singles';
 export const REDEMPTION = 'redemption-bracket';
 /** How long to wait after typing stops before searching. */
 export const SEARCH_DELAY_MS = 300;
-export const MIN_SEARCH = 2;
+export const MIN_SEARCH = 1;
 
 export interface TournamentEvent {
   name: string;

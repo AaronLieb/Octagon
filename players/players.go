@@ -148,13 +148,16 @@ func Search(text string) ([]Player, error) {
 			out = append(out, p)
 		}
 	}
-	startsWith := func(p Player) int {
-		if strings.HasPrefix(strings.ToLower(p.Tag), text) {
-			return 0
+	rank := func(p Player) int {
+		switch {
+		case slices.ContainsFunc(p.Names(), func(n string) bool { return strings.ToLower(n) == text }):
+			return 0 // "1" finds the player called 1 first, out of everyone with a 1 in their tag
+		case strings.HasPrefix(strings.ToLower(p.Tag), text):
+			return 1
 		}
-		return 1
+		return 2
 	}
-	slices.SortStableFunc(out, func(a, b Player) int { return cmp.Compare(startsWith(a), startsWith(b)) })
+	slices.SortStableFunc(out, func(a, b Player) int { return cmp.Compare(rank(a), rank(b)) })
 	return out, nil
 }
 

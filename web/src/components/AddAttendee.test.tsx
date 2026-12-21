@@ -53,12 +53,22 @@ test('defaults to the main bracket until it starts', () => {
   expect(defaultEvent([redemption, singles])).toBe(singles);
 });
 
+test('searches for a one-character tag', async () => {
+  renderAdd();
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: '1' } });
+  await tick(SEARCH_DELAY_MS);
+  expect(search).toHaveBeenCalledTimes(1);
+  expect(search.mock.calls[0][0]).toContain('q=1');
+});
+
 test('searches once typing stops, and shows who was found', async () => {
   renderAdd();
-  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'b' } });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: ' ' } });
   await tick(SEARCH_DELAY_MS);
-  expect(search).not.toHaveBeenCalled(); // too short
+  expect(search).not.toHaveBeenCalled(); // nothing to search
 
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'b' } });
+  await tick(100);
   fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'bo' } });
   await tick(100);
   await type('bob');
