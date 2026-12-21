@@ -7,7 +7,7 @@
 .list-search input {
   padding: 10px;
   font-size: 16px;
-  border: 2px solid var(--primary);
+  border: 2px solid var(--accent);
   border-radius: 4px;
   outline: none;
   background-color: var(--bg-tertiary);
@@ -15,7 +15,7 @@
 }
 
 .list-search input:focus {
-  border-color: var(--accent-blue);
+  border-color: var(--accent);
 }
 
 .list-search-results {
@@ -46,9 +46,9 @@
 }
 
 .list-search-item.selected {
-  background-color: var(--primary);
-  color: var(--text-primary);
-  border-color: var(--primary);
+  background-color: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
 }
 
 .empty {

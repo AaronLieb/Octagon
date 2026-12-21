@@ -247,6 +247,7 @@ perf: cached getTournament responses
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.
 - Check-ins, payments and notes are in `payments.json` in the config directory, keyed by full tournament slug and player ID. Never key them by a short slug: `octagon` is a different tournament every week. The payout rules are in `web/src/utils/payout.ts`.
 - Web pages that must stay current load their data with `usePolling`.
+- Web colours each mean one thing, named in `web/src/index.css`: `--accent` (violet) for what to act on or what is chosen, `--ok` paid/won/done, `--warn` needs attention, `--danger` errors and removing, `--redemption`, `--stream`. Text on a bright fill is `--on-accent`. Use the variables, not colour codes.
 - Times cross the API in RFC 3339 with an offset. The server and the TO are not in the same time zone.
 
 ### Config and cache

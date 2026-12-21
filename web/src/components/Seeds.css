@@ -55,12 +55,12 @@
 }
 
 .seeds-summary .bad {
-  color: var(--error-text);
+  color: var(--danger);
   font-weight: 600;
 }
 
 .seeds-summary .warn {
-  color: #fbbf24;
+  color: var(--warn);
   font-weight: 600;
 }
 
@@ -70,7 +70,7 @@
 .unresolved {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-left: 3px solid var(--accent-green);
+  border-left: 3px solid var(--ok);
   border-radius: 4px;
   background-color: var(--bg-secondary);
   font-size: 14px;
@@ -94,17 +94,17 @@
 }
 
 .seeds-warning {
-  border-left-color: #f59e0b;
+  border-left-color: var(--warn);
 }
 
 .unresolved {
-  border-left-color: var(--error-text);
+  border-left-color: var(--danger);
 }
 
 .unresolved h2 {
   margin: 0 0 6px;
   font-size: 14px;
-  color: var(--error-text);
+  color: var(--danger);
 }
 
 .unresolved ul {
@@ -143,18 +143,18 @@
 }
 
 .seeds .tag.conflict {
-  background-color: rgba(248, 113, 113, 0.15);
-  color: var(--error-text);
+  background-color: var(--danger-soft);
+  color: var(--danger);
 }
 
 .seeds .tag.request {
-  background-color: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background-color: var(--warn-soft);
+  color: var(--warn);
 }
 
 .seeds .tag.bias {
-  background-color: rgba(192, 132, 252, 0.15);
-  color: var(--accent-purple);
+  background-color: var(--accent-soft);
+  color: var(--accent);
   max-width: 220px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,8 +166,8 @@
 }
 
 .seeds .tag.unrated {
-  background-color: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
+  background-color: var(--warn-soft);
+  color: var(--warn);
 }
 
 .seeds-hint {
@@ -179,7 +179,7 @@
 .seeds-summary .edited {
   display: inline-flex;
   gap: 8px;
-  color: var(--accent-blue);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -202,7 +202,7 @@
 
 .seeds-summary .checking .spinner {
   border-color: var(--bg-tertiary);
-  border-top-color: var(--accent-blue);
+  border-top-color: var(--accent);
 }
 
 .seeds-table .col-handle {
@@ -277,16 +277,16 @@
 }
 
 .seeds-table tr.has-conflict td:first-child {
-  box-shadow: inset 3px 0 0 var(--error-text);
+  box-shadow: inset 3px 0 0 var(--danger);
 }
 
 .seeds-table .up {
-  color: var(--accent-green);
+  color: var(--ok);
   font-weight: 600;
 }
 
 .seeds-table .down {
-  color: var(--error-text);
+  color: var(--danger);
   font-weight: 600;
 }
 

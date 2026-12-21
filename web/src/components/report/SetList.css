@@ -26,7 +26,7 @@
 }
 
 .report-search:focus {
-  border-color: var(--accent-blue);
+  border-color: var(--accent);
 }
 
 .report-toolbar-right {
@@ -84,7 +84,7 @@
   gap: 12px;
   padding: 10px 12px;
   margin-bottom: 12px;
-  border-left: 3px solid var(--accent-blue);
+  border-left: 3px solid var(--accent);
   border-radius: 4px;
   background-color: var(--bg-secondary);
   font-size: 14px;
@@ -192,7 +192,7 @@
   height: 14px;
   flex-shrink: 0;
   border: 2px solid var(--border-color);
-  border-top-color: var(--accent-blue);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: refresh-spin 0.8s linear infinite;
 }
@@ -251,8 +251,8 @@
 }
 
 .set-card.highlighted {
-  border-color: var(--accent-blue);
-  box-shadow: 0 0 0 1px var(--accent-blue);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 
 .set-card.done {
@@ -306,7 +306,7 @@
   max-width: 14em;
   margin-right: 4px;
   overflow: hidden;
-  color: #fbbf24;
+  color: var(--warn);
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -315,7 +315,7 @@
 
 .started-for {
   margin-right: 4px;
-  color: var(--accent-green);
+  color: var(--ok);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -332,18 +332,18 @@
 }
 
 .tag.stream {
-  background-color: rgba(248, 113, 113, 0.15);
-  color: #fca5a5;
+  background-color: var(--stream-soft);
+  color: var(--stream);
 }
 
 .tag.stream::before {
   content: '● ';
-  color: #f87171;
+  color: var(--stream);
 }
 
 .tag.redemption {
-  background-color: rgba(192, 132, 252, 0.15);
-  color: var(--accent-purple);
+  background-color: var(--redemption-soft);
+  color: var(--redemption);
 }
 
 .chevron {

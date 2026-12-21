@@ -112,19 +112,19 @@
 }
 
 .segmented .btn.chosen {
-  background-color: var(--accent-blue);
-  border-color: var(--accent-blue);
-  color: var(--bg-primary);
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .segmented .btn.apart.chosen {
-  background-color: var(--error-text);
-  border-color: var(--error-text);
+  background-color: var(--danger);
+  border-color: var(--danger);
 }
 
 .segmented .btn.play.chosen {
-  background-color: var(--accent-green);
-  border-color: var(--accent-green);
+  background-color: var(--ok);
+  border-color: var(--ok);
 }
 
 .player-picker {
@@ -162,7 +162,7 @@
 }
 
 .chip button:hover {
-  color: var(--error-text);
+  color: var(--danger);
 }
 
 .saved-table th {
@@ -198,14 +198,14 @@
 
 .conflicts-page .tag.apart,
 .conflicts-page .tag.down {
-  background-color: rgba(248, 113, 113, 0.15);
-  color: var(--error-text);
+  background-color: var(--danger-soft);
+  color: var(--danger);
 }
 
 .conflicts-page .tag.play,
 .conflicts-page .tag.up {
-  background-color: rgba(134, 239, 172, 0.15);
-  color: var(--accent-green);
+  background-color: var(--ok-soft);
+  color: var(--ok);
 }
 
 .saved-table .delete {
@@ -216,7 +216,7 @@
 }
 
 .saved-table .delete:hover {
-  color: var(--error-text);
+  color: var(--danger);
 }
 
 @media (max-width: 768px) {

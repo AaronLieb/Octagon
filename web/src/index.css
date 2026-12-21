@@ -6,16 +6,33 @@
   --text-secondary: #a0a8c0;
   --text-muted: #6b7280;
   --border-color: #2d3548;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
   --secondary: #374151;
   --secondary-hover: #4b5563;
-  --accent-blue: #60a5fa;
-  --accent-green: #86efac;
-  --accent-purple: #c084fc;
+
+  /* Each colour means one thing. Violet: act here, or what is chosen. */
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-soft: rgba(167, 139, 250, 0.15);
+  --on-accent: #15102e; /* text on violet, mint, amber */
+  /* Mint: paid, live, won, done. */
+  --ok: #6ee7b7;
+  --ok-hover: #a7f3d0;
+  --ok-soft: rgba(110, 231, 183, 0.15);
+  /* Amber: needs attention. */
+  --warn: var(--warn);
+  --warn-hover: #fcd34d;
+  --warn-soft: var(--warn-soft);
+  /* Red: errors, losses, removing. */
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.15);
   --error-bg: #7f1d1d;
   --error-border: #991b1b;
-  --error-text: #fca5a5;
+  /* Pink: the redemption bracket. */
+  --redemption: #f0abfc;
+  --redemption-soft: rgba(240, 171, 252, 0.15);
+  /* Sky: on stream. */
+  --stream: #7dd3fc;
+  --stream-soft: rgba(125, 211, 252, 0.15);
 }
 
 body {
@@ -40,7 +57,7 @@ body {
 .navbar {
   padding: 12px 16px;
   border-bottom: 2px solid;
-  border-image: linear-gradient(to right, var(--accent-purple), var(--accent-green)) 1;
+  border-image: linear-gradient(to right, var(--accent), var(--ok)) 1;
   background-color: var(--bg-secondary);
   display: flex;
   justify-content: space-between;
@@ -97,7 +114,7 @@ body {
 
 .tournament-selector input:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 /* Buttons */
@@ -112,12 +129,12 @@ body {
 }
 
 .btn-primary {
-  background-color: var(--primary);
-  color: var(--text-primary);
+  background-color: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
-  background-color: var(--primary-hover);
+  background-color: var(--accent-hover);
 }
 
 .btn-secondary {
@@ -131,12 +148,12 @@ body {
 }
 
 .btn-success {
-  background-color: var(--accent-green);
-  color: var(--bg-primary);
+  background-color: var(--ok);
+  color: var(--on-accent);
 }
 
 .btn-success:hover {
-  background-color: #6ee7b7;
+  background-color: var(--ok-hover);
 }
 
 /* Forms */
@@ -155,7 +172,7 @@ body {
 
 .input:focus {
   outline: none;
-  border-color: var(--primary);
+  border-color: var(--accent);
 }
 
 /* Tables */
@@ -203,7 +220,7 @@ body {
 .error {
   background-color: var(--error-bg);
   border: 1px solid var(--error-border);
-  color: var(--error-text);
+  color: var(--danger);
   padding: 12px;
   border-radius: 4px;
   margin-bottom: 16px;
@@ -286,9 +303,9 @@ input[type="checkbox"] {
 }
 
 .event-switch .btn.chosen {
-  background-color: var(--accent-blue);
-  border-color: var(--accent-blue);
-  color: var(--bg-primary);
+  background-color: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Read by screen readers, but not shown. */
