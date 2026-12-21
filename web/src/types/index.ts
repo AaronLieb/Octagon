@@ -144,3 +144,35 @@ export interface ResultsResponse {
   finished: boolean;
   standings: ResultStanding[];
 }
+
+/** One side of a set in a bracket: a player, or where one will come from. */
+export interface BracketSlot {
+  player?: Player;
+  entrant?: number;
+  seed?: number; // in the event's first phase
+  from?: string; // the set whose winner, or loser, plays here
+  fromPool?: string; // like "Pool 1", for a Top 16's slot
+}
+
+/** A set as start.gg lays out the bracket, with or without players yet. */
+export interface BracketSet {
+  id: string; // like "preview_1_2" until its phase starts
+  setId?: number; // the set to report, once it has both players
+  round: number; // negative in losers
+  roundText: string; // like "WR1" or "GF"
+  phase: string;
+  pool?: string; // like "Pool 1", in a phase with pools
+  state: number;
+  winner?: 1 | 2;
+  scores?: string[];
+  startedAt?: string;
+  stream?: Stream;
+  slots: [BracketSlot, BracketSlot];
+}
+
+/** Every set of one of the tournament's events. */
+export interface EventBracket {
+  event: string; // like "redemption-bracket"
+  title: string;
+  sets: BracketSet[];
+}

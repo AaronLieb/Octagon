@@ -55,7 +55,7 @@ export function elapsed(startedAt: string, now: number): string {
 }
 
 /** The time now, updated often enough for minutes to be right. */
-function useNow(everyMs = 15_000) {
+export function useNow(everyMs = 15_000) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), everyMs);

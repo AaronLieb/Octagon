@@ -33,6 +33,8 @@
   /* Sky: on stream. */
   --stream: #7dd3fc;
   --stream-soft: rgba(125, 211, 252, 0.15);
+  /* Bright red: a set live on stream, in the bracket. */
+  --live: #f87171;
 }
 
 body {

@@ -6,6 +6,7 @@ import { FOLLOW_UP_MS, REFRESH_MS, SETTING_UP_MS } from './useSets';
 import { MIN_SPIN_MS, elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
+import { fourPlayers, p as bracketPlayer, set as bracketSet } from './bracket/fixtures';
 
 const makeSet = (id: number, p1: string, p2: string, more: Partial<Set> = {}): Set => ({
   id, player1: { name: p1, id: id * 10 }, player2: { name: p2, id: id * 10 + 1 },
@@ -570,4 +571,77 @@ test('marks sets that are on stream', async () => {
   await tick(0);
   expect(within(column(/Ready to call/)).getByTitle('On stream')).toHaveTextContent('satellitesmash');
   expect(within(column(/In progress/)).queryByTitle('On stream')).not.toBeInTheDocument();
+});
+
+describe('bracket view', () => {
+  const brackets = [{
+    event: 'ultimate-singles',
+    title: 'Ultimate Singles',
+    sets: fourPlayers.map(s => (s.id === 'w2' ? { ...s, state: 1, startedAt: undefined } : s)),
+  }, {
+    event: 'redemption-bracket',
+    title: 'Redemption Bracket',
+    sets: [bracketSet('r1', 1, 'WR1', [bracketPlayer('Zed', 1), bracketPlayer('Yan', 2)], { setId: 9 })],
+  }];
+  beforeEach(() => getSets.mockResolvedValue(ok({ sets: [], brackets })));
+
+  test('is asked for with the lists, and drawn under them', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    expect(getSets.mock.calls[0][0]).toContain('bracket=true');
+    expect(screen.getByRole('heading', { name: 'Winners' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Losers' })).toBeInTheDocument();
+  });
+
+  test('calls a ready set in one click', async () => {
+    renderReport();
+    fireEvent.click(await screen.findByRole('button', { name: 'Call Bea vs Cal' }));
+    await tick(0);
+    expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 20, entrant2: 30 });
+  });
+
+  test('opens a set to report, even a completed one', async () => {
+    renderReport();
+    fireEvent.click(await screen.findByRole('button', { name: 'Report Ace vs Dee, WR1' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Bracket' })).not.toBeInTheDocument());
+    expect(screen.getAllByText('Dee').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/no longer open/)).not.toBeInTheDocument();
+  });
+
+  test('sets without both players can\'t be opened', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    expect(screen.queryByRole('button', { name: /Report Ace vs to be decided/ })).not.toBeInTheDocument();
+  });
+
+  test('/ goes to the search, which finds a player\'s losers set, then their winners set', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    fireEvent.keyDown(document.body, { key: '/' });
+    const search = screen.getByRole('searchbox', { name: 'Find a player in the bracket' });
+    expect(search).toHaveFocus();
+    fireEvent.change(search, { target: { value: 'dee' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Dee: LR1 · Enter for their winners set');
+    expect(document.querySelector('[data-set="l1"] .bk-card')).toHaveClass('found');
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByRole('status')).toHaveTextContent('Dee: WR1 · Enter for their losers set');
+    expect(document.querySelector('[data-set="w1"] .bk-card')).toHaveClass('found');
+  });
+
+  test('/ still goes to the search from the empty list search, which has the cursor', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    const lists = screen.getByRole('searchbox', { name: 'Search players' });
+    lists.focus();
+    fireEvent.keyDown(lists, { key: '/' });
+    expect(screen.getByRole('searchbox', { name: 'Find a player in the bracket' })).toHaveFocus();
+  });
+
+  test('a player only in the other event is found there', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a player in the bracket' }), { target: { value: 'zed' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Redemption Bracket' })).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.getByRole('status')).toHaveTextContent('Zed: WR1');
+  });
 });

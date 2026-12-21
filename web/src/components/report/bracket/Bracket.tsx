@@ -1,0 +1,244 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BracketSet, BracketSlot, EventBracket, READY_STATES, STARTED_STATES, COMPLETED, Set } from '../../../types';
+import { elapsed, LONG_SET_MS, useNow } from '../SetList';
+import { COL, layoutBracket, SET_H } from './layout';
+import { findPlayer, predictor, setsOf } from './predict';
+import './Bracket.css';
+
+const EVENT_KEY = 'report-bracket-event';
+
+interface BracketProps {
+  brackets: EventBracket[];
+  /** The report page's sets, which show a call or report from this page before start.gg does. */
+  sets: Set[] | null;
+  onSelectSet: (set: Set) => void;
+  onStartSet: (set: Set) => void;
+}
+
+/** The set to report for a set in the bracket, if it has both players. */
+export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set): Set | undefined {
+  if (listed) return listed;
+  const [a, b] = set.slots;
+  if (!set.setId || !a.player || !b.player || !a.entrant || !b.entrant) return undefined;
+  return {
+    id: set.setId,
+    player1: a.player,
+    player2: b.player,
+    round: set.roundText,
+    state: set.state,
+    entrant1: a.entrant,
+    entrant2: b.entrant,
+    isRedemption: bracket.event === 'redemption-bracket',
+    pool: set.pool ?? (bracket.sets.some(s => s.phase !== set.phase) ? set.phase : undefined),
+    startedAt: set.startedAt,
+    stream: set.stream,
+  };
+}
+
+/** The whole bracket of one event, under the report page's lists. */
+export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProps) {
+  const [chosen, setChosen] = useState(() => sessionStorage.getItem(EVENT_KEY) ?? '');
+  const [query, setQuery] = useState('');
+  const [step, setStep] = useState(0);
+  const [flash, setFlash] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const now = useNow();
+
+  const bracket = brackets.find(b => b.event === chosen) ?? brackets[0];
+  const choose = (event: string) => {
+    setChosen(event);
+    sessionStorage.setItem(EVENT_KEY, event);
+  };
+
+  // "/" goes to the search, unless typing somewhere else. The lists' search
+  // has the cursor when the page opens, so an empty box doesn't count.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const field = el as HTMLInputElement | null;
+      const typing = el && el !== searchRef.current &&
+        (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && ['text', 'search', 'number'].includes(field!.type) && field!.value !== ''));
+      if (el === searchRef.current) return;
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.scrollIntoView?.({ block: 'center' });
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  // A player who is only in the other event is looked for there.
+  const name = bracket ? findPlayer(bracket.sets, query) : undefined;
+  const elsewhere = !name && query.trim() ? brackets.find(b => findPlayer(b.sets, query)) : undefined;
+  const elsewhereEvent = elsewhere?.event;
+  useEffect(() => {
+    if (!elsewhereEvent) return;
+    setChosen(elsewhereEvent);
+    sessionStorage.setItem(EVENT_KEY, elsewhereEvent);
+  }, [elsewhereEvent]);
+
+  const sections = useMemo(() => (bracket ? layoutBracket(bracket.sets) : []), [bracket]);
+  const hint = useMemo(() => (bracket ? predictor(bracket.sets) : () => ''), [bracket]);
+  const found = bracket && name ? setsOf(bracket.sets, name) : [];
+  const target = found.length ? found[step % found.length] : undefined;
+  const listed = useMemo(() => new Map((sets ?? []).map(s => [s.id, s])), [sets]);
+
+  // Bring the set found into view, and flash it.
+  const targetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!target) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    targetRef.current?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'center', inline: 'center' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target?.id, flash]);
+
+  if (!bracket) return null;
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      setStep(s => s + 1);
+      setFlash(f => f + 1);
+    } else if (e.key === 'Escape') {
+      setQuery('');
+      setStep(0);
+    } else {
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  let status = '';
+  if (query.trim() && !name) status = `No one called “${query.trim()}” in the bracket`;
+  if (target && name) {
+    const phased = bracket.sets.some(s => s.phase !== target.phase);
+    const where = [target.pool ?? (phased ? target.phase : ''), target.roundText].filter(Boolean).join(', ');
+    const next = found.length > 1 ? (target === found[0] ? ' · Enter for their winners set' : ' · Enter for their losers set') : '';
+    status = `${name}: ${where}${next}`;
+  }
+
+  const slotRow = (set: BracketSet, slot: BracketSlot, i: number) => {
+    const won = set.winner === i + 1;
+    const lost = !!set.winner && !won;
+    const tip = hint(set, slot);
+    return (
+      <span key={i} className={`bk-slot ${slot.player ? '' : 'empty'} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`}>
+        <span className="bk-seed">{slot.player && slot.seed ? slot.seed : ''}</span>
+        <span className="bk-tag">{slot.player?.name ?? ''}</span>
+        <span className="bk-score">{set.state === COMPLETED ? set.scores?.[i] ?? (won ? 'W' : '') : ''}</span>
+        {tip && <span className="bk-tip" role="tooltip">{tip}</span>}
+      </span>
+    );
+  };
+
+  const card = (set: BracketSet, x: number, y: number) => {
+    const list = set.setId ? listed.get(set.setId) : undefined;
+    const state = set.state === COMPLETED ? set.state : list?.state ?? set.state;
+    const startedAt = list?.startedAt ?? set.startedAt;
+    const toReport = reportable(bracket, set, list);
+    const done = state === COMPLETED;
+    const playing = !done && STARTED_STATES.includes(state);
+    const callable = !!toReport && !done && READY_STATES.includes(state);
+    const time = playing && startedAt ? elapsed(startedAt, now) : '';
+    const long = playing && !!startedAt && now - Date.parse(startedAt) > LONG_SET_MS;
+    const isTarget = set === target;
+    const className = [
+      'bk-card', done && 'done', playing && 'playing', (callable || time || (set.stream && !done)) && 'has-side',
+      isTarget && `found flash-${flash % 2}`, toReport && 'clickable',
+    ].filter(Boolean).join(' ');
+    const players = `${set.slots[0].player?.name ?? 'to be decided'} vs ${set.slots[1].player?.name ?? 'to be decided'}`;
+    const body = (
+      <>
+        {set.slots.map((slot, i) => slotRow(set, slot, i))}
+        {(time || (set.stream && !done)) && (
+          <span className="bk-side">
+            {set.stream && !done && <span className="bk-live" title={set.stream.name}>LIVE</span>}
+            {time && <span className={`bk-time ${long ? 'long' : ''}`}>{time}</span>}
+          </span>
+        )}
+      </>
+    );
+    return (
+      <div
+        key={set.id}
+        ref={isTarget ? targetRef : undefined}
+        className="bk-set"
+        style={{ left: x, top: y, width: COL, height: SET_H }}
+        data-set={set.id}
+      >
+        {toReport ? (
+          <button type="button" className={className} onClick={() => onSelectSet(toReport)} aria-label={`Report ${players}, ${set.roundText}`}>
+            {body}
+          </button>
+        ) : (
+          <div className={className}>{body}</div>
+        )}
+        {callable && toReport && (
+          <button type="button" className="bk-call" onClick={() => onStartSet(toReport)} aria-label={`Call ${players}`}>
+            Call
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="bracket-view" aria-labelledby="bracket-heading">
+      <div className="bracket-header">
+        <h2 id="bracket-heading">Bracket</h2>
+        {brackets.length > 1 && (
+          <div className="filter-chips" role="group" aria-label="Event">
+            {brackets.map(b => (
+              <button key={b.event} type="button" aria-pressed={b === bracket} onClick={() => choose(b.event)}>
+                {b.title}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="bracket-search">
+          <input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={e => {
+              setQuery(e.target.value);
+              setStep(0);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder="Find a player"
+            aria-label="Find a player in the bracket"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+      </div>
+      {status && <p className="bracket-status-line" role="status">{status}</p>}
+
+      {sections.map(section => (
+        <div key={section.side} className="bracket-section">
+          <h3>{section.side === 'winners' ? 'Winners' : 'Losers'}</h3>
+          <div className="bracket-scroll">
+            <div className="bracket-canvas" style={{ width: section.width, height: section.height }}>
+              {section.boxes.map(box => (
+                <div key={box.label} className="bk-pool" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+                  <span className="bk-pool-label">{box.label}</span>
+                </div>
+              ))}
+              {section.headers.map((h, i) => (
+                <div key={i} className="bk-round" style={{ left: h.x, width: COL }}>{h.label}</div>
+              ))}
+              {section.lines.map((l, i) => (
+                <div key={i} className="bk-line" style={{ left: l.x, top: l.y, width: l.w, height: l.h }} />
+              ))}
+              {section.sets.map(p => card(p.set, p.x, p.y))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}

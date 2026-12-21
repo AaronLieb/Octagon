@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { COMPLETED, IN_PROGRESS, Set, Stream } from '../../types';
+import { COMPLETED, EventBracket, IN_PROGRESS, Set, Stream } from '../../types';
 import { post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 
@@ -24,9 +24,16 @@ const startKey = ({ event, phase }: StartableEvent) => (phase ? `${event} ${phas
 
 /** A tournament's sets, kept up to date. */
 export function useSets(tournament: string, includeCompleted: boolean) {
-  const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted) });
-  const { value, refresh, update, ...status } =
-    usePolling<{ sets?: Set[]; warning?: string; building?: string[]; startable?: StartableEvent[]; streams?: Stream[] }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+  // The bracket view's sets come with the lists: start.gg is asked for them anyway.
+  const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted), bracket: 'true' });
+  const { value, refresh, update, ...status } = usePolling<{
+    sets?: Set[];
+    warning?: string;
+    building?: string[];
+    startable?: StartableEvent[];
+    streams?: Stream[];
+    brackets?: EventBracket[];
+  }>(`/api/sets?${query}`, tournament, REFRESH_MS);
   // Sets reported or started from this page, by ID, with when. A refresh that
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
@@ -100,6 +107,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     warning: value?.warning ?? '',
     building,
     streams: value?.streams ?? [],
+    brackets: value?.brackets ?? [],
     startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(startKey(e))),
     refresh,
     markReported,

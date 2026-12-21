@@ -1,0 +1,330 @@
+/* The whole bracket, under the report page's lists. */
+.bracket-view {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 20px 40px;
+}
+
+.bracket-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 12px;
+}
+
+.bracket-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.bracket-search {
+  margin-left: auto;
+  flex: 0 1 300px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+}
+
+.bracket-search:focus-within {
+  border-color: var(--accent);
+}
+
+.bracket-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  outline: none;
+}
+
+.bracket-search kbd {
+  padding: 0 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.bracket-status-line {
+  margin: -4px 0 12px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.bracket-section + .bracket-section {
+  margin-top: 24px;
+}
+
+.bracket-section h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+
+.bracket-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.bracket-canvas {
+  position: relative;
+}
+
+.bk-pool {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--secondary-hover);
+  border-radius: 14px;
+}
+
+.bk-pool-label {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 0 6px;
+  background: var(--bg-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.bk-round {
+  position: absolute;
+  top: 0;
+  color: var(--text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.bk-line {
+  position: absolute;
+  background: var(--secondary-hover);
+}
+
+.bk-set {
+  position: absolute;
+}
+
+.bk-card {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.bk-card.clickable {
+  cursor: pointer;
+}
+
+.bk-card.clickable:hover {
+  border-color: var(--accent);
+}
+
+.bk-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bk-card.done {
+  background: var(--bg-primary);
+}
+
+.bk-card.found {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Two names, so that the flash starts again each time. */
+.bk-card.flash-0 {
+  animation: bk-flash-0 0.9s ease-out 2;
+}
+
+.bk-card.flash-1 {
+  animation: bk-flash-1 0.9s ease-out 2;
+}
+
+@keyframes bk-flash-0 {
+  from { background: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent); }
+}
+
+@keyframes bk-flash-1 {
+  from { background: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-card.flash-0,
+  .bk-card.flash-1 {
+    animation: none;
+  }
+}
+
+.bk-slot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 23px;
+  padding: 0 8px;
+  font-size: 0.8rem;
+}
+
+.bk-slot + .bk-slot {
+  border-top: 1px solid var(--border-color);
+}
+
+/* The Call button or the time sits where the score would be. */
+.bk-card.has-side .bk-slot {
+  padding-right: 64px;
+}
+
+.bk-seed {
+  flex: 0 0 18px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-tag {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.bk-score {
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-slot.won .bk-tag {
+  font-weight: 700;
+}
+
+.bk-slot.won .bk-score {
+  color: var(--ok);
+}
+
+.bk-slot.lost .bk-tag {
+  color: var(--text-secondary);
+}
+
+/* Who is likely to play here, shown on hover. */
+.bk-tip {
+  display: none;
+  position: absolute;
+  left: 8px;
+  bottom: calc(100% + 4px);
+  z-index: 5;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--text-primary);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.bk-slot.empty:hover .bk-tip {
+  display: block;
+}
+
+.bk-side {
+  position: absolute;
+  top: 0;
+  right: 8px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.75rem;
+}
+
+.bk-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--live);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.bk-live::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+.bk-time {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.bk-time.long {
+  color: var(--warn);
+}
+
+.bk-call {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 0 8px 8px 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bk-call:hover {
+  background: var(--accent-hover);
+}
+
+.bk-call:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .bracket-view {
+    padding: 8px 12px 24px;
+  }
+
+  .bracket-search {
+    flex-basis: 100%;
+  }
+}

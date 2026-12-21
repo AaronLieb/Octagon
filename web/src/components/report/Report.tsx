@@ -5,6 +5,7 @@ import { useTournament } from '../../utils/tournament';
 import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
 import { StartableEvent, useSets } from './useSets';
+import { Bracket, reportable } from './bracket/Bracket';
 import { COMPLETED, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
 
@@ -12,14 +13,22 @@ export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
-  const { sets, markReported, startSet, startBracket, streams, ...status } = useSets(tournament, includeCompleted);
+  const { sets, markReported, startSet, startBracket, streams, brackets, ...status } = useSets(tournament, includeCompleted);
   const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
   const [opened, setOpened] = useState<{ set: Set; tournament: string } | null>(null);
 
   const setId = searchParams.get('set');
-  const latest = sets?.find(s => String(s.id) === setId);
+  // A completed set opened from the bracket isn't in the lists.
+  const fromBracket = () => {
+    for (const b of brackets) {
+      const set = b.sets.find(s => String(s.setId) === setId);
+      if (set) return reportable(b, set);
+    }
+    return undefined;
+  };
+  const latest = sets?.find(s => String(s.id) === setId) ?? (sets && setId ? fromBracket() : undefined);
   const pinned = opened && String(opened.set.id) === setId && opened.tournament === tournament ? opened.set : null;
   const selected = pinned ?? latest;
 
@@ -85,16 +94,19 @@ export function Report() {
     if (missing) setSearchParams({}, { replace: true });
   };
   return (
-    <SetList
-      {...status}
-      sets={sets}
-      notice={notice || missing}
-      onDismissNotice={dismissNotice}
-      includeCompleted={includeCompleted}
-      onIncludeCompletedChange={setIncludeCompleted}
-      onSelectSet={openSet}
-      onStartSet={call}
-      onStartBracket={start}
-    />
+    <>
+      <SetList
+        {...status}
+        sets={sets}
+        notice={notice || missing}
+        onDismissNotice={dismissNotice}
+        includeCompleted={includeCompleted}
+        onIncludeCompletedChange={setIncludeCompleted}
+        onSelectSet={openSet}
+        onStartSet={call}
+        onStartBracket={start}
+      />
+      {sets && <Bracket brackets={brackets} sets={sets} onSelectSet={openSet} onStartSet={call} />}
+    </>
   );
 }
