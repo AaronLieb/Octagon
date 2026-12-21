@@ -173,7 +173,7 @@ Always run `go test ./...` before declaring a task complete.
 
 ### start.gg
 
-- GraphQL via **Khan/genqlient**. Dev API at `https://api.start.gg/gql/alpha`, Bearer auth via `STARTGG_API_KEY`.
+- GraphQL via **Khan/genqlient**. Dev API at `https://api.start.gg/gql/alpha`, Bearer auth via `STARTGG_API_KEY`. start.gg answers a bad key with a bare 401; the client turns it into `startgg.ErrBadKey`, which says where the key is read from.
 - `startgg/prod/` (package `startggprod`) talks to the website's API at `https://www.start.gg/api/-/gql`, the only way to change which events a player is in. It authenticates with a TO's login cookies, saved by `octagon login` in `startgg-session.json` in the config directory (mode 0600, written with `config.WriteJSONPrivate`). Never log, return or commit the cookie: `GET /api/startgg/session` reports only who is logged in.
 - Its public schema hides admin fields; the ones used are hand-written in `startgg/prod/admin.graphql`, copied from start.gg's own admin pages. Run `go tool genqlient` inside `startgg/prod/`. Its `ID` binds to `int`, unlike the dev client.
 - Starting a bracket without calling a set is only possible through the website's REST API: `POST /api/-/rest/phase_group/{id}/start` (`startggprod.StartPhaseGroup`). Never send `publishBrackets` with it.

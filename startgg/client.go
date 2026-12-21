@@ -67,8 +67,22 @@ func SetClient(c graphql.Client) (restore func()) {
 	}
 }
 
+// ErrBadKey means start.gg refused STARTGG_API_KEY.
+var ErrBadKey = errors.New("start.gg refused the API key: check STARTGG_API_KEY in ~/.config/octagon/octagonrc (or .env), and that it is the same key the API server uses")
+
+// keyChecker turns start.gg's 401, which says nothing, into ErrBadKey.
+type keyChecker struct{ graphql.Client }
+
+func (c keyChecker) MakeRequest(ctx context.Context, req *graphql.Request, resp *graphql.Response) error {
+	err := c.Client.MakeRequest(ctx, req, resp)
+	if httpErr, ok := errors.AsType[*graphql.HTTPError](err); ok && httpErr.StatusCode == http.StatusUnauthorized {
+		return ErrBadKey
+	}
+	return err
+}
+
 func newClient(url, key string) graphql.Client {
-	return graphql.NewClient(url, &http.Client{
+	return keyChecker{graphql.NewClient(url, &http.Client{
 		Transport: &authedTransport{
 			key: key,
 			wrapped: &http.Transport{
@@ -77,5 +91,5 @@ func newClient(url, key string) graphql.Client {
 			},
 		},
 		Timeout: 10 * time.Second,
-	})
+	})}
 }
