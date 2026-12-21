@@ -207,17 +207,18 @@ func TestGetSetsPools(t *testing.T) {
 
 func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	fake := setup(t, handlers{
-		"GetReportableSets": startggtest.JSON(sets(setNode(100, 2))),
+		"GetReportableSets": startggtest.JSON(sets(setNode(100, 2), setNode(101, 3))),
 		"GetReportableSet":  startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
 		"ReportSet":         startggtest.JSON(`{}`),
 	})
 	router := New()
-	send := func(method, path, body string) {
+	send := func(method, path, body string) string {
 		w := httptest.NewRecorder()
 		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s %s = %d: %s", method, path, w.Code, w.Body)
 		}
+		return w.Body.String()
 	}
 	expect := func(when string, slugs, events int) {
 		t.Helper()
@@ -231,13 +232,20 @@ func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	}
 	expect("three page loads", 1, 2)
 
-	send("GET", "/api/sets?includeCompleted=true", "")
-	expect("with completed sets", 1, 4)
+	// Regression: two TOs, one showing completed sets, doubled the requests.
+	// start.gg is asked for every set either way.
+	if got := send("GET", "/api/sets?includeCompleted=true", ""); !strings.Contains(got, `"id":101`) {
+		t.Errorf("with completed sets: %s", got)
+	}
+	if got := send("GET", "/api/sets", ""); strings.Contains(got, `"id":101`) {
+		t.Errorf("without completed sets: %s", got)
+	}
+	expect("with and without completed sets", 1, 2)
 
 	// Reporting must not leave the old list in use.
 	send("POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":1},{"winner":1}]}`)
 	send("GET", "/api/sets", "")
-	expect("after a report", 1, 6)
+	expect("after a report", 1, 4)
 }
 
 func TestGetSetsEmptyIsAnArray(t *testing.T) {

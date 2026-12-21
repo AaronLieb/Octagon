@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -123,14 +124,17 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			// start.gg is asked for every set either way, so pages with and
+			// without completed sets share one answer.
 			slug := startgg.EventSlug(tournamentSlug, event.name)
-			key := slug
-			if includeCompleted {
-				key += " with completed"
-			}
-			results[i], errs[i] = h.sets.get(ctx, key, func(ctx context.Context) (tournament.EventSets, error) {
-				return tournament.FetchEventSets(ctx, slug, includeCompleted)
+			results[i], errs[i] = h.sets.get(ctx, slug, func(ctx context.Context) (tournament.EventSets, error) {
+				return tournament.FetchEventSets(ctx, slug, true)
 			})
+			if !includeCompleted {
+				results[i].Sets = slices.DeleteFunc(slices.Clone(results[i].Sets), func(s tournament.Set) bool {
+					return s.State == tournament.StateCompleted
+				})
+			}
 		}()
 	}
 	wg.Wait()
