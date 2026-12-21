@@ -195,6 +195,24 @@
   opacity: 0.6;
 }
 
+/* A game after the set was won: nothing to enter. */
+.game-cell.closed {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.game-cell.closed:hover {
+  border-color: var(--border-color);
+}
+
+.game-cell.closed .char-icon-btn {
+  cursor: not-allowed;
+}
+
+.game-click-area[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
 .char-icon {
   width: 32px;
   height: 32px;

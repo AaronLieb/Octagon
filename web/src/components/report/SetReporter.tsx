@@ -36,6 +36,10 @@ export function scoreProblem(games: { winner: 1 | 2 }[]) {
   }
   return '';
 }
+/** A player has won 3 games, so the set is over in any format: no game can follow. */
+export const setDecided = (games: { winner: 1 | 2 }[]) =>
+  games.filter(g => g.winner === 1).length >= 3 || games.filter(g => g.winner === 2).length >= 3;
+
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
@@ -143,7 +147,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   };
 
   const addGame = (winner: 1 | 2) => {
-    if (games.length >= MAX_GAMES || dq || submittingRef.current) return;
+    if (games.length >= MAX_GAMES || setDecided(games) || dq || submittingRef.current) return;
     setGames([...games, { winner, ...defaults }]);
     setError('');
   };
@@ -156,6 +160,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   };
 
   const selectChar = (player: 1 | 2, gameIndex: number) => {
+    // Not for a game that can't be played.
+    if (gameIndex >= games.length && setDecided(games)) return;
     if (!dq && !submittingRef.current) setSelectingChar({ player, gameIndex });
   };
 
@@ -216,13 +222,16 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     const game = games[i];
     const char = (game || defaults)[charField(player)];
     const name = playerName(player);
-    const status = game ? (game.winner === player ? 'win' : 'loss') : defaults.p1Char || defaults.p2Char ? 'pending' : '';
+    // Once the set is decided, the games left can't be played.
+    const closed = !game && setDecided(games);
+    const status = game ? (game.winner === player ? 'win' : 'loss') : closed ? 'closed' : defaults.p1Char || defaults.p2Char ? 'pending' : '';
     return (
       <div className={`game-cell ${status}`}>
         <button
           type="button"
           className="char-icon-btn"
           aria-label={`Game ${i + 1} character for ${name}`}
+          disabled={closed}
           onClick={() => selectChar(player, i)}
         >
           {char ? (
@@ -235,7 +244,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             <div className="char-placeholder">?</div>
           )}
         </button>
-        <div className="game-click-area" onClick={() => addGame(player)}>
+        <div className="game-click-area" aria-disabled={setDecided(games) || undefined} onClick={() => addGame(player)}>
           <div className="player-label">{name}</div>
         </div>
       </div>

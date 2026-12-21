@@ -162,6 +162,26 @@ test('ignores keys meant for something else', () => {
   expect(screen.queryByText(/invalid score/i)).not.toBeInTheDocument();
 });
 
+// Once a player has 3 wins the set is over in any format: no game can follow.
+test('no game can be entered after a player has 3 wins', () => {
+  renderReporter();
+  'jkjj'.split('').forEach(key);
+  expect(screen.getByText('3 - 1')).toBeInTheDocument();
+
+  'dkajDKAJqe'.split('').forEach(key);
+  fireEvent.click(screen.getAllByText('Bob', { selector: '.player-label' })[4]);
+  fireEvent.click(screen.getAllByText('Alice', { selector: '.player-label' })[4]);
+  expect(screen.getByText('3 - 1')).toBeInTheDocument();
+  expect(screen.queryByText('← Cancel')).not.toBeInTheDocument(); // no character to choose
+  expect(screen.getByLabelText('Game 5 character for Bob')).toBeDisabled();
+  expect(screen.getByLabelText('Game 4 character for Bob')).toBeEnabled(); // games played can be fixed
+
+  // Undoing the last game opens the rest again.
+  key('Backspace');
+  key('k');
+  expect(screen.getByText('2 - 2')).toBeInTheDocument();
+});
+
 test('reports a DQ only on submit, instead of the games', async () => {
   const onReported = renderReporter();
   key('j');
@@ -312,7 +332,9 @@ describe('the Submit button', () => {
   test.each([
     ['', false], ['j', false], ['jj', true], ['jkj', true], ['jkjk', false], ['jkjkj', true], ['jjj', true], ['kkk', true],
     // The set was over before the last game.
-    ['jjk', false], ['kkj', false], ['jjjkk', false], ['jjkjk', false], ['kkjjj', true],
+    ['jjk', false], ['kkj', false], ['kkjjj', true],
+    // After 3 wins no more games go in: these stay 3 - 0 and 3 - 1.
+    ['jjjkk', true], ['jjkjk', true],
   ])('after %p: enabled %p', (keys, enabled) => {
     renderReporter();
     keys.split('').filter(Boolean).forEach(key);
