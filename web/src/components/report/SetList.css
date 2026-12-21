@@ -46,9 +46,7 @@
 }
 
 .updated-at {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
+  display: inline-flex;
 }
 
 .refresh-button {
@@ -315,10 +313,15 @@
 
 .started-for {
   margin-right: 4px;
-  color: var(--ok);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* Running long: worth a look. */
+.started-for.long {
+  color: var(--warn);
 }
 
 .tag {

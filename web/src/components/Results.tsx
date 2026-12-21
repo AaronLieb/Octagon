@@ -3,6 +3,7 @@ import { useTournament } from '../utils/tournament';
 import { usePolling } from '../utils/usePolling';
 import { ErrorMessage, LoadingSpinner } from './common/LoadingError';
 import { ResultStanding, ResultsResponse } from '../types';
+import { Freshness } from './common/Freshness';
 import './Results.css';
 
 const REFRESH_MS = 15_000;
@@ -50,7 +51,7 @@ const Results: React.FC = () => {
   const [tournament] = useTournament();
   const [redemption, setRedemption] = useState(false);
   const query = new URLSearchParams({ tournament, redemption: String(redemption) });
-  const { value, error, refreshing } = usePolling<ResultsResponse>(`/api/results?${query}`, `${tournament} ${redemption}`, REFRESH_MS);
+  const { value, error, refreshing, updatedAt } = usePolling<ResultsResponse>(`/api/results?${query}`, `${tournament} ${redemption}`, REFRESH_MS);
 
   const standings = value?.standings ?? [];
   const stillIn = standings.filter(s => s.status === 'winners' || s.status === 'losers').length;
@@ -60,6 +61,7 @@ const Results: React.FC = () => {
       <div className="results-header">
         <h1>Results</h1>
         {refreshing && value && <span className="refreshing" aria-label="Refreshing" />}
+        <Freshness updatedAt={updatedAt} error={error} />
         <div className="event-switch" role="group" aria-label="Event">
           {EVENTS.map(e => (
             <button

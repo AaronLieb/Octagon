@@ -6,6 +6,7 @@ import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
 import { Notes } from './Notes';
 import { MoreMenu } from './common/MoreMenu';
+import { Freshness } from './common/Freshness';
 import { PaymentBreakdown } from './PaymentBreakdown';
 import { AddAttendee, REDEMPTION, TournamentEvent } from './AddAttendee';
 import { Attendee, Payment } from '../types';
@@ -45,7 +46,7 @@ interface SessionStatus {
 
 const Attendees: React.FC = () => {
   const [tournament] = useTournament();
-  const { value, error, refresh, update } =
+  const { value, error, refresh, update, updatedAt } =
     usePolling<AttendeesResponse>(`/api/attendees?${new URLSearchParams({ tournament })}`, tournament, REFRESH_MS);
   const [view, setView] = useState<View>('everyone');
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
@@ -151,6 +152,7 @@ const Attendees: React.FC = () => {
         <div className="attendees-main">
           <div className="attendees-header">
             <h1>Attendees ({shown.length})</h1>
+            <Freshness updatedAt={updatedAt} error={error} />
             <div className="attendee-views" role="group" aria-label="Show">
               {views.map(([v, label, list]) => (
                 <button key={v} type="button" aria-pressed={v === shownView} onClick={() => setView(v)}>

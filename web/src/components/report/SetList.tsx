@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
 import { ErrorMessage } from '../common/LoadingError';
 import { StartableEvent } from './useSets';
+import { Freshness } from '../common/Freshness';
 import './SetList.css';
 
 interface SetListProps {
@@ -32,6 +33,9 @@ const matches = (query: string) => {
   const q = query.trim().toLowerCase();
   return (set: Set) => !q || set.player1.name.toLowerCase().includes(q) || set.player2.name.toLowerCase().includes(q);
 };
+
+/** A set going longer than this is flagged, so slow sets stand out. */
+export const LONG_SET_MS = 25 * 60_000;
 
 /** How long a set has been going, to the minute. */
 export function elapsed(startedAt: string, now: number): string {
@@ -162,8 +166,8 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
           )}
           {set.startedAt && STARTED_STATES.includes(set.state) && (
             <span
-              className="started-for"
-              title={`Started at ${new Date(set.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+              className={`started-for ${now - Date.parse(set.startedAt) > LONG_SET_MS ? 'long' : ''}`}
+              title={`Started at ${new Date(set.startedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${now - Date.parse(set.startedAt) > LONG_SET_MS ? ': running long' : ''}`}
             >
               {elapsed(set.startedAt, now)}
             </span>
@@ -270,7 +274,7 @@ export function SetList({
             Show completed
           </label>
           <span className="updated-at">
-            {updatedAt && `Updated ${updatedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`}
+            <Freshness updatedAt={updatedAt} error={error} />
           </span>
           <button
             type="button"

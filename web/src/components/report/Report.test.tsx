@@ -385,6 +385,32 @@ describe('how long sets have been going', () => {
     await tick(60_000);
     expect(within(column(/In progress/)).getByText('13 min')).toBeInTheDocument();
   });
+
+  test('flags sets running long', async () => {
+    jest.setSystemTime(Date.parse('2026-12-16T22:30:00-08:00'));
+    getSets.mockResolvedValue(ok({ sets: [
+      { ...alice, startedAt: '2026-12-16T22:10:00-08:00' },
+      makeSet(3, 'Eve', 'Fay', { startedAt: '2026-12-16T22:04:00-08:00' }),
+    ] }));
+    renderReport();
+    await tick(0);
+    expect(within(column(/In progress/)).getByText('20 min')).not.toHaveClass('long');
+    expect(within(column(/In progress/)).getByText('26 min')).toHaveClass('long');
+    expect(within(column(/In progress/)).getByText('26 min')).toHaveAttribute('title', expect.stringContaining('running long'));
+  });
+});
+
+describe('how old the sets are', () => {
+  test('counts up from the last refresh, and says when one fails', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice] }));
+    renderReport();
+    await tick(0);
+    expect(screen.getByText(/^Live · updated 0s ago$/)).toBeInTheDocument();
+    getSets.mockRejectedValue(new Error('Failed to fetch'));
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    await tick(0);
+    expect(screen.getByText(/^Couldn't refresh · updated \d+s ago$/)).toBeInTheDocument();
+  });
 });
 
 describe('where an unstarted bracket is offered', () => {

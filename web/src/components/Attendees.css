@@ -2,7 +2,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 16px;
   margin-bottom: 8px;
 }
@@ -20,6 +19,7 @@
 /* Everyone, Not here yet, Redemption. */
 .attendee-views {
   display: flex;
+  margin-left: auto;
   flex-wrap: wrap;
   gap: 6px;
 }

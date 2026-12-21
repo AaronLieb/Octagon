@@ -246,7 +246,7 @@ perf: cached getTournament responses
 - `GET /api/sets` shares start.gg responses between clients for 5 seconds (`memo` in `api/server`), because every open report page polls it and start.gg allows 80 requests a minute. Clear it after anything that changes a set.
 - Never report a set from what a client last saw. `POST /api/sets/report` refetches the set and refuses if it is already completed (unless `replace` is set) or its entrants changed.
 - Check-ins, payments and notes are in `payments.json` in the config directory, keyed by full tournament slug and player ID. Never key them by a short slug: `octagon` is a different tournament every week. The payout rules are in `web/src/utils/payout.ts`.
-- Web pages that must stay current load their data with `usePolling`.
+- Web pages that must stay current load their data with `usePolling`. They show how old it is with `Freshness` (`common/Freshness.tsx`), which turns amber when a refresh fails or the data is over 30 seconds old. On the report page, sets running over 25 minutes (`LONG_SET_MS`) are flagged amber.
 - Web colours each mean one thing, named in `web/src/index.css`: `--accent` (violet) for what to act on or what is chosen, `--ok` paid/won/done, `--warn` needs attention, `--danger` errors and removing, `--redemption`, `--stream`. Text on a bright fill is `--on-accent`. Use the variables, not colour codes.
 - Rarely used actions, such as removing a player or deleting a conflict, go in a ⋯ menu (`web/src/components/common/MoreMenu.tsx`), not a button on every row.
 - Times cross the API in RFC 3339 with an offset. The server and the TO are not in the same time zone.
