@@ -112,7 +112,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 4px;
+  padding: 3px 4px;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -122,8 +122,8 @@
 
 .found-avatar {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   object-fit: cover;
   background-color: var(--bg-tertiary);
@@ -161,7 +161,7 @@
 }
 
 .found-player .btn {
-  min-height: 34px;
+  min-height: 28px;
   padding: 0 16px;
   font-size: 13px;
 }
