@@ -13,6 +13,29 @@
   font-size: 16px;
 }
 
+.conflicts-page .saved-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  margin-left: -4px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.conflicts-page .saved-toggle:hover {
+  background-color: var(--bg-secondary);
+}
+
+.conflicts-page .saved-toggle .chevron {
+  width: 1em;
+  color: var(--text-secondary);
+}
+
 .conflicts-page h2.biases-title {
   margin-top: 32px;
 }

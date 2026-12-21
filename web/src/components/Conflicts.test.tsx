@@ -87,12 +87,21 @@ test('lists conflicts as the server orders them, newest first, and deletes by ID
     { id: 'a', players: [{ id: '3', name: 'P' }, { id: '4', name: 'Q' }, { id: '5', name: 'R' }], reason: 'crew', priority: 3, expiration: '', created: '', round: null },
   ];
   await renderPage();
+  const toggle = screen.getByRole('button', { name: 'Saved (2)' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('rivals')).not.toBeInTheDocument(); // collapsed at first
+
+  await click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
   const rows = screen.getAllByRole('row').slice(1);
   expect(rows[0]).toHaveTextContent('X & YMust play R2WR2rivals');
   expect(rows[1]).toHaveTextContent('P, Q, RKeep apart P3AnycrewNever');
 
   await click(screen.getByRole('button', { name: 'Delete P, Q, R' }));
   expect(requests('DELETE')[0][0]).toMatch(/\/api\/conflicts\/a$/);
+
+  await click(toggle);
+  expect(screen.queryByText('crew')).not.toBeInTheDocument();
 });
 
 test('saves, lists and deletes rating biases', async () => {

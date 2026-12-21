@@ -90,6 +90,7 @@ const Conflicts: React.FC = () => {
   const [form, setForm] = useState(emptyConflict);
   const [biasForm, setBiasForm] = useState(emptyBias);
   const [saving, setSaving] = useState(false);
+  const [showSaved, setShowSaved] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -227,10 +228,25 @@ const Conflicts: React.FC = () => {
         </p>
       </section>
 
-      <h2>Saved {conflicts ? `(${conflicts.length})` : ''}</h2>
+      <h2>
+        {conflicts?.length ? (
+          <button
+            type="button"
+            className="saved-toggle"
+            aria-expanded={showSaved}
+            aria-controls="saved-conflicts"
+            onClick={() => setShowSaved(s => !s)}
+          >
+            <span className="chevron" aria-hidden="true">{showSaved ? '▾' : '▸'}</span>
+            Saved ({conflicts.length})
+          </button>
+        ) : (
+          `Saved ${conflicts ? '(0)' : ''}`
+        )}
+      </h2>
       {conflicts?.length === 0 && <p className="empty">No conflicts saved. Last week's matchups are avoided without one.</p>}
-      {!!conflicts?.length && (
-        <table className="table saved-table">
+      {!!conflicts?.length && showSaved && (
+        <table className="table saved-table" id="saved-conflicts">
           <thead>
             <tr><th>Players</th><th>Kind</th><th>Round</th><th>Reason</th><th>Added</th><th>Expires</th><th /></tr>
           </thead>
