@@ -246,8 +246,10 @@ const Attendees: React.FC = () => {
                       aria-checked={inRedemption}
                       aria-busy={pending}
                       aria-label={`${a.gamerTag} in ${redemption.name}`}
-                      title={inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
-                      disabled={pending}
+                      title={redemption.started
+                        ? `${redemption.name} has started`
+                        : inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
+                      disabled={pending || redemption.started}
                       onClick={() => setRedemption(a, !inRedemption)}
                     >
                       <span className="knob" />

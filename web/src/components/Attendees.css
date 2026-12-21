@@ -152,6 +152,12 @@
   outline-offset: 2px;
 }
 
+/* The bracket has started: no one can be added or taken out. */
+.redemption-switch:disabled:not(.pending) {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .redemption-switch.pending {
   cursor: progress;
   animation: switch-pending 1s ease-in-out infinite;

@@ -15,7 +15,7 @@ let server: Attendee[];
 let put: jest.Mock;
 let get: jest.Mock;
 let del: jest.Mock;
-let events: { slug: string; name: string }[];
+let events: { slug: string; name: string; started?: boolean }[];
 let connected: boolean;
 let expired: boolean;
 
@@ -238,6 +238,16 @@ describe('redemption', () => {
     await click(toggle('Alice'));
     expect(screen.getByRole('alert')).toHaveTextContent("Alice not added to redemption: the website isn't logged in to start.gg");
     expect(toggle('Alice')).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test("can't be changed once redemption has started", async () => {
+    cleanup();
+    events = [singles, { ...redemption, started: true }];
+    await renderPage();
+    expect(toggle('Alice')).toBeDisabled();
+    expect(toggle('Bob')).toBeDisabled();
+    expect(toggle('Bob')).toHaveAttribute('aria-checked', 'true'); // still shows who is in it
+    expect(toggle('Alice')).toHaveAttribute('title', 'Redemption Bracket has started');
   });
 
   test('is only offered when the tournament has a redemption bracket', async () => {
