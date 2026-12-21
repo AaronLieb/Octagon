@@ -3,6 +3,7 @@ package seeding
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/AaronLieb/octagon/brackets"
 	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/conflicts"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
@@ -239,5 +241,52 @@ func TestRecentMatchups(t *testing.T) {
 	}
 	if got := RecentMatchups(context.Background(), "tournament/one-off", startgg.EventUltimateSingles); got != nil {
 		t.Errorf("a tournament without a number: %v", got)
+	}
+}
+
+// With the bracket in two pools, only players in the same pool can meet: seeds
+// 1, 4, 5 and 8 in one, 2, 3, 6 and 7 in the other.
+func TestCheckPools(t *testing.T) {
+	players := make([]brackets.Player, 8)
+	for i := range players {
+		players[i] = brackets.Player{Name: fmt.Sprintf("P%d", i+1), ID: fmt.Sprint(i + 1)}
+	}
+	conflict := func(a, b int) []conflicts.Conflict {
+		return []conflicts.Conflict{{Priority: 3, Players: []conflicts.Player{{ID: fmt.Sprint(a)}, {ID: fmt.Sprint(b)}}}}
+	}
+	for _, tt := range []struct {
+		a, b, pools int
+		meet        bool
+	}{
+		{1, 2, 1, true},  // the final
+		{1, 2, 2, false}, // the top seed of each pool
+		{2, 7, 2, true},  // the first round of the second pool
+		{2, 7, 1, true},
+		{1, 3, 2, false},
+	} {
+		if got := len(Check(players, conflict(tt.a, tt.b), tt.pools)) > 0; got != tt.meet {
+			t.Errorf("P%d and P%d in %d pools: meet = %v, want %v", tt.a, tt.b, tt.pools, got, tt.meet)
+		}
+	}
+}
+
+func TestPools(t *testing.T) {
+	groups := func(n int) string {
+		nodes := strings.TrimSuffix(strings.Repeat(`{"id":1,"state":1},`, n), ",")
+		return `{"event":{"state":"CREATED","phases":[{"id":1,"phaseGroups":{"nodes":[` + nodes + `]}},{"id":2,"phaseGroups":{"nodes":[{"id":3}]}}]}}`
+	}
+	for _, tt := range []struct {
+		answer startggtest.Handler
+		want   int
+	}{
+		{startggtest.JSON(groups(2)), 2},
+		{startggtest.JSON(groups(1)), 1},
+		{startggtest.JSON(`{"event":{"phases":[]}}`), 1},
+		{startggtest.Error(errors.New("down")), 1}, // seeds as one bracket
+	} {
+		startggtest.Install(t, map[string]startggtest.Handler{"GetEventPhaseGroups": tt.answer})
+		if got := Pools(context.Background(), "tournament/octagon-200/event/ultimate-singles"); got != tt.want {
+			t.Errorf("Pools = %d, want %d", got, tt.want)
+		}
 	}
 }

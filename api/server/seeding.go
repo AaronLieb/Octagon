@@ -135,10 +135,11 @@ const matchupsTTL = time.Minute
 // checkHandler checks seedings changed by hand.
 type checkHandler struct {
 	matchups *memo[[]conflicts.Conflict]
+	pools    *memo[int]
 }
 
 func newCheckHandler() *checkHandler {
-	return &checkHandler{matchups: newMemo[[]conflicts.Conflict](matchupsTTL)}
+	return &checkHandler{matchups: newMemo[[]conflicts.Conflict](matchupsTTL), pools: newMemo[int](matchupsTTL)}
 }
 
 // check returns the conflicts a seeding goes against. Saved conflicts are read
@@ -168,8 +169,12 @@ func (h *checkHandler) check(c *gin.Context) {
 		names[p.ID] = p.Name
 		players[i] = brackets.Player{Name: p.Name, ID: startgg.ToID(p.ID)}
 	}
+	eventSlug := startgg.EventSlug(tournamentSlug, event)
+	pools, _ := h.pools.get(c.Request.Context(), eventSlug, func(ctx context.Context) (int, error) {
+		return seeding.Pools(ctx, eventSlug), nil
+	})
 	cons := append(slices.Clone(recent), conflicts.GetConflicts(nil)...)
-	c.JSON(http.StatusOK, gin.H{"unresolved": unresolvedResponse(seeding.Check(players, cons), names)})
+	c.JSON(http.StatusOK, gin.H{"unresolved": unresolvedResponse(seeding.Check(players, cons, pools), names)})
 }
 
 func publishSeeding(c *gin.Context) {

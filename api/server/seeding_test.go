@@ -145,3 +145,41 @@ func TestCheckSeeding(t *testing.T) {
 		t.Errorf("recent sets fetched again %d times for the second check, want none", n)
 	}
 }
+
+// With the bracket in two pools, players in different pools never meet.
+func TestCheckSeedingPools(t *testing.T) {
+	pools := `{"event":{"state":"CREATED","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":1,"state":1},{"id":2,"state":1}]}}]}}`
+	fake := setup(t, handlers{
+		"GetSets":             startggtest.JSON(`{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`),
+		"GetEventPhaseGroups": startggtest.JSON(pools),
+	})
+	if err := conflicts.SaveConflict(conflicts.Conflict{Priority: 3, Reason: "roommates", Players: []conflicts.Player{{ID: "2"}, {ID: "3"}}}); err != nil {
+		t.Fatal(err)
+	}
+	r := gin.New()
+	r.POST("/api/seed/check", newCheckHandler().check)
+	check := func(order ...int) string {
+		t.Helper()
+		var players []string
+		for _, n := range order {
+			players = append(players, fmt.Sprintf(`{"id":"%d","name":"P%d"}`, n, n))
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest("POST", "/api/seed/check", strings.NewReader(`{"tournament":"octagon","players":[`+strings.Join(players, ",")+`]}`)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("check %v = %d: %s", order, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	// Seeds 1, 4, 5, 8 and 2, 3, 6, 7: P2 and P3 meet in the second pool.
+	if got := check(1, 2, 3, 4, 5, 6, 7, 8); !strings.Contains(got, "roommates") {
+		t.Errorf("P3 3rd: %s", got)
+	}
+	// Seeded 4th, P3 is in the first pool, apart from P2.
+	if got := check(1, 2, 4, 3, 5, 6, 7, 8); strings.Contains(got, "roommates") {
+		t.Errorf("P3 4th: %s", got)
+	}
+	if n := len(fake.Calls("GetEventPhaseGroups")); n != 1 {
+		t.Errorf("pools read %d times, want once for both checks", n)
+	}
+}

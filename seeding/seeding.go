@@ -92,7 +92,7 @@ func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles [
 	}
 
 	players, unrated := ratePlayers(ctx, entrants)
-	bracket := brackets.CreateBracket(len(players))
+	bracket := brackets.CreatePools(len(players), Pools(ctx, eventSlug))
 	seeded := conflicts.ResolveConflicts(bracket, cons, players)
 
 	ratingSeed := make(map[string]int, len(players))
@@ -193,12 +193,27 @@ func fetchSets(ctx context.Context, eventSlug string) []startgg.EventSet {
 }
 
 // Check returns the conflicts and set requests that a seeding, strongest
-// first, goes against.
-func Check(players []brackets.Player, cons []conflicts.Conflict) []conflicts.Unresolved {
+// first, goes against, in a first phase of the given number of pools.
+func Check(players []brackets.Player, cons []conflicts.Conflict, pools int) []conflicts.Unresolved {
 	if len(players) < 2 {
 		return nil
 	}
-	return conflicts.ListUnresolved(brackets.CreateBracket(len(players)), cons, players)
+	return conflicts.ListUnresolved(brackets.CreatePools(len(players), pools), cons, players)
+}
+
+// Pools is how many pools the first phase of an event has: the bracket is
+// usually one, but some Octagons split it in two. If start.gg can't say, it is
+// taken to be one.
+func Pools(ctx context.Context, eventSlug string) int {
+	resp, err := startgg.GetEventPhaseGroups(ctx, eventSlug)
+	if err != nil {
+		log.Warn("couldn't read the pools, so seeding as one bracket", "event", eventSlug, "err", err)
+		return 1
+	}
+	if len(resp.Event.Phases) == 0 {
+		return 1
+	}
+	return max(1, len(resp.Event.Phases[0].PhaseGroups.Nodes))
 }
 
 // ratePlayers looks up each entrant's rating and returns them strongest first.
