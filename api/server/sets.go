@@ -142,6 +142,7 @@ type bracketSlot struct {
 	Entrant  int     `json:"entrant,omitempty"`
 	Seed     int     `json:"seed,omitempty"`
 	From     string  `json:"from,omitempty"`     // the set whose winner or loser plays here
+	SeedID   string  `json:"seedId,omitempty"`   // for a Top 16's slot: the seed whose player plays here
 	FromPool string  `json:"fromPool,omitempty"` // like "Pool 1", for a Top 16's slot
 }
 
@@ -162,7 +163,7 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 			r.Stream = &set.Stream
 		}
 		for j, slot := range set.Slots {
-			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, FromPool: slot.FromPool}
+			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, SeedID: slot.SeedID, FromPool: slot.FromPool}
 			if slot.Player.ID != 0 {
 				r.Slots[j].Player = &player{Name: slot.Player.Name, ID: slot.Player.ID}
 			}

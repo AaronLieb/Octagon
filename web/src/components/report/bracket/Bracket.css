@@ -232,10 +232,12 @@
   color: var(--text-secondary);
 }
 
-/* Who is expected in an empty slot, by seed, shown while the set is hovered. */
+/* Who is expected in an empty slot, by seed, shown while the set is hovered.
+   Opacity, not visibility: Safari didn't redraw a name cut short with an
+   ellipsis when its visibility changed, until clicked. */
 .bk-slot.predicted .bk-seed,
 .bk-slot.predicted .bk-tag {
-  visibility: hidden;
+  opacity: 0;
   color: var(--text-secondary);
   font-style: italic;
   font-weight: 400;
@@ -243,7 +245,7 @@
 
 .bk-card:hover .bk-slot.predicted .bk-seed,
 .bk-card:hover .bk-slot.predicted .bk-tag {
-  visibility: visible;
+  opacity: 1;
 }
 
 .bk-side {

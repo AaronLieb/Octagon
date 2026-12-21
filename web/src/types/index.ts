@@ -151,6 +151,7 @@ export interface BracketSlot {
   entrant?: number;
   seed?: number; // in the event's first phase
   from?: string; // the set whose winner, or loser, plays here
+  seedId?: string; // for a Top 16's slot: the seed whose player plays here
   fromPool?: string; // like "Pool 1", for a Top 16's slot
 }
 

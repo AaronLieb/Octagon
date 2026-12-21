@@ -1,5 +1,5 @@
 import { findPlayer, predictor, setsOf } from './predict';
-import { fourPlayers, p, set } from './fixtures';
+import { fourPlayers, p, pools, set } from './fixtures';
 
 const byId = (id: string) => fourPlayers.find(s => s.id === id)!;
 
@@ -21,6 +21,21 @@ test('further on too, and a losers slot expects the set\'s expected loser', () =
   expect(name(predicted(lf, lf.slots[1]))).toBe('Cal (3)');
   const gf = byId('gf');
   expect(name(predicted(gf, gf.slots[0]))).toBe('Ace (1)');
+});
+
+test("before the pools are done, a top bracket expects each pool's best, in turn", () => {
+  // start.gg's seed IDs for the top bracket run Pool 1, Pool 2, Pool 1, Pool 2.
+  const sets = pools().map(s => {
+    if (s.id === 't1') return { ...s, slots: [{ seedId: '101' }, { seedId: '103' }] as typeof s.slots };
+    if (s.id === 't2') return { ...s, slots: [{ seedId: '102' }, { seedId: '104' }] as typeof s.slots };
+    return s;
+  });
+  const predicted = predictor(sets);
+  const t1 = sets.find(s => s.id === 't1')!;
+  const t2 = sets.find(s => s.id === 't2')!;
+  // Pool 1 is 1, 4, 5, 8: 1 and 4 are expected through; Pool 2 is 2, 3, 6, 7.
+  expect(t1.slots.map(slot => name(predicted(t1, slot)))).toEqual(['P1s1 (1)', 'P1s4 (4)']);
+  expect(t2.slots.map(slot => name(predicted(t2, slot)))).toEqual(['P2s2 (2)', 'P2s3 (3)']);
 });
 
 test('nobody is expected where start.gg says nothing yet', () => {

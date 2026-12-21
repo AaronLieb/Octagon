@@ -209,14 +209,14 @@ func TestGetSetsPools(t *testing.T) {
 // they cost no seeds request.
 func TestGetSetsBracket(t *testing.T) {
 	fake := setup(t, handlers{
-		"GetReportableSets": startggtest.JSON(sets(setNode(100, 3), strings.Replace(setNode(101, 1), `"id":101,`, `"id":"preview_5",`, 1))),
+		"GetReportableSets": startggtest.JSON(sets(setNode(100, 3), strings.Replace(strings.Replace(setNode(101, 1), `"id":101,`, `"id":"preview_5",`, 1), `{"entrant":{"id":22`, `{"prereqType":"seed","prereqId":"501","entrant":{"id":22`, 1))),
 		"GetEventSeeds":     startggtest.JSON(`{"event":{"phases":[{"name":"Bracket","phaseOrder":1,"seeds":{"nodes":[{"id":1,"seedNum":4,"entrant":{"id":11},"phaseGroup":{"id":7,"displayIdentifier":"1"}}]}}]}}`),
 	})
 	if got := request(t, "GET", "/api/sets", "", http.StatusOK, nil); strings.Contains(got, "brackets") || len(fake.Calls("GetEventSeeds")) != 0 {
 		t.Errorf("without bracket=true: %s, %d seeds requests", got, len(fake.Calls("GetEventSeeds")))
 	}
 	got := request(t, "GET", "/api/sets?bracket=true", "", http.StatusOK, nil)
-	for _, want := range []string{`"brackets":[{"event":"ultimate-singles","title":"Ultimate Singles","sets":[`, `"id":"preview_5"`, `"seed":4`, `"setId":100`} {
+	for _, want := range []string{`"brackets":[{"event":"ultimate-singles","title":"Ultimate Singles","sets":[`, `"id":"preview_5"`, `"seed":4`, `"setId":100`, `"seedId":"501"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s in %s", want, got)
 		}
