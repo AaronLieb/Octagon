@@ -238,15 +238,16 @@ const Attendees: React.FC = () => {
                   return (
                     <button
                       type="button"
-                      className={`btn btn-secondary redemption-toggle ${inRedemption ? 'chosen' : ''}`}
-                      aria-pressed={inRedemption}
+                      role="switch"
+                      className={`redemption-switch ${pending ? 'pending' : ''}`}
+                      aria-checked={inRedemption}
+                      aria-busy={pending}
                       aria-label={`${a.gamerTag} in ${redemption.name}`}
                       title={inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
                       disabled={pending}
                       onClick={() => setRedemption(a, !inRedemption)}
                     >
-                      <span className="long">{inRedemption ? 'In redemption' : 'Add to redemption'}</span>
-                      <span className="short">R</span>
+                      <span className="knob" />
                     </button>
                   );
                 }

@@ -190,28 +190,42 @@ describe('notes', () => {
 });
 
 describe('redemption', () => {
-  const toggle = (tag: string) => screen.getByRole('button', { name: `${tag} in Redemption Bracket` });
+  const toggle = (tag: string) => screen.getByRole('switch', { name: `${tag} in Redemption Bracket` });
   const eventCalls = () => put.mock.calls.filter(([url]) => url.endsWith('/api/attendees/event'));
 
   test('adds a player in one click', async () => {
-    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'false');
     await click(toggle('Alice'));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: 'redemption-bracket', in: true });
-    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'true');
     await click(view(/Redemption/));
     expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
+  });
+
+  test('shows where it is going while start.gg saves it', async () => {
+    // start.gg answers, and saves the change, only when told to.
+    const save = put.getMockImplementation()!;
+    let answer = () => {};
+    put.mockImplementationOnce((url: string, init: any) => new Promise(r => { answer = () => r(save(url, init)); }));
+    await click(toggle('Alice'));
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'true');
+    expect(toggle('Alice')).toHaveAttribute('aria-busy', 'true');
+    expect(toggle('Alice')).toBeDisabled();
+    await act(async () => { answer(); });
+    expect(toggle('Alice')).toHaveAttribute('aria-busy', 'false');
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'true');
   });
 
   test('asks before taking a player out', async () => {
     const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     await click(toggle('Bob'));
     expect(eventCalls()).toHaveLength(0);
-    expect(toggle('Bob')).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle('Bob')).toHaveAttribute('aria-checked', 'true');
 
     await click(toggle('Bob'));
     expect(confirm).toHaveBeenLastCalledWith('Take Bob out of Redemption Bracket?');
     expect(JSON.parse(eventCalls()[0][1].body)).toMatchObject({ participantId: 'p2', in: false });
-    expect(toggle('Bob')).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle('Bob')).toHaveAttribute('aria-checked', 'false');
     confirm.mockRestore();
   });
 
@@ -219,14 +233,14 @@ describe('redemption', () => {
     put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website isn't logged in to start.gg" }) });
     await click(toggle('Alice'));
     expect(screen.getByRole('alert')).toHaveTextContent("Alice not added to redemption: the website isn't logged in to start.gg");
-    expect(toggle('Alice')).toHaveAttribute('aria-pressed', 'false');
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'false');
   });
 
   test('is only offered when the tournament has a redemption bracket', async () => {
     cleanup();
     events = [singles];
     await renderPage();
-    expect(screen.queryByRole('button', { name: /in Redemption Bracket/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /in Redemption Bracket/ })).not.toBeInTheDocument();
   });
 
   test('warns when the login expires, without waiting for a click', async () => {
