@@ -419,6 +419,156 @@ type GetEventResponse struct {
 // GetEvent returns GetEventResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetEventResponse) GetEvent() GetEventEvent { return v.Event }
 
+// GetEventSeedsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetEventSeedsEvent struct {
+	// The phases that belong to an event.
+	Phases []GetEventSeedsEventPhasesPhase `json:"phases"`
+}
+
+// GetPhases returns GetEventSeedsEvent.Phases, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEvent) GetPhases() []GetEventSeedsEventPhasesPhase { return v.Phases }
+
+// GetEventSeedsEventPhasesPhase includes the requested fields of the GraphQL type Phase.
+// The GraphQL type's documentation follows.
+//
+// A phase in an event
+type GetEventSeedsEventPhasesPhase struct {
+	// Name of phase e.g. Round 1 Pools
+	Name string `json:"name"`
+	// The order of this phase within its event, following progressions: a phase comes before the phases it progresses into
+	PhaseOrder int `json:"phaseOrder"`
+	// Paginated seeds for this phase
+	Seeds GetEventSeedsEventPhasesPhaseSeedsSeedConnection `json:"seeds"`
+}
+
+// GetName returns GetEventSeedsEventPhasesPhase.Name, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhase) GetName() string { return v.Name }
+
+// GetPhaseOrder returns GetEventSeedsEventPhasesPhase.PhaseOrder, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhase) GetPhaseOrder() int { return v.PhaseOrder }
+
+// GetSeeds returns GetEventSeedsEventPhasesPhase.Seeds, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhase) GetSeeds() GetEventSeedsEventPhasesPhaseSeedsSeedConnection {
+	return v.Seeds
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnection includes the requested fields of the GraphQL type SeedConnection.
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnection struct {
+	Nodes []GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed `json:"nodes"`
+}
+
+// GetNodes returns GetEventSeedsEventPhasesPhaseSeedsSeedConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnection) GetNodes() []GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed {
+	return v.Nodes
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed includes the requested fields of the GraphQL type Seed.
+// The GraphQL type's documentation follows.
+//
+// A seed for an entrant
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed struct {
+	Id         interface{}                                                         `json:"id"`
+	SeedNum    int                                                                 `json:"seedNum"`
+	Entrant    GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant    `json:"entrant"`
+	PhaseGroup GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup `json:"phaseGroup"`
+	// Source progression information
+	ProgressionSource GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression `json:"progressionSource"`
+}
+
+// GetId returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetId() interface{} { return v.Id }
+
+// GetSeedNum returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.SeedNum, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetSeedNum() int {
+	return v.SeedNum
+}
+
+// GetEntrant returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.Entrant, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetEntrant() GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant {
+	return v.Entrant
+}
+
+// GetPhaseGroup returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.PhaseGroup, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetPhaseGroup() GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup {
+	return v.PhaseGroup
+}
+
+// GetProgressionSource returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed.ProgressionSource, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeed) GetProgressionSource() GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression {
+	return v.ProgressionSource
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant includes the requested fields of the GraphQL type Entrant.
+// The GraphQL type's documentation follows.
+//
+// An entrant in an event
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedEntrant) GetId() interface{} {
+	return v.Id
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup struct {
+	Id interface{} `json:"id"`
+	// Unique identifier for this group within the context of its phase
+	DisplayIdentifier string `json:"displayIdentifier"`
+}
+
+// GetId returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup) GetId() interface{} {
+	return v.Id
+}
+
+// GetDisplayIdentifier returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup.DisplayIdentifier, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedPhaseGroup) GetDisplayIdentifier() string {
+	return v.DisplayIdentifier
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression includes the requested fields of the GraphQL type Progression.
+// The GraphQL type's documentation follows.
+//
+// A connection between a placement in an origin phase group to a destination seed.
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression struct {
+	OriginPhaseGroup GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup `json:"originPhaseGroup"`
+}
+
+// GetOriginPhaseGroup returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression.OriginPhaseGroup, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgression) GetOriginPhaseGroup() GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup {
+	return v.OriginPhaseGroup
+}
+
+// GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup.Id, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsEventPhasesPhaseSeedsSeedConnectionNodesSeedProgressionSourceProgressionOriginPhaseGroup) GetId() interface{} {
+	return v.Id
+}
+
+// GetEventSeedsResponse is returned by GetEventSeeds on success.
+type GetEventSeedsResponse struct {
+	// Returns an event given its id or slug
+	Event GetEventSeedsEvent `json:"event"`
+}
+
+// GetEvent returns GetEventSeedsResponse.Event, and is useful for accessing the field via an interface.
+func (v *GetEventSeedsResponse) GetEvent() GetEventSeedsEvent { return v.Event }
+
 // GetEventSetsWithGamesEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
 //
@@ -1953,6 +2103,8 @@ type ReportableSet struct {
 	FullRoundText string      `json:"fullRoundText"`
 	State         int         `json:"state"`
 	StartedAt     interface{} `json:"startedAt"`
+	WinnerId      int         `json:"winnerId"`
+	DisplayScore  string      `json:"displayScore"`
 	// Phase group that this Set belongs to.
 	PhaseGroup ReportableSetPhaseGroup `json:"phaseGroup"`
 	// Tournament event stream for a set
@@ -1975,6 +2127,12 @@ func (v *ReportableSet) GetState() int { return v.State }
 
 // GetStartedAt returns ReportableSet.StartedAt, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetStartedAt() interface{} { return v.StartedAt }
+
+// GetWinnerId returns ReportableSet.WinnerId, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetWinnerId() int { return v.WinnerId }
+
+// GetDisplayScore returns ReportableSet.DisplayScore, and is useful for accessing the field via an interface.
+func (v *ReportableSet) GetDisplayScore() string { return v.DisplayScore }
 
 // GetPhaseGroup returns ReportableSet.PhaseGroup, and is useful for accessing the field via an interface.
 func (v *ReportableSet) GetPhaseGroup() ReportableSetPhaseGroup { return v.PhaseGroup }
@@ -2418,6 +2576,14 @@ type __GetEventPhaseGroupsInput struct {
 
 // GetSlug returns __GetEventPhaseGroupsInput.Slug, and is useful for accessing the field via an interface.
 func (v *__GetEventPhaseGroupsInput) GetSlug() string { return v.Slug }
+
+// __GetEventSeedsInput is used internally by genqlient
+type __GetEventSeedsInput struct {
+	Slug string `json:"slug"`
+}
+
+// GetSlug returns __GetEventSeedsInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetEventSeedsInput) GetSlug() string { return v.Slug }
 
 // __GetEventSetsWithGamesInput is used internally by genqlient
 type __GetEventSetsWithGamesInput struct {
@@ -2958,6 +3124,69 @@ func GetEventPhaseGroups(
 	return data_, err_
 }
 
+// The query executed by GetEventSeeds.
+const GetEventSeeds_Operation = `
+query GetEventSeeds ($slug: String) {
+	event(slug: $slug) {
+		phases {
+			name
+			phaseOrder
+			seeds(query: {page:1,perPage:100}) {
+				nodes {
+					id
+					seedNum
+					entrant {
+						id
+					}
+					phaseGroup {
+						id
+						displayIdentifier
+					}
+					progressionSource {
+						originPhaseGroup {
+							id
+						}
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+// Each phase's seeds, for the bracket view: everyone's seed, and which pool
+// each slot of a later phase (like a Top 16) takes its player from. A slot
+// with prereqType "seed" names one of these by ID.
+func GetEventSeeds(
+	ctx_ context.Context,
+	slug string,
+) (data_ *GetEventSeedsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetEventSeeds",
+		Query:  GetEventSeeds_Operation,
+		Variables: &__GetEventSeedsInput{
+			Slug: slug,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetEventSeedsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by GetEventSetsWithGames.
 const GetEventSetsWithGames_Operation = `
 query GetEventSetsWithGames ($eventId: ID, $page: Int, $perPage: Int) {
@@ -3121,6 +3350,8 @@ query GetReportableSet ($setId: ID!) {
 		fullRoundText
 		state
 		startedAt
+		winnerId
+		displayScore
 		phaseGroup {
 			displayIdentifier
 			phase {
@@ -3194,6 +3425,8 @@ query GetReportableSets ($slug: String, $page: Int) {
 				fullRoundText
 				state
 				startedAt
+				winnerId
+				displayScore
 				phaseGroup {
 					displayIdentifier
 					phase {

@@ -205,6 +205,28 @@ func TestGetSetsPools(t *testing.T) {
 	}
 }
 
+// The bracket view asks for every set, with seeds; the lists don't, so that
+// they cost no seeds request.
+func TestGetSetsBracket(t *testing.T) {
+	fake := setup(t, handlers{
+		"GetReportableSets": startggtest.JSON(sets(setNode(100, 3), strings.Replace(setNode(101, 1), `"id":101,`, `"id":"preview_5",`, 1))),
+		"GetEventSeeds":     startggtest.JSON(`{"event":{"phases":[{"name":"Bracket","phaseOrder":1,"seeds":{"nodes":[{"id":1,"seedNum":4,"entrant":{"id":11},"phaseGroup":{"id":7,"displayIdentifier":"1"}}]}}]}}`),
+	})
+	if got := request(t, "GET", "/api/sets", "", http.StatusOK, nil); strings.Contains(got, "brackets") || len(fake.Calls("GetEventSeeds")) != 0 {
+		t.Errorf("without bracket=true: %s, %d seeds requests", got, len(fake.Calls("GetEventSeeds")))
+	}
+	got := request(t, "GET", "/api/sets?bracket=true", "", http.StatusOK, nil)
+	for _, want := range []string{`"brackets":[{"event":"ultimate-singles","title":"Ultimate Singles","sets":[`, `"id":"preview_5"`, `"seed":4`, `"setId":100`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	// The lists still leave out completed sets.
+	if strings.Contains(got, `{"id":100,`) {
+		t.Errorf("completed set listed: %s", got)
+	}
+}
+
 func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	fake := setup(t, handlers{
 		"GetReportableSets": startggtest.JSON(sets(setNode(100, 2), setNode(101, 3))),

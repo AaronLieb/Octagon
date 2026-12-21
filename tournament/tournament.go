@@ -79,6 +79,8 @@ type EventSets struct {
 	// then StartablePhase names it.
 	Startable      bool
 	StartablePhase string
+	// Bracket is every set of the event, for drawing its bracket.
+	Bracket []BracketSet
 }
 
 // MinRedemptionEntrants is how many players a redemption bracket needs before
@@ -145,6 +147,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers) &&
 			(!isRedemption || entrants >= MinRedemptionEntrants) || next != "",
 		StartablePhase: next,
+		Bracket:        bracketSets(nodes, pool),
 	}, nil
 }
 

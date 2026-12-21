@@ -27,6 +27,9 @@ const (
 	// streamsTTL is how long a change to the tournament's streams on start.gg
 	// takes to show; they're set up before the tournament.
 	streamsTTL = time.Minute
+	// seedsTTL is how long the bracket view takes to show a change of seeds,
+	// and of who goes to a Top 16 once the pools are done.
+	seedsTTL = time.Minute
 )
 
 type setResponse struct {
@@ -79,6 +82,7 @@ type setsHandler struct {
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
 	streams *memo[[]tournament.Stream]
+	seeds   *memo[tournament.Seeds]
 	session *sessionHandler
 }
 
@@ -87,6 +91,7 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 		slugs:   newMemo[string](slugTTL),
 		sets:    newMemo[tournament.EventSets](setsTTL),
 		streams: newMemo[[]tournament.Stream](streamsTTL),
+		seeds:   newMemo[tournament.Seeds](seedsTTL),
 		session: session,
 	}
 }
@@ -105,12 +110,74 @@ type tournamentSets struct {
 	sets      []tournament.Set
 	building  []string   // events start.gg is still making the sets of
 	startable []eventRef // events whose bracket can be started
+	brackets  []eventBracket
 	warning   string
+}
+
+// eventBracket is every set of one event, for the bracket view.
+type eventBracket struct {
+	Event string             `json:"event"` // like "redemption-bracket"
+	Title string             `json:"title"`
+	Sets  []bracketSetResult `json:"sets"`
+}
+
+type bracketSetResult struct {
+	ID string `json:"id"` // like "preview_1_2" until its phase starts
+	// SetID is the set to report, once it has both players.
+	SetID     int                `json:"setId,omitempty"`
+	Round     int                `json:"round"` // negative in losers
+	RoundText string             `json:"roundText"`
+	Phase     string             `json:"phase"`
+	Pool      string             `json:"pool,omitempty"`
+	State     int                `json:"state"`
+	Winner    int                `json:"winner,omitempty"`
+	Scores    []string           `json:"scores,omitempty"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
+	Stream    *tournament.Stream `json:"stream,omitempty"`
+	Slots     [2]bracketSlot     `json:"slots"`
+}
+
+type bracketSlot struct {
+	Player   *player `json:"player,omitempty"`
+	Entrant  int     `json:"entrant,omitempty"`
+	Seed     int     `json:"seed,omitempty"`
+	From     string  `json:"from,omitempty"`     // the set whose winner or loser plays here
+	FromPool string  `json:"fromPool,omitempty"` // like "Pool 1", for a Top 16's slot
+}
+
+func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
+	out := make([]bracketSetResult, len(sets))
+	for i, set := range sets {
+		r := bracketSetResult{
+			ID: set.ID, SetID: set.SetID, Round: set.Round, RoundText: set.RoundText,
+			Phase: set.Phase, Pool: set.Pool, State: set.State, Winner: set.Winner,
+		}
+		if set.Scores != [2]string{} {
+			r.Scores = set.Scores[:]
+		}
+		if !set.StartedAt.IsZero() {
+			r.StartedAt = &set.StartedAt
+		}
+		if set.Stream.ID != 0 {
+			r.Stream = &set.Stream
+		}
+		for j, slot := range set.Slots {
+			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, FromPool: slot.FromPool}
+			if slot.Player.ID != 0 {
+				r.Slots[j].Player = &player{Name: slot.Player.Name, ID: slot.Player.ID}
+			}
+		}
+		out[i] = r
+	}
+	return out
 }
 
 // fetch returns the sets from both of a tournament's events. If only one event
 // fails, the other's sets are returned with a warning to show the TO.
-func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted bool) (tournamentSets, error) {
+//
+// With withBrackets, it returns their brackets too, with seeds where start.gg
+// has them: a bracket without seeds is still worth showing.
+func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted, withBrackets bool) (tournamentSets, error) {
 	var out tournamentSets
 	events := []struct{ name, title string }{
 		{startgg.EventUltimateSingles, "Ultimate Singles"},
@@ -130,6 +197,15 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			results[i], errs[i] = h.sets.get(ctx, slug, func(ctx context.Context) (tournament.EventSets, error) {
 				return tournament.FetchEventSets(ctx, slug, true)
 			})
+			if withBrackets && errs[i] == nil && len(results[i].Bracket) > 0 {
+				seeds, err := h.seeds.get(ctx, slug, func(ctx context.Context) (tournament.Seeds, error) {
+					return tournament.FetchSeeds(ctx, slug)
+				})
+				if err != nil {
+					log.Warn("failed to fetch seeds", "event", slug, "err", err)
+				}
+				results[i].Bracket = seeds.Apply(results[i].Bracket)
+			}
 			if !includeCompleted {
 				results[i].Sets = slices.DeleteFunc(slices.Clone(results[i].Sets), func(s tournament.Set) bool {
 					return s.State == tournament.StateCompleted
@@ -147,6 +223,9 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			failed++
 		}
 		out.sets = append(out.sets, results[i].Sets...)
+		if withBrackets && len(results[i].Bracket) > 0 {
+			out.brackets = append(out.brackets, eventBracket{Event: event.name, Title: event.title, Sets: bracketResult(results[i].Bracket)})
+		}
 		if results[i].Building {
 			out.building = append(out.building, event.title)
 		}
@@ -175,7 +254,7 @@ func (h *setsHandler) list(c *gin.Context) {
 		serverError(c, "resolve tournament", err)
 		return
 	}
-	result, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true")
+	result, err := h.fetch(c.Request.Context(), tournamentSlug, c.Query("includeCompleted") == "true", c.Query("bracket") == "true")
 	sets := result.sets
 	if err != nil {
 		serverError(c, "fetch sets", err)
@@ -221,6 +300,9 @@ func (h *setsHandler) list(c *gin.Context) {
 	}
 	if len(result.startable) > 0 {
 		body["startable"] = result.startable
+	}
+	if len(result.brackets) > 0 {
+		body["brackets"] = result.brackets
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, body)

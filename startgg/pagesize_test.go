@@ -16,7 +16,7 @@ func TestSetPageSizes(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits := map[string]int{
-		"GetReportableSets": 60, // 602 objects a page of 50, with pools
+		"GetReportableSets": 60, // 782 objects, with pools and scores
 		"GetResultSets":     50,
 		"GetSets":           100, // 901
 	}

@@ -195,6 +195,9 @@ query GetReportableSets($slug: String, $page: Int) {
         fullRoundText
         state
         startedAt
+        # For the bracket view. displayScore has sponsor prefixes: "TS | JDV 3 - Cid 0".
+        winnerId
+        displayScore
         # Which pool, when the bracket has pools: see tournament.poolLabels.
         phaseGroup {
           displayIdentifier
@@ -233,6 +236,8 @@ query GetReportableSet($setId: ID!) {
     fullRoundText
     state
     startedAt
+    winnerId
+    displayScore
     phaseGroup {
       displayIdentifier
       phase {
@@ -525,6 +530,36 @@ query GetResultSets($slug: String, $page: Int) {
                 gamerTag
                 id
               }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+# Each phase's seeds, for the bracket view: everyone's seed, and which pool
+# each slot of a later phase (like a Top 16) takes its player from. A slot
+# with prereqType "seed" names one of these by ID.
+query GetEventSeeds($slug: String) {
+  event(slug: $slug) {
+    phases {
+      name
+      phaseOrder
+      seeds(query: {page: 1, perPage: 100}) {
+        nodes {
+          id
+          seedNum
+          entrant {
+            id
+          }
+          phaseGroup {
+            id
+            displayIdentifier
+          }
+          progressionSource {
+            originPhaseGroup {
+              id
             }
           }
         }

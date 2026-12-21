@@ -1,0 +1,103 @@
+package tournament
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/AaronLieb/octagon/startgg/startggtest"
+)
+
+func TestParseScores(t *testing.T) {
+	for _, tt := range []struct {
+		display string
+		tags    [2]string
+		want    [2]string
+	}{
+		{"TS | JDV 3 - Cid 0", [2]string{"JDV", "Cid"}, [2]string{"3", "0"}},
+		// start.gg names the players in either order.
+		{"Cid 2 - TS | JDV 1", [2]string{"JDV", "Cid"}, [2]string{"1", "2"}},
+		{"EC | TRC | Shweepy 1 - Raiyihn 3", [2]string{"Raiyihn", "Shweepy"}, [2]string{"3", "1"}},
+		// A tag that is a number.
+		{"1 3 - 2 2", [2]string{"1", "2"}, [2]string{"3", "2"}},
+		{"Alice DQ - Bob 0", [2]string{"Alice", "Bob"}, [2]string{"DQ", "0"}},
+		// Reported with only a winner.
+		{"", [2]string{"Alice", "Bob"}, [2]string{}},
+	} {
+		if got := parseScores(tt.display, tt.tags); got != tt.want {
+			t.Errorf("parseScores(%q) = %q, want %q", tt.display, got, tt.want)
+		}
+	}
+}
+
+// The bracket has every set: done, ready, and laid out without players yet.
+func TestFetchEventSetsBracket(t *testing.T) {
+	done := `{"id":1,"round":1,"fullRoundText":"Winners Round 1","state":3,"winnerId":22,"displayScore":"Pre | Bob 2 - Alice 1",
+		"phaseGroup":{"displayIdentifier":"1","phase":{"name":"Bracket"}},"slots":[
+		{"prereqType":"seed","prereqId":"501","entrant":{"id":11,"participants":[{"player":{"id":1,"gamerTag":"Alice"}}]}},
+		{"prereqType":"seed","prereqId":"502","entrant":{"id":22,"participants":[{"player":{"id":2,"gamerTag":"Bob"}}]}}]}`
+	later := `{"id":"preview_9_1","round":2,"fullRoundText":"Winners Final","state":1,
+		"phaseGroup":{"displayIdentifier":"1","phase":{"name":"Bracket"}},"slots":[
+		{"prereqType":"set","prereqId":"1","entrant":{"id":22,"participants":[{"player":{"id":2,"gamerTag":"Bob"}}]}},
+		{"prereqType":"set","prereqId":"preview_9_2","entrant":null}]}`
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1, done, later))})
+	got, err := FetchEventSets(context.Background(), "e", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []BracketSet{
+		{ID: "1", SetID: 1, Round: 1, RoundText: "WR1", Phase: "Bracket", State: 3, Winner: 2, Scores: [2]string{"1", "2"},
+			Slots: [2]BracketSlot{
+				{Player: Player{Name: "Alice", ID: 1}, Entrant: 11, SeedID: "501"},
+				{Player: Player{Name: "Bob", ID: 2}, Entrant: 22, SeedID: "502"},
+			}},
+		{ID: "preview_9_1", Round: 2, RoundText: "WF", Phase: "Bracket", State: 1,
+			Slots: [2]BracketSlot{
+				{Player: Player{Name: "Bob", ID: 2}, Entrant: 22, From: "1"},
+				{From: "preview_9_2"},
+			}},
+	}
+	if !reflect.DeepEqual(got.Bracket, want) {
+		t.Errorf("bracket:\n got %+v\nwant %+v", got.Bracket, want)
+	}
+}
+
+func TestPoolsInBracket(t *testing.T) {
+	set := func(id, phase, pool string) string {
+		return `{"id":"` + id + `","round":1,"state":1,"phaseGroup":{"displayIdentifier":"` + pool + `","phase":{"name":"` + phase + `"}},"slots":[]}`
+	}
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
+		set("a", "Pools", "1"), set("b", "Pools", "2"), set("c", "Top 16", "1")))})
+	got, err := FetchEventSets(context.Background(), "e", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pools []string
+	for _, s := range got.Bracket {
+		pools = append(pools, s.Phase+"/"+s.Pool)
+	}
+	if want := []string{"Pools/Pool 1", "Pools/Pool 2", "Top 16/"}; !reflect.DeepEqual(pools, want) {
+		t.Errorf("pools %q, want %q", pools, want)
+	}
+}
+
+// Everyone gets their seed in the first phase, and a Top 16's slots say
+// which pool their player comes from.
+func TestSeeds(t *testing.T) {
+	startggtest.Install(t, map[string]startggtest.Handler{"GetEventSeeds": startggtest.JSON(`{"event":{"phases":[
+		{"name":"Top 16","phaseOrder":2,"seeds":{"nodes":[
+			{"id":901,"seedNum":1,"entrant":{"id":22},"phaseGroup":{"id":30,"displayIdentifier":"1"},"progressionSource":{"originPhaseGroup":{"id":20}}},
+			{"id":902,"seedNum":2,"entrant":null,"phaseGroup":{"id":30,"displayIdentifier":"1"},"progressionSource":{"originPhaseGroup":{"id":21}}}]}},
+		{"name":"Pools","phaseOrder":1,"seeds":{"nodes":[
+			{"id":501,"seedNum":1,"entrant":{"id":11},"phaseGroup":{"id":20,"displayIdentifier":"1"},"progressionSource":null},
+			{"id":502,"seedNum":2,"entrant":{"id":22},"phaseGroup":{"id":21,"displayIdentifier":"2"},"progressionSource":null}]}}]}}`)})
+	seeds, err := FetchSeeds(context.Background(), "e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := seeds.Apply([]BracketSet{{Slots: [2]BracketSlot{{Entrant: 22, SeedID: "901"}, {SeedID: "902"}}}})
+	want := [2]BracketSlot{{Entrant: 22, Seed: 2, SeedID: "901", FromPool: "Pool 1"}, {SeedID: "902", FromPool: "Pool 2"}}
+	if got[0].Slots != want {
+		t.Errorf("slots %+v, want %+v", got[0].Slots, want)
+	}
+}
