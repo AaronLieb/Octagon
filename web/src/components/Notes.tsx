@@ -60,6 +60,7 @@ export function Notes({ player, saved, onSave }: NotesProps) {
         aria-label={`Notes for ${player}`}
         maxLength={500}
         value={value}
+        placeholder="Add a note"
         title={value}
         onChange={e => setDraft(e.target.value)}
         onKeyDown={e => {

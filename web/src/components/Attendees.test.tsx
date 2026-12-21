@@ -181,6 +181,10 @@ describe('notes', () => {
     expect(notes('Alice').value).toBe('important');
   });
 
+  test('invite one where there are none', () => {
+    expect(notes('Alice')).toHaveAttribute('placeholder', 'Add a note');
+  });
+
   test('from other TOs appear', async () => {
     server = server.map(a => ({ ...a, notes: 'hi' }));
     await tick(REFRESH_MS);

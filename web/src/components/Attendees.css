@@ -219,6 +219,26 @@
   text-overflow: ellipsis;
 }
 
+/* Just words in the row, "Add a note" when there are none, until it's pointed
+   at or clicked. */
+.notes .input:not(:focus) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.notes .input:hover:not(:focus) {
+  border-color: var(--border-color);
+}
+
+.notes .input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.notes .input:focus::placeholder {
+  opacity: 0;
+}
+
 /* The row that failed may be far from the top of the page. */
 .save-error {
   position: sticky;
