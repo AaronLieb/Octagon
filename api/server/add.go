@@ -279,12 +279,12 @@ func (h *attendeesHandler) add(c *gin.Context) {
 	}
 
 	// Finish even if the TO closes the page: a half-finished add would confuse.
-	participantID, err := startggprod.Register(context.WithoutCancel(c.Request.Context()), tournamentID, eventID, startggprod.NewPlayer{
+	ctx := context.WithoutCancel(c.Request.Context())
+	participantID, err := startggprod.Register(ctx, tournamentID, eventID, startggprod.NewPlayer{
 		PlayerID: playerID, Prefix: req.Prefix, GamerTag: req.GamerTag,
 	})
-	if participantID != 0 {
-		h.registrations.clear()
-	}
+	// Even on an error, start.gg may have added them.
+	h.registrations.clear()
 	switch {
 	case errors.Is(err, startggprod.ErrNotLoggedIn):
 		h.session.expired()

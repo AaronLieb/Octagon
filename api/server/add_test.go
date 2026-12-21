@@ -140,10 +140,8 @@ func TestAddAttendee(t *testing.T) {
 			dev := setup(t, handlers{"GetParticipants": startggtest.JSON(octagon(tt.mainStarted))})
 			prod := startggtest.InstallProd(t, map[string]startggtest.Handler{
 				"GetCurrentUser": startggtest.JSON(`{"currentUser":{"id":5}}`),
+				"GetPassTypes":   startggtest.JSON(`{"tournament":{"registrationOptions":[{"visible":true,"values":[{"id":70}]}]}}`),
 				"RegisterPlayer": startggtest.JSON(`{"registerPlayer":{"id":600}}`),
-				"GetParticipantRegistration": func(vars map[string]any) (string, error) {
-					return fmt.Sprintf(`{"participant":{"id":600,"gamerTag":"x","events":[{"id":%v}],"eventsInfo":[],"tournament":{"events":[]}}}`, tt.wantEvent), nil
-				},
 			})
 			got := request(t, "POST", "/api/attendees", tt.body, tt.want, nil)
 			if !strings.Contains(got, tt.wantBody) {
@@ -164,7 +162,7 @@ func TestAddAttendee(t *testing.T) {
 				t.Errorf("sent player %v, want %s", fields["player"], tt.wantPlayer)
 			}
 			events, _ := json.Marshal(fields["events"])
-			if want := fmt.Sprintf(`[{"eventId":%v}]`, tt.wantEvent); string(events) != want {
+			if want := fmt.Sprintf(`[{"eventId":%v,"paid":true}]`, tt.wantEvent); string(events) != want {
 				t.Errorf("sent events %s, want %s", events, want)
 			}
 			if calls[0].Vars["tournamentId"] != float64(900) {

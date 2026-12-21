@@ -94,6 +94,19 @@ fragment FoundPlayer on Player {
   }
 }
 
+# The tournament's passes, one of which every new participant needs.
+query GetPassTypes($tournamentId: ID!) {
+  tournament(id: $tournamentId) {
+    registrationOptions(optionType: "tournament") {
+      visible
+      values {
+        id
+        additional
+      }
+    }
+  }
+}
+
 # start.gg answers with the new participant. A player without an account has
 # no id.
 # @genqlient(for: "RegisterPlayerPlayer.id", pointer: true, omitempty: true)
@@ -104,5 +117,23 @@ mutation RegisterPlayer(
 ) {
   registerPlayer(tournamentId: $tournamentId, fields: $fields) {
     id
+  }
+}
+
+# Participants in an event with a tag, to find one just added.
+query FindParticipants($tournamentId: ID!, $eventId: ID!, $gamerTag: String!) {
+  tournament(id: $tournamentId) {
+    participants(query: {perPage: 50, filter: {gamerTag: $gamerTag, eventIds: [$eventId]}}) {
+      nodes {
+        id
+        gamerTag
+        player {
+          id
+        }
+        events {
+          id
+        }
+      }
+    }
   }
 }

@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AaronLieb/octagon/config"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
@@ -341,38 +342,64 @@ func TestRemoveParticipant(t *testing.T) {
 	}
 }
 
+// passes has a hidden pass, then a spectator's and a competitor's.
+const passes = `{"tournament":{"registrationOptions":[
+	{"visible":false,"values":[{"id":50}]},
+	{"visible":true,"values":[{"id":60,"additional":{"venueType":"spectator"}},{"id":70,"additional":{"venueType":"competitor"}}]}]}}`
+
 func TestRegister(t *testing.T) {
-	registration := func(eventID int) startggtest.Handler {
-		return startggtest.JSON(fmt.Sprintf(`{"participant":{"id":600,"gamerTag":"New","events":[{"id":%d}],"eventsInfo":[],"tournament":{"events":[]}}}`, eventID))
+	defer startggprod.SetConfirmWaits([]time.Duration{0, 0, 0})()
+	const sent = `{"events":[{"eventId":31,"paid":true}],"passTypeId":70,"player":{"gamerTag":"New"},"venueFeePaid":true}`
+	// participant is how the website lists a participant.
+	participant := func(id, playerID int, tag string, event int) string {
+		return fmt.Sprintf(`{"id":%d,"gamerTag":%q,"player":{"id":%d},"events":[{"id":%d}]}`, id, tag, playerID, event)
 	}
 	tests := []struct {
-		name       string
-		player     startggprod.NewPlayer
-		user       string
-		register   startggtest.Handler
-		eventAfter int
-		wantID     int
-		wantErr    string
-		wantSent   string
+		name     string
+		player   startggprod.NewPlayer
+		user     string
+		register startggtest.Handler
+		// found is who the website lists from the given look on, counting from 1.
+		found     []string
+		shownFrom int
+		wantID    int
+		wantErr   string
+		wantSent  string
+		wantLooks int
 	}{
-		{"account", startggprod.NewPlayer{PlayerID: 7, GamerTag: "Bobby"}, `{"id":5}`,
-			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 31, 600, "", `{"events":[{"eventId":31}],"player":{"gamerTag":"Bobby","id":7}}`},
-		{"no account", startggprod.NewPlayer{Prefix: " SEA ", GamerTag: " New "}, `{"id":5}`,
-			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 31, 600, "", `{"events":[{"eventId":31}],"player":{"gamerTag":"New","prefix":"SEA"}}`},
-		{"no tag", startggprod.NewPlayer{GamerTag: " "}, `{"id":5}`, nil, 0, 0, "needs a tag", ""},
-		{"logged out", startggprod.NewPlayer{GamerTag: "New"}, `null`, nil, 0, 0, startggprod.ErrNotLoggedIn.Error(), ""},
-		{"refused", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
-			startggtest.Error(errors.New("not allowed")), 0, 0, "refused to add New", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
-		{"added elsewhere", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
-			startggtest.JSON(`{"registerPlayer":{"id":600}}`), 32, 600, "not to the event", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
-		{"no answer", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`,
-			startggtest.JSON(`{"registerPlayer":null}`), 0, 0, "didn't say", `{"events":[{"eventId":31}],"player":{"gamerTag":"New"}}`},
+		{"account", startggprod.NewPlayer{PlayerID: 7, GamerTag: "Bobby"}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":null}`),
+			[]string{participant(601, 8, "Bobby", 31), participant(600, 7, "Bobby", 31)}, 1, 600, "",
+			`{"events":[{"eventId":31,"paid":true}],"passTypeId":70,"player":{"gamerTag":"Bobby","id":7},"venueFeePaid":true}`, 1},
+		{"no account", startggprod.NewPlayer{Prefix: " SEA ", GamerTag: " New "}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":null}`),
+			[]string{participant(600, 9, "new", 31)}, 1, 600, "",
+			`{"events":[{"eventId":31,"paid":true}],"passTypeId":70,"player":{"gamerTag":"New","prefix":"SEA"},"venueFeePaid":true}`, 1},
+		{"shown late", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":null}`),
+			[]string{participant(600, 9, "New", 31)}, 3, 600, "", sent, 3},
+		{"never shown", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":null}`),
+			nil, 0, 0, "hasn't shown it yet", sent, 3},
+		{"in another event", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":null}`),
+			[]string{participant(600, 9, "New", 32)}, 1, 0, "hasn't shown it yet", sent, 3},
+		{"start.gg names them", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`, startggtest.JSON(`{"registerPlayer":{"id":600}}`),
+			nil, 0, 600, "", sent, 0},
+		{"no tag", startggprod.NewPlayer{GamerTag: " "}, `{"id":5}`, nil, nil, 0, 0, "needs a tag", "", 0},
+		{"logged out", startggprod.NewPlayer{GamerTag: "New"}, `null`, nil, nil, 0, 0, startggprod.ErrNotLoggedIn.Error(), "", 0},
+		{"refused", startggprod.NewPlayer{GamerTag: "New"}, `{"id":5}`, startggtest.Error(errors.New("not allowed")),
+			nil, 0, 0, "refused to add New", sent, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			looks := 0
 			handlers := map[string]startggtest.Handler{
-				"GetCurrentUser":             startggtest.JSON(`{"currentUser":` + tt.user + `}`),
-				"GetParticipantRegistration": registration(tt.eventAfter),
+				"GetCurrentUser": startggtest.JSON(`{"currentUser":` + tt.user + `}`),
+				"GetPassTypes":   startggtest.JSON(passes),
+				"FindParticipants": func(map[string]any) (string, error) {
+					looks++
+					nodes := ""
+					if tt.shownFrom > 0 && looks >= tt.shownFrom {
+						nodes = strings.Join(tt.found, ",")
+					}
+					return `{"tournament":{"participants":{"nodes":[` + nodes + `]}}}`, nil
+				},
 			}
 			if tt.register != nil {
 				handlers["RegisterPlayer"] = tt.register
@@ -381,6 +408,9 @@ func TestRegister(t *testing.T) {
 			id, err := startggprod.Register(context.Background(), 900, 31, tt.player)
 			if id != tt.wantID || (err == nil) != (tt.wantErr == "") || (err != nil && !strings.Contains(err.Error(), tt.wantErr)) {
 				t.Errorf("Register = %d, %v; want %d, %q", id, err, tt.wantID, tt.wantErr)
+			}
+			if looks != tt.wantLooks {
+				t.Errorf("looked %d times, want %d", looks, tt.wantLooks)
 			}
 			calls := fake.Calls("RegisterPlayer")
 			if tt.wantSent == "" {
@@ -392,9 +422,44 @@ func TestRegister(t *testing.T) {
 			if len(calls) != 1 {
 				t.Fatalf("%d registrations sent, want 1", len(calls))
 			}
-			sent, _ := json.Marshal(calls[0].Vars["fields"])
-			if string(sent) != tt.wantSent {
-				t.Errorf("sent %s, want %s", sent, tt.wantSent)
+			got, _ := json.Marshal(calls[0].Vars["fields"])
+			if string(got) != tt.wantSent {
+				t.Errorf("sent %s, want %s", got, tt.wantSent)
+			}
+		})
+	}
+}
+
+func TestRegisterPassType(t *testing.T) {
+	tests := []struct {
+		name, passes string
+		want         float64
+		wantErr      bool
+	}{
+		{"competitor pass", passes, 70, false},
+		{"first visible pass", `{"tournament":{"registrationOptions":[{"visible":false,"values":[{"id":50}]},{"visible":true,"values":[{"id":61,"additional":null},{"id":62}]}]}}`, 61, false},
+		{"no pass", `{"tournament":{"registrationOptions":[]}}`, 0, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := startggtest.InstallProd(t, map[string]startggtest.Handler{
+				"GetCurrentUser": startggtest.JSON(`{"currentUser":{"id":5}}`),
+				"GetPassTypes":   startggtest.JSON(tt.passes),
+				"RegisterPlayer": startggtest.JSON(`{"registerPlayer":{"id":600}}`),
+			})
+			_, err := startggprod.Register(context.Background(), 900, 31, startggprod.NewPlayer{GamerTag: "New"})
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want error %v", err, tt.wantErr)
+			}
+			calls := fake.Calls("RegisterPlayer")
+			if tt.wantErr {
+				if len(calls) != 0 {
+					t.Errorf("registered without a pass")
+				}
+				return
+			}
+			if got := calls[0].Vars["fields"].(map[string]any)["passTypeId"]; got != tt.want {
+				t.Errorf("pass %v, want %v", got, tt.want)
 			}
 		})
 	}
