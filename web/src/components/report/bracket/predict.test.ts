@@ -1,5 +1,5 @@
-import { findPlayer, predictor, setsOf } from './predict';
-import { fourPlayers, p, pools, set } from './fixtures';
+import { bracketOrder, findPlayer, predictor, setsOf } from './predict';
+import { fourPlayers, from, p, pools, set } from './fixtures';
 
 const byId = (id: string) => fourPlayers.find(s => s.id === id)!;
 
@@ -36,6 +36,31 @@ test("before the pools are done, a top bracket expects each pool's best, in turn
   // Pool 1 is 1, 4, 5, 8: 1 and 4 are expected through; Pool 2 is 2, 3, 6, 7.
   expect(t1.slots.map(slot => name(predicted(t1, slot)))).toEqual(['P1s1 (1)', 'P1s4 (4)']);
   expect(t2.slots.map(slot => name(predicted(t2, slot)))).toEqual(['P2s2 (2)', 'P2s3 (3)']);
+});
+
+test('a top bracket\'s losers side expects the rest of each pool, through the byes start.gg leaves out', () => {
+  // Pools of four: two go through on winners, two more drop to the top
+  // bracket's losers side, which starts with a bye each (unlisted).
+  const sets = pools().map(s => {
+    if (s.id === 't1') return { ...s, slots: [{ seedId: '101' }, { seedId: '103' }] as typeof s.slots };
+    if (s.id === 't2') return { ...s, slots: [{ seedId: '102' }, { seedId: '104' }] as typeof s.slots };
+    if (s.id.endsWith('l')) return { ...s, slots: [s.slots[0], { from: 'gone' }] as typeof s.slots }; // nobody is knocked out
+    return s;
+  });
+  const losers = set('tl', -3, 'LR2', [from('bye1'), from('bye2')], { phase: 'Top 4' });
+  const losers2 = set('tl2', -3, 'LR2', [from('bye3'), from('bye4')], { phase: 'Top 4' });
+  const all = [...sets, losers, losers2];
+  const predicted = predictor(all);
+  // Seeds 5 to 8 of the top bracket, in bracket order with the worse first:
+  // 8 v 5 (Pool 1's last and best left), then 7 v 6 (Pool 2's).
+  expect(losers.slots.map(slot => name(predicted(losers, slot)))).toEqual(['P1s8 (8)', 'P1s5 (5)']);
+  expect(losers2.slots.map(slot => name(predicted(losers2, slot)))).toEqual(['P2s7 (7)', 'P2s6 (6)']);
+});
+
+test('bracket order', () => {
+  expect(bracketOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+  expect(bracketOrder(2)).toEqual([1, 2]);
+  expect(bracketOrder(6)).toBeUndefined();
 });
 
 test('nobody is expected where start.gg says nothing yet', () => {

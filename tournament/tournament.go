@@ -111,6 +111,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 
 	waiting := waitingPlayers(nodes)
 	pool := poolLabels(nodes)
+	round := roundLabels(nodes)
 	var sets []Set
 	for _, node := range nodes {
 		if !slices.Contains(states, node.State) {
@@ -119,6 +120,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		if set, ok := parseSet(node); ok {
 			set.IsRedemption = isRedemption
 			set.Pool = pool(node)
+			set.Round = round(node)
 			set.Waiting = waiting[setKey(set.ID)]
 			sets = append(sets, set)
 		}
@@ -147,7 +149,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers) &&
 			(!isRedemption || entrants >= MinRedemptionEntrants) || next != "",
 		StartablePhase: next,
-		Bracket:        bracketSets(nodes, pool),
+		Bracket:        bracketSets(nodes, pool, round),
 	}, nil
 }
 

@@ -3,6 +3,8 @@ package tournament
 import (
 	"context"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/AaronLieb/octagon/startgg/startggtest"
@@ -99,5 +101,37 @@ func TestSeeds(t *testing.T) {
 	want := [2]BracketSlot{{Entrant: 22, Seed: 2, SeedID: "901", FromPool: "Pool 1"}, {SeedID: "902", FromPool: "Pool 2"}}
 	if got[0].Slots != want {
 		t.Errorf("slots %+v, want %+v", got[0].Slots, want)
+	}
+}
+
+// Regression: a Top 16's losers side starts with sets of a player and a bye,
+// which start.gg doesn't list, and it named the round after them "Losers
+// Round 1". A pool's first losers round, fed by a listed set, keeps its name.
+func TestRoundsAfterMissingByes(t *testing.T) {
+	set := func(id string, round int, text, phase string, from ...string) string {
+		slots := make([]string, len(from))
+		for i, f := range from {
+			slots[i] = `{"prereqType":"set","prereqId":"` + f + `"}`
+		}
+		return `{"id":"` + id + `","round":` + strconv.Itoa(round) + `,"fullRoundText":"` + text + `","state":1,
+			"phaseGroup":{"displayIdentifier":"1","phase":{"name":"` + phase + `"}},"slots":[` + strings.Join(slots, ",") + `]}`
+	}
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
+		set("w", 1, "Winners Quarter-Final", "Top 16"),
+		set("a", -3, "Losers Round 1", "Top 16", "bye1", "bye2"),
+		set("b", -4, "Losers Round 2", "Top 16", "w", "a"),
+		set("pw", 1, "Winners Round 1", "Pools"),
+		set("pl", -4, "Losers Round 1", "Pools", "pw", "bye3"),
+	))})
+	got, err := FetchEventSets(context.Background(), "e", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rounds []string
+	for _, s := range got.Bracket {
+		rounds = append(rounds, s.ID+" "+s.RoundText)
+	}
+	if want := []string{"w WQF", "a LR2", "b LR3", "pw WR1", "pl LR1"}; !reflect.DeepEqual(rounds, want) {
+		t.Errorf("rounds %q, want %q", rounds, want)
 	}
 }

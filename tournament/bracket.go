@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,13 +48,13 @@ type BracketSlot struct {
 }
 
 // bracketSets reads every set of an event, for drawing its bracket.
-func bracketSets(nodes []startgg.ReportableSet, pool func(startgg.ReportableSet) string) []BracketSet {
+func bracketSets(nodes []startgg.ReportableSet, pool func(startgg.ReportableSet) string, round func(startgg.ReportableSet) string) []BracketSet {
 	out := make([]BracketSet, 0, len(nodes))
 	for _, node := range nodes {
 		set := BracketSet{
 			ID:        startgg.ToString(node.Id),
 			Round:     node.Round,
-			RoundText: brackets.RoundLabel(node.FullRoundText, node.Round),
+			RoundText: round(node),
 			Phase:     node.PhaseGroup.Phase.Name,
 			State:     node.State,
 			StartedAt: unixTime(node.StartedAt),
@@ -187,4 +188,51 @@ func (s Seeds) Apply(sets []BracketSet) []BracketSet {
 		out[i] = set
 	}
 	return out
+}
+
+var losersRound = regexp.MustCompile(`^LR(\d+)$`)
+
+// roundLabels returns a set's round, like "WR1" or "LR2": brackets.RoundLabel,
+// except where start.gg leaves out a bracket's first losers round. A top
+// bracket's losers side starts with sets of a player and a bye, which
+// start.gg doesn't list, and it names the round after them "Losers Round 1".
+// A round is missing before one with a set whose players both come from sets
+// that aren't listed.
+func roundLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) string {
+	listed := map[string]bool{}
+	for _, node := range nodes {
+		listed[startgg.ToString(node.Id)] = true
+	}
+	group := func(node startgg.ReportableSet) string {
+		return node.PhaseGroup.Phase.Name + "/" + node.PhaseGroup.DisplayIdentifier
+	}
+	first := map[string]int{} // group → its first listed losers round, like -3
+	for _, node := range nodes {
+		if r, g := node.Round, group(node); r < 0 && (first[g] == 0 || r > first[g]) {
+			first[g] = r
+		}
+	}
+	missing := map[string]bool{}
+	for _, node := range nodes {
+		if node.Round == 0 || node.Round != first[group(node)] || len(node.Slots) == 0 {
+			continue
+		}
+		hidden := true
+		for _, slot := range node.Slots {
+			if slot.PrereqType != "set" || slot.PrereqId == "" || listed[slot.PrereqId] {
+				hidden = false
+			}
+		}
+		if hidden {
+			missing[group(node)] = true
+		}
+	}
+	return func(node startgg.ReportableSet) string {
+		label := brackets.RoundLabel(node.FullRoundText, node.Round)
+		if m := losersRound.FindStringSubmatch(label); m != nil && missing[group(node)] {
+			n, _ := strconv.Atoi(m[1])
+			return "LR" + strconv.Itoa(n+1)
+		}
+		return label
+	}
 }

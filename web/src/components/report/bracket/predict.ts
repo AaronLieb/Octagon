@@ -24,35 +24,64 @@ export function predictor(sets: BracketSet[]) {
     if (slot.player) return actual(slot);
     if (slot.seedId && fromPools().has(slot.seedId)) return fromPools().get(slot.seedId);
     const from = slot.from ? byId.get(slot.from) : undefined;
-    if (!from) return undefined;
+    if (!from) return slot.from ? fromPools().get(slot.from) : undefined;
     const [winner, loser] = outcome(from);
     return takesLoser(set, from) ? loser : winner;
   };
 
-  // Who a top bracket, like a Top 16, takes from the pools, by its seeds:
-  // until the pools are done start.gg can't say, but its seeds' IDs run Pool 1,
-  // Pool 2, Pool 1… best first. Each pool's best are the expected winners of
-  // its last winners sets, best seed first.
+  // Who a top bracket, like a Top 16, takes from the pools, by its seeds or
+  // by the bye sets start.gg doesn't list. Until the pools are done start.gg
+  // can't say, but its seeds' IDs run Pool 1, Pool 2, Pool 1… best first (the
+  // snake: seeds 1, 2, 3, 4 are from pools 1, 2, 2, 1). Each pool's best are the
+  // expected winners of its last winners sets, then everyone else not
+  // expected to be knocked out, best seed first.
   let pooled: Map<string, Seeded | undefined> | undefined;
   function fromPools() {
     if (pooled) return pooled;
     pooled = new Map();
     const pools = Array.from(new Set(sets.map(s => s.pool).filter((p): p is string => !!p)))
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    if (pools.length < 2) return pooled;
-    const best = pools.map(pool => {
-      const winners = sets.filter(s => s.pool === pool && sideOf(s) === 'winners');
+    const n = pools.length;
+    if (n < 2) return pooled;
+    const bySeed = (a: Seeded, b: Seeded) => seedOf(a) - seedOf(b);
+    const qualifiers = pools.map(pool => {
+      const ofPool = sets.filter(s => s.pool === pool);
+      const winners = ofPool.filter(s => sideOf(s) === 'winners');
       const fed = new Set(winners.flatMap(s => s.slots.map(slot => slot.from)));
-      return winners
-        .filter(s => !fed.has(s.id))
-        .map(s => outcome(s)[0])
-        .filter((p): p is Seeded => !!p)
-        .sort((a, b) => seedOf(a) - seedOf(b));
+      const through = winners.filter(s => !fed.has(s.id)).map(s => outcome(s)[0]).filter((p): p is Seeded => !!p).sort(bySeed);
+      const out = new Set(ofPool.filter(s => sideOf(s) === 'losers').map(s => outcome(s)[1]?.name));
+      const players = new Map<string, Seeded>();
+      ofPool.forEach(s => s.slots.forEach(slot => slot.player && players.set(slot.player.name, actual(slot)!)));
+      const done = new Set(through.map(p => p.name));
+      const rest = Array.from(players.values()).filter(p => !done.has(p.name) && !out.has(p.name)).sort(bySeed);
+      return [...through, ...rest];
     });
-    const ids = Array.from(new Set(sets.filter(s => !s.pool).flatMap(s => s.slots.map(slot => slot.seedId))))
+    // The pool and place of the top bracket's seed s, counting from 0.
+    const fromSeed = (s: number) => {
+      const round = Math.floor(s / n);
+      const pool = round % 2 === 0 ? s % n : n - 1 - (s % n);
+      return qualifiers[pool][round];
+    };
+    const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
+    const top = sets.filter(s => !s.pool);
+    const ids = Array.from(new Set(top.flatMap(s => s.slots.map(slot => slot.seedId))))
       .filter((id): id is string => !!id)
-      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    ids.forEach((id, k) => pooled!.set(id, best[k % pools.length][Math.floor(k / pools.length)]));
+      .sort(numeric);
+    ids.forEach((id, k) => pooled!.set(id, qualifiers[k % n][Math.floor(k / n)]));
+    // The losers side starts with sets of a player and a bye, unlisted: in
+    // bracket order of the seeds after the winners side's, the worse of each
+    // pair first (on #100, seeds 16, 9, 13, 12, 15, 10, 14, 11).
+    const listed = new Set(sets.map(s => s.id));
+    const byes = Array.from(new Set(top.filter(s => sideOf(s) === 'losers').flatMap(s => s.slots.map(slot => slot.from))))
+      .filter((id): id is string => !!id && !listed.has(id))
+      .sort(numeric);
+    const order = bracketOrder(byes.length);
+    if (order) {
+      byes.forEach((id, i) => {
+        const [better, worse] = [order[i - (i % 2)], order[i - (i % 2) + 1]];
+        pooled!.set(id, fromSeed(ids.length + (i % 2 === 0 ? worse : better) - 1));
+      });
+    }
     return pooled;
   }
 
@@ -104,4 +133,18 @@ export function findPlayer(sets: BracketSet[], query: string): string | undefine
     names.find(n => n.toLowerCase().startsWith(q)) ??
     names.find(n => n.toLowerCase().includes(q))
   );
+}
+
+/**
+ * Seeds 1 to n in bracket order, each pair a first-round set: 1, 8, 4, 5, 2,
+ * 7, 3, 6 for eight. Undefined unless n is a power of two.
+ */
+export function bracketOrder(n: number): number[] | undefined {
+  if (n < 2 || (n & (n - 1)) !== 0) return undefined;
+  let order = [1];
+  while (order.length < n) {
+    const size = order.length * 2;
+    order = order.flatMap(s => [s, size + 1 - s]);
+  }
+  return order;
 }
