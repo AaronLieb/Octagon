@@ -186,12 +186,12 @@ const Conflicts: React.FC = () => {
             onChange={p => setForm({ ...form, players: p })}
           />
         </div>
-        <p className="hint">
-          {play
-            ? 'Seeds two players so they meet, in the round chosen or any round.'
-            : 'Seeds the players so that none of them meet, in the round chosen or any round. Choose as many as you like.'}
-          {attendees.length === 0 && ' Players are chosen from the attendees of the tournament at the top of the page.'}
-        </p>
+        {(!play || attendees.length === 0) && (
+          <p className="hint">
+            {!play && 'Any number of players: none of them will meet.'}
+            {attendees.length === 0 && ' Players come from the attendees of the tournament at the top of the page.'}
+          </p>
+        )}
         <div className="form-row">
           <div className="field">
             <span>{play ? 'How firmly' : 'Strictness'}</span>
@@ -217,15 +217,14 @@ const Conflicts: React.FC = () => {
           </label>
           <label className="grow">
             Reason
-            <input className="input" value={form.reason} placeholder="Same crew, roommates…" onChange={e => setForm({ ...form, reason: e.target.value })} />
+            <input className="input" value={form.reason} placeholder="Carpool, roommates…" onChange={e => setForm({ ...form, reason: e.target.value })} />
           </label>
           <button type="button" className="btn btn-primary" disabled={!canAdd} onClick={addConflict}>
             {play ? 'Add set request' : 'Add conflict'}
           </button>
         </div>
         <p className="hint">
-          Higher is stricter: {play ? 'R3' : 'P3'} is almost always kept, even if it moves players far from their
-          seeds. {play ? 'R1' : 'P1'} gives way when keeping it would change the seeding a lot.
+          Higher is stricter. {play ? 'R1' : 'P1'} gives way if keeping it would change the seeding a lot.
         </p>
       </section>
 
@@ -245,7 +244,7 @@ const Conflicts: React.FC = () => {
           `Saved ${conflicts ? '(0)' : ''}`
         )}
       </h2>
-      {conflicts?.length === 0 && <p className="empty">No conflicts saved. Last week's matchups are avoided without one.</p>}
+      {conflicts?.length === 0 && <p className="empty">No conflicts saved. Recent rematches are avoided without one.</p>}
       {!!conflicts?.length && showSaved && (
         <table className="table saved-table" id="saved-conflicts">
           <thead>
@@ -315,9 +314,8 @@ const Conflicts: React.FC = () => {
           <button type="button" className="btn btn-primary" disabled={!canSaveBias} onClick={saveBias}>Save bias</button>
         </div>
         <p className="hint">
-          Seeds a player as if they'll finish better or worse than their rating says, in the placement groups SPR
-          counts (1st, 2nd, 3rd, 4th, 5th, 7th, 9th, 13th…): +1 seeds a 9th seed 7th, −1 seeds them 13th, and +0.5
-          halfway, 8th. A player has one bias; saving another replaces it.
+          +1 seeds a player to last one more losers round than their rating says, −1 one fewer. Saving another bias
+          for them replaces it.
         </p>
       </section>
       {biases?.length === 0 && <p className="empty">No rating biases.</p>}

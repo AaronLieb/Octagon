@@ -76,9 +76,11 @@ test('makes two players play, as a set request', async () => {
   expect(body('POST')).toMatchObject({ priority: -1, expiration: null, round: null });
 });
 
-test('explains strictness', async () => {
+test('explains strictness and biases', async () => {
   await renderPage();
-  expect(addForm().getByText(/Higher is stricter: P3 is almost always kept/)).toBeInTheDocument();
+  expect(addForm().getByText('Higher is stricter. P1 gives way if keeping it would change the seeding a lot.')).toBeInTheDocument();
+  expect(biasForm().getByText(/\+1 seeds a player to last one more losers round than their rating says/)).toBeInTheDocument();
+  expect(addForm().getByPlaceholderText('Carpool, roommates…')).toBeInTheDocument();
 });
 
 test('lists conflicts as the server orders them, newest first, and deletes by ID', async () => {
