@@ -76,15 +76,16 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // A player who is only in the other event is looked for there.
   const name = bracket ? findPlayer(bracket.sets, query) : undefined;
-  const elsewhere = !name && query.trim() ? brackets.find(b => findPlayer(b.sets, query)) : undefined;
-  const elsewhereEvent = elsewhere?.event;
-  useEffect(() => {
-    if (!elsewhereEvent) return;
-    setChosen(elsewhereEvent);
-    sessionStorage.setItem(EVENT_KEY, elsewhereEvent);
-  }, [elsewhereEvent]);
+  // A player who is only in the other event is looked for there, as the
+  // search is typed. Not after: then the TO chose the event shown.
+  const search = (next: string) => {
+    setQuery(next);
+    setStep(0);
+    if (!next.trim() || !bracket || findPlayer(bracket.sets, next)) return;
+    const elsewhere = brackets.find(b => findPlayer(b.sets, next));
+    if (elsewhere) choose(elsewhere.event);
+  };
 
   const predicted = useMemo(() => (bracket ? predictor(bracket.sets) : () => undefined), [bracket]);
   const sections = useMemo(
@@ -215,10 +216,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
             ref={searchRef}
             type="search"
             value={query}
-            onChange={e => {
-              setQuery(e.target.value);
-              setStep(0);
-            }}
+            onChange={e => search(e.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Find a player"
             aria-label="Find a player in the bracket"

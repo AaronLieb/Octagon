@@ -657,6 +657,22 @@ describe('bracket view', () => {
     expect(screen.getByRole('searchbox', { name: 'Find a player in the bracket' })).toHaveFocus();
   });
 
+  // Regression: the search switched back to the player's event, so the other
+  // event couldn't be chosen while it had a player in it.
+  test('an event can be chosen while a search finds a player in another', async () => {
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a player in the bracket' }), { target: { value: 'dee' } });
+    const redemption = screen.getByRole('button', { name: 'Redemption Bracket' });
+    fireEvent.click(redemption);
+    await tick(0);
+    expect(redemption).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('[data-set="r1"]')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Ultimate Singles' }));
+    await tick(0);
+    expect(screen.getByRole('button', { name: 'Ultimate Singles' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('a player only in the other event is found there', async () => {
     renderReport();
     await screen.findByRole('heading', { name: 'Bracket' });
