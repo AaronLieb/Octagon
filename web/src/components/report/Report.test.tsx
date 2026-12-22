@@ -211,6 +211,19 @@ describe('calling sets', () => {
     expect(count(/In progress/)).toBe('2');
   });
 
+  test('the toolbar counts every set called and not finished, whatever the search', async () => {
+    renderReport();
+    await tick(0);
+    const called = () => screen.getByTitle('Sets called and not finished');
+    expect(called()).toHaveTextContent('1 set called');
+    // A search for someone else empties In progress, but not the count.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search players' }), { target: { value: 'carol' } });
+    expect(count(/In progress/)).toBe('0');
+    expect(called()).toHaveTextContent('1 set called');
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(called()).toHaveTextContent('2 sets called');
+  });
+
   test('puts the set back and says why when calling fails', async () => {
     start.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'this set has already been reported' }) });
     renderReport();

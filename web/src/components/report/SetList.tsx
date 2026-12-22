@@ -226,6 +226,8 @@ export function SetList({
     setHighlightedId(null);
   };
   const open = (sets ?? []).filter(s => s.state !== COMPLETED);
+  // Every set called and not finished, whatever the search or pool.
+  const called = open.filter(s => STARTED_STATES.includes(s.state)).length;
 
   const shown = (sets ?? []).filter(s => !pool || s.pool === pool).filter(matches(query));
   const ready = shown.filter(s => READY_STATES.includes(s.state));
@@ -289,6 +291,11 @@ export function SetList({
           spellCheck={false}
         />
         <div className="report-toolbar-right">
+          {sets !== null && (
+            <span className="called-count" title="Sets called and not finished">
+              <strong>{called}</strong> {called === 1 ? 'set' : 'sets'} called
+            </span>
+          )}
           <label className="completed-toggle">
             <input type="checkbox" checked={includeCompleted} onChange={e => onIncludeCompletedChange(e.target.checked)} />
             Show completed
