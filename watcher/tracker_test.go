@@ -336,3 +336,30 @@ func TestTrackerForgetsFighters(t *testing.T) {
 		t.Errorf("events = %+v, want a game started without characters", events)
 	}
 }
+
+func TestTrackerButtonCheck(t *testing.T) {
+	start := frame{2, 0, 3, 0, 3}
+	// The left player takes their own stocks, at 0%, and the right wins.
+	lastKO := []frame{{2, -1, -1, 0, 3}, with(hidden, 5)}
+	tests := []struct {
+		name   string
+		frames []frame
+		kind   EventKind
+		want   bool
+	}{
+		{"stocks taken at 0% in a short game", []frame{start, {10, 0, 2, 0, 3}, {10, 0, 1, 0, 3}}, Unclear, true},
+		{"under 90 s is still a button check", []frame{start, {30, 0, 2, 0, 3}, {30, 0, 1, 0, 3}, {15, 0, 1, 0, 3}}, GameWon, true},
+		{"over 90 s is a game", []frame{start, {40, 0, 2, 0, 3}, {40, 0, 1, 0, 3}, {10, 0, 1, 0, 3}}, GameWon, false},
+		{"most stocks lost after taking damage", []frame{start, {5, 40, 3, 0, 3}, {10, 0, 2, 0, 3}, {5, 50, 2, 0, 3}, {10, 0, 1, 0, 3}}, Unclear, false},
+		{"one of three lost with damage", []frame{start, {5, 40, 3, 0, 3}, {10, 0, 2, 0, 3}, {10, 0, 1, 0, 3}}, Unclear, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			events := run(append(tt.frames, lastKO...), 0)
+			end := events[len(events)-1]
+			if end.Kind != tt.kind || end.ButtonCheck != tt.want {
+				t.Errorf("ended with %v, button check %v; want %v, %v (%s)", end.Kind, end.ButtonCheck, tt.kind, tt.want, end.Reason)
+			}
+		})
+	}
+}

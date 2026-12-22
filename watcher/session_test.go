@@ -330,3 +330,34 @@ func TestSessionStatus(t *testing.T) {
 		t.Errorf("retrying = %+v, want 2 tries since game 2 ended", got.Retrying)
 	}
 }
+
+func TestSessionDropsAButtonCheck(t *testing.T) {
+	for _, kind := range []EventKind{GameWon, Unclear} {
+		api := newFake()
+		clips := &fakeClipper{played: make(chan []string, 1)}
+		s := NewSession(api, clips, 5)
+		ctx := context.Background()
+		s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+		s.Handle(ctx, []Event{{Kind: StockLost, At: t0.Add(10 * time.Second), Side: 0, Stocks: 2}})
+		s.Handle(ctx, []Event{{Kind: kind, At: t0.Add(40 * time.Second), Side: 1, Stocks: 3, ButtonCheck: true}})
+		s.Tick(ctx, t0.Add(time.Minute))
+		if len(api.saves) != 0 || s.problem != "" || len(s.clips) != 0 {
+			t.Errorf("%v: saves = %v, problem = %q, clips = %v; want a button check dropped", kind, api.saves, s.problem, s.clips)
+		}
+		game(s, t0.Add(2*time.Minute), 0)
+		if want := []save{{[]int{1}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
+			t.Errorf("%v: saves = %v, want game 1 after the button check", kind, api.saves)
+		}
+	}
+}
+
+func TestSessionKeepsAButtonCheckAfterGameOne(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	at := game(s, t0, 0)
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}, {Kind: GameWon, At: at.Add(80 * time.Second), Side: 1, Stocks: 3, ButtonCheck: true}})
+	if want := []save{{[]int{1}, false}, {[]int{1, 2}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want game 2 counted", api.saves)
+	}
+}

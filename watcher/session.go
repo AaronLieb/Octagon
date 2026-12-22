@@ -171,12 +171,17 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 			s.clipSoon(e.At)
 		case Spike:
 			s.clipSoon(e.At)
-		case GameWon:
+		case GameWon, Unclear:
 			s.playing = false
-			s.won(ctx, e)
-		case Unclear:
-			s.playing = false
-			if s.set != nil && !s.done && s.problem == "" {
+			if e.ButtonCheck && s.set != nil && len(s.games) == 0 && s.problem == "" {
+				// Players checking their controllers before game 1.
+				log.Info("Button check: not a game of the set", "set", s.set.ID)
+				s.dropClips()
+				continue
+			}
+			if e.Kind == GameWon {
+				s.won(ctx, e)
+			} else if s.set != nil && !s.done && s.problem == "" {
 				s.unsure = len(s.games) + 1
 				s.problem = fmt.Sprintf("Game %d: %s", s.unsure, e.Reason)
 				if !strings.HasSuffix(s.problem, "?") {
@@ -392,6 +397,13 @@ func (s *Session) playClips() {
 			log.Warn("Couldn't play the replays", "err", err)
 		}
 	}()
+}
+
+// dropClips forgets the clips saved so far, and any due.
+func (s *Session) dropClips() {
+	s.mu.Lock()
+	s.clips, s.clipDue = nil, time.Time{}
+	s.mu.Unlock()
 }
 
 // saveClip saves the replay buffer as a clip of the set.

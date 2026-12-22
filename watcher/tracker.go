@@ -27,6 +27,10 @@ const (
 	// minGame is shorter than any real game. Shorter ones are players
 	// resetting a game, by taking their own stocks.
 	minGame = 75 * time.Second
+	// buttonCheck is how short a game must be to be a button check: players
+	// trying their controllers before a set, then taking their own stocks
+	// at 0%.
+	buttonCheck = 90 * time.Second
 	// spikeRise and spikeWithin define a cool moment: a player's percent rising
 	// by spikeRise within spikeWithin.
 	spikeRise   = 40
@@ -89,6 +93,11 @@ type Event struct {
 	// Characters are the fighters of a GameStarted, left then right: their
 	// start.gg IDs, 0 if unknown.
 	Characters [2]int
+	// ButtonCheck marks the end (GameWon or Unclear) of a game under
+	// buttonCheck long in which more than half of the stocks lost were lost
+	// at 0%. Before a set's first game, it was players checking their
+	// controllers, not a game of the set.
+	ButtonCheck bool
 }
 
 type read struct {
@@ -115,6 +124,9 @@ type Tracker struct {
 	spiked   [2]time.Time // when each player's last spike was
 	last     snapshot     // the last time both players were read in full
 	sudden   bool         // the game went to sudden death
+	peak     [2]int       // each player's highest percent since they last lost a stock
+	lost     int          // stocks lost in the game
+	atZero   int          // of them, lost without taking damage
 	names    []names      // the fighters the VS screen named, since the last game
 }
 
@@ -172,6 +184,7 @@ func (t *Tracker) wait(at time.Time) []Event {
 	t.started = at
 	t.percents = [2][]sample{}
 	t.last, t.sudden = snapshot{}, false
+	t.peak, t.lost, t.atZero = [2]int{}, 0, 0
 	chars := t.fighters(at)
 	t.names = nil
 	return []Event{{Kind: GameStarted, At: at, Stocks: s0, Characters: chars}}
@@ -238,6 +251,9 @@ func (t *Tracker) play(at time.Time) []Event {
 		}
 		shown = true
 		if n < t.stocks[side] && !t.sudden {
+			for range t.stocks[side] - n {
+				t.lose(side)
+			}
 			t.stocks[side] = n
 			events = append(events, Event{Kind: StockLost, At: at, Side: side, Stocks: n})
 		}
@@ -255,6 +271,7 @@ func (t *Tracker) play(at time.Time) []Event {
 		}
 		if !t.sudden {
 			events = append(events, t.spike(at, side, p)...)
+			t.peak[side] = max(t.peak[side], p)
 		}
 	}
 	_, sok0 := t.stockCount(0)
@@ -276,9 +293,23 @@ func (t *Tracker) play(at time.Time) []Event {
 	result := t.result(at)
 	if loser := 1 - result.Side; result.Kind == GameWon && !result.OnTime && t.stocks[loser] > 0 {
 		// The last KO, which no read of the stocks showed.
+		t.lose(loser)
 		events = append(events, Event{Kind: StockLost, At: t.shownAt[loser], Side: loser, Stocks: 0})
+	} else if loser, losers := t.knockedOut(); result.Kind == Unclear && losers == 1 && t.stocks[loser] > 0 {
+		// A game too short to call still ended on a KO, for a button check.
+		t.lose(loser)
 	}
+	result.ButtonCheck = at.Sub(t.started) < buttonCheck && t.lost > 0 && 2*t.atZero > t.lost
 	return append(events, result)
+}
+
+// lose counts a stock a player lost, and whether they had taken damage.
+func (t *Tracker) lose(side int) {
+	t.lost++
+	if t.peak[side] == 0 {
+		t.atZero++
+	}
+	t.peak[side] = 0
 }
 
 // result says who won a game that has just ended, if it ended on a last KO.
@@ -286,19 +317,7 @@ func (t *Tracker) play(at time.Time) []Event {
 // their percent or stocks vanished at least lastKO before the winner's. The winner
 // must have stocks left.
 func (t *Tracker) result(at time.Time) Event {
-	losers := 0
-	loser := 0
-	for side := range 2 {
-		other := 1 - side
-		if t.stocks[other] == 0 {
-			continue
-		}
-		ko := t.stocks[side] == 1 && t.shownAt[other].Sub(t.shownAt[side]) >= lastKO
-		if t.stocks[side] == 0 || ko {
-			losers++
-			loser = side
-		}
-	}
+	loser, losers := t.knockedOut()
 	// The HUD was still up when the clock ran out, and both players' panels
 	// went together, as at TIME!
 	together := t.shownAt[0].Sub(t.shownAt[1]).Abs() < lastKO
@@ -326,6 +345,25 @@ func (t *Tracker) result(at time.Time) Event {
 	}
 	winner := 1 - loser
 	return Event{Kind: GameWon, At: at, Side: winner, Stocks: t.stocks[winner]}
+}
+
+// knockedOut is who lost the game on a last KO, and how many players look
+// like they did. The loser has had their stocks read as 0, or was on their
+// last stock and their percent or stocks vanished at least lastKO before the
+// winner's, who has stocks left.
+func (t *Tracker) knockedOut() (loser, losers int) {
+	for side := range 2 {
+		other := 1 - side
+		if t.stocks[other] == 0 {
+			continue
+		}
+		ko := t.stocks[side] == 1 && t.shownAt[other].Sub(t.shownAt[side]) >= lastKO
+		if t.stocks[side] == 0 || ko {
+			losers++
+			loser = side
+		}
+	}
+	return loser, losers
 }
 
 // atClockEnd reports whether a time is when the game's clock ran out, if it

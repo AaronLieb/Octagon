@@ -110,6 +110,12 @@ func describe(e watcher.Event) string {
 		return fmt.Sprintf("%s lost a stock, %d left", side, e.Stocks)
 	case watcher.Spike:
 		return fmt.Sprintf("%s took %d%% to %d%%", side, e.From, e.To)
+	case watcher.GameWon, watcher.Unclear:
+		if e.ButtonCheck {
+			return "BUTTON CHECK (dropped before a set's first game), else " + describe(watcher.Event{Kind: e.Kind, Side: e.Side, Stocks: e.Stocks, Reason: e.Reason, OnTime: e.OnTime})
+		}
+	}
+	switch e.Kind {
 	case watcher.GameWon:
 		if e.OnTime {
 			return fmt.Sprintf("GAME: %s won %s", side, e.Reason)
