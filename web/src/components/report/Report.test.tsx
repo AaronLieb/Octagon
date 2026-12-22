@@ -621,11 +621,18 @@ describe('bracket view', () => {
     const search = screen.getByRole('searchbox', { name: 'Find a player in the bracket' });
     expect(search).toHaveFocus();
     fireEvent.change(search, { target: { value: 'dee' } });
-    expect(screen.getByRole('status')).toHaveTextContent('Dee: LR1 · Enter for their winners set');
-    expect(document.querySelector('[data-set="l1"] .bk-card')).toHaveClass('found');
+    const card = (id: string) => document.querySelector(`[data-set="${id}"] .bk-card`);
+    expect(card('l1')).toHaveClass('found');
+    expect(card('w1')).not.toHaveClass('found');
+    // Every one of their sets stands out, and nobody else's.
+    expect(card('l1')).toHaveClass('theirs');
+    expect(card('w1')).toHaveClass('theirs');
+    expect(card('w2')).not.toHaveClass('theirs');
     fireEvent.keyDown(search, { key: 'Enter' });
-    expect(screen.getByRole('status')).toHaveTextContent('Dee: WR1 · Enter for their losers set');
-    expect(document.querySelector('[data-set="w1"] .bk-card')).toHaveClass('found');
+    expect(card('w1')).toHaveClass('found');
+    expect(card('l1')).not.toHaveClass('found');
+    // Nothing is written under the search.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   test('/ still goes to the search from the empty list search, which has the cursor', async () => {
@@ -642,6 +649,6 @@ describe('bracket view', () => {
     await screen.findByRole('heading', { name: 'Bracket' });
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a player in the bracket' }), { target: { value: 'zed' } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Redemption Bracket' })).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByRole('status')).toHaveTextContent('Zed: WR1');
+    expect(document.querySelector('[data-set="r1"] .bk-card')).toHaveClass('found');
   });
 });

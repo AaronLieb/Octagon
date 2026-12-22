@@ -55,13 +55,6 @@
   font-size: 0.75rem;
 }
 
-.bracket-status-line {
-  margin: -4px 0 12px;
-  color: var(--text-secondary);
-  font-size: 0.85rem;
-  text-align: right;
-}
-
 .bracket-section + .bracket-section {
   margin-top: 24px;
 }
@@ -147,6 +140,12 @@
 
 .bk-card.done {
   background: var(--bg-primary);
+}
+
+/* Every set of the player searched for; the one brought into view stands out more. */
+.bk-card.theirs {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .bk-card.found {

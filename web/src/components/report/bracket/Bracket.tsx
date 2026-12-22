@@ -113,15 +113,6 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     e.stopPropagation();
   };
 
-  let status = '';
-  if (query.trim() && !name) status = `No one called “${query.trim()}” in the bracket`;
-  if (target && name) {
-    const phased = bracket.sets.some(s => s.phase !== target.phase);
-    const where = [target.pool ?? (phased ? target.phase : ''), target.roundText].filter(Boolean).join(', ');
-    const next = found.length > 1 ? (target === found[0] ? ' · Enter for their winners set' : ' · Enter for their losers set') : '';
-    status = `${name}: ${where}${next}`;
-  }
-
   const slotRow = (set: BracketSet, slot: BracketSlot, i: number) => {
     const won = set.winner === i + 1;
     const lost = !!set.winner && !won;
@@ -149,9 +140,10 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     const time = playing && startedAt ? elapsed(startedAt, now) : '';
     const long = playing && !!startedAt && now - Date.parse(startedAt) > LONG_SET_MS;
     const isTarget = set === target;
+    const theirs = !!name && set.slots.some(slot => slot.player?.name === name);
     const className = [
       'bk-card', done && 'done', playing && 'playing', (callable || time || (set.stream && !done)) && 'has-side',
-      isTarget && `found flash-${flash % 2}`, toReport && 'clickable',
+      theirs && 'theirs', isTarget && `found flash-${flash % 2}`, toReport && 'clickable',
     ].filter(Boolean).join(' ');
     const players = `${set.slots[0].player?.name ?? 'to be decided'} vs ${set.slots[1].player?.name ?? 'to be decided'}`;
     const body = (
@@ -221,7 +213,6 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
           <kbd aria-hidden="true">/</kbd>
         </label>
       </div>
-      {status && <p className="bracket-status-line" role="status">{status}</p>}
 
       {sections.map(section => (
         <div key={section.side} className="bracket-section">
