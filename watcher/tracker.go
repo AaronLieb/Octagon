@@ -32,6 +32,18 @@ const (
 	spikeWithin = 2 * time.Second
 	// maxRise is more than any real rise within spikeWithin: a bigger one is a misread.
 	maxRise = 150
+	// clockDelay is how long after a game starts (when the watcher sees both
+	// players at 0% for startAfter) its clock starts: after 3, 2, 1, GO!
+	// Measured at 2 to 2.5 s on eight games of Scrims Showdown 203.
+	clockDelay = 2300 * time.Millisecond
+	// clockSlack is how far the clock's end may be from where clockDelay puts it.
+	clockSlack = 1500 * time.Millisecond
+	// afterTime is how long after the clock runs out the HUD can still be up,
+	// for TIME! and the start of sudden death. Ending later, the game was
+	// paused, so the clock's end isn't known.
+	afterTime = 10 * time.Second
+	// suddenDeath is the percent both players are at in sudden death.
+	suddenDeath = 300
 )
 
 // EventKind says what happened.
@@ -44,7 +56,8 @@ const (
 	StockLost
 	// Spike: Side's percent rose quickly, From to To. A cool moment.
 	Spike
-	// GameWon: Side won the game, with Stocks left.
+	// GameWon: Side won the game, with Stocks left. OnTime means it was won
+	// when the clock ran out, and the loser had LoserStocks left.
 	GameWon
 	// Unclear: a game ended in a way the watcher can't call, such as a
 	// timeout, a quit or a disconnect. Reason says what was seen.
@@ -60,6 +73,9 @@ type Event struct {
 	Stocks   int
 	From, To int
 	Reason   string
+	// OnTime and LoserStocks are for a GameWon when the clock ran out.
+	OnTime      bool
+	LoserStocks int
 }
 
 type read struct {
@@ -67,8 +83,14 @@ type read struct {
 	hud.Reading
 }
 
-// Tracker turns HUD reads into game events. The zero value is ready to use.
+// Tracker turns HUD reads into game events. The zero value is ready to use,
+// and leaves every timeout for a TO.
 type Tracker struct {
+	// Timer is the game clock of the ruleset, such as 7 minutes. When it runs
+	// out, the player with more stocks wins, or with as many, the one at the
+	// lower percent: sudden death doesn't count. 0 leaves timeouts Unclear.
+	Timer time.Duration
+
 	reads    []read
 	playing  bool
 	stocks   [2]int       // stocks left in the game being played
@@ -78,6 +100,15 @@ type Tracker struct {
 	since    time.Time    // when both players were first seen at 0% before a game
 	percents [2][]sample  // recent sure percents, for spikes
 	spiked   [2]time.Time // when each player's last spike was
+	last     snapshot     // the last time both players were read in full
+	sudden   bool         // the game went to sudden death
+}
+
+// snapshot is both players' stocks and percents at a moment.
+type snapshot struct {
+	at       time.Time
+	stocks   [2]int
+	percents [2]int
 }
 
 type sample struct {
@@ -119,19 +150,27 @@ func (t *Tracker) wait(at time.Time) []Event {
 	t.shownAt = [2]time.Time{at, at}
 	t.started = at
 	t.percents = [2][]sample{}
+	t.last, t.sudden = snapshot{}, false
 	return []Event{{Kind: GameStarted, At: at, Stocks: s0}}
 }
 
 func (t *Tracker) play(at time.Time) []Event {
 	var events []Event
 	shown := false
+	p0, ok0 := t.percent(0)
+	p1, ok1 := t.percent(1)
+	if t.Timer > 0 && ok0 && ok1 && p0 >= suddenDeath && p1 >= suddenDeath && !t.sudden && t.atClockEnd(at) {
+		// The clock ran out on tied stocks. What follows doesn't count.
+		t.sudden = true
+		t.stocks = t.last.stocks
+	}
 	for side := range 2 {
 		n, ok := t.stockCount(side)
 		if !ok {
 			continue
 		}
 		shown = true
-		if n < t.stocks[side] {
+		if n < t.stocks[side] && !t.sudden {
 			t.stocks[side] = n
 			events = append(events, Event{Kind: StockLost, At: at, Side: side, Stocks: n})
 		}
@@ -147,7 +186,14 @@ func (t *Tracker) play(at time.Time) []Event {
 		if _, ok := t.stockCount(side); ok {
 			t.shownAt[side] = at
 		}
-		events = append(events, t.spike(at, side, p)...)
+		if !t.sudden {
+			events = append(events, t.spike(at, side, p)...)
+		}
+	}
+	_, sok0 := t.stockCount(0)
+	_, sok1 := t.stockCount(1)
+	if ok0 && ok1 && sok0 && sok1 && !t.sudden {
+		t.last = snapshot{at: at, stocks: t.stocks, percents: [2]int{p0, p1}}
 	}
 	if shown {
 		t.lastSeen = at
@@ -161,7 +207,7 @@ func (t *Tracker) play(at time.Time) []Event {
 	t.playing = false
 	t.reads = nil
 	result := t.result(at)
-	if loser := 1 - result.Side; result.Kind == GameWon && t.stocks[loser] > 0 {
+	if loser := 1 - result.Side; result.Kind == GameWon && !result.OnTime && t.stocks[loser] > 0 {
 		// The last KO, which no read of the stocks showed.
 		events = append(events, Event{Kind: StockLost, At: t.shownAt[loser], Side: loser, Stocks: 0})
 	}
@@ -186,9 +232,24 @@ func (t *Tracker) result(at time.Time) Event {
 			loser = side
 		}
 	}
+	// The HUD was still up when the clock ran out, and both players' panels
+	// went together, as at TIME!
+	together := t.shownAt[0].Sub(t.shownAt[1]).Abs() < lastKO
+	timedOut := t.Timer > 0 && t.atClockEnd(t.lastSeen)
 	switch {
 	case at.Sub(t.started) < minGame:
 		return Event{Kind: Unclear, At: at, Reason: fmt.Sprintf("the game took only %d seconds: did the players reset it?", int(at.Sub(t.started).Seconds()))}
+	case t.sudden:
+		return t.onTime(at)
+	case losers == 0 && timedOut && together:
+		// Both players were read in full until the end: nobody was knocked
+		// out without their stock icon having gone yet.
+		if t.last.at.Before(t.lastSeen.Add(-window)) {
+			return Event{Kind: Unclear, At: at, Reason: "the clock ran out, but the stocks and percents at the end couldn't be read"}
+		}
+		return t.onTime(at)
+	case losers == 0 && timedOut:
+		return Event{Kind: Unclear, At: at, Reason: "the clock ran out just as a player was knocked out, before their stock icon went"}
 	case t.stocks[0] == 0 && t.stocks[1] == 0:
 		return Event{Kind: Unclear, At: at, Reason: "both players were seen with no stocks left"}
 	case losers == 0:
@@ -198,6 +259,29 @@ func (t *Tracker) result(at time.Time) Event {
 	}
 	winner := 1 - loser
 	return Event{Kind: GameWon, At: at, Side: winner, Stocks: t.stocks[winner]}
+}
+
+// atClockEnd reports whether a time is when the game's clock ran out, if it
+// wasn't paused, or the few seconds after.
+func (t *Tracker) atClockEnd(at time.Time) bool {
+	end := t.started.Add(clockDelay + t.Timer)
+	return !at.Before(end.Add(-clockSlack)) && !at.After(end.Add(afterTime))
+}
+
+// onTime says who won when the clock ran out: who had more stocks, or with
+// as many, the lower percent.
+func (t *Tracker) onTime(at time.Time) Event {
+	s, p := t.last.stocks, t.last.percents
+	winner := 0
+	switch {
+	case s[1] > s[0], s[1] == s[0] && p[1] < p[0]:
+		winner = 1
+	case s[0] == s[1] && p[0] == p[1]:
+		return Event{Kind: Unclear, At: at, Reason: fmt.Sprintf("the clock ran out with both players on %d stocks at %d%%", s[0], p[0])}
+	}
+	loser := 1 - winner
+	return Event{Kind: GameWon, At: at, Side: winner, Stocks: s[winner], OnTime: true, LoserStocks: s[loser],
+		Reason: fmt.Sprintf("on time: %d stocks at %d%% to %d at %d%%", s[winner], p[winner], s[loser], p[loser])}
 }
 
 // spike reports a cool moment when a player's percent has risen by

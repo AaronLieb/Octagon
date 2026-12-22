@@ -189,6 +189,17 @@ func TestSessionWithoutASetOnStream(t *testing.T) {
 	}
 }
 
+func TestSessionSavesStocksOnTime(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+	s.Handle(ctx, []Event{{Kind: GameWon, At: t0.Add(7 * time.Minute), Side: 0, Stocks: 2, OnTime: true, LoserStocks: 1}})
+	if want := (Game{Winner: 1, Stocks: [2]int{2, 1}}); len(api.last) != 1 || api.last[0] != want {
+		t.Errorf("saved %+v, want %+v", api.last, want)
+	}
+}
+
 func TestSessionRetries(t *testing.T) {
 	api := newFake()
 	api.saveErr = errors.New("start.gg is down")

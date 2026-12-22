@@ -1,6 +1,7 @@
 package watcher
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -16,8 +17,8 @@ type frame struct {
 
 var hidden = frame{p0: -1, s0: -1, p1: -1, s1: -1}
 
-func run(frames []frame) []Event {
-	var tr Tracker
+func run(frames []frame, timer time.Duration) []Event {
+	tr := Tracker{Timer: timer}
 	var events []Event
 	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
 	for _, f := range frames {
@@ -57,7 +58,8 @@ func TestTracker(t *testing.T) {
 		name   string
 		frames []frame
 		want   []EventKind
-		spikes bool // compare spikes too
+		spikes bool          // compare spikes too
+		timer  time.Duration // the game clock
 		check  func(t *testing.T, events []Event)
 	}{
 		{
@@ -125,6 +127,62 @@ func TestTracker(t *testing.T) {
 			want: []EventKind{GameStarted, StockLost, Unclear},
 		},
 		{
+			// The game starts 1 s in, so its clock runs out 7:02.3 later, at 423.3 s.
+			name: "on time, more stocks wins",
+			frames: []frame{
+				start, {100, 50, 3, 40, 3}, {2, 0, 2, 40, 3}, {319.6, 80, 2, 120, 3}, with(hidden, 5),
+			},
+			timer: 7 * time.Minute,
+			want:  []EventKind{GameStarted, StockLost, GameWon},
+			check: wonOnTime(1, 3, 2),
+		},
+		{
+			name:   "on time with as many stocks, the lower percent wins",
+			frames: []frame{start, {421.6, 80, 3, 120, 3}, with(hidden, 5)},
+			timer:  7 * time.Minute,
+			want:   []EventKind{GameStarted, GameWon},
+			check:  wonOnTime(0, 3, 3),
+		},
+		{
+			name: "sudden death doesn't count",
+			frames: []frame{
+				start, {421.6, 120, 3, 80, 3}, with(hidden, 2), {5, 300, 1, 300, 1}, {2, 300, 1, -1, 0}, with(hidden, 5),
+			},
+			timer: 7 * time.Minute,
+			want:  []EventKind{GameStarted, GameWon},
+			check: wonOnTime(1, 3, 3),
+		},
+		{
+			name:   "on time with the same stocks and percent is unclear",
+			frames: []frame{start, {421.6, 80, 3, 80, 3}, with(hidden, 5)},
+			timer:  7 * time.Minute,
+			want:   []EventKind{GameStarted, Unclear},
+		},
+		{
+			name:   "a quit before the clock runs out is unclear",
+			frames: []frame{start, {300, 80, 3, 120, 3}, with(hidden, 5)},
+			timer:  7 * time.Minute,
+			want:   []EventKind{GameStarted, Unclear},
+		},
+		{
+			name:   "ending long after the clock, as after a pause, is unclear",
+			frames: []frame{start, {460, 80, 3, 120, 3}, with(hidden, 5)},
+			timer:  7 * time.Minute,
+			want:   []EventKind{GameStarted, Unclear},
+		},
+		{
+			// Their stock icon only goes when they respawn.
+			name:   "on time just after a KO is unclear",
+			frames: []frame{start, {419.6, 80, 2, 120, 2}, {2, 80, 2, -1, 2}, with(hidden, 5)},
+			timer:  7 * time.Minute,
+			want:   []EventKind{GameStarted, StockLost, StockLost, Unclear},
+			check: func(t *testing.T, events []Event) {
+				if r := events[len(events)-1].Reason; !strings.Contains(r, "knocked out") {
+					t.Errorf("reason %q", r)
+				}
+			},
+		},
+		{
 			name:   "joining a game halfway starts nothing",
 			frames: []frame{{5, 50, 2, 80, 1}, {3, 0, 2, 80, 0}, with(hidden, 5)},
 			want:   nil,
@@ -175,7 +233,7 @@ func TestTracker(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			events := run(tt.frames)
+			events := run(tt.frames, tt.timer)
 			if got := kinds(events, tt.spikes); !equal(got, tt.want) {
 				t.Fatalf("events = %v, want %v (%+v)", got, tt.want, events)
 			}
@@ -183,6 +241,18 @@ func TestTracker(t *testing.T) {
 				tt.check(t, events)
 			}
 		})
+	}
+}
+
+// wonOnTime checks the last event is a game won on time by side, with
+// stocks left, against the loser's loserStocks.
+func wonOnTime(side, stocks, loserStocks int) func(*testing.T, []Event) {
+	return func(t *testing.T, events []Event) {
+		t.Helper()
+		e := events[len(events)-1]
+		if !e.OnTime || e.Side != side || e.Stocks != stocks || e.LoserStocks != loserStocks {
+			t.Errorf("won %+v; want on time by side %d, %d stocks to %d", e, side, stocks, loserStocks)
+		}
 	}
 }
 

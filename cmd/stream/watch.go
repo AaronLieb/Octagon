@@ -22,11 +22,13 @@ func WatchCommand() *cli.Command {
 		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--replay-scene Replays --replay-media Replay]",
 		Description: `Reads each player's percent and stocks from the game source in OBS, and
 reports each game of the set on the stream to start.gg as it ends, then the
-set. A game that ends any other way than on a last KO (a timeout, a quit, a
-disconnect) is left for a TO: the stream page says so.
+set. A game is won on a last KO, or when the clock runs out (--timer), by
+whoever has more stocks, then the lower percent: sudden death doesn't count.
+A game that ends any other way (a quit, a disconnect, a timeout after a
+pause) is left for a TO: the stream page says so.
 
 The set reported is the one in progress on the stream, or else the next in
-its queue on start.gg. Each game is saved with the stocks its winner had
+its queue on start.gg. Each game is saved with the stocks each player had
 left. A set is reported once someone has won 3 games; one played as a best
 of 3 is finished from the stream page, which also shows which player is on
 the left of the screen, with a button to swap them.
@@ -47,6 +49,7 @@ http://localhost:8080).`,
 			&cli.StringFlag{Name: "replay-media", Usage: "media source on the replay scene to play them in"},
 			&cli.FloatFlag{Name: "fps", Aliases: []string{"f"}, Value: 5, Usage: "screenshots a second"},
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width screenshots are taken at"},
+			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
 			&cli.BoolFlag{Name: "dry-run", Aliases: []string{"n"}, Usage: "say what would be reported, without reporting it"},
 		},
 		Action: watch,
@@ -96,7 +99,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 
 	log.Info("Watching", "source", source, "tournament", cmd.String("tournament"), "stream", stream.Name, "replays", scene != "")
 	session := watcher.NewSession(api, clipper, stream.ID)
-	var tracker watcher.Tracker
+	tracker := watcher.Tracker{Timer: cmd.Duration("timer")}
 	every := time.Duration(float64(time.Second) / cmd.Float("fps"))
 	tick := time.NewTicker(every)
 	defer tick.Stop()

@@ -94,9 +94,9 @@ type Session struct {
 
 	set     *Set // the set being reported, nil for none
 	games   []Game
-	sides   []int // the side of the screen each game's winner played on, -1 if it was saved before
-	left    []int // the stocks each game's winner had left, as the watcher saw
-	swapped bool  // entrant 1 is on the right
+	sides   []int    // the side of the screen each game's winner played on, -1 if it was saved before
+	left    [][2]int // the stocks each side had left at the end of each game, as the watcher saw
+	swapped bool     // entrant 1 is on the right
 	problem string
 	done    bool // the set has been reported
 	pending bool // a save start.gg failed, to retry
@@ -170,7 +170,7 @@ func (s *Session) adopt(ctx context.Context) {
 		return
 	}
 	s.set, s.games = &set, games
-	s.sides, s.left = make([]int, len(games)), make([]int, len(games))
+	s.sides, s.left = make([]int, len(games)), make([][2]int, len(games))
 	for i := range s.sides {
 		s.sides[i] = -1
 	}
@@ -187,10 +187,15 @@ func (s *Session) won(ctx context.Context, e Event) {
 	if s.set == nil || s.done || s.problem != "" {
 		return
 	}
+	var left [2]int
+	left[e.Side] = e.Stocks
+	if e.OnTime {
+		left[1-e.Side] = e.LoserStocks
+	}
 	s.sides = append(s.sides, e.Side)
-	s.left = append(s.left, e.Stocks)
+	s.left = append(s.left, left)
 	s.games = append(s.games, s.watched(len(s.games)))
-	log.Info("Game won", "set", s.set.ID, "entrant", s.games[len(s.games)-1].Winner, "stocks", e.Stocks, "games", s.winners())
+	log.Info("Game won", "set", s.set.ID, "entrant", s.games[len(s.games)-1].Winner, "stocks", left, "onTime", e.OnTime, "games", s.winners())
 	s.save(ctx, e.At)
 }
 
@@ -205,7 +210,9 @@ func (s *Session) entrant(side int) int {
 // watched is game i, which the watcher saw, as the sides now are.
 func (s *Session) watched(i int) Game {
 	g := Game{Winner: s.entrant(s.sides[i])}
-	g.Stocks[g.Winner-1] = s.left[i]
+	for side, n := range s.left[i] {
+		g.Stocks[s.entrant(side)-1] = n
+	}
 	return g
 }
 

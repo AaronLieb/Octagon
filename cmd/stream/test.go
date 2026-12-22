@@ -28,6 +28,7 @@ in the video. Nothing is reported. Needs ffmpeg.`,
 			&cli.StringFlag{Name: "end", Aliases: []string{"e"}, Usage: "where to stop, like 1:40:00"},
 			&cli.FloatFlag{Name: "fps", Aliases: []string{"f"}, Value: 5, Usage: "frames read a second"},
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width frames are scaled to, as OBS screenshots would be"},
+			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
 			&cli.BoolFlag{Name: "reads", Aliases: []string{"r"}, Usage: "print every frame's read too"},
 		},
 		Action: test,
@@ -73,7 +74,7 @@ func test(ctx context.Context, cmd *cli.Command) error {
 	}
 	defer ff.Wait()
 
-	var tracker watcher.Tracker
+	tracker := watcher.Tracker{Timer: cmd.Duration("timer")}
 	base := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
 	frame := image.NewRGBA(image.Rect(0, 0, width, height))
 	for n := 0; ; n++ {
@@ -103,6 +104,9 @@ func describe(e watcher.Event) string {
 	case watcher.Spike:
 		return fmt.Sprintf("%s took %d%% to %d%%", side, e.From, e.To)
 	case watcher.GameWon:
+		if e.OnTime {
+			return fmt.Sprintf("GAME: %s won %s", side, e.Reason)
+		}
 		return fmt.Sprintf("GAME: %s won, %d stocks left", side, e.Stocks)
 	case watcher.Unclear:
 		return "UNCLEAR: " + e.Reason
