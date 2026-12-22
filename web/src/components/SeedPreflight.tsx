@@ -12,7 +12,6 @@ interface Player {
 export interface Preflight {
   entered: number;
   checkedIn: number;
-  pools: number;
   unrated: Player[];
   absent: Player[];
   conflicts: { id: string; players: Player[]; priority: number; reason: string; request: boolean; round?: string }[];
@@ -24,19 +23,6 @@ export interface Preflight {
 export const COLLAPSE_OVER = 5;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
-/** The bracket's size and byes, or each pool's size: start.gg snakes seeds through pools. */
-export function bracketShape(entered: number, pools: number): { value: string; sub: string } {
-  if (pools > 1) {
-    const sizes = Array.from({ length: pools }, (_, i) => Math.floor(entered / pools) + (i < entered % pools ? 1 : 0));
-    const same = sizes.every(s => s === sizes[0]);
-    return { value: `${pools} pools`, sub: same ? `of ${sizes[0]}` : `of ${sizes.join(', ')}` };
-  }
-  if (entered < 2) return { value: String(entered), sub: 'not enough to seed' };
-  const size = 2 ** Math.ceil(Math.log2(entered));
-  const byes = size - entered;
-  return { value: String(size), sub: byes ? `${plural(byes, 'bye')} in round 1` : 'no byes' };
-}
 
 interface Props {
   tournament: string;
@@ -77,7 +63,6 @@ export function SeedPreflight({ tournament, redemption, refresh }: Props) {
   const absent = data.absent ?? [];
   const conflicts = data.conflicts ?? [];
   const biases = data.biases ?? [];
-  const shape = bracketShape(data.entered, data.pools);
   const notIn = data.entered - data.checkedIn;
 
   return (
@@ -91,11 +76,6 @@ export function SeedPreflight({ tournament, redemption, refresh }: Props) {
           <dt>Checked in</dt>
           <dd className={`num${notIn > 0 ? ' warn' : data.entered > 0 ? ' ok' : ''}`}>{data.checkedIn}</dd>
           <dd className="sub">{notIn > 0 ? `${notIn} not yet` : data.entered > 0 ? 'everyone' : ''}</dd>
-        </div>
-        <div>
-          <dt>{data.pools > 1 ? 'Pools' : 'Bracket'}</dt>
-          <dd className="num">{shape.value}</dd>
-          <dd className="sub">{shape.sub}</dd>
         </div>
       </dl>
 

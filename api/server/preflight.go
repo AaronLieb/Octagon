@@ -11,7 +11,6 @@ import (
 	"github.com/AaronLieb/octagon/conflicts"
 	"github.com/AaronLieb/octagon/payments"
 	"github.com/AaronLieb/octagon/ratings"
-	"github.com/AaronLieb/octagon/seeding"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/gin-gonic/gin"
 )
@@ -21,7 +20,6 @@ import (
 type preflight struct {
 	Entered   int `json:"entered"`
 	CheckedIn int `json:"checkedIn"`
-	Pools     int `json:"pools"`
 	// Unrated players are seeded as if rated 0.
 	Unrated []seedPlayer `json:"unrated"`
 	// Absent players are entered but not checked in. Seeding still counts them.
@@ -74,7 +72,7 @@ func getPreflight(c *gin.Context) {
 		return
 	}
 
-	out := preflight{Pools: 1, Unrated: []seedPlayer{}, Absent: []seedPlayer{}, Conflicts: []preflightConflict{}, Biases: []preflightBias{}}
+	out := preflight{Unrated: []seedPlayer{}, Absent: []seedPlayer{}, Conflicts: []preflightConflict{}, Biases: []preflightBias{}}
 	var players []brackets.Player
 	for _, entrant := range entrants {
 		if len(entrant.Participants) == 0 {
@@ -96,9 +94,6 @@ func getPreflight(c *gin.Context) {
 		if b, ok := config.ActiveBias(p.Player.Id); ok {
 			out.Biases = append(out.Biases, preflightBias{ID: player.ID, Name: p.GamerTag, SPR: b.SPR, Reason: b.Reason})
 		}
-	}
-	if out.Entered > 0 {
-		out.Pools = seeding.Pools(ctx, eventSlug)
 	}
 
 	names := map[string]string{}

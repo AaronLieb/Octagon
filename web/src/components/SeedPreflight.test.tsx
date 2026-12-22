@@ -1,11 +1,10 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { bracketShape, Preflight, SeedPreflight } from './SeedPreflight';
+import { Preflight, SeedPreflight } from './SeedPreflight';
 
 const originalFetch = global.fetch;
 const check: Preflight = {
   entered: 31,
   checkedIn: 27,
-  pools: 1,
   unrated: [{ id: '5', name: 'Pollen' }],
   absent: [{ id: '6', name: 'Brine' }, { id: '7', name: 'Sable' }],
   conflicts: [
@@ -37,7 +36,7 @@ test('shows what to check before seeding', async () => {
   const figures = screen.getByRole('region', { name: 'Before you seed' });
   expect(figures).toHaveTextContent('Entered31');
   expect(figures).toHaveTextContent('Checked in274 not yet');
-  expect(figures).toHaveTextContent('Bracket321 bye in round 1');
+  expect(figures).not.toHaveTextContent('Bracket');
   expect(card('No rating').getByText('Pollen')).toBeInTheDocument();
   expect(card('Not checked in').getAllByRole('listitem').map(li => li.textContent)).toEqual(['Brine', 'Sable']);
   const conflicts = card('Conflicts and set requests');
@@ -68,15 +67,6 @@ test('is read again when asked, as after generating seeds', async () => {
   rerender(<SeedPreflight tournament="octagon" redemption refresh={1} />);
   await act(async () => {});
   expect(fetched[2]).toContain('redemption=true');
-});
-
-test('bracketShape', () => {
-  expect(bracketShape(31, 1)).toEqual({ value: '32', sub: '1 bye in round 1' });
-  expect(bracketShape(16, 1)).toEqual({ value: '16', sub: 'no byes' });
-  expect(bracketShape(12, 1)).toEqual({ value: '16', sub: '4 byes in round 1' });
-  expect(bracketShape(20, 2)).toEqual({ value: '2 pools', sub: 'of 10' });
-  expect(bracketShape(21, 2)).toEqual({ value: '2 pools', sub: 'of 11, 10' });
-  expect(bracketShape(1, 1)).toEqual({ value: '1', sub: 'not enough to seed' });
 });
 
 test('a long list of players not checked in starts folded away', async () => {

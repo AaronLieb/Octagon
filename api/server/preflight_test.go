@@ -22,8 +22,7 @@ func TestGetPreflight(t *testing.T) {
 		nodes = append(nodes, fmt.Sprintf(`{"id":%d,"participants":[{"gamerTag":%q,"player":{"id":%d}}]}`, 100+i, tag, i+1))
 	}
 	setup(t, handlers{
-		"GetUsersForEvent":    startggtest.JSON(`{"event":{"entrants":{"pageInfo":{"totalPages":1},"nodes":[` + strings.Join(nodes, ",") + `]}}}`),
-		"GetEventPhaseGroups": startggtest.JSON(`{"event":{"phases":[{"phaseGroups":{"nodes":[{"id":1},{"id":2}]}}]}}`),
+		"GetUsersForEvent": startggtest.JSON(`{"event":{"entrants":{"pageInfo":{"totalPages":1},"nodes":[` + strings.Join(nodes, ",") + `]}}}`),
 	})
 	// Dee (1) and Ace (2) are rated; Cal (3) and Bea (4) aren't.
 	t.Cleanup(func() { rating = ratings.Get })
@@ -55,8 +54,8 @@ func TestGetPreflight(t *testing.T) {
 
 	var got preflight
 	request(t, http.MethodGet, "/api/seed/preflight?tournament=octagon", "", http.StatusOK, &got)
-	if got.Entered != 4 || got.CheckedIn != 2 || got.Pools != 2 {
-		t.Errorf("entered %d, checked in %d, pools %d; want 4, 2, 2", got.Entered, got.CheckedIn, got.Pools)
+	if got.Entered != 4 || got.CheckedIn != 2 {
+		t.Errorf("entered %d, checked in %d; want 4, 2", got.Entered, got.CheckedIn)
 	}
 	names := func(ps []seedPlayer) string {
 		var out []string
