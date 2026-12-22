@@ -18,6 +18,9 @@ const maxGames = 5
 type Stream struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
+	// Twitch is whether the stream is a Twitch channel, called Name. Only
+	// Streams sets it.
+	Twitch bool `json:"twitch,omitempty"`
 }
 
 // Streams returns a tournament's enabled streams.
@@ -30,7 +33,7 @@ func Streams(ctx context.Context, tournamentSlug string) ([]Stream, error) {
 	for _, s := range resp.Tournament.Streams {
 		id, err := strconv.Atoi(startgg.ToString(s.Id))
 		if s.Enabled && err == nil {
-			streams = append(streams, Stream{ID: id, Name: s.StreamName})
+			streams = append(streams, Stream{ID: id, Name: s.StreamName, Twitch: s.StreamSource == startgg.StreamSourceTwitch})
 		}
 	}
 	return streams, nil
@@ -78,29 +81,12 @@ func SaveProgress(ctx context.Context, set Set, gameResults []GameResult) error 
 	return nil
 }
 
-// Progress is how far a set has got.
-type Progress struct {
-	// Games are the games saved so far, in order. Games with no winner are
-	// left out.
-	Games []GameResult
-	// BestOf is how many games the set is the best of, 3 or 5, or 0 if
-	// start.gg wasn't told.
-	BestOf int
-}
-
 // FetchSavedGames returns the games saved on a set so far, in order, such as
 // by SaveProgress. Games with no winner are left out.
 func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
-	p, err := FetchProgress(ctx, set)
-	return p.Games, err
-}
-
-// FetchProgress returns the games saved on a set so far, as FetchSavedGames
-// does, and how many games it is the best of.
-func FetchProgress(ctx context.Context, set Set) (Progress, error) {
 	resp, err := startgg.GetSetGames(ctx, set.ID)
 	if err != nil {
-		return Progress{}, fmt.Errorf("failed to fetch games: %w", err)
+		return nil, fmt.Errorf("failed to fetch games: %w", err)
 	}
 	games := resp.Set.Games
 	slices.SortFunc(games, func(a, b startgg.GetSetGamesSetGamesGame) int { return a.OrderNum - b.OrderNum })
@@ -134,5 +120,62 @@ func FetchProgress(ctx context.Context, set Set) (Progress, error) {
 		}
 		results = append(results, result)
 	}
-	return Progress{Games: results, BestOf: resp.Set.BestOf}, nil
+	return results, nil
+}
+
+// StreamQueues returns the sets queued on each of a tournament's streams, by
+// stream ID, in the order start.gg will play them: the order they were put on
+// the stream. Sets stay in it, in their place, once they're started.
+func StreamQueues(ctx context.Context, tournamentSlug string) (map[int][]int, error) {
+	resp, err := startgg.GetStreamQueue(ctx, tournamentSlug)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch the stream queues: %w", err)
+	}
+	queues := map[int][]int{}
+	for _, q := range resp.Tournament.StreamQueue {
+		streamID, err := strconv.Atoi(startgg.ToString(q.Stream.Id))
+		if err != nil {
+			continue
+		}
+		for _, s := range q.Sets {
+			if id, err := strconv.Atoi(startgg.ToString(s.Id)); err == nil {
+				queues[streamID] = append(queues[streamID], id)
+			}
+		}
+	}
+	return queues, nil
+}
+
+// StreamOrder returns the unfinished sets on a stream in the order they're
+// played: one in progress first, then called ones, then the rest in queue
+// order (start.gg's, from StreamQueues), and last any missing from it.
+func StreamOrder(sets []Set, streamID int, queue []int) []Set {
+	var out []Set
+	for _, s := range sets {
+		if s.Stream.ID == streamID && streamID != 0 && s.State != StateCompleted {
+			out = append(out, s)
+		}
+	}
+	rank := func(s Set) int {
+		switch s.State {
+		case StateInProgress:
+			return 0
+		case StateCalled:
+			return 1
+		}
+		return 2
+	}
+	place := func(s Set) int {
+		if i := slices.Index(queue, s.ID); i >= 0 {
+			return i
+		}
+		return len(queue)
+	}
+	slices.SortStableFunc(out, func(a, b Set) int {
+		if r := rank(a) - rank(b); r != 0 {
+			return r
+		}
+		return place(a) - place(b)
+	})
+	return out
 }

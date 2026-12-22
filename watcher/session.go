@@ -15,17 +15,31 @@ const (
 	// buffer is saved, so the clip shows the blast too. Another moment within
 	// it pushes the save back, so one clip covers both.
 	clipDelay = 3 * time.Second
-	// statusEvery is how often the watcher tells the report page what it sees.
+	// statusEvery is how often the watcher tells the stream page what it sees.
 	statusEvery = 2 * time.Second
 	// retryEvery is how often a report start.gg refused for a passing reason is retried.
 	retryEvery = 10 * time.Second
 )
+
+// defaultBestOf is how many games a set is the best of until the Octagon API
+// says otherwise.
+const defaultBestOf = 5
 
 // Set is a set on the watcher's stream.
 type Set struct {
 	ID                 int
 	Entrant1, Entrant2 int
 	Player1, Player2   string
+	// BestOf is how many games the set is the best of: 3 or 5.
+	BestOf int
+}
+
+// Settings are what a TO has said about the set on stream.
+type Settings struct {
+	// Swapped means entrant 1 is on the right of the screen.
+	Swapped bool
+	// BestOf is how many games the set is the best of, 0 if unknown.
+	BestOf int
 }
 
 // ErrReported means start.gg already has the set as finished, such as when a
@@ -34,17 +48,16 @@ var ErrReported = errors.New("the set has already been reported")
 
 // Octagon is the Octagon API the watcher reports through.
 type Octagon interface {
-	// OnStream returns the set being played on the stream, if any.
+	// OnStream returns the set being played on the stream, or next to be, if any.
 	OnStream(ctx context.Context) (Set, bool, error)
 	// Progress returns the winners (1 or 2, for entrant 1 or 2) of the games
-	// saved on a set so far, and how many games it is the best of (0 if
-	// start.gg wasn't told).
-	Progress(ctx context.Context, set Set) (winners []int, bestOf int, err error)
+	// saved on a set so far.
+	Progress(ctx context.Context, set Set) (winners []int, err error)
 	// Save saves a set's games so far, or with final reports the set.
 	Save(ctx context.Context, set Set, winners []int, final bool) error
-	// Status tells the report page what the watcher sees, and returns
-	// whether a TO has said entrant 1 is on the right of the screen.
-	Status(ctx context.Context, s Status) (swapped bool, err error)
+	// Status tells the stream page what the watcher sees, and returns what a
+	// TO has said about the set.
+	Status(ctx context.Context, s Status) (Settings, error)
 }
 
 // Clipper saves and plays clips of the stream.
@@ -55,7 +68,7 @@ type Clipper interface {
 	Play(files []string) error
 }
 
-// Status is what the watcher sees, for the report page.
+// Status is what the watcher sees, for the stream page.
 type Status struct {
 	StreamID int    `json:"streamId"`
 	SetID    int    `json:"setId"`
@@ -142,14 +155,17 @@ func (s *Session) adopt(ctx context.Context) {
 	if s.set != nil && s.set.ID == set.ID && !s.done {
 		return
 	}
-	winners, bestOf, err := s.api.Progress(ctx, set)
+	winners, err := s.api.Progress(ctx, set)
 	if err != nil {
 		log.Warn("Couldn't read the set's saved games", "set", set.ID, "err", err)
 		s.set, s.winners, s.sides = nil, nil, nil
 		s.problem = "Couldn't read the games saved on the set on stream: this game won't be reported."
 		return
 	}
-	s.set, s.winners, s.bestOf = &set, winners, bestOf
+	s.set, s.winners, s.bestOf = &set, winners, set.BestOf
+	if s.bestOf == 0 {
+		s.bestOf = defaultBestOf
+	}
 	s.sides = make([]int, len(winners))
 	for i := range s.sides {
 		s.sides[i] = -1
@@ -158,7 +174,7 @@ func (s *Session) adopt(ctx context.Context) {
 	s.mu.Lock()
 	s.clips = nil
 	s.mu.Unlock()
-	log.Info("Watching set", "set", set.ID, "left", set.Player1, "right", set.Player2, "games", winners, "bestOf", bestOf)
+	log.Info("Watching set", "set", set.ID, "left", set.Player1, "right", set.Player2, "games", winners, "bestOf", s.bestOf)
 }
 
 // won records a game's winner and saves it, or reports the set once someone
@@ -183,9 +199,6 @@ func (s *Session) entrant(side int) int {
 
 // over reports whether someone has won the set.
 func (s *Session) over() bool {
-	if s.bestOf == 0 {
-		return false
-	}
 	var wins [3]int
 	for _, w := range s.winners {
 		wins[w]++
@@ -211,9 +224,6 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 			log.Info("Set reported", "set", s.set.ID, "games", s.winners)
 			s.playClips()
 		}
-	}
-	if !final && s.bestOf == 0 && s.problem == "" && len(s.winners) >= 2 {
-		s.problem = "start.gg doesn't say how many games this set is, so the watcher saves each game but won't finish the set: report it by hand when it's over."
 	}
 }
 
@@ -268,7 +278,7 @@ func (s *Session) saveClip() {
 }
 
 // Tick does what is due at a time: saving a clip, retrying a save, telling
-// the report page what the watcher sees, and between games looking for the
+// the stream page what the watcher sees, and between games looking for the
 // set on stream.
 func (s *Session) Tick(ctx context.Context, now time.Time) {
 	s.mu.Lock()
@@ -295,22 +305,33 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 	}
 }
 
-// status tells the report page what the watcher sees, and picks up a TO's
-// swap of the players' sides.
+// status tells the stream page what the watcher sees, and picks up a TO's
+// swap of the players' sides or change of the set's length.
 func (s *Session) status(ctx context.Context, now time.Time) {
 	st := Status{StreamID: s.streamID, Swapped: s.swapped, Playing: s.playing, Stocks: s.stocks, Games: s.winners, Problem: s.problem}
 	if s.set != nil {
 		st.SetID = s.set.ID
 	}
-	swapped, err := s.api.Status(ctx, st)
+	settings, err := s.api.Status(ctx, st)
 	if err != nil {
 		log.Debug("Couldn't send the watcher's status", "err", err)
 		return
 	}
-	if s.set == nil || swapped == s.swapped {
+	if s.set == nil {
 		return
 	}
-	s.swapped = swapped
+	if settings.BestOf != 0 && settings.BestOf != s.bestOf {
+		s.bestOf = settings.BestOf
+		log.Info("Set length changed", "set", s.set.ID, "bestOf", s.bestOf)
+		// A best of 3 that is now won is reported.
+		if !s.done && s.problem == "" && s.over() {
+			s.save(ctx, now)
+		}
+	}
+	if settings.Swapped == s.swapped {
+		return
+	}
+	s.swapped = settings.Swapped
 	changed := false
 	for i, side := range s.sides {
 		if side >= 0 && s.winners[i] != s.entrant(side) {

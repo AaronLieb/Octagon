@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -18,7 +19,8 @@ type Stream struct {
 	Name string `json:"name"`
 }
 
-// Client reports through the Octagon API (api/), as the report page does.
+// Client reports through the Octagon API (api/), as the report page does,
+// and follows the stream page.
 type Client struct {
 	base       *url.URL // without its login, which is in user
 	user       *url.Userinfo
@@ -44,7 +46,6 @@ func (c *Client) SetStream(id int) { c.streamID = id }
 
 type apiSet struct {
 	ID       int `json:"id"`
-	State    int `json:"state"`
 	Entrant1 int `json:"entrant1"`
 	Entrant2 int `json:"entrant2"`
 	Player1  struct {
@@ -53,83 +54,60 @@ type apiSet struct {
 	Player2 struct {
 		Name string `json:"name"`
 	} `json:"player2"`
-	StartedAt *time.Time `json:"startedAt"`
-	Stream    *Stream    `json:"stream"`
+	BestOf int `json:"bestOf"`
 }
 
-type setsAnswer struct {
-	Sets    []apiSet `json:"sets"`
+// streamAnswer is the API's GET /api/stream.
+type streamAnswer struct {
 	Streams []Stream `json:"streams"`
+	Current *apiSet  `json:"current"`
 }
 
-func (c *Client) sets(ctx context.Context) (setsAnswer, error) {
-	var out setsAnswer
-	err := c.do(ctx, "GET", "/api/sets?tournament="+url.QueryEscape(c.tournament), nil, &out)
+func (c *Client) stream(ctx context.Context) (streamAnswer, error) {
+	var out streamAnswer
+	path := "/api/stream?tournament=" + url.QueryEscape(c.tournament)
+	if c.streamID != 0 {
+		path += "&stream=" + strconv.Itoa(c.streamID)
+	}
+	err := c.do(ctx, "GET", path, nil, &out)
 	return out, err
 }
 
 // Streams returns the tournament's streams.
 func (c *Client) Streams(ctx context.Context) ([]Stream, error) {
-	a, err := c.sets(ctx)
+	a, err := c.stream(ctx)
 	return a.Streams, err
 }
 
-// State numbers of start.gg sets, as in package tournament.
-const (
-	stateInProgress = 2
-	stateCalled     = 6
-)
-
-// OnStream returns the set on the stream: one in progress first, then one
-// called, then the first in the queue.
+// OnStream returns the set on the stream: the one in progress, or else the
+// next in its queue, as the stream page shows it.
 func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
-	a, err := c.sets(ctx)
-	if err != nil {
+	a, err := c.stream(ctx)
+	if err != nil || a.Current == nil {
 		return Set{}, false, err
 	}
-	var best *apiSet
-	rank := func(s apiSet) int {
-		switch s.State {
-		case stateInProgress:
-			return 0
-		case stateCalled:
-			return 1
-		}
-		return 2
-	}
-	for i, s := range a.Sets {
-		if s.Stream == nil || s.Stream.ID != c.streamID {
-			continue
-		}
-		if best == nil || rank(s) < rank(*best) {
-			best = &a.Sets[i]
-		}
-	}
-	if best == nil {
-		return Set{}, false, nil
-	}
-	return Set{ID: best.ID, Entrant1: best.Entrant1, Entrant2: best.Entrant2, Player1: best.Player1.Name, Player2: best.Player2.Name}, true, nil
+	s := a.Current
+	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name, BestOf: s.BestOf}, true, nil
 }
 
 type apiGame struct {
 	Winner int `json:"winner"`
 }
 
-// Progress returns the winners of the games saved on a set, and its length.
-func (c *Client) Progress(ctx context.Context, set Set) ([]int, int, error) {
+// Progress returns the winners of the games saved on a set.
+func (c *Client) Progress(ctx context.Context, set Set) ([]int, error) {
 	var out struct {
-		Games  []apiGame `json:"games"`
-		BestOf int       `json:"bestOf"`
+		Games []apiGame `json:"games"`
 	}
 	path := fmt.Sprintf("/api/sets/%d/games?entrant1=%d&entrant2=%d", set.ID, set.Entrant1, set.Entrant2)
 	if err := c.do(ctx, "GET", path, nil, &out); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	winners := make([]int, len(out.Games))
 	for i, g := range out.Games {
 		winners[i] = g.Winner
 	}
-	return winners, out.BestOf, nil
+	return winners, nil
 }
 
 // Save saves a set's games so far, or with final reports the set.
@@ -146,13 +124,15 @@ func (c *Client) Save(ctx context.Context, set Set, winners []int, final bool) e
 	return err
 }
 
-// Status tells the report page what the watcher sees.
-func (c *Client) Status(ctx context.Context, s Status) (bool, error) {
+// Status tells the stream page what the watcher sees, and returns what a TO
+// has said about the set.
+func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
 	var out struct {
 		Swapped bool `json:"swapped"`
+		BestOf  int  `json:"bestOf"`
 	}
 	err := c.do(ctx, "POST", "/api/stream/watchers", s, &out)
-	return out.Swapped, err
+	return Settings{Swapped: out.Swapped, BestOf: out.BestOf}, err
 }
 
 type apiError struct {

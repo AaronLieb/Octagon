@@ -81,7 +81,7 @@ func TestSavedGames(t *testing.T) {
 	setup(t, handlers{
 		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
 		// Out of order, with a game not played yet.
-		"GetSetGames": startggtest.JSON(`{"set":{"bestOf":5,"games":[
+		"GetSetGames": startggtest.JSON(`{"set":{"games":[
 			{"orderNum":2,"winnerId":11,"selections":[]},
 			{"orderNum":3,"winnerId":null,"selections":[]},
 			{"orderNum":1,"winnerId":22,"selections":[
@@ -89,15 +89,11 @@ func TestSavedGames(t *testing.T) {
 				{"entrant":{"id":22},"character":{"id":1286}}]}]}}`),
 	})
 	var body struct {
-		Games  []gameResult `json:"games"`
-		BestOf int          `json:"bestOf"`
+		Games []gameResult `json:"games"`
 	}
 	request(t, "GET", "/api/sets/100/games?entrant1=11&entrant2=22", "", http.StatusOK, &body)
 	if got := fmt.Sprint(body.Games); got != "[{2 Mario Fox} {1  }]" {
 		t.Errorf("games %s", got)
-	}
-	if body.BestOf != 5 {
-		t.Errorf("best of %d, want 5", body.BestOf)
 	}
 
 	request(t, "GET", "/api/sets/100/games?entrant1=11&entrant2=99", "", http.StatusConflict, nil)

@@ -1260,13 +1260,8 @@ func (v *GetSetGamesResponse) GetSet() GetSetGamesSet { return v.Set }
 //
 // A set
 type GetSetGamesSet struct {
-	// If setGamesType is in best of mode, this is the number of games one must win a majority out of to win the set.
-	BestOf int                       `json:"bestOf"`
-	Games  []GetSetGamesSetGamesGame `json:"games"`
+	Games []GetSetGamesSetGamesGame `json:"games"`
 }
-
-// GetBestOf returns GetSetGamesSet.BestOf, and is useful for accessing the field via an interface.
-func (v *GetSetGamesSet) GetBestOf() int { return v.BestOf }
 
 // GetGames returns GetSetGamesSet.Games, and is useful for accessing the field via an interface.
 func (v *GetSetGamesSet) GetGames() []GetSetGamesSetGamesGame { return v.Games }
@@ -1591,15 +1586,11 @@ func (v *GetStreamQueueTournament) GetStreamQueue() []GetStreamQueueTournamentSt
 //
 // A Stream queue object
 type GetStreamQueueTournamentStreamQueue struct {
-	Id string `json:"id"`
 	// The stream on the queue
 	Stream GetStreamQueueTournamentStreamQueueStreamStreams `json:"stream"`
 	// The sets on the stream
 	Sets []GetStreamQueueTournamentStreamQueueSetsSet `json:"sets"`
 }
-
-// GetId returns GetStreamQueueTournamentStreamQueue.Id, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueue) GetId() string { return v.Id }
 
 // GetStream returns GetStreamQueueTournamentStreamQueue.Stream, and is useful for accessing the field via an interface.
 func (v *GetStreamQueueTournamentStreamQueue) GetStream() GetStreamQueueTournamentStreamQueueStreamStreams {
@@ -1617,105 +1608,21 @@ func (v *GetStreamQueueTournamentStreamQueue) GetSets() []GetStreamQueueTourname
 // A set
 type GetStreamQueueTournamentStreamQueueSetsSet struct {
 	Id interface{} `json:"id"`
-	// The round number of the set. Negative numbers are losers bracket
-	Round int `json:"round"`
-	// Full round text of this set.
-	FullRoundText string `json:"fullRoundText"`
-	State         int    `json:"state"`
-	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
-	Slots []GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot `json:"slots"`
 }
 
 // GetId returns GetStreamQueueTournamentStreamQueueSetsSet.Id, and is useful for accessing the field via an interface.
 func (v *GetStreamQueueTournamentStreamQueueSetsSet) GetId() interface{} { return v.Id }
-
-// GetRound returns GetStreamQueueTournamentStreamQueueSetsSet.Round, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSet) GetRound() int { return v.Round }
-
-// GetFullRoundText returns GetStreamQueueTournamentStreamQueueSetsSet.FullRoundText, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSet) GetFullRoundText() string {
-	return v.FullRoundText
-}
-
-// GetState returns GetStreamQueueTournamentStreamQueueSetsSet.State, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSet) GetState() int { return v.State }
-
-// GetSlots returns GetStreamQueueTournamentStreamQueueSetsSet.Slots, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSet) GetSlots() []GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot {
-	return v.Slots
-}
-
-// GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
-// The GraphQL type's documentation follows.
-//
-// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
-type GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot struct {
-	Entrant GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant `json:"entrant"`
-}
-
-// GetEntrant returns GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlot) GetEntrant() GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant {
-	return v.Entrant
-}
-
-// GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant includes the requested fields of the GraphQL type Entrant.
-// The GraphQL type's documentation follows.
-//
-// An entrant in an event
-type GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant struct {
-	// The entrant name as it appears in bracket: gamerTag of the participant or team name
-	Name         string                                                                                 `json:"name"`
-	Participants []GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant `json:"participants"`
-}
-
-// GetName returns GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant.Name, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant) GetName() string {
-	return v.Name
-}
-
-// GetParticipants returns GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant.Participants, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrant) GetParticipants() []GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant {
-	return v.Participants
-}
-
-// GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant includes the requested fields of the GraphQL type Participant.
-// The GraphQL type's documentation follows.
-//
-// A participant of a tournament; either a spectator or competitor
-type GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant struct {
-	Player GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer `json:"player"`
-}
-
-// GetPlayer returns GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant.Player, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipant) GetPlayer() GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer {
-	return v.Player
-}
-
-// GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer includes the requested fields of the GraphQL type Player.
-// The GraphQL type's documentation follows.
-//
-// A player
-type GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer struct {
-	GamerTag string `json:"gamerTag"`
-}
-
-// GetGamerTag returns GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer.GamerTag, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueSetsSetSlotsSetSlotEntrantParticipantsParticipantPlayer) GetGamerTag() string {
-	return v.GamerTag
-}
 
 // GetStreamQueueTournamentStreamQueueStreamStreams includes the requested fields of the GraphQL type Streams.
 // The GraphQL type's documentation follows.
 //
 // Tournament Stream
 type GetStreamQueueTournamentStreamQueueStreamStreams struct {
-	StreamName string `json:"streamName"`
+	Id interface{} `json:"id"`
 }
 
-// GetStreamName returns GetStreamQueueTournamentStreamQueueStreamStreams.StreamName, and is useful for accessing the field via an interface.
-func (v *GetStreamQueueTournamentStreamQueueStreamStreams) GetStreamName() string {
-	return v.StreamName
-}
+// GetId returns GetStreamQueueTournamentStreamQueueStreamStreams.Id, and is useful for accessing the field via an interface.
+func (v *GetStreamQueueTournamentStreamQueueStreamStreams) GetId() interface{} { return v.Id }
 
 // GetTournamentEventsResponse is returned by GetTournamentEvents on success.
 type GetTournamentEventsResponse struct {
@@ -1851,9 +1758,10 @@ func (v *GetTournamentStreamsTournament) GetStreams() []GetTournamentStreamsTour
 //
 // Tournament Stream
 type GetTournamentStreamsTournamentStreams struct {
-	Id         interface{} `json:"id"`
-	StreamName string      `json:"streamName"`
-	Enabled    bool        `json:"enabled"`
+	Id           interface{}  `json:"id"`
+	StreamName   string       `json:"streamName"`
+	StreamSource StreamSource `json:"streamSource"`
+	Enabled      bool         `json:"enabled"`
 }
 
 // GetId returns GetTournamentStreamsTournamentStreams.Id, and is useful for accessing the field via an interface.
@@ -1861,6 +1769,9 @@ func (v *GetTournamentStreamsTournamentStreams) GetId() interface{} { return v.I
 
 // GetStreamName returns GetTournamentStreamsTournamentStreams.StreamName, and is useful for accessing the field via an interface.
 func (v *GetTournamentStreamsTournamentStreams) GetStreamName() string { return v.StreamName }
+
+// GetStreamSource returns GetTournamentStreamsTournamentStreams.StreamSource, and is useful for accessing the field via an interface.
+func (v *GetTournamentStreamsTournamentStreams) GetStreamSource() StreamSource { return v.StreamSource }
 
 // GetEnabled returns GetTournamentStreamsTournamentStreams.Enabled, and is useful for accessing the field via an interface.
 func (v *GetTournamentStreamsTournamentStreams) GetEnabled() bool { return v.Enabled }
@@ -2489,6 +2400,27 @@ type StartSetResponse struct {
 // GetMarkSetInProgress returns StartSetResponse.MarkSetInProgress, and is useful for accessing the field via an interface.
 func (v *StartSetResponse) GetMarkSetInProgress() StartSetMarkSetInProgressSet {
 	return v.MarkSetInProgress
+}
+
+// Represents the source of a stream
+type StreamSource string
+
+const (
+	// Stream is on twitch.tv channel
+	StreamSourceTwitch StreamSource = "TWITCH"
+	// Stream is on smashcast.tv channel
+	StreamSourceHitbox StreamSource = "HITBOX"
+	// Stream is on a stream.me channel
+	StreamSourceStreamme StreamSource = "STREAMME"
+	// Stream is on a youtube.com channel
+	StreamSourceYoutube StreamSource = "YOUTUBE"
+)
+
+var AllStreamSource = []StreamSource{
+	StreamSourceTwitch,
+	StreamSourceHitbox,
+	StreamSourceStreamme,
+	StreamSourceYoutube,
 }
 
 type UpdatePhaseSeedInfo struct {
@@ -3644,7 +3576,6 @@ func GetSeedsPaginated(
 const GetSetGames_Operation = `
 query GetSetGames ($setId: ID!) {
 	set(id: $setId) {
-		bestOf
 		games {
 			orderNum
 			winnerId
@@ -3812,31 +3743,19 @@ const GetStreamQueue_Operation = `
 query GetStreamQueue ($slug: String) {
 	tournament(slug: $slug) {
 		streamQueue {
-			id
 			stream {
-				streamName
+				id
 			}
 			sets {
 				id
-				round
-				fullRoundText
-				state
-				slots {
-					entrant {
-						name
-						participants {
-							player {
-								gamerTag
-							}
-						}
-					}
-				}
 			}
 		}
 	}
 }
 `
 
+// The sets queued on each of a tournament's streams, in the order they'll be
+// played.
 func GetStreamQueue(
 	ctx_ context.Context,
 	slug string,
@@ -3972,6 +3891,7 @@ query GetTournamentStreams ($slug: String) {
 		streams {
 			id
 			streamName
+			streamSource
 			enabled
 		}
 	}

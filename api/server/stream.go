@@ -65,6 +65,7 @@ func (h *setsHandler) assignStream(c *gin.Context) {
 	}
 	err := tournament.AssignStream(context.WithoutCancel(c.Request.Context()), req.SetID, req.StreamID)
 	h.sets.clear()
+	h.queues.clear()
 	if err != nil {
 		serverError(c, "assign stream", err)
 		return
@@ -85,15 +86,14 @@ func (h *setsHandler) savedGames(c *gin.Context) {
 	if !ok {
 		return
 	}
-	progress, err := tournament.FetchProgress(c.Request.Context(), set)
+	games, err := tournament.FetchSavedGames(c.Request.Context(), set)
 	if err != nil {
 		serverError(c, "fetch games", err)
 		return
 	}
-	response := make([]gameResult, len(progress.Games))
-	for i, game := range progress.Games {
+	response := make([]gameResult, len(games))
+	for i, game := range games {
 		response[i] = gameResult{Winner: game.Winner, P1Char: game.P1Char, P2Char: game.P2Char}
 	}
-	// bestOf is 0 if start.gg wasn't told how long the set is.
-	c.JSON(http.StatusOK, gin.H{"games": response, "bestOf": progress.BestOf})
+	c.JSON(http.StatusOK, gin.H{"games": response})
 }

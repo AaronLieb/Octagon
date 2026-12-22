@@ -19,7 +19,7 @@ type fakeOctagon struct {
 	set     Set
 	onStage bool
 	saved   []int // games saved on start.gg before the watcher started
-	bestOf  int
+	bestOf  int   // as a TO set it on the stream page; 0 for an old API
 	swapped bool
 	saveErr error
 
@@ -27,10 +27,14 @@ type fakeOctagon struct {
 	statuses []Status
 }
 
-func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) { return f.set, f.onStage, nil }
+func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) {
+	set := f.set
+	set.BestOf = f.bestOf
+	return set, f.onStage, nil
+}
 
-func (f *fakeOctagon) Progress(context.Context, Set) ([]int, int, error) {
-	return slices.Clone(f.saved), f.bestOf, nil
+func (f *fakeOctagon) Progress(context.Context, Set) ([]int, error) {
+	return slices.Clone(f.saved), nil
 }
 
 func (f *fakeOctagon) Save(_ context.Context, _ Set, winners []int, final bool) error {
@@ -41,9 +45,9 @@ func (f *fakeOctagon) Save(_ context.Context, _ Set, winners []int, final bool) 
 	return nil
 }
 
-func (f *fakeOctagon) Status(_ context.Context, s Status) (bool, error) {
+func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
-	return f.swapped, nil
+	return Settings{Swapped: f.swapped, BestOf: f.bestOf}, nil
 }
 
 type fakeClipper struct {
@@ -146,7 +150,7 @@ func TestSessionStopsWhenUnclear(t *testing.T) {
 	}
 	s.Tick(ctx, at.Add(time.Hour))
 	if got := api.statuses[len(api.statuses)-1].Problem; got == "" {
-		t.Error("no problem shown on the report page")
+		t.Error("no problem shown on the stream page")
 	}
 }
 
@@ -160,16 +164,32 @@ func TestSessionWithoutASetOnStream(t *testing.T) {
 	}
 }
 
-func TestSessionUnknownLength(t *testing.T) {
+func TestSessionDefaultsToBestOf5(t *testing.T) {
 	api := newFake()
 	api.bestOf = 0
 	s := NewSession(api, nil, 5)
 	at := game(s, t0, 0)
+	at = game(s, at, 0)
 	game(s, at, 0)
-	for _, sv := range api.saves {
-		if sv.final {
-			t.Errorf("reported %v as final without knowing the set's length", sv.winners)
-		}
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1, 1}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionMadeBestOf3(t *testing.T) {
+	api := newFake()
+	api.bestOf = 5
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	at = game(s, at, 0)
+
+	// A TO says the set, now 2 - 0, is a best of 3: it's over.
+	api.bestOf = 3
+	s.Tick(context.Background(), at)
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
 	}
 }
 

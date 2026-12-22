@@ -82,6 +82,7 @@ type setsHandler struct {
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
 	streams *memo[[]tournament.Stream]
+	queues  *memo[map[int][]int] // stream queues, by stream
 	seeds   *memo[tournament.Seeds]
 	session *sessionHandler
 }
@@ -91,6 +92,7 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 		slugs:   newMemo[string](slugTTL),
 		sets:    newMemo[tournament.EventSets](setsTTL),
 		streams: newMemo[[]tournament.Stream](streamsTTL),
+		queues:  newMemo[map[int][]int](setsTTL),
 		seeds:   newMemo[tournament.Seeds](seedsTTL),
 		session: session,
 	}
@@ -245,6 +247,34 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	return out, nil
 }
 
+// newSetResponse is a set as the web pages show it.
+func newSetResponse(set tournament.Set) setResponse {
+	// Missing from the cache just means no character to suggest.
+	p1Char, _ := cache.GetPlayerCharacter(set.Player1.ID)
+	p2Char, _ := cache.GetPlayerCharacter(set.Player2.ID)
+	r := setResponse{
+		ID:           set.ID,
+		Player1:      player{Name: set.Player1.Name, ID: set.Player1.ID},
+		Player2:      player{Name: set.Player2.Name, ID: set.Player2.ID},
+		Round:        set.Round,
+		State:        set.State,
+		Entrant1:     set.Entrant1,
+		Entrant2:     set.Entrant2,
+		P1Char:       p1Char,
+		P2Char:       p2Char,
+		IsRedemption: set.IsRedemption,
+		Pool:         set.Pool,
+		Waiting:      set.Waiting,
+	}
+	if !set.StartedAt.IsZero() {
+		r.StartedAt = &set.StartedAt
+	}
+	if set.Stream.ID != 0 {
+		r.Stream = &set.Stream
+	}
+	return r
+}
+
 // list returns the sets that can be reported on.
 func (h *setsHandler) list(c *gin.Context) {
 	short := tournamentParam(c)
@@ -264,29 +294,7 @@ func (h *setsHandler) list(c *gin.Context) {
 
 	responses := make([]setResponse, len(sets))
 	for i, set := range sets {
-		// Missing from the cache just means no character to suggest.
-		p1Char, _ := cache.GetPlayerCharacter(set.Player1.ID)
-		p2Char, _ := cache.GetPlayerCharacter(set.Player2.ID)
-		responses[i] = setResponse{
-			ID:           set.ID,
-			Player1:      player{Name: set.Player1.Name, ID: set.Player1.ID},
-			Player2:      player{Name: set.Player2.Name, ID: set.Player2.ID},
-			Round:        set.Round,
-			State:        set.State,
-			Entrant1:     set.Entrant1,
-			Entrant2:     set.Entrant2,
-			P1Char:       p1Char,
-			P2Char:       p2Char,
-			IsRedemption: set.IsRedemption,
-			Pool:         set.Pool,
-			Waiting:      set.Waiting,
-		}
-		if !set.StartedAt.IsZero() {
-			responses[i].StartedAt = &set.StartedAt
-		}
-		if set.Stream.ID != 0 {
-			responses[i].Stream = &set.Stream
-		}
+		responses[i] = newSetResponse(set)
 	}
 
 	body := gin.H{"sets": responses}

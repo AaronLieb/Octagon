@@ -23,10 +23,12 @@ func WatchCommand() *cli.Command {
 		Description: `Reads each player's percent and stocks from the game source in OBS, and
 reports each game of the set on the stream to start.gg as it ends, then the
 set. A game that ends any other way than on a last KO (a timeout, a quit, a
-disconnect) is left for a TO: the report page says so.
+disconnect) is left for a TO: the stream page says so.
 
-Which player is on the left of the screen is shown on the report page, with
-a button to swap them.
+The set reported is the one in progress on the stream, or else the next in
+its queue on start.gg. Sets are best of 5 unless a TO makes one best of 3 on
+the stream page, which also shows which player is on the left of the screen,
+with a button to swap them.
 
 With --replay-scene and --replay-media, a clip is saved from OBS's replay
 buffer at each stock lost and each fast rise in percent, and when the set is
@@ -91,7 +93,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 		api = dryRun{client}
 	}
 
-	log.Info("Watching", "source", source, "stream", stream.Name, "replays", scene != "")
+	log.Info("Watching", "source", source, "tournament", cmd.String("tournament"), "stream", stream.Name, "replays", scene != "")
 	session := watcher.NewSession(api, clipper, stream.ID)
 	var tracker watcher.Tracker
 	every := time.Duration(float64(time.Second) / cmd.Float("fps"))

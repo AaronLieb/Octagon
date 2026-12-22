@@ -357,28 +357,16 @@ mutation UpdateSeeding($phaseId: ID!, $seedMapping: [UpdatePhaseSeedInfo]!) {
   }
 }
 
+# The sets queued on each of a tournament's streams, in the order they'll be
+# played.
 query GetStreamQueue($slug: String) {
   tournament(slug: $slug) {
     streamQueue {
-      id
       stream {
-        streamName
+        id
       }
       sets {
         id
-        round
-        fullRoundText
-        state
-        slots {
-          entrant {
-            name
-            participants {
-              player {
-                gamerTag
-              }
-            }
-          }
-        }
       }
     }
   }
@@ -404,8 +392,6 @@ query GetEventPhaseGroups($slug: String) {
 # The games saved on a set so far.
 query GetSetGames($setId: ID!) {
   set(id: $setId) {
-    # the games one must win a majority of: 3 or 5. Null if start.gg wasn't told.
-    bestOf
     games {
       orderNum
       winnerId
@@ -426,6 +412,7 @@ query GetTournamentStreams($slug: String) {
     streams {
       id
       streamName
+      streamSource
       enabled
     }
   }
