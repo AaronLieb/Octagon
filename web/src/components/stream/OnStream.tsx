@@ -1,28 +1,40 @@
 import React from 'react';
-import { IN_PROGRESS, StreamSet, WatcherStatus } from '../../types';
+import { GameResult, IN_PROGRESS, Set, WatcherStatus } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
-import { BestOf } from './BestOf';
+import { scoreProblem } from '../report/SetReporter';
 
 interface Props {
-  set: StreamSet | null;
+  set: Set | null;
+  /** The games saved on the set so far. */
+  games: GameResult[];
   /** Entrant 1 plays on the right of the screen. */
   swapped: boolean;
   watcher: WatcherStatus | null;
-  onSwap: (set: StreamSet, swapped: boolean) => void;
-  onBestOf: (set: StreamSet, bestOf: number) => void;
-  onRemove: (set: StreamSet) => void;
+  onSwap: (set: Set, swapped: boolean) => void;
+  onFinish: (set: Set) => void;
+  onRemove: (set: Set) => void;
 }
 
 const CALLED = 6;
 
-function stateLabel(set: StreamSet) {
+function stateLabel(set: Set) {
   if (set.state === IN_PROGRESS) return 'Playing';
   if (set.state === CALLED) return 'Called';
   return 'Up next';
 }
 
+/** The menu item that reports the set at its score, for a set played as a best of 3. */
+function finishItem(set: Set, games: GameResult[], onFinish: (set: Set) => void) {
+  const wins = [games.filter(g => g.winner === 1).length, games.filter(g => g.winner === 2).length];
+  if (games.length === 0 || scoreProblem(games)) {
+    return { label: `Finish set (${wins[0]} – ${wins[1]}: someone needs 2 or 3 wins)`, disabled: true, onSelect: () => {} };
+  }
+  const [winner, high, low] = wins[0] > wins[1] ? [set.player1.name, wins[0], wins[1]] : [set.player2.name, wins[1], wins[0]];
+  return { label: `Finish set: ${winner} wins ${high} – ${low}`, onSelect: () => onFinish(set) };
+}
+
 /** The set being played on stream, or next to be: the one the watcher reports. */
-export function OnStream({ set, swapped, watcher, onSwap, onBestOf, onRemove }: Props) {
+export function OnStream({ set, games, swapped, watcher, onSwap, onFinish, onRemove }: Props) {
   if (!set) {
     return (
       <section className="on-stream empty-card" aria-label="On stream">
@@ -34,22 +46,28 @@ export function OnStream({ set, swapped, watcher, onSwap, onBestOf, onRemove }: 
   }
 
   const [left, right] = swapped ? [set.player2, set.player1] : [set.player1, set.player2];
-  const watching = watcher?.setId === set.id ? watcher : null;
-  const games = watching?.games ?? [];
-  const wins = [games.filter(g => g === 1).length, games.filter(g => g === 2).length];
+  const wins = [games.filter(g => g.winner === 1).length, games.filter(g => g.winner === 2).length];
   const [leftWins, rightWins] = swapped ? [wins[1], wins[0]] : wins;
+  const started = set.state === IN_PROGRESS;
 
   return (
     <section className="on-stream" aria-label="On stream">
       <div className="on-stream-top">
-        <span className={`on-stream-state ${set.state === IN_PROGRESS ? 'live' : ''}`}>{stateLabel(set)}</span>
+        <span className={`on-stream-state ${started ? 'live' : ''}`}>{stateLabel(set)}</span>
         <span className="on-stream-round">
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
           {set.pool && <span className="tag pool">{set.pool}</span>}
           {set.round}
         </span>
-        <BestOf set={set} onChange={onBestOf} />
-        <MoreMenu label={`More for ${set.player1.name} vs ${set.player2.name}`} items={[{ label: 'Take off stream', danger: true, onSelect: () => onRemove(set) }]} />
+        <span className="on-stream-menu">
+          <MoreMenu
+            label={`More for ${set.player1.name} vs ${set.player2.name}`}
+            items={[
+              ...(started ? [finishItem(set, games, onFinish)] : []),
+              { label: 'Take off stream', danger: true, onSelect: () => onRemove(set) },
+            ]}
+          />
+        </span>
       </div>
 
       <div className="on-stream-players">
@@ -57,14 +75,29 @@ export function OnStream({ set, swapped, watcher, onSwap, onBestOf, onRemove }: 
           <span className="side-label">Left</span>
           <span className="side-name" title="On the left of the screen">{left.name}</span>
         </div>
-        <span className="on-stream-score" title="Games won, as the watcher saw them">
-          {watching ? `${leftWins} – ${rightWins}` : 'vs'}
+        <span className="on-stream-score" title="Games won, as saved on start.gg">
+          {started ? `${leftWins} – ${rightWins}` : 'vs'}
         </span>
         <div className="side right">
           <span className="side-label">Right</span>
           <span className="side-name" title="On the right of the screen">{right.name}</span>
         </div>
       </div>
+
+      {games.length > 0 && (
+        <ol className="on-stream-games" aria-label="Games">
+          {games.map((g, i) => {
+            const winner = g.winner === 1 ? set.player1.name : set.player2.name;
+            const stocks = g.winner === 1 ? g.p1Stocks : g.p2Stocks;
+            return (
+              <li key={i}>
+                Game {i + 1}: {winner}
+                {stocks ? `, ${stocks} stock${stocks === 1 ? '' : 's'} left` : ''}
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <div className="on-stream-actions">
         <button type="button" className="btn btn-secondary" onClick={() => onSwap(set, !swapped)} title="The players are on the other sides of the screen">
@@ -77,7 +110,7 @@ export function OnStream({ set, swapped, watcher, onSwap, onBestOf, onRemove }: 
 }
 
 /** What the stream watcher is doing, if one is running. */
-function WatcherLine({ watcher, set }: { watcher: WatcherStatus | null; set: StreamSet | null }) {
+function WatcherLine({ watcher, set }: { watcher: WatcherStatus | null; set: Set | null }) {
   if (!watcher) {
     return <p className="watcher-line muted">No stream watcher is running: report this stream's sets by hand.</p>;
   }

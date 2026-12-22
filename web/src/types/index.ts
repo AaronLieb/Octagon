@@ -29,12 +29,6 @@ export interface Stream {
   twitch?: boolean;
 }
 
-/** A set as the stream page shows it. */
-export interface StreamSet extends Set {
-  /** How many games the set is the best of: 3 or 5. */
-  bestOf: number;
-}
-
 /** What a stream watcher (`octagon stream watch`) sees. */
 export interface WatcherStatus {
   streamId: number;
@@ -57,13 +51,15 @@ export interface StreamPage {
   /** The stream shown, 0 if the tournament has none. */
   streamId: number;
   /** The set being played on the stream, or the next to be. */
-  current: StreamSet | null;
+  current: Set | null;
+  /** The games saved on current so far. */
+  games: GameResult[];
   /** The current set's entrant 1 plays on the right of the screen. */
   swapped: boolean;
   /** The sets on the stream after the current one, in order. */
-  queue: StreamSet[];
+  queue: Set[];
   /** The other sets not finished, to put on the stream. */
-  sets: StreamSet[];
+  sets: Set[];
   watcher: WatcherStatus | null;
   warning?: string;
 }
@@ -77,6 +73,9 @@ export interface GameResult {
   winner: 1 | 2;
   p1Char: string;
   p2Char: string;
+  /** Stocks each player had left, 0 for the loser; missing if unknown. */
+  p1Stocks?: number;
+  p2Stocks?: number;
 }
 
 export interface Character {

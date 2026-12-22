@@ -1,17 +1,17 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Stream } from './Stream';
-import { StreamPage, StreamSet } from '../../types';
+import { Set, StreamPage } from '../../types';
 
-const set = (id: number, p1: string, p2: string, extra: Partial<StreamSet> = {}): StreamSet => ({
+const set = (id: number, p1: string, p2: string, extra: Partial<Set> = {}): Set => ({
   id, entrant1: id * 10 + 1, entrant2: id * 10 + 2, state: 1, round: 'Winners Round 2', isRedemption: false,
-  player1: { name: p1, id: id * 10 + 1 }, player2: { name: p2, id: id * 10 + 2 }, bestOf: 5, ...extra,
+  player1: { name: p1, id: id * 10 + 1 }, player2: { name: p2, id: id * 10 + 2 }, ...extra,
 });
 
 const streams = [{ id: 5, name: 'satellitesmash', twitch: true }, { id: 6, name: 'neturtle', twitch: true }];
 const page = (change: Partial<StreamPage> = {}): StreamPage => ({
-  streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), swapped: false,
-  queue: [set(2, 'Carol', 'Dan', { bestOf: 3 })], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })],
+  streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), games: [], swapped: false,
+  queue: [set(2, 'Carol', 'Dan')], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })],
   watcher: null, ...change,
 });
 
@@ -34,7 +34,11 @@ function serve(...answers: StreamPage[]) {
 beforeEach(() => localStorage.clear());
 
 test('shows the set on stream, its sides, the queue and the chat', async () => {
-  serve(page({ swapped: true, watcher: { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], games: [1] } }));
+  serve(page({
+    swapped: true,
+    games: [{ winner: 1, p1Char: '', p2Char: '', p1Stocks: 2, p2Stocks: 0 }],
+    watcher: { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], games: [1] },
+  }));
   render(<Stream />);
   const onStream = await screen.findByRole('region', { name: 'On stream' });
   expect(within(onStream).getByText('Playing')).toBeInTheDocument();
@@ -42,11 +46,11 @@ test('shows the set on stream, its sides, the queue and the chat', async () => {
   expect(within(onStream).getByTitle('On the right of the screen')).toHaveTextContent('Alice');
   // Alice, entrant 1, won game 1 from the right.
   expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('0 – 1');
+  expect(within(onStream).getByText('Game 1: Alice, 2 stocks left')).toBeInTheDocument();
   expect(within(onStream).getByText('Watching game 2: 2 – 3 stocks')).toBeInTheDocument();
 
   const queue = screen.getByRole('region', { name: 'Queue' });
   expect(within(queue).getByText('Carol vs Dan')).toBeInTheDocument();
-  expect(within(queue).getByRole('button', { name: 'Bo3' })).toHaveAttribute('aria-pressed', 'true');
 
   const chat = screen.getByTitle('satellitesmash chat');
   expect(chat).toHaveAttribute('src', expect.stringContaining('twitch.tv/embed/satellitesmash/chat?parent=localhost'));
@@ -63,18 +67,34 @@ test('says when no watcher is running, and when it has stopped', async () => {
   expect(await screen.findByText(/Report this set by hand/)).toBeInTheDocument();
 });
 
-test('swaps sides and makes a set best of 3', async () => {
+test('swaps sides', async () => {
   serve(page());
   render(<Stream />);
   const onStream = await screen.findByRole('region', { name: 'On stream' });
   await userEvent.click(within(onStream).getByRole('button', { name: /Swap sides/ }));
-  await userEvent.click(within(onStream).getByRole('button', { name: 'Bo3' }));
-  await waitFor(() => expect(posts).toHaveLength(2));
-  expect(posts).toEqual([
-    { path: '/api/stream/watchers/swap', body: { setId: 1, swapped: true } },
-    { path: '/api/stream/bestof', body: { setId: 1, bestOf: 3 } },
-  ]);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/swap', body: { setId: 1, swapped: true } });
   expect(within(onStream).getByTitle('On the left of the screen')).toHaveTextContent('Bob');
+});
+
+const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: '', p2Char: '' }));
+
+test('finishes a set at its score', async () => {
+  serve(page({ games: won(2, 1, 2) }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  await userEvent.click(within(onStream).getByRole('button', { name: /More for Alice vs Bob/ }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Finish set: Bob wins 2 – 1' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/finish', body: { setId: 1, entrant1: 11, entrant2: 12 } });
+});
+
+test("can't finish a set nobody has won", async () => {
+  serve(page({ games: won(1) }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  await userEvent.click(within(onStream).getByRole('button', { name: /More for Alice vs Bob/ }));
+  expect(screen.getByRole('menuitem', { name: /Finish set \(1 – 0/ })).toBeDisabled();
 });
 
 test('queues sets and takes them off', async () => {

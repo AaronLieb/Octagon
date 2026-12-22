@@ -100,7 +100,7 @@
   font-size: 14px;
 }
 
-.on-stream-top .best-of {
+.on-stream-menu {
   margin-left: auto;
 }
 
@@ -143,6 +143,17 @@
   font-size: 26px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.on-stream-games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: -8px 0 16px;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .on-stream-actions {
@@ -220,7 +231,6 @@ ol.queue-list .queue-row::before {
   font-weight: 600;
 }
 
-.queue-row .best-of,
 .queue-row .tag.stream {
   margin-left: auto;
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StreamPage, StreamSet } from '../../types';
+import { Set, StreamPage } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
@@ -48,17 +48,14 @@ export function Stream() {
     refresh();
   };
 
-  const putOn = (set: StreamSet, id: number) =>
+  const putOn = (set: Set, id: number) =>
     act(id ? "Couldn't queue the set" : "Couldn't take the set off stream", () =>
       post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: id }));
 
-  const setBestOf = (set: StreamSet, bestOf: number) => {
-    const change = (s: StreamSet) => (s.id === set.id ? { ...s, bestOf } : s);
-    update(v => ({ ...v, current: v.current && change(v.current), queue: v.queue.map(change) }));
-    act("Couldn't change the set's length", () => post('/api/stream/bestof', { setId: set.id, bestOf }));
-  };
+  const finish = (set: Set) =>
+    act("Couldn't finish the set", () => post('/api/stream/finish', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 }));
 
-  const swap = (set: StreamSet, swapped: boolean) => {
+  const swap = (set: Set, swapped: boolean) => {
     update(v => ({ ...v, swapped }));
     act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped }));
   };
@@ -100,10 +97,11 @@ export function Stream() {
           <div className="stream-main">
             <OnStream
               set={value.current}
+              games={value.games}
               swapped={value.swapped}
               watcher={value.watcher}
               onSwap={swap}
-              onBestOf={setBestOf}
+              onFinish={finish}
               onRemove={set => putOn(set, 0)}
             />
             <Queue
@@ -112,7 +110,6 @@ export function Stream() {
               sets={value.sets}
               onQueue={set => putOn(set, stream.id)}
               onRemove={set => putOn(set, 0)}
-              onBestOf={setBestOf}
             />
           </div>
           <TwitchChat stream={stream} />

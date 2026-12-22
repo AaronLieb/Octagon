@@ -1,21 +1,19 @@
 import React, { useState } from 'react';
-import { Stream, StreamSet } from '../../types';
+import { Set, Stream } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
-import { BestOf } from './BestOf';
 
 interface Props {
   stream: Stream;
-  queue: StreamSet[];
+  queue: Set[];
   /** The other sets not finished, to queue. */
-  sets: StreamSet[];
-  onQueue: (set: StreamSet) => void;
-  onRemove: (set: StreamSet) => void;
-  onBestOf: (set: StreamSet, bestOf: number) => void;
+  sets: Set[];
+  onQueue: (set: Set) => void;
+  onRemove: (set: Set) => void;
 }
 
-const players = (set: StreamSet) => `${set.player1.name} vs ${set.player2.name}`;
+const players = (set: Set) => `${set.player1.name} vs ${set.player2.name}`;
 
-function Round({ set }: { set: StreamSet }) {
+function Round({ set }: { set: Set }) {
   return (
     <span className="queue-round">
       {set.isRedemption && <span className="tag redemption">Redemption</span>}
@@ -26,7 +24,7 @@ function Round({ set }: { set: StreamSet }) {
 }
 
 /** The sets queued on the stream after the one on it, and the sets that could be. */
-export function Queue({ stream, queue, sets, onQueue, onRemove, onBestOf }: Props) {
+export function Queue({ stream, queue, sets, onQueue, onRemove }: Props) {
   const [search, setSearch] = useState('');
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = sets.filter(s => words.every(w => players(s).toLowerCase().includes(w)));
@@ -43,7 +41,6 @@ export function Queue({ stream, queue, sets, onQueue, onRemove, onBestOf }: Prop
               <li key={set.id} className="queue-row">
                 <span className="queue-players">{players(set)}</span>
                 <Round set={set} />
-                <BestOf set={set} onChange={onBestOf} />
                 <MoreMenu label={`More for ${players(set)}`} items={[{ label: 'Take off stream', danger: true, onSelect: () => onRemove(set) }]} />
               </li>
             ))}
