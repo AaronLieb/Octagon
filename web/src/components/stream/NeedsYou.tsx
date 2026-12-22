@@ -6,7 +6,7 @@ interface Props {
   watcher: WatcherStatus | null;
   /** Opens the report by hand at a game, counted from 1. */
   onReport: (game: number) => void;
-  /** Says a game the watcher wasn't sure of was replayed, so it didn't count. */
+  /** Cancels a game the watcher wasn't sure of, as one replayed: it doesn't count. */
   onReplayed: (set: Set, game: number) => void;
 }
 
@@ -38,10 +38,10 @@ export function NeedsYou({ set, watcher, onReport, onReplayed }: Props) {
       key: 'unsure',
       tone: 'warn',
       title: `Game ${n}: the watcher isn't sure who won`,
-      body: `${sentence(reason)}It carries on from game ${n + 1} once game ${n} is reported, or from game ${n} if it was replayed.`,
+      body: `${sentence(reason)}It carries on from game ${n + 1} once game ${n} is reported, or from game ${n} again if it's cancelled.`,
       actions: (
         <>
-          <button type="button" className="btn btn-secondary" onClick={() => onReplayed(set, n)}>It was replayed</button>
+          <button type="button" className="btn btn-secondary" onClick={() => onReplayed(set, n)}>Cancel game</button>
           <button type="button" className="btn btn-primary" onClick={() => onReport(n)}>Report game {n}</button>
         </>
       ),

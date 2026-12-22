@@ -118,8 +118,8 @@ test('asks about a game the watcher was unsure of', async () => {
   expect(within(needs).getByRole('alert')).toHaveTextContent('The game took only 40 seconds: did the players reset it? It carries on from game 3');
   expect(screen.getByRole('button', { name: /Game 2: not reported/ })).toHaveTextContent('Watcher unsure');
 
-  // Replayed: the watcher carries on from game 2.
-  await userEvent.click(within(needs).getByRole('button', { name: 'It was replayed' }));
+  // Cancelled: the watcher carries on from game 2 again.
+  await userEvent.click(within(needs).getByRole('button', { name: 'Cancel game' }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/replayed', body: { setId: 1, game: 2 } });
   expect(within(needs).getByText(/All clear/)).toBeInTheDocument();
