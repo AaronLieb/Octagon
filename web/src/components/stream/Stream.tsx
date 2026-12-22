@@ -9,7 +9,7 @@ import { SetReporter } from '../report/SetReporter';
 import { NeedsYou } from './NeedsYou';
 import { OnStream } from './OnStream';
 import { Queue } from './Queue';
-import { useNow } from './time';
+import { clock, useNow } from './time';
 import { TwitchChat } from './TwitchChat';
 import './Stream.css';
 
@@ -25,7 +25,9 @@ export function Stream() {
   const [streamId, setStreamId] = useState(0);
   // The game whose report by hand is open, 0 for none.
   const [reporting, setReporting] = useState(0);
-  const now = useNow(15_000);
+  const now = useNow();
+  // The set that ended whose break a TO cut short, by ID.
+  const [skipped, setSkipped] = useState(0);
   const query = new URLSearchParams({ tournament });
   if (streamId) query.set('stream', String(streamId));
   const { value, error, updatedAt, refresh, update } = usePolling<StreamPage>(`/api/stream?${query}`, tournament, REFRESH_MS);
@@ -81,6 +83,8 @@ export function Stream() {
   };
 
   const stream = value?.streams.find(s => s.id === value.streamId);
+  // For a minute after a set ends it stays up, before the next.
+  const ended = value?.ended && Date.parse(value.ended.until) > now && value.ended.set.id !== skipped ? value.ended : null;
   return (
     <div className="page-container stream-page">
       <div className="stream-header">
@@ -118,6 +122,27 @@ export function Stream() {
       {value && stream && (
         <div className="stream-layout">
           <div className="stream-main">
+            {ended && (
+              <StreamBreak
+                next={value.current}
+                seconds={Math.ceil((Date.parse(ended.until) - now) / 1000)}
+                onSkip={() => setSkipped(ended.set.id)}
+              />
+            )}
+            {ended ? (
+              <OnStream
+                set={ended.set}
+                games={ended.games}
+                swapped={ended.swapped}
+                watcher={null}
+                reporting={0}
+                onSwap={swap}
+                onFinish={finish}
+                onRemove={set => putOn(set, 0)}
+                onReport={() => {}}
+                ended
+              />
+            ) : (
             <OnStream
               set={value.current}
               games={value.games}
@@ -129,13 +154,14 @@ export function Stream() {
               onRemove={set => putOn(set, 0)}
               onReport={game => setReporting(game || value.games.length + 1)}
             />
+            )}
             <NeedsYou
               set={value.current}
               watcher={value.watcher}
               onReport={game => setReporting(game || value.games.length + 1)}
               onReplayed={replayed}
             />
-            {reporting > 0 && value.current && (
+            {reporting > 0 && value.current && !ended && (
               <section ref={reporter} className="stream-card reporter-card" aria-label="Report by hand">
                 <SetReporter
                   key={value.current.id}
@@ -183,5 +209,19 @@ function WatcherPill({ watcher, setId }: { watcher: WatcherStatus | null; setId:
       <span className="watcher-dot" aria-hidden="true" />
       Watcher running · {doing}
     </span>
+  );
+}
+
+/** The minute between sets on stream: when the next comes up, and a way to bring it up now. */
+function StreamBreak({ next, seconds, onSkip }: { next: Set | null; seconds: number; onSkip: () => void }) {
+  return (
+    <section className="stream-break" aria-label="Between sets">
+      {next && <span className="stream-break-clock" title="Until the next set comes up">{clock(Math.max(0, seconds))}</span>}
+      <div className="stream-break-text">
+        <strong>{next ? `Next up: ${next.player1.name} vs ${next.player2.name}` : 'Set over'}</strong>
+        <span>{next ? `${next.round}. It comes up when the clock runs out.` : 'Nothing else is queued on this stream.'}</span>
+      </div>
+      {next && <button type="button" className="btn btn-secondary" onClick={onSkip}>Bring it up now</button>}
+    </section>
   );
 }

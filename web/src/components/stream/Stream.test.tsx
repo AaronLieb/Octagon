@@ -231,3 +231,34 @@ test('says who holds up a queued set', async () => {
   const queue = await screen.findByRole('region', { name: 'Queue' });
   expect(within(queue).getByText('Carol is playing Winners Round 2, 12 min in')).toBeInTheDocument();
 });
+
+test('shows the set that ended for a minute, then the next', async () => {
+  const ended = {
+    set: set(9, 'Ivy', 'Jules', { state: 3, round: 'Winners Final' }),
+    games: won(1, 1, 2, 1),
+    swapped: false,
+    until: new Date(Date.now() + 42_000).toISOString(),
+  };
+  serve(page({ ended }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  expect(within(onStream).getByText('FINAL')).toBeInTheDocument();
+  expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('3–1');
+  // Nothing to change on a set that's over.
+  expect(within(onStream).queryByRole('button')).not.toBeInTheDocument();
+  const pause = screen.getByRole('region', { name: 'Between sets' });
+  expect(pause).toHaveTextContent('Next up: Alice vs Bob');
+  expect(within(pause).getByTitle('Until the next set comes up')).toHaveTextContent(/0:4[12]/);
+
+  await userEvent.click(within(pause).getByRole('button', { name: 'Bring it up now' }));
+  expect(screen.queryByRole('region', { name: 'Between sets' })).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'On stream' })).toHaveTextContent('Alice');
+});
+
+test('shows the next set once the minute is up', async () => {
+  serve(page({ ended: { set: set(9, 'Ivy', 'Jules', { state: 3 }), games: won(1, 1, 1), swapped: false, until: new Date(Date.now() - 1000).toISOString() } }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  expect(within(onStream).getByText('LIVE')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Between sets' })).not.toBeInTheDocument();
+});

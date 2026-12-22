@@ -1,5 +1,5 @@
 import React from 'react';
-import { GameResult, IN_PROGRESS, Set, WatcherStatus } from '../../types';
+import { COMPLETED, GameResult, IN_PROGRESS, Set, WatcherStatus } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
 import { scoreProblem, setDecided } from '../report/SetReporter';
 import { Stocks } from './Stocks';
@@ -19,6 +19,8 @@ interface Props {
   onRemove: (set: Set) => void;
   /** Opens the report by hand at a game, counted from 1. */
   onReport: (game: number) => void;
+  /** The set has just finished: it is shown as it ended, with nothing to change. */
+  ended?: boolean;
 }
 
 /** Every set is taken to be a best of 5. */
@@ -36,7 +38,7 @@ function finishItem(set: Set, games: GameResult[], onFinish: (set: Set) => void)
 }
 
 /** The set being played on stream, or next to be: the one the watcher reports. */
-export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFinish, onRemove, onReport }: Props) {
+export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFinish, onRemove, onReport, ended }: Props) {
   const now = useNow();
   if (!set) {
     return (
@@ -50,9 +52,10 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
   const [left, right] = swapped ? [set.player2, set.player1] : [set.player1, set.player2];
   const wins = [games.filter(g => g.winner === 1).length, games.filter(g => g.winner === 2).length];
   const [leftWins, rightWins] = swapped ? [wins[1], wins[0]] : wins;
-  const started = set.state === IN_PROGRESS;
-  // What the watcher sees of this set; nothing if it's on another.
-  const mine = watcher && watcher.setId === set.id ? watcher : null;
+  const done = set.state === COMPLETED;
+  const started = set.state === IN_PROGRESS || done;
+  // What the watcher sees of this set; nothing if it's on another, or it's over.
+  const mine = watcher && watcher.setId === set.id && !done ? watcher : null;
   // The game being played: the left of the screen, then the right.
   const live = mine?.playing ? mine : null;
   const onFor = set.startedAt ? Math.floor((now - Date.parse(set.startedAt)) / 60_000) : null;
@@ -60,7 +63,9 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
   return (
     <section className="on-stream" aria-label="On stream">
       <div className="on-stream-top">
-        {started ? (
+        {done ? (
+          <span className="final-pill">FINAL</span>
+        ) : started ? (
           <span className="live-pill"><span className="live-dot" aria-hidden="true" />LIVE</span>
         ) : (
           <span className="state-pill">{set.state === CALLED ? 'Called' : 'Up next'}</span>
@@ -71,8 +76,8 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
           {set.round}
         </span>
         <span className="muted">Best of 5 · first to 3</span>
-        {onFor !== null && onFor >= 0 && <span className="muted">· on for {onFor} min</span>}
-        <span className="on-stream-menu">
+        {onFor !== null && onFor >= 0 && !done && <span className="muted">· on for {onFor} min</span>}
+        {!ended && <span className="on-stream-menu">
           <MoreMenu
             label={`More for ${set.player1.name} vs ${set.player2.name}`}
             items={[
@@ -80,7 +85,7 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
               { label: 'Take off stream', danger: true, onSelect: () => onRemove(set) },
             ]}
           />
-        </span>
+        </span>}
       </div>
 
       <div className="scoreboard">
@@ -94,18 +99,18 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
         <Side side="right" name={right.name} live={live} />
       </div>
 
-      <div className="scoreboard-swap">
+      {!ended && <div className="scoreboard-swap">
         <button type="button" className="btn btn-secondary" onClick={() => onSwap(set, !swapped)} title="The players are on the other sides of the screen">
           ⇄ Swap sides
         </button>
-      </div>
+      </div>}
 
       <ol className="game-cards" aria-label="Games">
         {Array.from({ length: MAX_GAMES }, (_, i) => (
-          <GameCard key={i} n={i + 1} set={set} games={games} watcher={mine} now={now} chosen={reporting === i + 1} onReport={onReport} />
+          <GameCard key={i} n={i + 1} set={set} games={games} watcher={mine} now={now} chosen={reporting === i + 1} onReport={ended ? undefined : onReport} />
         ))}
       </ol>
-      <p className="game-cards-hint">Click a game to report or correct the set by hand.</p>
+      {!ended && <p className="game-cards-hint">Click a game to report or correct the set by hand.</p>}
     </section>
   );
 }
@@ -148,7 +153,8 @@ interface GameCardProps {
   watcher: WatcherStatus | null;
   now: number;
   chosen: boolean;
-  onReport: (game: number) => void;
+  /** Opens the report by hand at the game; without it, the game is only shown. */
+  onReport?: (game: number) => void;
 }
 
 /** A game of the set: who won it and with what, the one being played, or one to come. */
@@ -156,6 +162,30 @@ function GameCard({ n, set, games, watcher, now, chosen, onReport }: GameCardPro
   const game = games[n - 1];
   const next = n === games.length + 1 && !setDecided(games);
   const length = watcher?.lengths?.[n - 1];
+
+  if (game && !onReport) {
+    const winner = game.winner === 1 ? set.player1.name : set.player2.name;
+    const stocks = game.winner === 1 ? game.p1Stocks ?? 0 : game.p2Stocks ?? 0;
+    const char = game.winner === 1 ? game.p1Char : game.p2Char;
+    return (
+      <li className="game-card won">
+        <span className="game-card-top"><span>Game {n}</span>{length ? <span>{clock(length)}</span> : null}</span>
+        <span className="game-card-winner">{winner}</span>
+        <span className="game-card-stocks">
+          {stocks > 0 ? <Stocks character={char} count={stocks} label={winner} /> : <span className="stock-unknown" title="The stocks left aren't known">?</span>}
+        </span>
+      </li>
+    );
+  }
+
+  if (!onReport) {
+    return (
+      <li className="game-card later">
+        <span className="game-card-top"><span>Game {n}</span></span>
+        <span className="game-card-note">Not needed</span>
+      </li>
+    );
+  }
 
   if (game) {
     const winner = game.winner === 1

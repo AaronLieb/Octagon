@@ -178,6 +178,50 @@
   letter-spacing: 0.02em;
 }
 
+.final-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* The minute between sets on stream */
+.stream-break {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border: 1px solid var(--stream);
+  border-radius: 14px;
+  background: var(--stream-soft);
+}
+
+.stream-break-clock {
+  min-width: 64px;
+  color: var(--stream);
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.stream-break-text {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.stream-break-text strong {
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
 .on-stream-round,
 .queue-round {
   display: inline-flex;

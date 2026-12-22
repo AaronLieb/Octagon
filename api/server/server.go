@@ -57,7 +57,7 @@ func New() *gin.Engine {
 	r.POST("/api/sets/stream", sets.assignStream)
 	r.GET("/api/sets/:id/games", sets.savedGames)
 	watching := newWatchers()
-	stream := &streamHandler{sets: sets, watchers: watching}
+	stream := newStreamHandler(sets, watching)
 	r.GET("/api/stream", stream.get)
 	r.POST("/api/stream/finish", stream.finish)
 	r.POST("/api/stream/watchers", watching.post)

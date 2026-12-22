@@ -1,10 +1,14 @@
 package server
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/AaronLieb/octagon/tournament"
 
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
@@ -144,5 +148,50 @@ func TestFinishSet(t *testing.T) {
 	request(t, "POST", "/api/stream/finish", `{"setId":100,"entrant1":11,"entrant2":99}`, http.StatusConflict, nil)
 	if len(fake.Calls("ReportSet")) != 0 {
 		t.Error("finished a set whose players changed")
+	}
+}
+
+func TestStreamShowsTheSetThatEndedForAMinute(t *testing.T) {
+	setup(t, handlers{"GetSetGames": gamesSaved(1, 2, 1, 1)})
+	h := newStreamHandler(nil, nil)
+	now := time.Date(2026, 12, 22, 21, 0, 0, 0, time.UTC)
+	h.now = func() time.Time { return now }
+	ctx := context.Background()
+	playing := tournament.Set{ID: 1, Entrant1: 11, Entrant2: 22, State: tournament.StateInProgress, Player1: tournament.Player{Name: "Alice"}}
+	next := tournament.Set{ID: 3, Entrant1: 31, Entrant2: 32, State: tournament.StateReady}
+
+	if got := h.ended(ctx, 5, &playing, true, []tournament.Set{playing, next}); got != nil {
+		t.Fatalf("ended = %+v while set 1 is played", got)
+	}
+	// Set 1 is reported: it shows, with its games and sides, for a minute.
+	now = now.Add(time.Second)
+	got := h.ended(ctx, 5, &next, false, []tournament.Set{next})
+	if got == nil || got.Set.ID != 1 || !got.Swapped || len(got.Games) != 4 || !got.Until.Equal(now.Add(streamBreak)) {
+		t.Fatalf("ended = %+v, want set 1, swapped, its 4 games, until a minute from now", got)
+	}
+	now = now.Add(streamBreak - time.Second)
+	if got := h.ended(ctx, 5, &next, false, []tournament.Set{next}); got == nil || got.Set.ID != 1 {
+		t.Errorf("ended = %+v before the minute is up, want set 1", got)
+	}
+	now = now.Add(time.Second)
+	if got := h.ended(ctx, 5, &next, false, []tournament.Set{next}); got != nil {
+		t.Errorf("ended = %+v after the minute, want none", got)
+	}
+}
+
+func TestStreamSetTakenOffDidntEnd(t *testing.T) {
+	setup(t, nil)
+	h := newStreamHandler(nil, nil)
+	ctx := context.Background()
+	playing := tournament.Set{ID: 1, State: tournament.StateInProgress}
+	next := tournament.Set{ID: 3, State: tournament.StateReady}
+	h.ended(ctx, 5, &playing, false, []tournament.Set{playing, next})
+	// Still not finished, so taken off the stream rather than reported.
+	if got := h.ended(ctx, 5, &next, false, []tournament.Set{playing, next}); got != nil {
+		t.Errorf("ended = %+v for a set taken off stream", got)
+	}
+	// A set never started isn't shown as ended either.
+	if got := h.ended(ctx, 5, nil, false, nil); got != nil {
+		t.Errorf("ended = %+v for a set not played", got)
 	}
 }

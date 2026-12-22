@@ -73,6 +73,8 @@ export interface StreamPage {
   /** The other sets not finished, to put on the stream. */
   sets: Set[];
   watcher: WatcherStatus | null;
+  /** The set that just finished on the stream, shown until a minute after, before current. */
+  ended?: { set: Set; games: GameResult[]; swapped: boolean; until: string };
   warning?: string;
 }
 
