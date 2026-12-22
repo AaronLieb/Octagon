@@ -395,6 +395,9 @@ query GetSetGames($setId: ID!) {
     games {
       orderNum
       winnerId
+      # stocks each entrant had left
+      entrant1Score
+      entrant2Score
       selections {
         entrant {
           id

@@ -36,25 +36,21 @@ type watchers struct {
 	mu       sync.Mutex
 	statuses map[int]watcherStatus // by stream
 	swapped  map[int]bool          // by set
-	lengths  *setLengths
 	now      func() time.Time
 }
 
-func newWatchers(lengths *setLengths) *watchers {
-	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, lengths: lengths, now: time.Now}
+func newWatchers() *watchers {
+	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, now: time.Now}
 }
 
 // watcherAnswer is what a TO has said about the watcher's set.
 type watcherAnswer struct {
 	// Swapped means entrant 1 plays on the right of the screen.
 	Swapped bool `json:"swapped"`
-	// BestOf is how many games the set is the best of.
-	BestOf int `json:"bestOf"`
 }
 
 // post takes a watcher's status and answers which way round its set's
-// players are, as a TO last said (until one does, as the watcher has them),
-// and how many games the set is the best of.
+// players are, as a TO last said: until one does, as the watcher has them.
 func (w *watchers) post(c *gin.Context) {
 	var s watcherStatus
 	if err := c.ShouldBindJSON(&s); err != nil {
@@ -65,16 +61,6 @@ func (w *watchers) post(c *gin.Context) {
 		badRequest(c, "unknown stream")
 		return
 	}
-	bestOf := defaultBestOf
-	if s.SetID != 0 {
-		n, err := w.lengths.get(s.SetID)
-		if err != nil {
-			// The watcher keeps the length it had.
-			serverError(c, "read set length", err)
-			return
-		}
-		bestOf = n
-	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s.At = w.now()
@@ -82,7 +68,7 @@ func (w *watchers) post(c *gin.Context) {
 		s.Swapped = swapped
 	}
 	w.statuses[s.StreamID] = s
-	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, BestOf: bestOf})
+	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped})
 }
 
 // status returns the status of the watcher on a stream, if one is running.

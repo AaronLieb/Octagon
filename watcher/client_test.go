@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -30,12 +31,12 @@ func TestClient(t *testing.T) {
 				t.Errorf("stream %q", q.Get("stream"))
 			}
 			w.Write([]byte(`{"streams":[{"id":5,"name":"satellitesmash"}],"current":
-				{"id":3,"state":2,"entrant1":55,"entrant2":66,"player1":{"name":"Alice"},"player2":{"name":"Bob"},"bestOf":3}}`))
+				{"id":3,"state":2,"entrant1":55,"entrant2":66,"player1":{"name":"Alice"},"player2":{"name":"Bob"}}}`))
 		case "GET /api/sets/3/games":
 			if r.URL.RawQuery != "entrant1=55&entrant2=66" {
 				t.Errorf("games query %q", r.URL.RawQuery)
 			}
-			w.Write([]byte(`{"games":[{"winner":2,"p1Char":"","p2Char":""}]}`))
+			w.Write([]byte(`{"games":[{"winner":2,"p1Char":"Mario","p2Char":"Fox","p2Stocks":2}]}`))
 		case "POST /api/sets/report":
 			json.NewDecoder(r.Body).Decode(&reported)
 			if reported["progress"] == false {
@@ -45,7 +46,7 @@ func TestClient(t *testing.T) {
 			}
 			w.Write([]byte(`{"message":"Progress saved"}`))
 		case "POST /api/stream/watchers":
-			w.Write([]byte(`{"swapped":true,"bestOf":3}`))
+			w.Write([]byte(`{"swapped":true}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
@@ -63,23 +64,27 @@ func TestClient(t *testing.T) {
 	}
 	c.SetStream(5)
 	set, ok, err := c.OnStream(ctx)
-	if err != nil || !ok || set.ID != 3 || set.Player1 != "Alice" || set.BestOf != 3 {
-		t.Fatalf("on stream %+v %v %v; want set 3, a best of 3", set, ok, err)
+	if err != nil || !ok || set.ID != 3 || set.Player1 != "Alice" {
+		t.Fatalf("on stream %+v %v %v; want set 3", set, ok, err)
 	}
-	winners, err := c.Progress(ctx, set)
-	if err != nil || len(winners) != 1 || winners[0] != 2 {
-		t.Errorf("progress %v %v", winners, err)
+	games, err := c.Progress(ctx, set)
+	if want := (Game{Winner: 2, Stocks: [2]int{0, 2}, P1Char: "Mario", P2Char: "Fox"}); err != nil || len(games) != 1 || games[0] != want {
+		t.Errorf("progress %+v %v, want %+v", games, err, want)
 	}
-	if err := c.Save(ctx, set, []int{2, 1}, false); err != nil {
+	games = append(games, Game{Winner: 1, Stocks: [2]int{3, 0}})
+	if err := c.Save(ctx, set, games, false); err != nil {
 		t.Fatal(err)
 	}
 	if reported["setId"] != 3.0 || reported["entrant1"] != 55.0 {
 		t.Errorf("reported %v", reported)
 	}
-	if err := c.Save(ctx, set, []int{2, 1, 1}, true); !errors.Is(err, ErrReported) {
+	if got := fmt.Sprint(reported["games"]); got != "[map[p1Char:Mario p2Char:Fox p2Stocks:2 winner:2] map[p1Char: p1Stocks:3 p2Char: winner:1]]" {
+		t.Errorf("games sent %s", got)
+	}
+	if err := c.Save(ctx, set, games, true); !errors.Is(err, ErrReported) {
 		t.Errorf("save of a reported set: %v, want ErrReported", err)
 	}
-	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || settings != (Settings{Swapped: true, BestOf: 3}) {
+	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || settings != (Settings{Swapped: true}) {
 		t.Errorf("status %+v %v", settings, err)
 	}
 

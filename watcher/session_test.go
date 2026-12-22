@@ -18,36 +18,37 @@ type save struct {
 type fakeOctagon struct {
 	set     Set
 	onStage bool
-	saved   []int // games saved on start.gg before the watcher started
-	bestOf  int   // as a TO set it on the stream page; 0 for an old API
+	saved   []Game // games saved on start.gg before the watcher started
 	swapped bool
 	saveErr error
 
 	saves    []save
+	last     []Game // the games last saved
 	statuses []Status
 }
 
-func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) {
-	set := f.set
-	set.BestOf = f.bestOf
-	return set, f.onStage, nil
-}
+func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) { return f.set, f.onStage, nil }
 
-func (f *fakeOctagon) Progress(context.Context, Set) ([]int, error) {
+func (f *fakeOctagon) Progress(context.Context, Set) ([]Game, error) {
 	return slices.Clone(f.saved), nil
 }
 
-func (f *fakeOctagon) Save(_ context.Context, _ Set, winners []int, final bool) error {
+func (f *fakeOctagon) Save(_ context.Context, _ Set, games []Game, final bool) error {
 	if f.saveErr != nil {
 		return f.saveErr
 	}
-	f.saves = append(f.saves, save{slices.Clone(winners), final})
+	var winners []int
+	for _, g := range games {
+		winners = append(winners, g.Winner)
+	}
+	f.saves = append(f.saves, save{winners, final})
+	f.last = slices.Clone(games)
 	return nil
 }
 
 func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
-	return Settings{Swapped: f.swapped, BestOf: f.bestOf}, nil
+	return Settings{Swapped: f.swapped}, nil
 }
 
 type fakeClipper struct {
@@ -82,7 +83,7 @@ func game(s *Session, at time.Time, side int) time.Time {
 }
 
 func newFake() *fakeOctagon {
-	return &fakeOctagon{set: Set{ID: 100, Entrant1: 11, Entrant2: 22, Player1: "Alice", Player2: "Bob"}, onStage: true, bestOf: 3}
+	return &fakeOctagon{set: Set{ID: 100, Entrant1: 11, Entrant2: 22, Player1: "Alice", Player2: "Bob"}, onStage: true}
 }
 
 func TestSessionReportsASet(t *testing.T) {
@@ -90,15 +91,17 @@ func TestSessionReportsASet(t *testing.T) {
 	clips := &fakeClipper{played: make(chan []string, 1)}
 	s := NewSession(api, clips, 5)
 	at := game(s, t0, 0)
+	at = game(s, at, 0)
 	game(s, at, 0)
 
-	want := []save{{[]int{1}, false}, {[]int{1, 1}, true}}
+	// Every set is a best of 5.
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1, 1}, true}}
 	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
 		t.Errorf("saves = %v, want %v", api.saves, want)
 	}
 	select {
 	case files := <-clips.played:
-		if len(files) != 2 {
+		if len(files) != 3 {
 			t.Errorf("played %v, want a clip of each game's lost stock", files)
 		}
 	case <-time.After(time.Second):
@@ -114,9 +117,10 @@ func TestSessionSwap(t *testing.T) {
 	// A TO says entrant 1 is on the right.
 	api.swapped = true
 	s.Tick(context.Background(), at)
-	game(s, at.Add(time.Minute), 0)
+	at = game(s, at.Add(time.Minute), 0)
+	game(s, at, 0)
 
-	want := []save{{[]int{1}, false}, {[]int{2}, false}, {[]int{2, 2}, true}}
+	want := []save{{[]int{1}, false}, {[]int{2}, false}, {[]int{2, 2}, false}, {[]int{2, 2, 2}, true}}
 	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
 		t.Errorf("saves = %v, want %v", api.saves, want)
 	}
@@ -124,16 +128,37 @@ func TestSessionSwap(t *testing.T) {
 
 func TestSessionCarriesOnASetStarted(t *testing.T) {
 	api := newFake()
-	api.saved = []int{2}
+	saved := Game{Winner: 2, Stocks: [2]int{0, 2}, P1Char: "Mario", P2Char: "Fox"}
+	api.saved = []Game{saved}
 	api.swapped = true // and the swap doesn't change games saved before
 	s := NewSession(api, nil, 5)
 	s.Tick(context.Background(), t0)
 	at := game(s, t0, 1) // entrant 1, on the right
+	at = game(s, at, 1)
 	game(s, at, 1)
 
-	want := []save{{[]int{2, 1}, false}, {[]int{2, 1, 1}, true}}
+	want := []save{{[]int{2, 1}, false}, {[]int{2, 1, 1}, false}, {[]int{2, 1, 1, 1}, true}}
 	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
 		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+	if api.last[0] != saved {
+		t.Errorf("game 1 saved again as %+v, want it kept as %+v", api.last[0], saved)
+	}
+}
+
+func TestSessionSavesStocks(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	game(s, t0, 1) // won from the right, with 1 stock left
+	if want := (Game{Winner: 2, Stocks: [2]int{0, 1}}); api.last[0] != want {
+		t.Errorf("saved %+v, want %+v", api.last[0], want)
+	}
+
+	// The winner was entrant 1 after all: their stocks go with them.
+	api.swapped = true
+	s.Tick(context.Background(), t0.Add(time.Hour))
+	if want := (Game{Winner: 1, Stocks: [2]int{1, 0}}); api.last[0] != want {
+		t.Errorf("saved %+v after the swap, want %+v", api.last[0], want)
 	}
 }
 
@@ -161,35 +186,6 @@ func TestSessionWithoutASetOnStream(t *testing.T) {
 	game(s, t0, 0)
 	if len(api.saves) != 0 {
 		t.Errorf("saved %v with no set on stream", api.saves)
-	}
-}
-
-func TestSessionDefaultsToBestOf5(t *testing.T) {
-	api := newFake()
-	api.bestOf = 0
-	s := NewSession(api, nil, 5)
-	at := game(s, t0, 0)
-	at = game(s, at, 0)
-	game(s, at, 0)
-	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1, 1}, true}}
-	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
-		t.Errorf("saves = %v, want %v", api.saves, want)
-	}
-}
-
-func TestSessionMadeBestOf3(t *testing.T) {
-	api := newFake()
-	api.bestOf = 5
-	s := NewSession(api, nil, 5)
-	at := game(s, t0, 0)
-	at = game(s, at, 0)
-
-	// A TO says the set, now 2 - 0, is a best of 3: it's over.
-	api.bestOf = 3
-	s.Tick(context.Background(), at)
-	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1}, true}}
-	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
-		t.Errorf("saves = %v, want %v", api.saves, want)
 	}
 }
 

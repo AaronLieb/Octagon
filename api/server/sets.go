@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"sync"
@@ -27,6 +28,12 @@ const (
 	// streamsTTL is how long a change to the tournament's streams on start.gg
 	// takes to show; they're set up before the tournament.
 	streamsTTL = time.Minute
+	// streamTTL is how long the stream page takes to show a change to a
+	// stream's queue or its set's score made elsewhere than through this API.
+	// Changes made through it clear them.
+	streamTTL = 15 * time.Second
+	// maxStocks is the most stocks a player can have left in a game.
+	maxStocks = 99
 	// seedsTTL is how long the bracket view takes to show a change of seeds,
 	// and of who goes to a Top 16 once the pools are done.
 	seedsTTL = time.Minute
@@ -63,6 +70,18 @@ type gameResult struct {
 	Winner int    `json:"winner"`
 	P1Char string `json:"p1Char"`
 	P2Char string `json:"p2Char"`
+	// The stocks each player had left, 0 for the loser; both missing if unknown.
+	P1Stocks int `json:"p1Stocks,omitempty"`
+	P2Stocks int `json:"p2Stocks,omitempty"`
+}
+
+// gameResults are games as the API sends them.
+func gameResults(games []tournament.GameResult) []gameResult {
+	out := make([]gameResult, len(games))
+	for i, g := range games {
+		out[i] = gameResult{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.P1Stocks, P2Stocks: g.P2Stocks}
+	}
+	return out
 }
 
 // reportSetRequest carries the entrants the client saw, because game winners are
@@ -82,7 +101,8 @@ type setsHandler struct {
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
 	streams *memo[[]tournament.Stream]
-	queues  *memo[map[int][]int] // stream queues, by stream
+	queues  *memo[map[int][]int]           // stream queues, by stream
+	games   *memo[[]tournament.GameResult] // games saved on the set on stream, by set
 	seeds   *memo[tournament.Seeds]
 	session *sessionHandler
 }
@@ -92,7 +112,8 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 		slugs:   newMemo[string](slugTTL),
 		sets:    newMemo[tournament.EventSets](setsTTL),
 		streams: newMemo[[]tournament.Stream](streamsTTL),
-		queues:  newMemo[map[int][]int](setsTTL),
+		queues:  newMemo[map[int][]int](streamTTL),
+		games:   newMemo[[]tournament.GameResult](streamTTL),
 		seeds:   newMemo[tournament.Seeds](seedsTTL),
 		session: session,
 	}
@@ -247,6 +268,13 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	return out, nil
 }
 
+// changed forgets what was fetched about sets, after a change to one.
+func (h *setsHandler) changed() {
+	h.sets.clear()
+	h.queues.clear()
+	h.games.clear()
+}
+
 // newSetResponse is a set as the web pages show it.
 func newSetResponse(set tournament.Set) setResponse {
 	// Missing from the cache just means no character to suggest.
@@ -337,6 +365,12 @@ func (h *setsHandler) report(c *gin.Context) {
 			P2Char:   game.P2Char,
 			P1CharID: p1CharID,
 			P2CharID: p2CharID,
+			P1Stocks: game.P1Stocks,
+			P2Stocks: game.P2Stocks,
+		}
+		if game.P1Stocks < 0 || game.P2Stocks < 0 || game.P1Stocks > maxStocks || game.P2Stocks > maxStocks {
+			badRequest(c, fmt.Sprintf("a player has 0 to %d stocks left", maxStocks))
+			return
 		}
 	}
 
@@ -374,12 +408,12 @@ func (h *setsHandler) report(c *gin.Context) {
 		return
 	}
 	if set.State == tournament.StateCompleted && req.Progress {
-		h.sets.clear()
+		h.changed()
 		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported, so its score can't be saved as in progress"})
 		return
 	}
 	if set.State == tournament.StateCompleted && !req.Replace {
-		h.sets.clear()
+		h.changed()
 		c.JSON(http.StatusConflict, gin.H{"error": `this set has already been reported. To change the result, go back and open it from "Include completed sets"`})
 		return
 	}
@@ -395,7 +429,7 @@ func (h *setsHandler) report(c *gin.Context) {
 	default:
 		err = tournament.ReportSet(ctx, set, games)
 	}
-	h.sets.clear()
+	h.changed()
 	if err != nil {
 		serverError(c, "report set", err)
 		return
@@ -456,17 +490,17 @@ func (h *setsHandler) start(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Check the list again"})
 		return
 	case set.State == tournament.StateCompleted:
-		h.sets.clear()
+		h.changed()
 		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported"})
 		return
 	case set.State == tournament.StateInProgress:
-		h.sets.clear()
+		h.changed()
 		c.JSON(http.StatusOK, gin.H{"message": "Set already started"})
 		return
 	}
 
 	err = tournament.StartSet(context.WithoutCancel(c.Request.Context()), set.ID)
-	h.sets.clear()
+	h.changed()
 	if err != nil {
 		serverError(c, "start set", err)
 		return
@@ -505,7 +539,7 @@ func (h *setsHandler) startBracket(c *gin.Context) {
 	}
 
 	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event), req.Phase)
-	h.sets.clear()
+	h.changed()
 	switch {
 	case errors.Is(err, startggprod.ErrNotLoggedIn):
 		h.session.expired()

@@ -93,7 +93,7 @@ func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
 
 	results := []GameResult{}
 	for _, game := range games {
-		var result GameResult
+		result := GameResult{P1Stocks: game.Entrant1Score, P2Stocks: game.Entrant2Score}
 		switch game.WinnerId {
 		case set.Entrant1:
 			result.Winner = 1

@@ -66,6 +66,10 @@ type GameResult struct {
 	P2Char   string
 	P1CharID int
 	P2CharID int
+	// P1Stocks and P2Stocks are the stocks each player had left at the end,
+	// 0 for the loser; both 0 if unknown.
+	P1Stocks int
+	P2Stocks int
 }
 
 // EventSets are an event's reportable sets.
@@ -426,9 +430,11 @@ func gameData(set Set, gameResults []GameResult) []startgg.BracketSetGameDataInp
 		}
 
 		games = append(games, startgg.BracketSetGameDataInput{
-			GameNum:    i + 1,
-			WinnerId:   winnerID,
-			Selections: selections,
+			GameNum:       i + 1,
+			WinnerId:      winnerID,
+			Entrant1Score: result.P1Stocks,
+			Entrant2Score: result.P2Stocks,
+			Selections:    selections,
 		})
 	}
 	return games

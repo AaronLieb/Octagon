@@ -54,7 +54,6 @@ type apiSet struct {
 	Player2 struct {
 		Name string `json:"name"`
 	} `json:"player2"`
-	BestOf int `json:"bestOf"`
 }
 
 // streamAnswer is the API's GET /api/stream.
@@ -87,15 +86,20 @@ func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
 		return Set{}, false, err
 	}
 	s := a.Current
-	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name, BestOf: s.BestOf}, true, nil
+	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name}, true, nil
 }
 
+// apiGame is a game as the API sends it.
 type apiGame struct {
-	Winner int `json:"winner"`
+	Winner   int    `json:"winner"`
+	P1Char   string `json:"p1Char"`
+	P2Char   string `json:"p2Char"`
+	P1Stocks int    `json:"p1Stocks,omitempty"`
+	P2Stocks int    `json:"p2Stocks,omitempty"`
 }
 
-// Progress returns the winners of the games saved on a set.
-func (c *Client) Progress(ctx context.Context, set Set) ([]int, error) {
+// Progress returns the games saved on a set.
+func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 	var out struct {
 		Games []apiGame `json:"games"`
 	}
@@ -103,20 +107,20 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]int, error) {
 	if err := c.do(ctx, "GET", path, nil, &out); err != nil {
 		return nil, err
 	}
-	winners := make([]int, len(out.Games))
+	games := make([]Game, len(out.Games))
 	for i, g := range out.Games {
-		winners[i] = g.Winner
+		games[i] = Game{Winner: g.Winner, Stocks: [2]int{g.P1Stocks, g.P2Stocks}, P1Char: g.P1Char, P2Char: g.P2Char}
 	}
-	return winners, nil
+	return games, nil
 }
 
 // Save saves a set's games so far, or with final reports the set.
-func (c *Client) Save(ctx context.Context, set Set, winners []int, final bool) error {
-	games := make([]apiGame, len(winners))
-	for i, w := range winners {
-		games[i] = apiGame{Winner: w}
+func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) error {
+	out := make([]apiGame, len(games))
+	for i, g := range games {
+		out[i] = apiGame{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
 	}
-	body := map[string]any{"setId": set.ID, "entrant1": set.Entrant1, "entrant2": set.Entrant2, "progress": !final, "games": games}
+	body := map[string]any{"setId": set.ID, "entrant1": set.Entrant1, "entrant2": set.Entrant2, "progress": !final, "games": out}
 	err := c.do(ctx, "POST", "/api/sets/report", body, nil)
 	if e, ok := err.(*apiError); ok && e.status == http.StatusConflict && strings.Contains(e.message, "already been reported") {
 		return ErrReported
@@ -129,10 +133,9 @@ func (c *Client) Save(ctx context.Context, set Set, winners []int, final bool) e
 func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
 	var out struct {
 		Swapped bool `json:"swapped"`
-		BestOf  int  `json:"bestOf"`
 	}
 	err := c.do(ctx, "POST", "/api/stream/watchers", s, &out)
-	return Settings{Swapped: out.Swapped, BestOf: out.BestOf}, err
+	return Settings{Swapped: out.Swapped}, err
 }
 
 type apiError struct {

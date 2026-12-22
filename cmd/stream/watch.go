@@ -26,9 +26,10 @@ set. A game that ends any other way than on a last KO (a timeout, a quit, a
 disconnect) is left for a TO: the stream page says so.
 
 The set reported is the one in progress on the stream, or else the next in
-its queue on start.gg. Sets are best of 5 unless a TO makes one best of 3 on
-the stream page, which also shows which player is on the left of the screen,
-with a button to swap them.
+its queue on start.gg. Each game is saved with the stocks its winner had
+left. A set is reported once someone has won 3 games; one played as a best
+of 3 is finished from the stream page, which also shows which player is on
+the left of the screen, with a button to swap them.
 
 With --replay-scene and --replay-media, a clip is saved from OBS's replay
 buffer at each stock lost and each fast rise in percent, and when the set is
@@ -158,11 +159,15 @@ func (c clips) Play(files []string) error { return obs.PlayClips(c.scene, c.medi
 // dryRun says what would be saved instead of saving it.
 type dryRun struct{ *watcher.Client }
 
-func (d dryRun) Save(_ context.Context, set watcher.Set, winners []int, final bool) error {
+func (d dryRun) Save(_ context.Context, set watcher.Set, games []watcher.Game, final bool) error {
 	what := "save the games so far"
 	if final {
 		what = "report the set"
 	}
-	log.Info("Would "+what, "set", set.ID, "players", set.Player1+" vs "+set.Player2, "winners", winners)
+	var played []string
+	for _, g := range games {
+		played = append(played, fmt.Sprintf("%d (%d-%d stocks)", g.Winner, g.Stocks[0], g.Stocks[1]))
+	}
+	log.Info("Would "+what, "set", set.ID, "players", set.Player1+" vs "+set.Player2, "winners", strings.Join(played, ", "))
 	return nil
 }

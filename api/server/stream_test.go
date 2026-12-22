@@ -14,6 +14,7 @@ func TestSaveProgress(t *testing.T) {
 		name, games, want string
 	}{
 		{"games so far", `[{"winner":1,"p1Char":"Mario","p2Char":"Fox"}]`, `[map[entrant1Score:0 entrant2Score:0 gameNum:1 selections:[map[characterId:1302 entrantId:11] map[characterId:1286 entrantId:22]] stageId:<nil> winnerId:11]]`},
+		{"with stocks left", `[{"winner":2,"p2Stocks":2}]`, `[map[entrant1Score:0 entrant2Score:2 gameNum:1 selections:<nil> stageId:<nil> winnerId:22]]`},
 		// After undoing every game: start.gg ignores no games, so send one with no winner.
 		{"back to 0 - 0", `[]`, `[map[entrant1Score:0 entrant2Score:0 gameNum:1 selections:<nil> stageId:<nil> winnerId:<nil>]]`},
 	}
@@ -46,6 +47,7 @@ func TestSaveProgressRejects(t *testing.T) {
 		{"a game with no winner", open, `"games":[{"winner":0}]`, http.StatusBadRequest},
 		{"four wins", open, `"games":[{"winner":1},{"winner":1},{"winner":1},{"winner":1}]`, http.StatusBadRequest},
 		{"a completed set", completed, `"games":[{"winner":1}]`, http.StatusConflict},
+		{"negative stocks", open, `"games":[{"winner":1,"p1Stocks":-1}]`, http.StatusBadRequest},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -82,7 +84,7 @@ func TestSavedGames(t *testing.T) {
 		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
 		// Out of order, with a game not played yet.
 		"GetSetGames": startggtest.JSON(`{"set":{"games":[
-			{"orderNum":2,"winnerId":11,"selections":[]},
+			{"orderNum":2,"winnerId":11,"entrant1Score":3,"entrant2Score":0,"selections":[]},
 			{"orderNum":3,"winnerId":null,"selections":[]},
 			{"orderNum":1,"winnerId":22,"selections":[
 				{"entrant":{"id":11},"character":{"id":1302}},
@@ -92,7 +94,7 @@ func TestSavedGames(t *testing.T) {
 		Games []gameResult `json:"games"`
 	}
 	request(t, "GET", "/api/sets/100/games?entrant1=11&entrant2=22", "", http.StatusOK, &body)
-	if got := fmt.Sprint(body.Games); got != "[{2 Mario Fox} {1  }]" {
+	if got := fmt.Sprint(body.Games); got != "[{2 Mario Fox 0 0} {1   3 0}]" {
 		t.Errorf("games %s", got)
 	}
 

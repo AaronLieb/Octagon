@@ -1273,6 +1273,10 @@ func (v *GetSetGamesSet) GetGames() []GetSetGamesSetGamesGame { return v.Games }
 type GetSetGamesSetGamesGame struct {
 	OrderNum int `json:"orderNum"`
 	WinnerId int `json:"winnerId"`
+	// Score of entrant 1. For smash, this is equivalent to stocks remaining.
+	Entrant1Score int `json:"entrant1Score"`
+	// Score of entrant 2. For smash, this is equivalent to stocks remaining.
+	Entrant2Score int `json:"entrant2Score"`
 	// Selections for this game such as character, etc.
 	Selections []GetSetGamesSetGamesGameSelectionsGameSelection `json:"selections"`
 }
@@ -1282,6 +1286,12 @@ func (v *GetSetGamesSetGamesGame) GetOrderNum() int { return v.OrderNum }
 
 // GetWinnerId returns GetSetGamesSetGamesGame.WinnerId, and is useful for accessing the field via an interface.
 func (v *GetSetGamesSetGamesGame) GetWinnerId() int { return v.WinnerId }
+
+// GetEntrant1Score returns GetSetGamesSetGamesGame.Entrant1Score, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGame) GetEntrant1Score() int { return v.Entrant1Score }
+
+// GetEntrant2Score returns GetSetGamesSetGamesGame.Entrant2Score, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSetGamesGame) GetEntrant2Score() int { return v.Entrant2Score }
 
 // GetSelections returns GetSetGamesSetGamesGame.Selections, and is useful for accessing the field via an interface.
 func (v *GetSetGamesSetGamesGame) GetSelections() []GetSetGamesSetGamesGameSelectionsGameSelection {
@@ -3579,6 +3589,8 @@ query GetSetGames ($setId: ID!) {
 		games {
 			orderNum
 			winnerId
+			entrant1Score
+			entrant2Score
 			selections {
 				entrant {
 					id

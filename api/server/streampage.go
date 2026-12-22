@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -15,14 +16,6 @@ import (
 type streamHandler struct {
 	sets     *setsHandler
 	watchers *watchers
-	lengths  *setLengths
-}
-
-// streamSet is a set as the stream page shows it.
-type streamSet struct {
-	setResponse
-	// BestOf is how many games the set is the best of.
-	BestOf int `json:"bestOf"`
 }
 
 type streamResponse struct {
@@ -31,13 +24,15 @@ type streamResponse struct {
 	StreamID int `json:"streamId"`
 	// Current is the set being played on the stream, or the next to be: the
 	// one the watcher reports.
-	Current *streamSet `json:"current"`
+	Current *setResponse `json:"current"`
+	// Games are the games saved on Current so far.
+	Games []gameResult `json:"games"`
 	// Swapped means Current's entrant 1 plays on the right of the screen.
 	Swapped bool `json:"swapped"`
 	// Queue are the sets on the stream after Current, in order.
-	Queue []streamSet `json:"queue"`
+	Queue []setResponse `json:"queue"`
 	// Sets are the other sets not finished, to put on the stream.
-	Sets []streamSet `json:"sets"`
+	Sets []setResponse `json:"sets"`
 	// Watcher is what the stream's watcher sees, if one is running.
 	Watcher *watcherStatus `json:"watcher"`
 	Warning string         `json:"warning,omitempty"`
@@ -60,13 +55,8 @@ func (h *streamHandler) get(c *gin.Context) {
 		serverError(c, "fetch sets", err)
 		return
 	}
-	lengths, err := h.lengths.all()
-	if err != nil {
-		serverError(c, "read set lengths", err)
-		return
-	}
 
-	out := streamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Queue: []streamSet{}, Sets: []streamSet{}, Warning: result.warning}
+	out := streamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []gameResult{}, Queue: []setResponse{}, Sets: []setResponse{}, Warning: result.warning}
 	if out.Streams == nil {
 		out.Streams = []tournament.Stream{}
 	}
@@ -89,22 +79,27 @@ func (h *streamHandler) get(c *gin.Context) {
 		queue = queues[out.StreamID]
 	}
 
-	show := func(s tournament.Set) streamSet {
-		return streamSet{setResponse: newSetResponse(s), BestOf: lengthOf(lengths, s.ID)}
-	}
-	onStream := tournament.StreamOrder(result.sets, out.StreamID, queue)
-	for i, s := range onStream {
-		if i == 0 {
-			current := show(s)
-			out.Current = &current
-			out.Swapped = h.watchers.sides(out.StreamID, s.ID)
+	for i, s := range tournament.StreamOrder(result.sets, out.StreamID, queue) {
+		if i > 0 {
+			out.Queue = append(out.Queue, newSetResponse(s))
 			continue
 		}
-		out.Queue = append(out.Queue, show(s))
+		current := newSetResponse(s)
+		out.Current = &current
+		out.Swapped = h.watchers.sides(out.StreamID, s.ID)
+		if s.State == tournament.StateInProgress {
+			games, err := h.sets.games.get(ctx, strconv.Itoa(s.ID), func(ctx context.Context) ([]tournament.GameResult, error) {
+				return tournament.FetchSavedGames(ctx, s)
+			})
+			if err != nil {
+				log.Warn("failed to fetch the games of the set on stream", "set", s.ID, "err", err)
+			}
+			out.Games = gameResults(games)
+		}
 	}
 	for _, s := range result.sets {
 		if s.Stream.ID != out.StreamID || out.StreamID == 0 {
-			out.Sets = append(out.Sets, show(s))
+			out.Sets = append(out.Sets, newSetResponse(s))
 		}
 	}
 	if status, ok := h.watchers.status(out.StreamID); ok && out.StreamID != 0 {
@@ -114,31 +109,53 @@ func (h *streamHandler) get(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-type bestOfRequest struct {
-	SetID  int `json:"setId"`
-	BestOf int `json:"bestOf"`
+type finishRequest struct {
+	SetID    int `json:"setId"`
+	Entrant1 int `json:"entrant1"`
+	Entrant2 int `json:"entrant2"`
 }
 
-// setBestOf says how many games a set is the best of. The watcher picks it
-// up with its next status, and finishes the set if it is now won.
-func (h *streamHandler) setBestOf(c *gin.Context) {
-	var req bestOfRequest
+// finish reports a set with the games saved on it so far, as when it was
+// played as a best of 3 and the watcher waited for a third win.
+func (h *streamHandler) finish(c *gin.Context) {
+	var req finishRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		badRequest(c, err.Error())
 		return
 	}
-	if req.SetID <= 0 {
-		badRequest(c, "unknown set")
+	set, ok := h.sets.currentSet(c, req.SetID, req.Entrant1, req.Entrant2)
+	if !ok {
 		return
 	}
-	if req.BestOf != 3 && req.BestOf != 5 {
-		badRequest(c, "a set is best of 3 or 5")
+	if set.State == tournament.StateCompleted {
+		h.sets.changed()
+		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported"})
 		return
 	}
-	if err := h.lengths.set(req.SetID, req.BestOf); err != nil {
-		serverError(c, "save set length", err)
+	ctx := context.WithoutCancel(c.Request.Context())
+	games, err := tournament.FetchSavedGames(ctx, set)
+	if err != nil {
+		serverError(c, "fetch games", err)
 		return
 	}
-	log.Info("Set length changed", "set", req.SetID, "bestOf", req.BestOf)
-	c.JSON(http.StatusOK, gin.H{"bestOf": req.BestOf})
+	if err := tournament.ValidateSetScore(games); err != nil {
+		p1, p2 := 0, 0
+		for _, g := range games {
+			if g.Winner == 1 {
+				p1++
+			} else {
+				p2++
+			}
+		}
+		c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("start.gg has the set at %d - %d, which can't finish it: someone needs 2 or 3 wins. Report it from the report page", p1, p2)})
+		return
+	}
+	err = tournament.ReportSet(ctx, set, games)
+	h.sets.changed()
+	if err != nil {
+		serverError(c, "report set", err)
+		return
+	}
+	log.Info("Set finished from the stream page", "set", set.ID, "games", len(games))
+	c.JSON(http.StatusOK, gin.H{"message": "Set reported", "games": gameResults(games)})
 }

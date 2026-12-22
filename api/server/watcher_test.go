@@ -28,8 +28,7 @@ func serve(t *testing.T, r http.Handler, method, path, body string, wantStatus i
 
 func TestWatchers(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	t.Setenv("HOME", t.TempDir())
-	w := newWatchers(&setLengths{})
+	w := newWatchers()
 	now := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
 	w.now = func() time.Time { return now }
 	r := gin.New()
@@ -38,8 +37,8 @@ func TestWatchers(t *testing.T) {
 
 	var answer watcherAnswer
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"playing":true,"stocks":[3,2],"games":[1]}`, http.StatusOK, &answer)
-	if answer != (watcherAnswer{Swapped: false, BestOf: 5}) {
-		t.Errorf("answer %+v, want unswapped best of 5", answer)
+	if answer.Swapped {
+		t.Error("swapped before anyone said so")
 	}
 
 	// A TO swaps the players: the watcher hears it with its next status.

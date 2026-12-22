@@ -64,8 +64,7 @@ func (h *setsHandler) assignStream(c *gin.Context) {
 		return
 	}
 	err := tournament.AssignStream(context.WithoutCancel(c.Request.Context()), req.SetID, req.StreamID)
-	h.sets.clear()
-	h.queues.clear()
+	h.changed()
 	if err != nil {
 		serverError(c, "assign stream", err)
 		return
@@ -91,9 +90,5 @@ func (h *setsHandler) savedGames(c *gin.Context) {
 		serverError(c, "fetch games", err)
 		return
 	}
-	response := make([]gameResult, len(games))
-	for i, game := range games {
-		response[i] = gameResult{Winner: game.Winner, P1Char: game.P1Char, P2Char: game.P2Char}
-	}
-	c.JSON(http.StatusOK, gin.H{"games": response})
+	c.JSON(http.StatusOK, gin.H{"games": gameResults(games)})
 }
