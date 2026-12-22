@@ -149,8 +149,6 @@ export function Stream() {
                 />
               </section>
             )}
-          </div>
-          <aside className="stream-side">
             <Queue
               stream={stream}
               queue={value.queue}
@@ -160,6 +158,8 @@ export function Stream() {
               onQueue={set => putOn(set, stream.id)}
               onRemove={set => putOn(set, 0)}
             />
+          </div>
+          <aside className="stream-side">
             <TwitchChat stream={stream} />
           </aside>
         </div>

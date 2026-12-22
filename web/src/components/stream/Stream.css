@@ -78,7 +78,7 @@
 
 .stream-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 20px;
   align-items: start;
 }
@@ -558,8 +558,8 @@ button.game-card.chosen {
 
 /* The queue */
 .queue-cards {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 8px;
   margin: 0;
   padding: 0;
@@ -607,7 +607,7 @@ button.game-card.chosen {
 .queue-ready {
   align-self: flex-start;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
 }
@@ -637,6 +637,11 @@ button.game-card.chosen {
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.queue-search,
+.queue-results {
+  max-width: 520px;
 }
 
 .queue-search {
@@ -685,11 +690,17 @@ button.game-card.chosen {
   font-size: 12px;
 }
 
-/* Chat: Twitch's embedded chat needs the height */
+/* Chat: Twitch's embedded chat needs the height, so it takes the window's */
+.stream-side {
+  position: sticky;
+  top: 16px;
+}
+
 .stream-chat {
   display: flex;
   flex-direction: column;
-  height: 640px;
+  height: calc(100vh - 32px);
+  min-height: 520px;
   border: 1px solid var(--border-color);
   border-radius: 14px;
   overflow: hidden;
@@ -725,6 +736,14 @@ button.game-card.chosen {
 @media (max-width: 1000px) {
   .stream-layout {
     grid-template-columns: 1fr;
+  }
+
+  .stream-side {
+    position: static;
+  }
+
+  .stream-chat {
+    height: 640px;
   }
 }
 
