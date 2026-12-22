@@ -70,7 +70,7 @@ characters/                  SSBU character metadata + fuzzy name lookup
 config/                      env loading + aliases.json + bias.json
 api/                         HTTP API entry point — consumed by web/
   server/                    gin router and handlers
-web/                         React 19 + TypeScript frontend
+web/                         React 19 + TypeScript frontend (pages in src/components; stream/ is the Stream page)
 tools/                       standalone Python utilities (unrelated to go build)
   hud/                       trains hud/'s networks from VODs: see its README
 ```
@@ -200,6 +200,8 @@ Always run `go test ./...` before declaring a task complete.
 - A query's fields count towards start.gg's limit of 1000 objects a request, scalars included, so adding fields to a 100-set page can break it on a big bracket. Measure on a big Octagon before adding any: #100 (74 players, two pools and a Top 16, 179 sets) is the biggest. start.gg's answer includes `extensions.queryComplexity`, the count. The report page's `GetReportableSets` was refused at 100 a page (1002) and now asks for 60; `GetResultSets` asks for 50. `startgg/pagesize_test.go` holds them to it.
 - start.gg returns sets in call order, which isn't the order they were played: a losers set can come before the winners set its player lost.
 - Stream sets: `reportBracketSet` without a winner saves a set's games so far (`tournament.SaveProgress`), replacing the ones saved before, and leaves the set in progress. An empty game list is ignored, so 0 - 0 is saved as one game with no winner. `assignStream` with stream `0` takes a set off stream.
+- Each stream has a queue (`streamQueue`, `tournament.StreamQueues`): its sets in the order they were put on it, which stay in their place once started. There's no mutation to reorder it. The Stream page and the watcher order a stream's sets with `tournament.StreamOrder`: in progress, then called, then queue order.
+- start.gg's `Set.bestOf` isn't set by the TOs, so it isn't used. Sets are best of 5 unless a TO makes one best of 3 on the Stream page, saved in `set-lengths.json` in the config directory (`api/server/lengths.go`).
 
 ### Firebase (SchuStats ratings)
 
@@ -293,10 +295,11 @@ perf: cached getTournament responses
 
 ### Stream watcher
 
-- `octagon stream watch` runs on the stream PC. It screenshots the game source in OBS (no overlay on it) 5 times a second at 960 wide, reads each side's percent and stocks (`hud.Reader`), and turns them into games (`watcher.Tracker`). It reports through the Octagon API (`OCTAGON_API`, with the Caddy login in the URL), as the report page does, never straight to start.gg: each game is saved as progress, and the set is reported once someone has won the majority of start.gg's `bestOf`.
+- `octagon stream watch` runs on the stream PC. It screenshots the game source in OBS (no overlay on it) 5 times a second at 960 wide, reads each side's percent and stocks (`hud.Reader`), and turns them into games (`watcher.Tracker`). It reports through the Octagon API (`OCTAGON_API`, with the Caddy login in the URL), as the report page does, never straight to start.gg: each game is saved as progress, and the set is reported once someone has won the majority of its games (best of 5 unless a TO made it best of 3). Its set is the first on its stream, from `GET /api/stream`.
 - Accuracy comes first: a wrong report is worse than none. A game counts only from a clean start (both at 0% with equal stocks), and is won only on a last KO: the loser's stocks read 0, or the loser was on their last stock and their percent or stocks vanished at least a second before the winner's. Anything else (a timeout, a quit, a disconnect, sudden death, or a game under 75 s, which players reset by taking their own stocks) is `Unclear`: the watcher stops reporting that set and the report page says why. Don't loosen these rules without running `octagon stream test` over a whole VOD.
 - The icon of a lost stock goes when the player respawns at 0%, not at the KO. At a last KO there is no respawn: the loser's percent and icons go during GAME!, though their panel stays.
-- Left and right of the screen are entrant 1 and 2 unless a TO swaps them on the report page (`POST /api/stream/watchers/swap`). The watcher sends its status every 2 s (`POST /api/stream/watchers`) and the answer carries the swap. Statuses are kept in memory, shown for 30 s.
+- Left and right of the screen are entrant 1 and 2 unless a TO swaps them on the Stream page (`POST /api/stream/watchers/swap`). The watcher sends its status every 2 s (`POST /api/stream/watchers`) and the answer carries the swap and the set's length; a set made best of 3 that is already won is reported then. Statuses and swaps are kept in memory, shown for 30 s.
+- The Stream page (`web/src/components/stream/`, `GET /api/stream`) has the set on stream, its sides and length, the watcher's status, the queue, the sets to add to it, and the stream's Twitch chat. Twitch shows the chat only with `parent` set to the page's host name. The stream picked is remembered by name, because each tournament has its own stream IDs.
 - Clips: OBS's replay buffer is saved 3 s after each stock lost and each cool moment (a rise of 40% within 2 s), and the set's clips play on `--replay-scene` in `--replay-media` once it is reported.
 - `stream` commands don't open the cache, so other commands can run while the watcher does.
 - The networks are trained in `tools/hud` and exported to `hud/models/*.json`; `go test ./hud` checks the Go reader against PyTorch on a saved crop. Retrain after a game update that changes the HUD.
