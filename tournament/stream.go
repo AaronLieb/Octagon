@@ -78,12 +78,29 @@ func SaveProgress(ctx context.Context, set Set, gameResults []GameResult) error 
 	return nil
 }
 
+// Progress is how far a set has got.
+type Progress struct {
+	// Games are the games saved so far, in order. Games with no winner are
+	// left out.
+	Games []GameResult
+	// BestOf is how many games the set is the best of, 3 or 5, or 0 if
+	// start.gg wasn't told.
+	BestOf int
+}
+
 // FetchSavedGames returns the games saved on a set so far, in order, such as
 // by SaveProgress. Games with no winner are left out.
 func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
+	p, err := FetchProgress(ctx, set)
+	return p.Games, err
+}
+
+// FetchProgress returns the games saved on a set so far, as FetchSavedGames
+// does, and how many games it is the best of.
+func FetchProgress(ctx context.Context, set Set) (Progress, error) {
 	resp, err := startgg.GetSetGames(ctx, set.ID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch games: %w", err)
+		return Progress{}, fmt.Errorf("failed to fetch games: %w", err)
 	}
 	games := resp.Set.Games
 	slices.SortFunc(games, func(a, b startgg.GetSetGamesSetGamesGame) int { return a.OrderNum - b.OrderNum })
@@ -117,5 +134,5 @@ func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
 		}
 		results = append(results, result)
 	}
-	return results, nil
+	return Progress{Games: results, BestOf: resp.Set.BestOf}, nil
 }

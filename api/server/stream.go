@@ -85,14 +85,15 @@ func (h *setsHandler) savedGames(c *gin.Context) {
 	if !ok {
 		return
 	}
-	games, err := tournament.FetchSavedGames(c.Request.Context(), set)
+	progress, err := tournament.FetchProgress(c.Request.Context(), set)
 	if err != nil {
 		serverError(c, "fetch games", err)
 		return
 	}
-	response := make([]gameResult, len(games))
-	for i, game := range games {
+	response := make([]gameResult, len(progress.Games))
+	for i, game := range progress.Games {
 		response[i] = gameResult{Winner: game.Winner, P1Char: game.P1Char, P2Char: game.P2Char}
 	}
-	c.JSON(http.StatusOK, gin.H{"games": response})
+	// bestOf is 0 if start.gg wasn't told how long the set is.
+	c.JSON(http.StatusOK, gin.H{"games": response, "bestOf": progress.BestOf})
 }

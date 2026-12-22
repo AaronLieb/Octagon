@@ -1260,8 +1260,13 @@ func (v *GetSetGamesResponse) GetSet() GetSetGamesSet { return v.Set }
 //
 // A set
 type GetSetGamesSet struct {
-	Games []GetSetGamesSetGamesGame `json:"games"`
+	// If setGamesType is in best of mode, this is the number of games one must win a majority out of to win the set.
+	BestOf int                       `json:"bestOf"`
+	Games  []GetSetGamesSetGamesGame `json:"games"`
 }
+
+// GetBestOf returns GetSetGamesSet.BestOf, and is useful for accessing the field via an interface.
+func (v *GetSetGamesSet) GetBestOf() int { return v.BestOf }
 
 // GetGames returns GetSetGamesSet.Games, and is useful for accessing the field via an interface.
 func (v *GetSetGamesSet) GetGames() []GetSetGamesSetGamesGame { return v.Games }
@@ -3639,6 +3644,7 @@ func GetSeedsPaginated(
 const GetSetGames_Operation = `
 query GetSetGames ($setId: ID!) {
 	set(id: $setId) {
+		bestOf
 		games {
 			orderNum
 			winnerId
