@@ -89,7 +89,7 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
           <span className="score-big" title="Games won, as saved on start.gg">
             {started ? <>{leftWins}<span className="score-dash">–</span>{rightWins}</> : 'vs'}
           </span>
-          <span className="score-caption">{caption(games, mine)}</span>
+          {caption(games, mine) && <span className="score-caption">{caption(games, mine)}</span>}
         </div>
         <Side side="right" name={right.name} live={live} />
       </div>
@@ -113,10 +113,10 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
 /** Under the score: the game in play, or the one waiting on a TO. */
 function caption(games: GameResult[], watcher: WatcherStatus | null) {
   const next = games.length + 1;
-  if (setDecided(games)) return 'Games · set decided';
-  if (watcher?.unsure === next) return `Games · game ${next} not reported`;
-  if (watcher?.playing) return `Games · game ${next} in play`;
-  return 'Games';
+  if (setDecided(games)) return 'Set decided';
+  if (watcher?.unsure === next) return `Game ${next} not reported`;
+  if (watcher?.playing) return `Game ${next} in play`;
+  return '';
 }
 
 /** A player's name, and their stocks and percent in the game being played. */
