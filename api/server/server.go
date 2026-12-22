@@ -56,6 +56,7 @@ func New() *gin.Engine {
 	r.POST("/api/sets/stream", sets.assignStream)
 	r.GET("/api/sets/:id/games", sets.savedGames)
 	r.GET("/api/characters", getCharacters)
+	r.GET("/api/tournament", newTournamentHandler().get)
 	r.GET("/api/results", newResultsHandler().get)
 	return r
 }

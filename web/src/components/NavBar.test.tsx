@@ -2,6 +2,18 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from './NavBar';
 
+const originalFetch = global.fetch;
+beforeEach(() => {
+  localStorage.clear();
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ name: 'Octagon #193', slug: 'octagon-193', startAt: '2026-12-22T19:00:00-08:00', timezone: 'America/Los_Angeles' }),
+  });
+});
+afterEach(() => {
+  global.fetch = originalFetch;
+});
+
 function renderAt(path: string) {
   render(<MemoryRouter initialEntries={[path]}><NavBar /></MemoryRouter>);
 }
@@ -25,7 +37,7 @@ test('the home page is the report page', () => {
   expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('the tournament box is labelled', () => {
+test('shows which tournament the pages are about', async () => {
   renderAt('/report');
-  expect(screen.getByLabelText('Tournament')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Tournament: Octagon #193' })).toHaveTextContent('Tue, Dec 22 · octagon-193');
 });

@@ -1872,6 +1872,10 @@ type GetTournamentTournament struct {
 	Slug string `json:"slug"`
 	// The short slug used to form the url
 	ShortSlug string `json:"shortSlug"`
+	// When the tournament Starts
+	StartAt interface{} `json:"startAt"`
+	// The timezone of the tournament
+	Timezone string `json:"timezone"`
 }
 
 // GetId returns GetTournamentTournament.Id, and is useful for accessing the field via an interface.
@@ -1885,6 +1889,12 @@ func (v *GetTournamentTournament) GetSlug() string { return v.Slug }
 
 // GetShortSlug returns GetTournamentTournament.ShortSlug, and is useful for accessing the field via an interface.
 func (v *GetTournamentTournament) GetShortSlug() string { return v.ShortSlug }
+
+// GetStartAt returns GetTournamentTournament.StartAt, and is useful for accessing the field via an interface.
+func (v *GetTournamentTournament) GetStartAt() interface{} { return v.StartAt }
+
+// GetTimezone returns GetTournamentTournament.Timezone, and is useful for accessing the field via an interface.
+func (v *GetTournamentTournament) GetTimezone() string { return v.Timezone }
 
 // GetUsersForEventEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
@@ -3859,6 +3869,8 @@ query GetTournament ($slug: String) {
 		name
 		slug
 		shortSlug
+		startAt
+		timezone
 	}
 }
 `

@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { setTournament, getTournament } from '../utils/tournament';
+import { TournamentSelector } from './TournamentSelector';
 
 const PAGES = [
   ['/attendees', 'Attendees'],
@@ -12,24 +11,6 @@ const PAGES = [
 
 export function NavBar() {
   const location = useLocation();
-  const [tournamentInput, setTournamentInput] = useState(getTournament());
-
-  useEffect(() => {
-    setTournamentInput(getTournament());
-  }, []);
-
-  const handleTournamentSave = () => {
-    if (tournamentInput && tournamentInput !== getTournament()) {
-      setTournament(tournamentInput);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleTournamentSave();
-    }
-  };
-
   const isActive = (path: string) => location.pathname === path || (path === '/report' && location.pathname === '/');
 
   return (
@@ -44,18 +25,7 @@ export function NavBar() {
           ))}
         </div>
       </div>
-      <div className="tournament-selector">
-        <label htmlFor="tournament">Tournament</label>
-        <input
-          id="tournament"
-          type="text"
-          value={tournamentInput}
-          onChange={e => setTournamentInput(e.target.value)}
-          onBlur={handleTournamentSave}
-          onKeyDown={handleKeyDown}
-          placeholder="octagon"
-        />
-      </div>
+      <TournamentSelector />
     </nav>
   );
 }

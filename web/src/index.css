@@ -108,33 +108,6 @@ body {
   color: var(--text-primary);
 }
 
-.tournament-selector {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.tournament-selector label {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.tournament-selector input {
-  padding: 6px 10px;
-  font-size: 14px;
-  width: 140px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-}
-
-.tournament-selector input:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-
 /* Buttons */
 .btn {
   padding: 8px 16px;
@@ -287,14 +260,7 @@ input[type="checkbox"] {
     font-size: 13px;
   }
 
-  .tournament-selector,
-  .tournament-selector input {
-    flex: 1;
-    min-width: 0;
-  }
-
   /* iOS zooms into inputs with smaller text. */
-  .tournament-selector input,
   .input {
     font-size: 16px;
   }

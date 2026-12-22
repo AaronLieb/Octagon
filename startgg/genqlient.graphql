@@ -8,9 +8,11 @@ query GetCurrentUser {
 query GetTournament($slug: String) {
   tournament(slug: $slug) {
     id
-      name
-      slug
-      shortSlug
+    name
+    slug
+    shortSlug
+    startAt
+    timezone
   }
 }
 
