@@ -227,6 +227,35 @@ func roundLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) stri
 			missing[group(node)] = true
 		}
 	}
+	// Those sets hold players who start in losers, like a Top 16's seeds 9-16,
+	// only if every winners set's loser goes to a listed set. Otherwise they
+	// are first-round losers with a bye, and start.gg's Losers Round 1 is the
+	// first round (#191's redemption).
+	taken := map[string]bool{}    // sets whose loser a listed losers set takes
+	advances := map[string]bool{} // winners sets whose winner a winners set takes
+	for _, node := range nodes {
+		// Grand finals reset takes both players from grand finals, whose
+		// loser goes nowhere else.
+		if len(node.Slots) == 2 && node.Slots[0].PrereqId == node.Slots[1].PrereqId {
+			continue
+		}
+		for _, slot := range node.Slots {
+			if slot.PrereqType != "set" {
+				continue
+			}
+			if node.Round < 0 {
+				taken[slot.PrereqId] = true
+			} else {
+				advances[slot.PrereqId] = true
+			}
+		}
+	}
+	for _, node := range nodes {
+		id := startgg.ToString(node.Id)
+		if node.Round > 0 && advances[id] && !taken[id] {
+			delete(missing, group(node))
+		}
+	}
 	// A pool's last rounds aren't the bracket's: start.gg names a pool's last
 	// winners round "Winners Quarter-Final", like the Top 16's first. Rounds
 	// of a phase with pools are numbered instead.

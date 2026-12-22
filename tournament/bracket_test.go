@@ -115,6 +115,9 @@ func TestRoundsAfterMissingByes(t *testing.T) {
 		set("w", 1, "Winners Quarter-Final", "Top 16"),
 		set("a", -3, "Losers Round 1", "Top 16", "bye1", "bye2"),
 		set("b", -4, "Losers Round 2", "Top 16", "w", "a"),
+		// A reset doesn't count as taking a winners set's loser.
+		set("gf", 2, "Grand Final", "Top 16", "w", "b"),
+		set("gfr", 2, "Grand Final Reset", "Top 16", "gf", "gf"),
 		set("pw", 1, "Winners Round 1", "Pools"),
 		set("pl", -4, "Losers Round 1", "Pools", "pw", "bye3"),
 	))})
@@ -126,8 +129,28 @@ func TestRoundsAfterMissingByes(t *testing.T) {
 	for _, s := range got.Bracket {
 		rounds = append(rounds, s.ID+" "+s.RoundText)
 	}
-	if want := []string{"w WQF", "a LR2", "b LR3", "pw WR1", "pl LR1"}; !reflect.DeepEqual(rounds, want) {
+	if want := []string{"w WQF", "a LR2", "b LR3", "gf GF", "gfr GFR", "pw WR1", "pl LR1"}; !reflect.DeepEqual(rounds, want) {
 		t.Errorf("rounds %q, want %q", rounds, want)
+	}
+}
+
+// Regression: #191's redemption. Its first-round losers wait for their first
+// losers set through byes start.gg doesn't list, so the first listed losers
+// round was taken for the second, LR2.
+func TestFirstLosersRoundAfterByes(t *testing.T) {
+	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
+		inPool("w1", 1, "Winners Round 1", "Bracket", "1"),
+		inPool("w2", 1, "Winners Round 1", "Bracket", "1"),
+		inPool("wf", 2, "Winners Final", "Bracket", "1", "w1", "w2"),
+		inPool("l1", -3, "Losers Round 1", "Bracket", "1", "bye1", "bye2"),
+		inPool("lf", -4, "Losers Final", "Bracket", "1", "wf", "l1"),
+	))})
+	got, err := FetchEventSets(context.Background(), "e", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := got.Bracket[3]; s.ID != "l1" || s.RoundText != "LR1" {
+		t.Errorf("%s is %s, want l1 LR1", s.ID, s.RoundText)
 	}
 }
 
