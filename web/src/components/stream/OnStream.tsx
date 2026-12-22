@@ -44,7 +44,7 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
     return (
       <section className="on-stream empty-card" aria-label="On stream">
         <h2>On stream</h2>
-        <p>Nothing is on this stream. Queue a set on the right.</p>
+        <p>Nothing is on this stream.</p>
       </section>
     );
   }

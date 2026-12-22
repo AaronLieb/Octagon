@@ -743,8 +743,9 @@ button.game-card.chosen {
 .stream-chat {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 32px);
-  min-height: 520px;
+  /* Under the navigation and the page's header, with a margin below. */
+  height: calc(100vh - 150px);
+  min-height: 480px;
   border: 1px solid var(--border-color);
   border-radius: 14px;
   overflow: hidden;
