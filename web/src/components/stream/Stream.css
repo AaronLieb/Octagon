@@ -156,6 +156,52 @@
   font-size: 13px;
 }
 
+.on-stream-games li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.on-stream-games .game-number {
+  color: var(--text-muted);
+}
+
+.on-stream-games .game-winner {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.on-stream-games .game-loser {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Stocks, as stock icons the way the game shows them */
+.stocks {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 20px;
+}
+
+.side .stocks {
+  margin-top: 6px;
+}
+
+.side .stocks img {
+  width: 28px;
+  height: 28px;
+}
+
+.stock-dot {
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background-color: var(--text-secondary);
+}
+
 .on-stream-actions {
   display: flex;
   flex-wrap: wrap;

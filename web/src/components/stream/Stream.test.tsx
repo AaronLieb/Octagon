@@ -24,6 +24,9 @@ function serve(...answers: StreamPage[]) {
       posts.push({ path, body: JSON.parse(init.body) });
       return { ok: true, json: async () => ({}) };
     }
+    if (path === '/api/characters') {
+      return { ok: true, json: async () => ({ characters: [{ id: 1316, name: 'Palutena', aliases: [] }, { id: 1274, name: 'Captain Falcon', aliases: [] }] }) };
+    }
     const body = answers.length > 1 ? answers.shift() : answers[0];
     return { ok: true, json: async () => body };
   });
@@ -36,8 +39,8 @@ beforeEach(() => localStorage.clear());
 test('shows the set on stream, its sides, the queue and the chat', async () => {
   serve(page({
     swapped: true,
-    games: [{ winner: 1, p1Char: '', p2Char: '', p1Stocks: 2, p2Stocks: 0 }],
-    watcher: { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], games: [1] },
+    games: [{ winner: 1, p1Char: 'Captain Falcon', p2Char: 'Palutena', p1Stocks: 2, p2Stocks: 0 }],
+    watcher: { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], characters: ['Palutena', 'Captain Falcon'], games: [1] },
   }));
   render(<Stream />);
   const onStream = await screen.findByRole('region', { name: 'On stream' });
@@ -46,14 +49,33 @@ test('shows the set on stream, its sides, the queue and the chat', async () => {
   expect(within(onStream).getByTitle('On the right of the screen')).toHaveTextContent('Alice');
   // Alice, entrant 1, won game 1 from the right.
   expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('0 – 1');
-  expect(within(onStream).getByText('Game 1: Alice, 2 stocks left')).toBeInTheDocument();
+  const games = within(onStream).getByRole('list', { name: 'Games' });
+  expect(games).toHaveTextContent('Game 1Alice');
+  const left = within(games).getByRole('img', { name: 'Alice: 2 stocks of Captain Falcon' });
+  await waitFor(() => expect(within(left).getAllByRole('presentation')).toHaveLength(2));
+  expect(within(left).getAllByRole('presentation')[0]).toHaveAttribute('src', '/characters/1274.webp');
   expect(within(onStream).getByText('Watching game 2: 2 – 3 stocks')).toBeInTheDocument();
+
+  // The game being played, in stock icons: Bob's Palutena on the left, with 2.
+  const bob = within(onStream).getByRole('img', { name: 'Bob: 2 stocks of Palutena' });
+  await waitFor(() => expect(within(bob).getAllByRole('presentation')).toHaveLength(2));
+  expect(within(bob).getAllByRole('presentation')[0]).toHaveAttribute('src', '/characters/1316.webp');
+  expect(within(within(onStream).getByRole('img', { name: 'Alice: 3 stocks of Captain Falcon' })).getAllByRole('presentation')).toHaveLength(3);
 
   const queue = screen.getByRole('region', { name: 'Queue' });
   expect(within(queue).getByText('Carol vs Dan')).toBeInTheDocument();
 
   const chat = screen.getByTitle('satellitesmash chat');
   expect(chat).toHaveAttribute('src', expect.stringContaining('twitch.tv/embed/satellitesmash/chat?parent=localhost'));
+});
+
+test('shows stocks as dots without the character, and both players\' stocks on time', async () => {
+  serve(page({ games: [{ winner: 2, p1Char: '', p2Char: '', p1Stocks: 1, p2Stocks: 2 }] }));
+  render(<Stream />);
+  const games = await screen.findByRole('list', { name: 'Games' });
+  const bob = within(games).getByRole('img', { name: 'Bob: 2 stocks' });
+  expect(within(bob).getAllByTestId('stock-dot')).toHaveLength(2);
+  expect(within(games).getByRole('img', { name: 'Alice: 1 stock' })).toBeInTheDocument();
 });
 
 test('says when no watcher is running, and when it has stopped', async () => {

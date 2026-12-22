@@ -2,6 +2,7 @@ import React from 'react';
 import { GameResult, IN_PROGRESS, Set, WatcherStatus } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
 import { scoreProblem } from '../report/SetReporter';
+import { Stocks } from './Stocks';
 
 interface Props {
   set: Set | null;
@@ -49,6 +50,8 @@ export function OnStream({ set, games, swapped, watcher, onSwap, onFinish, onRem
   const wins = [games.filter(g => g.winner === 1).length, games.filter(g => g.winner === 2).length];
   const [leftWins, rightWins] = swapped ? [wins[1], wins[0]] : wins;
   const started = set.state === IN_PROGRESS;
+  // The game being played, as the watcher sees it: the left of the screen, then the right.
+  const live = watcher?.playing && watcher.setId === set.id ? watcher : null;
 
   return (
     <section className="on-stream" aria-label="On stream">
@@ -74,6 +77,7 @@ export function OnStream({ set, games, swapped, watcher, onSwap, onFinish, onRem
         <div className="side left">
           <span className="side-label">Left</span>
           <span className="side-name" title="On the left of the screen">{left.name}</span>
+          {live && <Stocks character={live.characters?.[0] ?? ''} count={live.stocks[0]} label={left.name} />}
         </div>
         <span className="on-stream-score" title="Games won, as saved on start.gg">
           {started ? `${leftWins} – ${rightWins}` : 'vs'}
@@ -81,18 +85,23 @@ export function OnStream({ set, games, swapped, watcher, onSwap, onFinish, onRem
         <div className="side right">
           <span className="side-label">Right</span>
           <span className="side-name" title="On the right of the screen">{right.name}</span>
+          {live && <Stocks character={live.characters?.[1] ?? ''} count={live.stocks[1]} label={right.name} />}
         </div>
       </div>
 
       {games.length > 0 && (
         <ol className="on-stream-games" aria-label="Games">
           {games.map((g, i) => {
-            const winner = g.winner === 1 ? set.player1.name : set.player2.name;
-            const stocks = g.winner === 1 ? g.p1Stocks : g.p2Stocks;
+            const [winner, loser] = g.winner === 1
+              ? [{ name: set.player1.name, char: g.p1Char, stocks: g.p1Stocks }, { name: set.player2.name, char: g.p2Char, stocks: g.p2Stocks }]
+              : [{ name: set.player2.name, char: g.p2Char, stocks: g.p2Stocks }, { name: set.player1.name, char: g.p1Char, stocks: g.p1Stocks }];
             return (
               <li key={i}>
-                Game {i + 1}: {winner}
-                {stocks ? `, ${stocks} stock${stocks === 1 ? '' : 's'} left` : ''}
+                <span className="game-number">Game {i + 1}</span>
+                <span className="game-winner">{winner.name}</span>
+                {winner.stocks ? <Stocks character={winner.char} count={winner.stocks} label={winner.name} /> : null}
+                {/* On time, the loser can have stocks left too. */}
+                {loser.stocks ? <span className="game-loser">{loser.name} <Stocks character={loser.char} count={loser.stocks} label={loser.name} /></span> : null}
               </li>
             );
           })}

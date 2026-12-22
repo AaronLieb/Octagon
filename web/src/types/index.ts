@@ -39,6 +39,8 @@ export interface WatcherStatus {
   playing: boolean;
   /** Stocks in the game being played: the left of the screen, then the right. */
   stocks: [number, number];
+  /** The characters in it, by start.gg name, "" if unknown: the left, then the right. */
+  characters?: [string, string];
   /** Winners of the games so far: 1 or 2, for entrant 1 or 2. */
   games: number[] | null;
   /** Why it has stopped reporting the set, for a TO to finish. */
