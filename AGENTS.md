@@ -49,6 +49,7 @@ cmd/                         CLI subcommands (urfave/cli/v3)
   rating/                    player rating lookups + per-player rating biases
   internal/cliutil/          shared y/N prompt and duration parsing
   report/                    interactive set reporting (bubbletea TUI)
+  stream/                    the stream watcher: `watch` reports from OBS, `test` runs it on a recording
 startgg/                     start.gg GraphQL client (genqlient) — dev API, in use
   startggtest/               fake start.gg client for tests
   prod/                      start.gg website API (login-cookie auth): changes registrations
@@ -60,6 +61,9 @@ ratings/                     SchuStats ratings via Firebase Realtime DB
 awards/                      statistics over many Octagons for an awards ceremony
 results/                     where each player stands in a bracket, live: place, SPR, record, losses
 payments/                    who is checked in to a tournament, how they paid, and notes on them
+hud/                         reads SSBU's HUD from a frame: percent and stocks, with small embedded networks
+watcher/                     follows games from HUD reads (Tracker), reports the stream's set (Session) through api/
+obs/                         OBS WebSocket: source screenshots, replay buffer, playing clips
 cache/                       Badger v4 key-value cache (singleton global db)
 players/                     everyone who has entered an Octagon, with their old tags (aliases); lasts, unlike cache/
 characters/                  SSBU character metadata + fuzzy name lookup
@@ -68,6 +72,7 @@ api/                         HTTP API entry point — consumed by web/
   server/                    gin router and handlers
 web/                         React 19 + TypeScript frontend
 tools/                       standalone Python utilities (unrelated to go build)
+  hud/                       trains hud/'s networks from VODs: see its README
 ```
 
 ## Setup
@@ -96,6 +101,11 @@ FIREBASE_DATABASE_URL=
 # Optional
 DEBUG=1    # debug-level logging from charmbracelet/log
 PORT=8080  # api/ HTTP server port
+
+# Stream watcher (`octagon stream watch`), on the stream PC
+OCTAGON_API=https://user:pass@octagon.beer  # default http://localhost:8080; never log it
+OBS_WS_ADDR=localhost:4455                  # the default
+OBS_WS_PASS=                                # OBS's WebSocket server password, if set
 ```
 
 Additional Firebase vars (`FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`, `FIREBASE_MEASUREMENT_ID`) may appear in `.env` for the web frontend but are not read by Go code.
@@ -280,6 +290,16 @@ perf: cached getTournament responses
 
 - Firebase auth is API-key-only (`option.WithAPIKey`), no service-account JSON. `FIREBASE_API_KEY` and `FIREBASE_DATABASE_URL` are both required for any rating or seeding flow.
 - Seeding continues with a 0 rating for players whose rating can't be fetched, and names them in a warning. If seed quality drops mysteriously, look for it.
+
+### Stream watcher
+
+- `octagon stream watch` runs on the stream PC. It screenshots the game source in OBS (no overlay on it) 5 times a second at 960 wide, reads each side's percent and stocks (`hud.Reader`), and turns them into games (`watcher.Tracker`). It reports through the Octagon API (`OCTAGON_API`, with the Caddy login in the URL), as the report page does, never straight to start.gg: each game is saved as progress, and the set is reported once someone has won the majority of start.gg's `bestOf`.
+- Accuracy comes first: a wrong report is worse than none. A game counts only from a clean start (both at 0% with equal stocks), and is won only on a last KO: the loser's stocks read 0, or the loser was on their last stock and their percent or stocks vanished at least a second before the winner's. Anything else (a timeout, a quit, a disconnect, sudden death, or a game under 75 s, which players reset by taking their own stocks) is `Unclear`: the watcher stops reporting that set and the report page says why. Don't loosen these rules without running `octagon stream test` over a whole VOD.
+- The icon of a lost stock goes when the player respawns at 0%, not at the KO. At a last KO there is no respawn: the loser's percent and icons go during GAME!, though their panel stays.
+- Left and right of the screen are entrant 1 and 2 unless a TO swaps them on the report page (`POST /api/stream/watchers/swap`). The watcher sends its status every 2 s (`POST /api/stream/watchers`) and the answer carries the swap. Statuses are kept in memory, shown for 30 s.
+- Clips: OBS's replay buffer is saved 3 s after each stock lost and each cool moment (a rise of 40% within 2 s), and the set's clips play on `--replay-scene` in `--replay-media` once it is reported.
+- `stream` commands don't open the cache, so other commands can run while the watcher does.
+- The networks are trained in `tools/hud` and exported to `hud/models/*.json`; `go test ./hud` checks the Go reader against PyTorch on a saved crop. Retrain after a game update that changes the HUD.
 
 ### Characters
 
