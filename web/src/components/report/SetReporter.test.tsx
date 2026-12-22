@@ -130,9 +130,10 @@ test('replaces the result only of a set opened as completed', async () => {
 
 test('can be used without a keyboard', async () => {
   const onReported = renderReporter();
-  const win = (name: string) => fireEvent.click(screen.getAllByText(name, { selector: '.player-label' })[0]);
-  win('Alice');
-  win('Bob');
+  // Each game's row: clicking a game already entered changes its winner.
+  const win = (name: string, game: number) => fireEvent.click(screen.getAllByText(name, { selector: '.player-label' })[game - 1]);
+  win('Alice', 1);
+  win('Bob', 2);
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   expect(screen.getByText('1 - 0')).toBeInTheDocument();
 
@@ -141,7 +142,7 @@ test('can be used without a keyboard', async () => {
   fireEvent.click(screen.getByLabelText('Game 1 character for Bob'));
   fireEvent.click(await screen.findByText('Random'));
 
-  win('Alice');
+  win('Alice', 2);
   fireEvent.click(screen.getByText('Submit Set'));
   await waitFor(() => expect(onReported).toHaveBeenCalled());
   expect(JSON.parse(report.mock.calls[0][1].body).games).toEqual(
@@ -407,5 +408,43 @@ test('Shift+Enter neither saves nor submits', async () => {
   fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
   await waitFor(() => expect(savedGames).toHaveBeenCalled());
   expect(report).not.toHaveBeenCalled();
+  expect(onReported).not.toHaveBeenCalled();
+});
+
+// The cells to click for a player, one a game.
+const cells = (name: string) => screen.getAllByText(name, { selector: '.player-label' });
+
+test('a game lost can be given to the other player', async () => {
+  savedGames.mockResolvedValue(ok({ games: [{ winner: 1, p1Char: 'Mario', p2Char: '', p1Stocks: 2, p2Stocks: 0 }] }));
+  const onReported = renderReporter();
+  await screen.findByText('1 - 0');
+  key('j');
+  fireEvent.click(cells('Bob')[0]);
+  expect(screen.getByText('1 - 1')).toBeInTheDocument();
+  key('k');
+  key('k');
+  key('Enter');
+
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
+  const games = JSON.parse(report.mock.calls[0][1].body).games;
+  expect(games.map((g: any) => g.winner)).toEqual([2, 1, 2, 2]);
+  // The stocks saved were Alice's, who no longer won it.
+  expect(games[0]).toEqual({ winner: 2, p1Char: 'Mario', p2Char: '' });
+});
+
+test("a game can't be given to a player if the set would be over before the games after it", async () => {
+  const onReported = renderReporter();
+  key('j');
+  key('j');
+  key('k');
+  key('j');
+  // Alice winning game 3 would make it 3 - 0, with game 4 after.
+  expect(screen.getByTitle(/Alice can't win game 3/)).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(cells('Alice')[2]);
+  expect(screen.getByText('3 - 1')).toBeInTheDocument();
+  // Bob can win game 1, though: 2 - 2.
+  fireEvent.click(cells('Bob')[0]);
+  expect(screen.getByText('2 - 2')).toBeInTheDocument();
+  key('Enter');
   expect(onReported).not.toHaveBeenCalled();
 });

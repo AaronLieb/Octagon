@@ -42,6 +42,19 @@ export function scoreProblem(games: { winner: 1 | 2 }[]) {
 export const setDecided = (games: { winner: 1 | 2 }[]) =>
   games.filter(g => g.winner === 1).length >= 3 || games.filter(g => g.winner === 2).length >= 3;
 
+/**
+ * The games with game i won by winner instead, or null if that breaks the
+ * rules: once someone has won the set, no game can follow. The stocks saved
+ * with the game were the old winner's, so they go.
+ */
+export function withWinner(games: GameResult[], i: number, winner: 1 | 2): GameResult[] | null {
+  const changed = games.map((g, j) => (j === i ? { ...g, winner, p1Stocks: undefined, p2Stocks: undefined } : g));
+  for (let j = 1; j < changed.length; j++) {
+    if (setDecided(changed.slice(0, j))) return null;
+  }
+  return changed;
+}
+
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded }: SetReporterProps) {
@@ -154,6 +167,14 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     setError('');
   };
 
+  /** Gives a game already entered to the other player, if the set allows it. */
+  const changeWinner = (i: number, winner: 1 | 2) => {
+    const changed = withWinner(games, i, winner);
+    if (!changed || games[i].winner === winner || dq || submittingRef.current) return;
+    setGames(changed);
+    setError('');
+  };
+
   const undo = () => {
     if (submittingRef.current) return;
     if (dq) setDQ(null);
@@ -227,6 +248,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     // Once the set is decided, the games left can't be played.
     const closed = !game && setDecided(games);
     const status = game ? (game.winner === player ? 'win' : 'loss') : closed ? 'closed' : defaults.p1Char || defaults.p2Char ? 'pending' : '';
+    // An empty cell enters the next game; a loss gives that game to this player instead.
+    const clickable = game ? game.winner !== player && withWinner(games, i, player) !== null : !closed;
     return (
       <div className={`game-cell ${status}`}>
         <button
@@ -246,7 +269,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             <div className="char-placeholder">?</div>
           )}
         </button>
-        <div className="game-click-area" aria-disabled={setDecided(games) || undefined} onClick={() => addGame(player)}>
+        <div
+          className="game-click-area"
+          aria-disabled={!clickable || undefined}
+          title={game && game.winner !== player && !clickable ? `${name} can't win game ${i + 1}: the set would be over before the games after it` : undefined}
+          onClick={() => (game ? changeWinner(i, player) : addGame(player))}
+        >
           <div className="player-label">{name}</div>
         </div>
       </div>
