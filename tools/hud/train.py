@@ -1,11 +1,12 @@
 """Trains a HUD reader on labelled crops.
 
-    python train.py percent|stocks DATA_DIR [--epochs 60] [--out models/]
+    python train.py percent|stocks DATA_DIR... [--epochs 60] [--out models/] [--all]
 
 Labels are DATA_DIR/labels/<kind>.csv: id,label. A label of '?' means unsure
 and is skipped. Whole 5-minute stretches of each video are held out to
 measure the model, so that neighbouring frames of the same moment can't make
-it look better than it is.
+it look better than it is. Once that's measured, --all trains the model to
+ship on everything.
 """
 
 import argparse
@@ -24,11 +25,12 @@ HOLD_OUT_EVERY = 5  # every 5th 5-minute stretch is for testing
 
 
 def load(data, kind):
+    """The labelled crops in a data directory: (directory, id, label)."""
     rows = []
     with open(data / "labels" / f"{kind}.csv") as f:
         for r in csv.DictReader(f):
             if r["label"] != "?":
-                rows.append((r["id"], r["label"]))
+                rows.append((data, r["id"], r["label"]))
     return rows
 
 
@@ -62,15 +64,15 @@ def augment(img, rng):
 class Crops(torch.utils.data.Dataset):
     """Labelled crops read from disk, augmented when training."""
 
-    def __init__(self, data, kind, rows, size, targets, aug):
-        self.data, self.kind, self.rows, self.size, self.targets, self.aug = data, kind, rows, size, targets, aug
+    def __init__(self, kind, rows, size, targets, aug):
+        self.kind, self.rows, self.size, self.targets, self.aug = kind, rows, size, targets, aug
 
     def __len__(self):
         return len(self.rows)
 
     def __getitem__(self, k):
-        crop_id, label = self.rows[k]
-        img = cv2.imread(str(self.data / self.kind / f"{crop_id}.png"))
+        data, crop_id, label = self.rows[k]
+        img = cv2.imread(str(data / self.kind / f"{crop_id}.png"))
         if self.aug:
             img = augment(img, random.Random())
         return tensor(img, self.size), torch.tensor(self.targets(label))
@@ -85,26 +87,27 @@ def tensor(img, size):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("kind", choices=["percent", "stocks"])
-    ap.add_argument("data", type=Path)
+    ap.add_argument("data", type=Path, nargs="+")
     ap.add_argument("--epochs", type=int, default=60)
     ap.add_argument("--out", type=Path, default=Path(__file__).parent / "models")
+    ap.add_argument("--all", action="store_true", help="train on the held-out stretches too, for the model to ship")
     args = ap.parse_args()
 
     reader = model.percent_reader() if args.kind == "percent" else model.stocks_reader()
     targets = model.percent_targets if args.kind == "percent" else model.stocks_targets
-    rows = load(args.data, args.kind)
-    train = [r for r in rows if not held_out(r[0])]
-    test = [r for r in rows if held_out(r[0])]
-    print(f"{len(train)} to train on, {len(test)} to test")
+    rows = [r for data in args.data for r in load(data, args.kind)]
+    test = [r for r in rows if held_out(r[1])]
+    train = rows if args.all else [r for r in rows if not held_out(r[1])]
+    print(f"{len(train)} to train on, {len(test)} to test{' (trained on too)' if args.all else ''}")
 
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     reader.to(device)
     opt = torch.optim.AdamW(reader.parameters(), lr=2e-3, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=max(1, args.epochs * ((len(train) + 63) // 64)))
     loss_fn = nn.CrossEntropyLoss()
-    loader = torch.utils.data.DataLoader(Crops(args.data, args.kind, train, reader.size, targets, True), batch_size=64,
+    loader = torch.utils.data.DataLoader(Crops(args.kind, train, reader.size, targets, True), batch_size=64,
                                          shuffle=True, num_workers=6, persistent_workers=True)
-    test_loader = torch.utils.data.DataLoader(Crops(args.data, args.kind, test, reader.size, targets, False), batch_size=256,
+    test_loader = torch.utils.data.DataLoader(Crops(args.kind, test, reader.size, targets, False), batch_size=256,
                                               num_workers=6)
 
     def loss_of(outs, y):
@@ -124,7 +127,7 @@ def main():
                 chunk = rows[s:s + len(x)]
                 s += len(x)
                 classes = torch.stack([o.argmax(1) for o in reader(x.to(device))], 1).cpu().tolist()
-                for (i, label), c in zip(chunk, classes):
+                for (_, i, label), c in zip(chunk, classes):
                     got = model.percent_value(c) if args.kind == "percent" else ("-" if not c[0] else str(c[1]))
                     if got != label:
                         wrong.append((i, label, got))

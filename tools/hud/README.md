@@ -51,6 +51,18 @@ them), and write right answers to `labels/percent.fix.csv` (`id,label`),
 which always win.
 
 Every 5th 5-minute stretch is held out of training to measure the model.
+`train.py` takes several data directories, such as one a VOD, or a long VOD
+extracted in parts. Once the held-out score is good, train the model to
+ship on everything with `--all`: a fighter seen only in a held-out stretch is
+otherwise never learnt.
+
+Check the labels where the model disagrees with them, both ways: a wrong
+label teaches the model the mistake. Vision misses some clear percents,
+such as Zelda's and Link's beside their Triforce emblem, and the labels then
+call them hidden.
+
+`octagon stream test` prints when each game starts and ends, which makes a
+`games.csv` for a VOD the watcher already reads.
 
 ## Export
 
