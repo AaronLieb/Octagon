@@ -233,20 +233,6 @@
   color: var(--warn);
 }
 
-.preflight-card .footer {
-  margin: 6px 0 0;
-  font-size: 13px;
-}
-
-.preflight-card .footer a {
-  color: var(--accent);
-  text-decoration: none;
-}
-
-.preflight-card .footer a:hover {
-  color: var(--accent-hover);
-}
-
 .preflight-loading,
 .preflight-error {
   margin: 4px 0 16px;

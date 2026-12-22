@@ -40,7 +40,6 @@ test('shows what to check before seeding', async () => {
   expect(figures).toHaveTextContent('Bracket321 bye in round 1');
   expect(card('No rating').getByText('Pollen')).toBeInTheDocument();
   expect(card('Not checked in').getAllByRole('listitem').map(li => li.textContent)).toEqual(['Brine', 'Sable']);
-  expect(card('Not checked in').getByRole('link', { name: /Check in on Attendees/ })).toHaveAttribute('href', '/attendees');
   const conflicts = card('Conflicts and set requests');
   expect(conflicts.getByText(/3 others don’t apply/)).toBeInTheDocument();
   expect(conflicts.getAllByRole('listitem')[0]).toHaveTextContent('Keep apartKestrelandJuniperSame crew');
@@ -56,7 +55,6 @@ test('says so when there is nothing to check', async () => {
   render(<SeedPreflight tournament="octagon" redemption refresh={0} />);
   await act(async () => {});
   expect(card('Not checked in').getByText('Everyone entered is checked in.')).toBeInTheDocument();
-  expect(card('Not checked in').queryByRole('link')).not.toBeInTheDocument();
   expect(card('Rating biases').getByText('No one entered tonight has a bias.')).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Before you seed' })).toHaveTextContent('Checked in31everyone');
 });
