@@ -112,8 +112,9 @@ export function predictor(sets: BracketSet[]) {
     return pooled;
   }
 
-  // A pool's losers sets take some players through byes start.gg doesn't
-  // list: the losers of its winners sets that no listed set takes. Each
+  // Losers sets take some players through byes start.gg doesn't list: the
+  // losers of winners sets that no listed set takes, in a pool or a bracket
+  // without them (four players: both first-round losers). Each
   // losers round with byes takes the next winners round's losers, in ID order
   // and then in reverse, alternately (as on #100). Unlisted bye → winners set.
   let dropped: Map<string, BracketSet> | undefined;
@@ -122,9 +123,10 @@ export function predictor(sets: BracketSet[]) {
     dropped = new Map();
     const numeric = (a: BracketSet | string, b: BracketSet | string) =>
       (typeof a === 'string' ? a : a.id).localeCompare(typeof b === 'string' ? b : b.id, undefined, { numeric: true });
-    const pools = new Set(sets.map(s => s.pool).filter(Boolean));
-    pools.forEach(pool => {
-      const ofPool = sets.filter(s => s.pool === pool);
+    // Each pool, or each phase without them.
+    const group = (s: BracketSet) => `${s.phase ?? ''}\u0000${s.pool ?? ''}`;
+    new Set(sets.map(group)).forEach(key => {
+      const ofPool = sets.filter(s => group(s) === key);
       const winners = ofPool.filter(s => sideOf(s) === 'winners');
       const losers = ofPool.filter(s => sideOf(s) === 'losers');
       const taken = new Set(losers.flatMap(s => s.slots.map(slot => slot.from)));
