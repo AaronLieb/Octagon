@@ -20,7 +20,7 @@ type Unresolved struct {
 func ListUnresolved(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []Unresolved {
 	roundMap := buildRoundMap(bracket)
 	var out []Unresolved
-	for _, con := range listUnresolvedConflicts(bracket, forPlayers(conflicts, players), players) {
+	for _, con := range listUnresolvedConflicts(bracket, ForPlayers(conflicts, players), players) {
 		u := Unresolved{Conflict: con}
 		for _, s := range bracket.Sets {
 			if s == nil || !con.check(players[s.Player1-1].ID, players[s.Player2-1].ID) {

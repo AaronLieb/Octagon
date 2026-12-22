@@ -46,7 +46,7 @@ test('seeds the chosen event', async () => {
   render(<Seeds />);
   await click(screen.getByRole('button', { name: 'Redemption Bracket' }));
   await click(screen.getByRole('button', { name: 'Generate seeds' }));
-  const [, init] = (global.fetch as jest.Mock).mock.calls[0];
+  const [, init] = (global.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith('/api/seed'))!;
   expect(JSON.parse(init.body)).toMatchObject({ redemption: true });
   // Switching events drops a seeding made for another.
   await click(screen.getByRole('button', { name: 'Ultimate Singles' }));

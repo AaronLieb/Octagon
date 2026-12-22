@@ -29,7 +29,7 @@ func TestForPlayers(t *testing.T) {
 			for _, id := range tt.ids {
 				con.Players = append(con.Players, Player{ID: id})
 			}
-			if got := len(forPlayers([]Conflict{con}, players)) == 1; got != tt.want {
+			if got := len(ForPlayers([]Conflict{con}, players)) == 1; got != tt.want {
 				t.Errorf("kept = %v, want %v", got, tt.want)
 			}
 		})

@@ -272,6 +272,7 @@ perf: cached getTournament responses
 - Conflict priority is signed: `1..3` = conflict (avoid pairing), `-1..-3` = set request (prefer pairing). Same field, sign flips semantics.
 - A conflict can list any number of players: it is broken when any two of them meet. A set request is always between two. The web page calls them "Keep apart" and "Must play".
 - Seeding ignores conflicts with fewer than two entrants, and set requests with anyone who isn't entered (`forPlayers` in `conflicts/`).
+- The seeding page opens with a check of the event (`GET /api/seed/preflight`, `SeedPreflight.tsx`): entered and checked in, the bracket's size or pools, players with no rating (seeded as 0), players not checked in (flagged, still seeded), the saved conflicts and set requests that apply tonight (`conflicts.ForPlayers`, not recent matchups, which would cost a request per past bracket) and the biases of players entered. It stays above the seeds once they're generated, and is read again after each generation.
 - The seeding page can be reordered by hand. Each change is checked with `POST /api/seed/check` (`seeding.Check`), against the same conflicts as `seeding.Generate`: saved ones are read every time, and recent matchups from start.gg are kept a minute.
 - A player has at most one rating bias: `config.SaveBias` replaces the last one. A bias is in SPR's placement groups (`brackets.PlacementGroup`), not a multiplier: +1 seeds a 9th seed 7th. It needs everyone's ratings, so seeding applies it (`seeding.applyBiases`), not `ratings.Get`, which returns ratings as they are.
 

@@ -4,6 +4,7 @@ import { errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import { SeedResult, UnresolvedConflict } from '../types';
 import './Seeds.css';
+import { SeedPreflight } from './SeedPreflight';
 import { biasMeaning, biasText } from '../utils/bias';
 
 const EVENTS = [
@@ -61,6 +62,8 @@ const Seeds: React.FC = () => {
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
+  // Read the check again after each seeding: people enter and check in meanwhile.
+  const [generations, setGenerations] = useState(0);
   // Only the latest check's answer counts.
   const checkSeq = useRef(0);
   const checkTimer = useRef<number | undefined>(undefined);
@@ -96,6 +99,7 @@ const Seeds: React.FC = () => {
       setError(errorMessage(err));
     } finally {
       setGenerating(false);
+      setGenerations(n => n + 1);
     }
   };
 
@@ -238,6 +242,8 @@ const Seeds: React.FC = () => {
           <button type="button" className="dismiss" aria-label="Dismiss" onClick={() => setPublished('')}>×</button>
         </p>
       )}
+
+      <SeedPreflight tournament={tournament} redemption={redemption} refresh={generations} />
 
       {generating && !seeding && <p className="seeds-empty">Fetching ratings and resolving conflicts…</p>}
 
