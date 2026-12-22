@@ -21,8 +21,12 @@ func main() {
 
 	cmd := cmd.Command()
 
-	db := cache.Open()
-	defer db.Close()
+	// The stream watcher doesn't use the cache, and runs for hours alongside
+	// other commands, which couldn't open it while it held it.
+	if len(os.Args) < 2 || os.Args[1] != "stream" {
+		db := cache.Open()
+		defer db.Close()
+	}
 
 	if err := cmd.Run(context.Background(), os.Args); err != nil {
 		log.Fatal(err)

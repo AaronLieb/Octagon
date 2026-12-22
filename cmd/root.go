@@ -10,6 +10,7 @@ import (
 	"github.com/AaronLieb/octagon/cmd/login"
 	"github.com/AaronLieb/octagon/cmd/rating"
 	"github.com/AaronLieb/octagon/cmd/report"
+	"github.com/AaronLieb/octagon/cmd/stream"
 	"github.com/urfave/cli/v3"
 )
 
@@ -36,6 +37,7 @@ https://start.gg/octagon`,
 			bracket.Command(),
 			login.Command(),
 			awards.Command(),
+			stream.Command(),
 		},
 	}
 }
