@@ -49,17 +49,6 @@
   display: inline-flex;
 }
 
-.called-count {
-  font-size: 14px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.called-count strong {
-  color: var(--text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 .refresh-button {
   display: inline-flex;
   align-items: center;
@@ -396,14 +385,7 @@
 
   .report-toolbar-right {
     width: 100%;
-    flex-wrap: wrap;
-    row-gap: 6px;
     justify-content: space-between;
-  }
-
-  /* Its own line: the toolbar has no room left for it on a phone. */
-  .called-count {
-    flex-basis: 100%;
   }
 
   .updated-at {
