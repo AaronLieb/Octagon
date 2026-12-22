@@ -51,6 +51,9 @@ type Game struct {
 type Settings struct {
 	// Swapped means entrant 1 is on the right of the screen.
 	Swapped bool
+	// Replayed is a game the watcher wasn't sure of that a TO said was
+	// replayed, so didn't count: 0 for none.
+	Replayed int
 }
 
 // ErrReported means start.gg already has the set as finished, such as when a
@@ -88,8 +91,28 @@ type Status struct {
 	// Characters are the fighters in the game, left then right, by start.gg
 	// name: "" if unknown.
 	Characters [2]string `json:"characters"`
-	Games      []int     `json:"games"`
-	Problem    string    `json:"problem,omitempty"`
+	// Percents are each side's percent, left then right: -1 if not shown.
+	Percents [2]int `json:"percents"`
+	// Started is when the game being played started.
+	Started *time.Time `json:"started,omitempty"`
+	Games   []int      `json:"games"`
+	// Lengths are how long each game took, in seconds: 0 for games the
+	// watcher didn't see, such as ones saved before it took on the set.
+	Lengths []int  `json:"lengths"`
+	Problem string `json:"problem,omitempty"`
+	// Unsure is the game whose end the watcher couldn't make out, 0 for
+	// none. Once a TO reports it, or says it was replayed, it carries on.
+	Unsure int `json:"unsure,omitempty"`
+	// Retrying is set while start.gg refuses the score for a passing reason.
+	Retrying *Retrying `json:"retrying,omitempty"`
+}
+
+// Retrying is a save the watcher keeps trying.
+type Retrying struct {
+	// Since is when the first try failed.
+	Since time.Time `json:"since"`
+	Tries int       `json:"tries"`
+	Error string    `json:"error"`
 }
 
 // Session reports the sets played on one stream from the events of its games.
@@ -103,13 +126,18 @@ type Session struct {
 	sides   []int    // the side of the screen each game's winner played on, -1 if it was saved before
 	left    [][2]int // the stocks each side had left at the end of each game, as the watcher saw
 	chars   [][2]int // each game's fighters on each side, 0 if unknown
+	lengths []int    // how long each game took in seconds, 0 if not seen
 	swapped bool     // entrant 1 is on the right
 	problem string
+	unsure  int  // the game the watcher couldn't make out, 0 for none
 	done    bool // the set has been reported
 	pending bool // a save start.gg failed, to retry
+	retry   Retrying
 
 	playing  bool
+	started  time.Time // when the game being played started
 	stocks   [2]int
+	percents [2]int
 	fighters [2]int // the game's fighters on each side, 0 if unknown
 
 	mu      sync.Mutex // guards clips, which are saved in the background
@@ -126,12 +154,16 @@ func NewSession(api Octagon, clipper Clipper, streamID int) *Session {
 	return &Session{api: api, clipper: clipper, streamID: streamID}
 }
 
+// Seen takes each side's percent in the game being played, left then right,
+// for the stream page.
+func (s *Session) Seen(percents [2]int) { s.percents = percents }
+
 // Handle acts on what happened in the game.
 func (s *Session) Handle(ctx context.Context, events []Event) {
 	for _, e := range events {
 		switch e.Kind {
 		case GameStarted:
-			s.playing, s.stocks, s.fighters = true, [2]int{e.Stocks, e.Stocks}, e.Characters
+			s.playing, s.started, s.stocks, s.fighters = true, e.At, [2]int{e.Stocks, e.Stocks}, e.Characters
 			s.adopt(ctx)
 		case StockLost:
 			s.stocks[e.Side] = e.Stocks
@@ -144,7 +176,8 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 		case Unclear:
 			s.playing = false
 			if s.set != nil && !s.done && s.problem == "" {
-				s.problem = fmt.Sprintf("Game %d: %s. Report this set by hand.", len(s.games)+1, e.Reason)
+				s.unsure = len(s.games) + 1
+				s.problem = fmt.Sprintf("Game %d: %s.", s.unsure, e.Reason)
 				log.Warn("Stopped reporting the set", "set", s.set.ID, "reason", e.Reason)
 			}
 		}
@@ -168,6 +201,7 @@ func (s *Session) adopt(ctx context.Context) {
 		return
 	}
 	if s.set != nil && s.set.ID == set.ID && !s.done {
+		s.catchUp(ctx)
 		return
 	}
 	games, err := s.api.Progress(ctx, set)
@@ -177,16 +211,54 @@ func (s *Session) adopt(ctx context.Context) {
 		s.problem = "Couldn't read the games saved on the set on stream: this game won't be reported."
 		return
 	}
-	s.set, s.games = &set, games
-	s.sides, s.left, s.chars = make([]int, len(games)), make([][2]int, len(games)), make([][2]int, len(games))
-	for i := range s.sides {
-		s.sides[i] = -1
-	}
-	s.swapped, s.done, s.pending, s.problem = false, false, false, ""
+	s.set = &set
+	s.take(games)
+	s.swapped, s.done, s.pending = false, false, false
 	s.mu.Lock()
 	s.clips = nil
 	s.mu.Unlock()
 	log.Info("Watching set", "set", set.ID, "left", set.Player1, "right", set.Player2, "games", s.winners())
+}
+
+// take starts from games saved on start.gg, which the watcher didn't see.
+func (s *Session) take(games []Game) {
+	s.games = games
+	s.sides, s.left, s.chars, s.lengths = make([]int, len(games)), make([][2]int, len(games)), make([][2]int, len(games)), make([]int, len(games))
+	for i := range s.sides {
+		s.sides[i] = -1
+	}
+	s.problem, s.unsure = "", 0
+}
+
+// catchUp takes on games a TO saved on the set since the watcher last did,
+// as when they reported a game it wasn't sure of: start.gg has the score.
+func (s *Session) catchUp(ctx context.Context) {
+	if s.pending {
+		return // the watcher's own score isn't saved yet
+	}
+	games, err := s.api.Progress(ctx, *s.set)
+	if err != nil {
+		log.Warn("Couldn't read the set's saved games", "set", s.set.ID, "err", err)
+		return
+	}
+	if sameWinners(games, s.games) {
+		return
+	}
+	log.Info("Taking on the games a TO saved", "set", s.set.ID, "games", winners(games))
+	s.take(games)
+}
+
+// sameWinners reports whether two lists of games have the same winners.
+func sameWinners(a, b []Game) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Winner != b[i].Winner {
+			return false
+		}
+	}
+	return true
 }
 
 // won records a game's winner and saves it, or reports the set once someone
@@ -203,6 +275,7 @@ func (s *Session) won(ctx context.Context, e Event) {
 	s.sides = append(s.sides, e.Side)
 	s.left = append(s.left, left)
 	s.chars = append(s.chars, s.fighters)
+	s.lengths = append(s.lengths, int(e.At.Sub(s.started).Round(time.Second)/time.Second))
 	s.games = append(s.games, s.watched(len(s.games)))
 	log.Info("Game won", "set", s.set.ID, "entrant", s.games[len(s.games)-1].Winner, "stocks", left, "onTime", e.OnTime, "games", s.winners())
 	s.save(ctx, e.At)
@@ -234,9 +307,11 @@ func (s *Session) watched(i int) Game {
 }
 
 // winners are the winners of the set's games, 1 or 2.
-func (s *Session) winners() []int {
-	out := make([]int, len(s.games))
-	for i, g := range s.games {
+func (s *Session) winners() []int { return winners(s.games) }
+
+func winners(games []Game) []int {
+	out := make([]int, len(games))
+	for i, g := range games {
 		out[i] = g.Winner
 	}
 	return out
@@ -260,7 +335,12 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 		s.done, s.pending = true, false
 		s.problem = "A TO has reported this set, so the watcher has stopped."
 	case err != nil:
+		if !s.pending {
+			s.retry = Retrying{Since: now}
+		}
 		s.pending = true
+		s.retry.Tries++
+		s.retry.Error = err.Error()
 		log.Warn("Couldn't save the score; will try again", "set", s.set.ID, "err", err)
 	default:
 		s.pending = false
@@ -353,9 +433,21 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 // status tells the stream page what the watcher sees, and picks up a TO's
 // swap of the players' sides.
 func (s *Session) status(ctx context.Context, now time.Time) {
-	st := Status{StreamID: s.streamID, Swapped: s.swapped, Playing: s.playing, Stocks: s.stocks, Games: s.winners(), Problem: s.problem}
+	st := Status{
+		StreamID: s.streamID, Swapped: s.swapped, Playing: s.playing, Stocks: s.stocks, Percents: [2]int{-1, -1},
+		Games: s.winners(), Lengths: append([]int{}, s.lengths...), Problem: s.problem, Unsure: s.unsure,
+	}
+	if s.playing {
+		st.Percents = s.percents
+		started := s.started
+		st.Started = &started
+	}
 	for side, id := range s.fighters {
 		st.Characters[side], _ = characters.Name(id)
+	}
+	if s.pending {
+		retry := s.retry
+		st.Retrying = &retry
 	}
 	if s.set != nil {
 		st.SetID = s.set.ID
@@ -364,6 +456,10 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	if err != nil {
 		log.Debug("Couldn't send the watcher's status", "err", err)
 		return
+	}
+	if s.unsure != 0 && settings.Replayed == s.unsure {
+		log.Info("A TO says the game was replayed; carrying on", "set", s.set.ID, "game", s.unsure)
+		s.problem, s.unsure = "", 0
 	}
 	if s.set == nil || settings.Swapped == s.swapped {
 		return

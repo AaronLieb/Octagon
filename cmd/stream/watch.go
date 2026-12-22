@@ -127,6 +127,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 				}
 			}
 			session.Handle(ctx, events)
+			session.Seen(tracker.Percents())
 			session.Tick(ctx, now)
 		}
 	}

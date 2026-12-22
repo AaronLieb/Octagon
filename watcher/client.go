@@ -132,10 +132,11 @@ func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) er
 // has said about the set.
 func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
 	var out struct {
-		Swapped bool `json:"swapped"`
+		Swapped  bool `json:"swapped"`
+		Replayed int  `json:"replayed"`
 	}
 	err := c.do(ctx, "POST", "/api/stream/watchers", s, &out)
-	return Settings{Swapped: out.Swapped}, err
+	return Settings{Swapped: out.Swapped, Replayed: out.Replayed}, err
 }
 
 type apiError struct {

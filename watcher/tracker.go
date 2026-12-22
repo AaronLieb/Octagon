@@ -375,6 +375,21 @@ func (t *Tracker) spike(at time.Time, side, p int) []Event {
 	return nil
 }
 
+// Percents are each side's percent in the game being played, left then
+// right: -1 while it isn't shown, as after a KO, and between games.
+func (t *Tracker) Percents() [2]int {
+	out := [2]int{-1, -1}
+	if !t.playing {
+		return out
+	}
+	for side := range out {
+		if p, ok := t.percent(side); ok {
+			out[side] = p
+		}
+	}
+	return out
+}
+
 // percent is a player's percent over the window: the value most sure reads
 // agree on, if more than half of all reads do. A hidden percent is not ok.
 func (t *Tracker) percent(side int) (int, bool) {

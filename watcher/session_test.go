@@ -16,11 +16,12 @@ type save struct {
 }
 
 type fakeOctagon struct {
-	set     Set
-	onStage bool
-	saved   []Game // games saved on start.gg before the watcher started
-	swapped bool
-	saveErr error
+	set      Set
+	onStage  bool
+	saved    []Game // games saved on start.gg: before the watcher started, then its own
+	swapped  bool
+	saveErr  error
+	replayed int
 
 	saves    []save
 	last     []Game // the games last saved
@@ -43,12 +44,13 @@ func (f *fakeOctagon) Save(_ context.Context, _ Set, games []Game, final bool) e
 	}
 	f.saves = append(f.saves, save{winners, final})
 	f.last = slices.Clone(games)
+	f.saved = slices.Clone(games)
 	return nil
 }
 
 func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
-	return Settings{Swapped: f.swapped}, nil
+	return Settings{Swapped: f.swapped, Replayed: f.replayed}, nil
 }
 
 type fakeClipper struct {
@@ -249,5 +251,82 @@ func TestSessionStopsWhenATOReported(t *testing.T) {
 	game(s, t0, 0)
 	if !s.done || s.pending {
 		t.Error("kept trying to save a set a TO reported")
+	}
+}
+
+// unsure plays a game whose end the watcher can't make out, and returns when
+// the next can start.
+func unsure(s *Session, at time.Time) time.Time {
+	s.Handle(context.Background(), []Event{{Kind: GameStarted, At: at, Stocks: 3}, {Kind: Unclear, At: at.Add(2 * time.Minute), Reason: "a quit"}})
+	return at.Add(3 * time.Minute)
+}
+
+func TestSessionCarriesOnOnceATOReportsTheGame(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	at := unsure(s, game(s, t0, 0))
+	s.Tick(ctx, at)
+	if got := api.statuses[len(api.statuses)-1]; got.Unsure != 2 || got.Problem == "" {
+		t.Fatalf("status = %+v, want game 2 unsure", got)
+	}
+
+	// A TO reports game 2 from the stream page: the watcher reports game 3.
+	api.saved = append(api.saved, Game{Winner: 2})
+	game(s, at, 0)
+	if want := []save{{[]int{1}, false}, {[]int{1, 2, 1}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+	if s.problem != "" || s.unsure != 0 {
+		t.Errorf("problem = %q, unsure = %d; want none", s.problem, s.unsure)
+	}
+}
+
+func TestSessionCarriesOnAfterAReplay(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	at := unsure(s, game(s, t0, 0))
+
+	// A TO says game 2 was replayed: the next game is game 2.
+	api.replayed = 2
+	s.Tick(ctx, at)
+	game(s, at, 1)
+	if want := []save{{[]int{1}, false}, {[]int{1, 2}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionWaitsForTheUnsureGame(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	at := unsure(s, game(s, t0, 0))
+	game(s, at, 0) // nobody has reported game 2, so this can't be game 3
+	if len(api.saves) != 1 || s.unsure != 2 {
+		t.Errorf("saves = %v, unsure = %d; want only game 1's, game 2 unsure", api.saves, s.unsure)
+	}
+}
+
+func TestSessionStatus(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	at := game(s, t0, 0)
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
+	s.Seen([2]int{87, -1})
+	api.saveErr = errors.New("start.gg is down")
+	s.Handle(ctx, []Event{{Kind: GameWon, At: at.Add(150 * time.Second), Side: 1, Stocks: 2}})
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at.Add(4 * time.Minute), Stocks: 3}})
+	s.Tick(ctx, at.Add(5*time.Minute))
+
+	got := api.statuses[len(api.statuses)-1]
+	if fmt.Sprint(got.Lengths) != "[240 150]" || got.Percents != [2]int{87, -1} {
+		t.Errorf("lengths = %v, percents = %v; want [240 150], [87 -1]", got.Lengths, got.Percents)
+	}
+	if got.Started == nil || !got.Started.Equal(at.Add(4*time.Minute)) {
+		t.Errorf("started = %v, want game 3's start", got.Started)
+	}
+	if got.Retrying == nil || got.Retrying.Tries != 2 || !got.Retrying.Since.Equal(at.Add(150*time.Second)) {
+		t.Errorf("retrying = %+v, want 2 tries since game 2 ended", got.Retrying)
 	}
 }

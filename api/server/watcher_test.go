@@ -66,3 +66,30 @@ func TestWatchers(t *testing.T) {
 	serve(t, r, "POST", "/watchers", `{"setId":100}`, http.StatusBadRequest, nil)
 	serve(t, r, "POST", "/swap", `{"setId":0}`, http.StatusBadRequest, nil)
 }
+
+func TestWatcherReplayed(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := newWatchers()
+	r := gin.New()
+	r.POST("/watchers", w.post)
+	r.POST("/replayed", w.replay)
+
+	unsure := `{"streamId":5,"setId":100,"games":[1],"unsure":2,"problem":"Game 2: a quit."}`
+	var answer watcherAnswer
+	serve(t, r, "POST", "/watchers", unsure, http.StatusOK, &answer)
+	if s, _ := w.status(5); s.Unsure != 2 || answer.Replayed != 0 {
+		t.Fatalf("status = %+v, answer = %+v; want game 2 unsure, not replayed", s, answer)
+	}
+
+	// A TO says it was replayed: the page stops asking, and the watcher hears.
+	serve(t, r, "POST", "/replayed", `{"setId":100,"game":2}`, http.StatusOK, nil)
+	if s, _ := w.status(5); s.Unsure != 0 || s.Problem != "" {
+		t.Errorf("status after replay = %+v, want nothing unsure", s)
+	}
+	serve(t, r, "POST", "/watchers", unsure, http.StatusOK, &answer)
+	if s, _ := w.status(5); answer.Replayed != 2 || s.Unsure != 0 {
+		t.Errorf("answer = %+v, status = %+v; want game 2 replayed and not shown", answer, s)
+	}
+
+	serve(t, r, "POST", "/replayed", `{"setId":100}`, http.StatusBadRequest, nil)
+}

@@ -27,11 +27,28 @@ type watcherStatus struct {
 	// Characters are the fighters in the game, left then right, by
 	// start.gg name: "" if unknown.
 	Characters [2]string `json:"characters"`
+	// Percents are each side's percent, left then right: -1 if not shown.
+	Percents [2]int `json:"percents"`
+	// Started is when the game being played started.
+	Started *time.Time `json:"started,omitempty"`
 	// Games are the winners so far, 1 or 2 for entrant 1 or 2.
 	Games []int `json:"games"`
+	// Lengths are how long each game took in seconds, 0 if it wasn't seen.
+	Lengths []int `json:"lengths"`
 	// Problem says why it has stopped reporting the set, for a TO to finish.
-	Problem string    `json:"problem,omitempty"`
-	At      time.Time `json:"at"`
+	Problem string `json:"problem,omitempty"`
+	// Unsure is the game whose end the watcher couldn't make out, 0 for none.
+	Unsure int `json:"unsure,omitempty"`
+	// Retrying is set while start.gg refuses the score for a passing reason.
+	Retrying *retrying `json:"retrying,omitempty"`
+	At       time.Time `json:"at"`
+}
+
+// retrying is a save the watcher keeps trying.
+type retrying struct {
+	Since time.Time `json:"since"`
+	Tries int       `json:"tries"`
+	Error string    `json:"error"`
 }
 
 // watchers keeps the stream watchers' statuses, and the sides TOs have set.
@@ -39,17 +56,21 @@ type watchers struct {
 	mu       sync.Mutex
 	statuses map[int]watcherStatus // by stream
 	swapped  map[int]bool          // by set
+	replayed map[int]int           // by set: the game a TO said was replayed
 	now      func() time.Time
 }
 
 func newWatchers() *watchers {
-	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, now: time.Now}
+	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, now: time.Now}
 }
 
 // watcherAnswer is what a TO has said about the watcher's set.
 type watcherAnswer struct {
 	// Swapped means entrant 1 plays on the right of the screen.
 	Swapped bool `json:"swapped"`
+	// Replayed is a game the watcher wasn't sure of that a TO said was
+	// replayed, so didn't count: 0 for none.
+	Replayed int `json:"replayed,omitempty"`
 }
 
 // post takes a watcher's status and answers which way round its set's
@@ -70,8 +91,13 @@ func (w *watchers) post(c *gin.Context) {
 	if swapped, ok := w.swapped[s.SetID]; ok && s.SetID != 0 {
 		s.Swapped = swapped
 	}
+	replayed := w.replayed[s.SetID]
+	if s.Unsure != 0 && s.Unsure == replayed {
+		// Answered: the watcher carries on once it hears.
+		s.Unsure, s.Problem = 0, ""
+	}
 	w.statuses[s.StreamID] = s
-	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped})
+	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed})
 }
 
 // status returns the status of the watcher on a stream, if one is running.
@@ -122,4 +148,34 @@ func (w *watchers) swap(c *gin.Context) {
 	}
 	log.Info("Sides swapped", "set", req.SetID, "swapped", req.Swapped)
 	c.JSON(http.StatusOK, gin.H{"swapped": req.Swapped})
+}
+
+type replayedRequest struct {
+	SetID int `json:"setId"`
+	Game  int `json:"game"`
+}
+
+// replay says a game the watcher wasn't sure of was replayed, so it didn't
+// count and the watcher can carry on. It hears with its next status.
+func (w *watchers) replay(c *gin.Context) {
+	var req replayedRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if req.SetID <= 0 || req.Game <= 0 {
+		badRequest(c, "unknown set or game")
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.replayed[req.SetID] = req.Game
+	for id, s := range w.statuses {
+		if s.SetID == req.SetID && s.Unsure == req.Game {
+			s.Unsure, s.Problem = 0, ""
+			w.statuses[id] = s
+		}
+	}
+	log.Info("Game replayed", "set", req.SetID, "game", req.Game)
+	c.JSON(http.StatusOK, gin.H{"replayed": req.Game})
 }
