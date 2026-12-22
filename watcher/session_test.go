@@ -162,6 +162,36 @@ func TestSessionSavesStocks(t *testing.T) {
 	}
 }
 
+func TestSessionSavesCharacters(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	ctx := context.Background()
+	// Palutena on the left, Captain Falcon on the right; the right wins.
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3, Characters: [2]int{1316, 1274}}})
+	s.Tick(ctx, t0.Add(time.Minute))
+	if got := api.statuses[len(api.statuses)-1].Characters; got != [2]string{"Palutena", "Captain Falcon"} {
+		t.Errorf("status characters = %v", got)
+	}
+	s.Handle(ctx, []Event{{Kind: GameWon, At: t0.Add(3 * time.Minute), Side: 1, Stocks: 2}})
+	if want := (Game{Winner: 2, Stocks: [2]int{0, 2}, P1Char: "Palutena", P2Char: "Captain Falcon"}); api.last[0] != want {
+		t.Errorf("saved %+v, want %+v", api.last[0], want)
+	}
+
+	// Entrant 1 was on the right: Captain Falcon is theirs.
+	api.swapped = true
+	s.Tick(ctx, t0.Add(time.Hour))
+	if want := (Game{Winner: 1, Stocks: [2]int{2, 0}, P1Char: "Captain Falcon", P2Char: "Palutena"}); api.last[0] != want {
+		t.Errorf("saved %+v after the swap, want %+v", api.last[0], want)
+	}
+
+	// A game whose VS screen wasn't read has no characters.
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0.Add(2 * time.Hour), Stocks: 3}})
+	s.Handle(ctx, []Event{{Kind: GameWon, At: t0.Add(2*time.Hour + 3*time.Minute), Side: 0, Stocks: 1}})
+	if want := (Game{Winner: 2, Stocks: [2]int{0, 1}}); api.last[1] != want { // the left is entrant 2 now
+		t.Errorf("saved %+v, want %+v", api.last[1], want)
+	}
+}
+
 func TestSessionStopsWhenUnclear(t *testing.T) {
 	api := newFake()
 	s := NewSession(api, nil, 5)

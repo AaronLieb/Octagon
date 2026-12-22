@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/hud"
 )
 
@@ -44,13 +45,22 @@ const (
 	afterTime = 10 * time.Second
 	// suddenDeath is the percent both players are at in sudden death.
 	suddenDeath = 300
+	// The VS screen names the fighters for about 2 s, ending 3 to 5 s before
+	// the game starts. They count if read namesSeen times within namesFor.
+	namesFor  = 20 * time.Second
+	namesSeen = 3
+	// nameSure is how sure of each letter a name's read must be. The match
+	// to a fighter's name and the vote over frames make up for a low bar:
+	// over the VOD, no frame passing it named the wrong fighter.
+	nameSure = 0.5
 )
 
 // EventKind says what happened.
 type EventKind int
 
 const (
-	// GameStarted: both players are in, at 0%, with Stocks each.
+	// GameStarted: both players are in, at 0%, with Stocks each, playing
+	// Characters if the VS screen named them.
 	GameStarted EventKind = iota
 	// StockLost: Side lost a stock and has Stocks left.
 	StockLost
@@ -76,6 +86,9 @@ type Event struct {
 	// OnTime and LoserStocks are for a GameWon when the clock ran out.
 	OnTime      bool
 	LoserStocks int
+	// Characters are the fighters of a GameStarted, left then right: their
+	// start.gg IDs, 0 if unknown.
+	Characters [2]int
 }
 
 type read struct {
@@ -102,6 +115,13 @@ type Tracker struct {
 	spiked   [2]time.Time // when each player's last spike was
 	last     snapshot     // the last time both players were read in full
 	sudden   bool         // the game went to sudden death
+	names    []names      // the fighters the VS screen named, since the last game
+}
+
+// names are the fighters named on the VS screen in a frame.
+type names struct {
+	at  time.Time
+	ids [2]int
 }
 
 // snapshot is both players' stocks and percents at a moment.
@@ -126,6 +146,7 @@ func (t *Tracker) Add(at time.Time, r hud.Reading) []Event {
 	if t.playing {
 		return t.play(at)
 	}
+	t.named(at, r)
 	return t.wait(at)
 }
 
@@ -151,7 +172,53 @@ func (t *Tracker) wait(at time.Time) []Event {
 	t.started = at
 	t.percents = [2][]sample{}
 	t.last, t.sudden = snapshot{}, false
-	return []Event{{Kind: GameStarted, At: at, Stocks: s0}}
+	chars := t.fighters(at)
+	t.names = nil
+	return []Event{{Kind: GameStarted, At: at, Stocks: s0, Characters: chars}}
+}
+
+// named notes the fighters the VS screen names, if it is up: both sides
+// must read as fighters or Miis, so that other screens with names don't count.
+func (t *Tracker) named(at time.Time, r hud.Reading) {
+	var ids [2]int
+	for side := range ids {
+		if r[side].NameSure < nameSure {
+			return
+		}
+		id, ok := characters.FromScreen(r[side].Name)
+		if !ok && !characters.IsMii(r[side].Name) {
+			return
+		}
+		ids[side] = id // 0 for a Mii: which kind isn't known
+	}
+	t.names = append(t.names, names{at, ids})
+}
+
+// fighters are the fighters the VS screen named before a game: on each
+// side, the one read most in the namesFor before it, if read at least
+// namesSeen times and twice as often as any other.
+func (t *Tracker) fighters(at time.Time) [2]int {
+	var out [2]int
+	for side := range out {
+		count := map[int]int{}
+		for _, n := range t.names {
+			if at.Sub(n.at) <= namesFor {
+				count[n.ids[side]]++
+			}
+		}
+		best, most, second := 0, 0, 0
+		for id, c := range count {
+			if c > most {
+				best, most, second = id, c, most
+			} else {
+				second = max(second, c)
+			}
+		}
+		if most >= namesSeen && most >= 2*second {
+			out[side] = best
+		}
+	}
+	return out
 }
 
 func (t *Tracker) play(at time.Time) []Event {

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/characters"
 	"github.com/charmbracelet/log"
 )
 
@@ -39,8 +40,10 @@ type Game struct {
 	// Stocks are the stocks entrant 1 and 2 had left, 0 for the loser; both 0
 	// if unknown.
 	Stocks [2]int
-	// P1Char and P2Char are the characters saved on start.gg, kept when the
-	// games are saved again. The watcher doesn't read them from the screen.
+	// P1Char and P2Char are the entrants' characters, by start.gg name, ""
+	// if unknown: the ones saved on start.gg for games saved before, kept
+	// when they are saved again, and the ones the VS screen named for games
+	// the watcher saw.
 	P1Char, P2Char string
 }
 
@@ -82,8 +85,11 @@ type Status struct {
 	Swapped  bool   `json:"swapped"`
 	Playing  bool   `json:"playing"`
 	Stocks   [2]int `json:"stocks"`
-	Games    []int  `json:"games"`
-	Problem  string `json:"problem,omitempty"`
+	// Characters are the fighters in the game, left then right, by start.gg
+	// name: "" if unknown.
+	Characters [2]string `json:"characters"`
+	Games      []int     `json:"games"`
+	Problem    string    `json:"problem,omitempty"`
 }
 
 // Session reports the sets played on one stream from the events of its games.
@@ -96,13 +102,15 @@ type Session struct {
 	games   []Game
 	sides   []int    // the side of the screen each game's winner played on, -1 if it was saved before
 	left    [][2]int // the stocks each side had left at the end of each game, as the watcher saw
+	chars   [][2]int // each game's fighters on each side, 0 if unknown
 	swapped bool     // entrant 1 is on the right
 	problem string
 	done    bool // the set has been reported
 	pending bool // a save start.gg failed, to retry
 
-	playing bool
-	stocks  [2]int
+	playing  bool
+	stocks   [2]int
+	fighters [2]int // the game's fighters on each side, 0 if unknown
 
 	mu      sync.Mutex // guards clips, which are saved in the background
 	clips   []string
@@ -123,7 +131,7 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 	for _, e := range events {
 		switch e.Kind {
 		case GameStarted:
-			s.playing, s.stocks = true, [2]int{e.Stocks, e.Stocks}
+			s.playing, s.stocks, s.fighters = true, [2]int{e.Stocks, e.Stocks}, e.Characters
 			s.adopt(ctx)
 		case StockLost:
 			s.stocks[e.Side] = e.Stocks
@@ -155,7 +163,7 @@ func (s *Session) adopt(ctx context.Context) {
 		return
 	}
 	if !ok {
-		s.set, s.games, s.sides, s.left, s.done = nil, nil, nil, nil, false
+		s.set, s.games, s.sides, s.left, s.chars, s.done = nil, nil, nil, nil, nil, false
 		s.problem = "No set is on this stream on start.gg: put one on it to report this game."
 		return
 	}
@@ -165,12 +173,12 @@ func (s *Session) adopt(ctx context.Context) {
 	games, err := s.api.Progress(ctx, set)
 	if err != nil {
 		log.Warn("Couldn't read the set's saved games", "set", set.ID, "err", err)
-		s.set, s.games, s.sides, s.left = nil, nil, nil, nil
+		s.set, s.games, s.sides, s.left, s.chars = nil, nil, nil, nil, nil
 		s.problem = "Couldn't read the games saved on the set on stream: this game won't be reported."
 		return
 	}
 	s.set, s.games = &set, games
-	s.sides, s.left = make([]int, len(games)), make([][2]int, len(games))
+	s.sides, s.left, s.chars = make([]int, len(games)), make([][2]int, len(games)), make([][2]int, len(games))
 	for i := range s.sides {
 		s.sides[i] = -1
 	}
@@ -194,6 +202,7 @@ func (s *Session) won(ctx context.Context, e Event) {
 	}
 	s.sides = append(s.sides, e.Side)
 	s.left = append(s.left, left)
+	s.chars = append(s.chars, s.fighters)
 	s.games = append(s.games, s.watched(len(s.games)))
 	log.Info("Game won", "set", s.set.ID, "entrant", s.games[len(s.games)-1].Winner, "stocks", left, "onTime", e.OnTime, "games", s.winners())
 	s.save(ctx, e.At)
@@ -212,6 +221,14 @@ func (s *Session) watched(i int) Game {
 	g := Game{Winner: s.entrant(s.sides[i])}
 	for side, n := range s.left[i] {
 		g.Stocks[s.entrant(side)-1] = n
+	}
+	for side, id := range s.chars[i] {
+		name, _ := characters.Name(id)
+		if s.entrant(side) == 1 {
+			g.P1Char = name
+		} else {
+			g.P2Char = name
+		}
 	}
 	return g
 }
@@ -337,6 +354,9 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 // swap of the players' sides.
 func (s *Session) status(ctx context.Context, now time.Time) {
 	st := Status{StreamID: s.streamID, Swapped: s.swapped, Playing: s.playing, Stocks: s.stocks, Games: s.winners(), Problem: s.problem}
+	for side, id := range s.fighters {
+		st.Characters[side], _ = characters.Name(id)
+	}
 	if s.set != nil {
 		st.SetID = s.set.ID
 	}

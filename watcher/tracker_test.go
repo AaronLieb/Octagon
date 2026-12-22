@@ -267,3 +267,72 @@ func equal(a, b []EventKind) bool {
 	}
 	return true
 }
+
+// vs is the VS screen naming two fighters, then the game starting.
+func vs(tr *Tracker, at time.Time, left, right string, frames int) []Event {
+	var events []Event
+	off := hud.Side{Percent: -1, Stocks: -1, PercentSure: 1, StocksSure: 1}
+	for range frames {
+		l, r := off, off
+		l.Name, l.NameSure = left, 1
+		r.Name, r.NameSure = right, 1
+		events = append(events, tr.Add(at, hud.Reading{l, r})...)
+		at = at.Add(200 * time.Millisecond)
+	}
+	for range 25 { // the stage loads
+		events = append(events, tr.Add(at, hud.Reading{off, off})...)
+		at = at.Add(200 * time.Millisecond)
+	}
+	in := hud.Side{Percent: 0, Stocks: 3, PercentSure: 1, StocksSure: 1}
+	for range 10 {
+		events = append(events, tr.Add(at, hud.Reading{in, in})...)
+		at = at.Add(200 * time.Millisecond)
+	}
+	return events
+}
+
+func TestTrackerNamesFighters(t *testing.T) {
+	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name        string
+		left, right string
+		frames      int
+		want        [2]int
+	}{
+		{"both named", "PALUTENA", "GRENINJA", 10, [2]int{1316, 1289}},
+		{"a costume's own name", "LARRY", "ENDERMAN", 10, [2]int{1272, 1766}},
+		{"too briefly to count", "PALUTENA", "GRENINJA", 2, [2]int{}},
+		{"a Mii", "1332", "GRENINJA", 10, [2]int{0, 1289}},
+		{"a name that's no fighter's", "PALUTENA", "BOB", 10, [2]int{}},
+		{"no VS screen", "", "", 10, [2]int{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var tr Tracker
+			events := vs(&tr, at, tt.left, tt.right, tt.frames)
+			if len(events) != 1 || events[0].Kind != GameStarted {
+				t.Fatalf("events = %+v, want a game started", events)
+			}
+			if got := events[0].Characters; got != tt.want {
+				t.Errorf("characters = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+// The fighters named before one game aren't the next game's.
+func TestTrackerForgetsFighters(t *testing.T) {
+	var tr Tracker
+	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	vs(&tr, at, "PALUTENA", "GRENINJA", 10)
+	off := hud.Side{Percent: -1, Stocks: -1, PercentSure: 1, StocksSure: 1}
+	at = at.Add(2 * time.Minute)
+	for range 30 { // the game ends
+		tr.Add(at, hud.Reading{off, off})
+		at = at.Add(200 * time.Millisecond)
+	}
+	events := vs(&tr, at, "", "", 10)
+	if len(events) == 0 || events[len(events)-1].Kind != GameStarted || events[len(events)-1].Characters != [2]int{} {
+		t.Errorf("events = %+v, want a game started without characters", events)
+	}
+}

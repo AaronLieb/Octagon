@@ -74,10 +74,10 @@ func TestStreamPage(t *testing.T) {
 	}
 
 	// The watcher shows, and a swap of the set on stream.
-	serve(t, r, "POST", "/api/stream/watchers", `{"streamId":5,"setId":1,"playing":true,"stocks":[3,3]}`, http.StatusOK, nil)
+	serve(t, r, "POST", "/api/stream/watchers", `{"streamId":5,"setId":1,"playing":true,"stocks":[3,3],"characters":["Palutena",""]}`, http.StatusOK, nil)
 	serve(t, r, "POST", "/api/stream/watchers/swap", `{"setId":1,"swapped":true}`, http.StatusOK, nil)
 	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
-	if got.Watcher == nil || !got.Watcher.Playing || !got.Swapped {
+	if got.Watcher == nil || !got.Watcher.Playing || !got.Swapped || got.Watcher.Characters != [2]string{"Palutena", ""} {
 		t.Errorf("watcher %+v, swapped %v", got.Watcher, got.Swapped)
 	}
 	if n := len(fake.Calls("GetSetGames")); n != 1 {

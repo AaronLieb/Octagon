@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/hud"
 	"github.com/AaronLieb/octagon/watcher"
 	"github.com/urfave/cli/v3"
@@ -98,7 +99,13 @@ func describe(e watcher.Event) string {
 	side := [2]string{"left", "right"}[e.Side]
 	switch e.Kind {
 	case watcher.GameStarted:
-		return fmt.Sprintf("game started, %d stocks each", e.Stocks)
+		names := [2]string{"?", "?"}
+		for i, id := range e.Characters {
+			if name, ok := characters.Name(id); ok {
+				names[i] = name
+			}
+		}
+		return fmt.Sprintf("game started, %d stocks each: %s vs %s", e.Stocks, names[0], names[1])
 	case watcher.StockLost:
 		return fmt.Sprintf("%s lost a stock, %d left", side, e.Stocks)
 	case watcher.Spike:

@@ -24,6 +24,9 @@ type watcherStatus struct {
 	// the left of the screen, then the right.
 	Playing bool   `json:"playing"`
 	Stocks  [2]int `json:"stocks"`
+	// Characters are the fighters in the game, left then right, by
+	// start.gg name: "" if unknown.
+	Characters [2]string `json:"characters"`
 	// Games are the winners so far, 1 or 2 for entrant 1 or 2.
 	Games []int `json:"games"`
 	// Problem says why it has stopped reporting the set, for a TO to finish.

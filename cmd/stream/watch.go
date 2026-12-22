@@ -29,7 +29,8 @@ pause) is left for a TO: the stream page says so.
 
 The set reported is the one in progress on the stream, or else the next in
 its queue on start.gg. Each game is saved with the stocks each player had
-left. A set is reported once someone has won 3 games; one played as a best
+left, and the characters the VS screen named (not Miis, nor Roy, which is
+also a Bowser Jr. costume). A set is reported once someone has won 3 games; one played as a best
 of 3 is finished from the stream page, which also shows which player is on
 the left of the screen, with a button to swap them.
 
