@@ -1,0 +1,64 @@
+# HUD reader training
+
+Trains the two small networks that read Super Smash Bros. Ultimate's HUD for
+the stream watcher (`octagon stream`): each player's damage percent (the
+whole number: hundreds, tens, ones) and their stock count. The Go package
+`hud/` runs them, embedded in the `octagon` binary, so the stream PC needs
+none of this.
+
+## Setup (macOS)
+
+```bash
+brew install ffmpeg yt-dlp
+mise install python@3.13
+$(mise where python@3.13)/bin/python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+swiftc -O vision_ocr.swift -o .vision_ocr   # Apple Vision, for first-guess labels
+```
+
+## From a VOD to a model
+
+The game feed must fill the frame at 16:9, as on a full-screen VOD or OBS's
+game capture source. The HUD boxes are in `geometry.py` and `hud/geometry.go`.
+
+```bash
+D=~/hud-data          # anywhere outside the repo; crops take ~1 GB an hour
+yt-dlp -f 137 -o vod.mp4 <url>                     # 1080p, no audio
+.venv/bin/python extract.py vod.mp4 $D             # crops, 2 a second
+./.vision_ocr $D/percent | sort > $D/vision.tsv     # Vision's reads
+```
+
+Write `$D/games.csv`: the times games are certainly on screen, `start,end` in
+seconds a line. A thumbnail every 10 s is enough to find them:
+`ffmpeg -i vod.mp4 -vf fps=1/10,scale=192:108 thumbs/t%04d.jpg`.
+
+Then label, train and check, and go round again with the model's reads:
+
+```bash
+.venv/bin/python autolabel.py $D --games $D/games.csv        # [--pred] after the first model
+# labels/percent.csv and stocks.csv: the auto labels, doubtful ones as '?'
+.venv/bin/python train.py percent $D && .venv/bin/python predict.py percent $D
+.venv/bin/python train.py stocks $D && .venv/bin/python predict.py stocks $D
+```
+
+`autolabel.py` follows each player through time: a percent stays, rises,
+drops to 0 at a KO, or is hidden, and stocks drop at each respawn. It takes
+the path that agrees most with Vision and, with `--pred`, the model.
+`predict.py` writes `labels/<kind>.pred.csv`; look at where it disagrees with
+the labels with `sheet.py` (a contact sheet of crops with labels printed on
+them), and write right answers to `labels/percent.fix.csv` (`id,label`),
+which always win.
+
+Every 5th 5-minute stretch is held out of training to measure the model.
+
+## Export
+
+```bash
+.venv/bin/python export.py models/percent.pt ../../hud/models/percent.json $D/percent/<a crop>.png
+.venv/bin/python export.py models/stocks.pt ../../hud/models/stocks.json $D/stocks/<a crop>.png
+go test ../../hud/
+```
+
+Export also saves the crop and PyTorch's answer for it in `hud/testdata/`,
+and `go test ./hud` checks that the Go reader gives the same.
+Then check the whole watcher on a recording: `octagon stream test vod.mp4`.

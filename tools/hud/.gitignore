@@ -1,0 +1,4 @@
+.venv/
+models/
+.vision_ocr
+__pycache__/
