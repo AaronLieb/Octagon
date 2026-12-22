@@ -1,12 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { Set, StreamPage } from '../../types';
+import React, { useEffect, useRef, useState } from 'react';
+import { Set, StreamPage, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
 import { Freshness } from '../common/Freshness';
 import { ErrorMessage, LoadingSpinner } from '../common/LoadingError';
+import { SetReporter } from '../report/SetReporter';
+import { NeedsYou } from './NeedsYou';
 import { OnStream } from './OnStream';
 import { Queue } from './Queue';
+import { useNow } from './time';
 import { TwitchChat } from './TwitchChat';
 import './Stream.css';
 
@@ -20,6 +23,9 @@ export function Stream() {
   const [name, setName] = useState(() => localStorage.getItem(STREAM_KEY) ?? '');
   const [notice, setNotice] = useState('');
   const [streamId, setStreamId] = useState(0);
+  // The game whose report by hand is open, 0 for none.
+  const [reporting, setReporting] = useState(0);
+  const now = useNow(15_000);
   const query = new URLSearchParams({ tournament });
   if (streamId) query.set('stream', String(streamId));
   const { value, error, updatedAt, refresh, update } = usePolling<StreamPage>(`/api/stream?${query}`, tournament, REFRESH_MS);
@@ -30,6 +36,15 @@ export function Stream() {
     if (wanted && wanted.id !== streamId) setStreamId(wanted.id);
   }, [wanted, streamId]);
   useEffect(() => setStreamId(0), [tournament]);
+  // A report by hand is of the set on stream: close it when another comes on.
+  const currentId = value?.current?.id;
+  useEffect(() => setReporting(0), [currentId, streamId]);
+  // It opens below the alerts: bring it into view.
+  const reporter = useRef<HTMLElement>(null);
+  const open = reporting > 0;
+  useEffect(() => {
+    if (open) reporter.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  }, [open]);
 
   const pick = (id: number, streamName: string) => {
     localStorage.setItem(STREAM_KEY, streamName);
@@ -60,12 +75,16 @@ export function Stream() {
     act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped }));
   };
 
+  const replayed = (set: Set, game: number) => {
+    update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, unsure: 0, problem: '' } } : v));
+    act("Couldn't tell the watcher", () => post('/api/stream/watchers/replayed', { setId: set.id, game }));
+  };
+
   const stream = value?.streams.find(s => s.id === value.streamId);
   return (
     <div className="page-container stream-page">
       <div className="stream-header">
         <h1>Stream</h1>
-        <Freshness updatedAt={updatedAt} error={error} />
         {value && value.streams.length > 1 && (
           <div className="segmented" role="group" aria-label="Stream">
             {value.streams.map(s => (
@@ -81,6 +100,10 @@ export function Stream() {
             ))}
           </div>
         )}
+        <div className="stream-header-status">
+          {value && stream && <WatcherPill watcher={value.watcher} setId={value.current?.id ?? 0} />}
+          <Freshness updatedAt={updatedAt} error={error} />
+        </div>
       </div>
 
       {error && <ErrorMessage message={value ? `${error}. This may be out of date.` : error} />}
@@ -100,21 +123,65 @@ export function Stream() {
               games={value.games}
               swapped={value.swapped}
               watcher={value.watcher}
+              reporting={reporting}
               onSwap={swap}
               onFinish={finish}
               onRemove={set => putOn(set, 0)}
+              onReport={game => setReporting(game || value.games.length + 1)}
             />
+            <NeedsYou
+              set={value.current}
+              watcher={value.watcher}
+              onReport={game => setReporting(game || value.games.length + 1)}
+              onReplayed={replayed}
+            />
+            {reporting > 0 && value.current && (
+              <section ref={reporter} className="stream-card reporter-card" aria-label="Report by hand">
+                <SetReporter
+                  key={value.current.id}
+                  set={value.current}
+                  embedded
+                  onBack={() => setReporting(0)}
+                  onReported={() => {
+                    setReporting(0);
+                    refresh();
+                  }}
+                />
+              </section>
+            )}
+          </div>
+          <aside className="stream-side">
             <Queue
               stream={stream}
               queue={value.queue}
               sets={value.sets}
+              current={value.current}
+              now={now}
               onQueue={set => putOn(set, stream.id)}
               onRemove={set => putOn(set, 0)}
             />
-          </div>
-          <TwitchChat stream={stream} />
+            <TwitchChat stream={stream} />
+          </aside>
         </div>
       )}
     </div>
+  );
+}
+
+/** Whether the stream watcher is running, and what it is doing. */
+function WatcherPill({ watcher, setId }: { watcher: WatcherStatus | null; setId: number }) {
+  if (!watcher) {
+    return <span className="watcher-pill off">No stream watcher is running: report by hand</span>;
+  }
+  const games = watcher.games ?? [];
+  let doing = 'between games';
+  if (watcher.playing) doing = `watching game ${games.length + 1}`;
+  else if (watcher.setId !== setId && watcher.setId !== 0) doing = 'takes on this set when its next game starts';
+  const trouble = !!(watcher.problem || watcher.retrying);
+  return (
+    <span className={`watcher-pill ${trouble ? 'trouble' : 'on'}`}>
+      <span className="watcher-dot" aria-hidden="true" />
+      Watcher running · {doing}
+    </span>
   );
 }

@@ -43,8 +43,18 @@ export interface WatcherStatus {
   characters?: [string, string];
   /** Winners of the games so far: 1 or 2, for entrant 1 or 2. */
   games: number[] | null;
+  /** Each side's percent in the game being played, -1 if not shown: the left, then the right. */
+  percents?: [number, number];
+  /** When the game being played started, RFC 3339. */
+  started?: string;
+  /** How long each game took in seconds, 0 for games it didn't see. */
+  lengths?: number[] | null;
   /** Why it has stopped reporting the set, for a TO to finish. */
   problem?: string;
+  /** The game whose end it couldn't make out, waiting on a TO: reported, or replayed. */
+  unsure?: number;
+  /** A save start.gg keeps refusing, which it is retrying. */
+  retrying?: { since: string; tries: number; error: string };
 }
 
 /** GET /api/stream: what's on a stream, and what could be. */

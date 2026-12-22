@@ -15,6 +15,8 @@ const page = (change: Partial<StreamPage> = {}): StreamPage => ({
   watcher: null, ...change,
 });
 
+const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: '', p2Char: '' }));
+
 let posts: { path: string; body: any }[];
 function serve(...answers: StreamPage[]) {
   posts = [];
@@ -24,6 +26,7 @@ function serve(...answers: StreamPage[]) {
       posts.push({ path, body: JSON.parse(init.body) });
       return { ok: true, json: async () => ({}) };
     }
+    if (path.endsWith('/games')) return { ok: true, json: async () => ({ games: [] }) };
     if (path === '/api/characters') {
       return { ok: true, json: async () => ({ characters: [{ id: 1316, name: 'Palutena', aliases: [] }, { id: 1274, name: 'Captain Falcon', aliases: [] }] }) };
     }
@@ -40,21 +43,27 @@ test('shows the set on stream, its sides, the queue and the chat', async () => {
   serve(page({
     swapped: true,
     games: [{ winner: 1, p1Char: 'Captain Falcon', p2Char: 'Palutena', p1Stocks: 2, p2Stocks: 0 }],
-    watcher: { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], characters: ['Palutena', 'Captain Falcon'], games: [1] },
+    watcher: {
+      streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 3], percents: [87, -1], characters: ['Palutena', 'Captain Falcon'],
+      games: [1], lengths: [252],
+    },
   }));
   render(<Stream />);
   const onStream = await screen.findByRole('region', { name: 'On stream' });
-  expect(within(onStream).getByText('Playing')).toBeInTheDocument();
+  expect(within(onStream).getByText('LIVE')).toBeInTheDocument();
   expect(within(onStream).getByTitle('On the left of the screen')).toHaveTextContent('Bob');
   expect(within(onStream).getByTitle('On the right of the screen')).toHaveTextContent('Alice');
   // Alice, entrant 1, won game 1 from the right.
-  expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('0 – 1');
+  expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('0–1');
   const games = within(onStream).getByRole('list', { name: 'Games' });
-  expect(games).toHaveTextContent('Game 1Alice');
+  expect(within(games).getByRole('button', { name: 'Game 1: Alice won. Correct it' })).toHaveTextContent('Game 14:12Alice');
+  expect(within(games).getByRole('button', { name: 'Game 2: in play. Report it' })).toHaveTextContent('2 stocks to 3');
   const left = within(games).getByRole('img', { name: 'Alice: 2 stocks of Captain Falcon' });
   await waitFor(() => expect(within(left).getAllByRole('presentation')).toHaveLength(2));
   expect(within(left).getAllByRole('presentation')[0]).toHaveAttribute('src', '/characters/1274.webp');
-  expect(within(onStream).getByText('Watching game 2: 2 – 3 stocks')).toBeInTheDocument();
+  expect(screen.getByText(/Watcher running · watching game 2/)).toBeInTheDocument();
+  expect(within(onStream).getByLabelText('Bob: 87%')).toBeInTheDocument();
+  expect(within(onStream).getByLabelText('Alice: percent not shown')).toBeInTheDocument();
 
   // The game being played, in stock icons: Bob's Palutena on the left, with 2.
   const bob = within(onStream).getByRole('img', { name: 'Bob: 2 stocks of Palutena' });
@@ -63,7 +72,8 @@ test('shows the set on stream, its sides, the queue and the chat', async () => {
   expect(within(within(onStream).getByRole('img', { name: 'Alice: 3 stocks of Captain Falcon' })).getAllByRole('presentation')).toHaveLength(3);
 
   const queue = screen.getByRole('region', { name: 'Queue' });
-  expect(within(queue).getByText('Carol vs Dan')).toBeInTheDocument();
+  expect(within(queue).getByText(/Carol/)).toHaveTextContent('Carol vs Dan');
+  expect(within(queue).getByText('Ready: both free')).toBeInTheDocument();
 
   const chat = screen.getByTitle('satellitesmash chat');
   expect(chat).toHaveAttribute('src', expect.stringContaining('twitch.tv/embed/satellitesmash/chat?parent=localhost'));
@@ -75,22 +85,76 @@ test('shows stocks as dots without the character, and both players\' stocks on t
   const games = await screen.findByRole('list', { name: 'Games' });
   const bob = within(games).getByRole('img', { name: 'Bob: 2 stocks' });
   expect(within(bob).getAllByTestId('stock-dot')).toHaveLength(2);
-  expect(within(games).getByRole('img', { name: 'Alice: 1 stock' })).toBeInTheDocument();
+  expect(within(games).getByText('on time, to 1')).toBeInTheDocument();
+});
+
+test('shows ? for stocks nobody knows', async () => {
+  serve(page({ games: won(2) }));
+  render(<Stream />);
+  const games = await screen.findByRole('list', { name: 'Games' });
+  expect(within(games).getByTitle("The stocks left aren't known")).toHaveTextContent('?');
 });
 
 test('says when no watcher is running, and when it has stopped', async () => {
   serve(page());
   const { unmount } = render(<Stream />);
   expect(await screen.findByText(/No stream watcher is running/)).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Needs you' })).not.toBeInTheDocument();
   unmount();
 
-  serve(page({ watcher: { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0], games: [2], problem: 'Game 2: a timeout. Report this set by hand.' } }));
+  serve(page({ watcher: { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0], games: [], problem: 'A TO has reported this set, so the watcher has stopped.' } }));
   render(<Stream />);
-  expect(await screen.findByText(/Report this set by hand/)).toBeInTheDocument();
+  const needs = await screen.findByRole('region', { name: 'Needs you' });
+  expect(within(needs).getByRole('alert')).toHaveTextContent('A TO has reported this set');
+});
+
+const watching = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number] };
+
+test('asks about a game the watcher was unsure of', async () => {
+  serve(page({ games: won(1), watcher: { ...watching, games: [1], unsure: 2, problem: 'Game 2: the game took only 40 seconds: did the players reset it?' } }), page({ games: won(1), watcher: { ...watching, games: [1] } }));
+  render(<Stream />);
+  const needs = await screen.findByRole('region', { name: 'Needs you' });
+  expect(within(needs).getByRole('alert')).toHaveTextContent("Game 2: the watcher isn't sure who won");
+  expect(within(needs).getByRole('alert')).toHaveTextContent('The game took only 40 seconds: did the players reset it? It carries on from game 3');
+  expect(screen.getByRole('button', { name: /Game 2: not reported/ })).toHaveTextContent('Watcher unsure');
+
+  // Replayed: the watcher carries on from game 2.
+  await userEvent.click(within(needs).getByRole('button', { name: 'It was replayed' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/replayed', body: { setId: 1, game: 2 } });
+  expect(within(needs).getByText(/All clear/)).toBeInTheDocument();
+});
+
+test('reports an unsure game by hand', async () => {
+  serve(page({ games: won(1), watcher: { ...watching, games: [1], unsure: 2, problem: 'Game 2: a quit.' } }));
+  render(<Stream />);
+  expect(screen.queryByRole('region', { name: 'Report by hand' })).not.toBeInTheDocument();
+  await userEvent.click(await screen.findByRole('button', { name: 'Report game 2' }));
+  const reporter = screen.getByRole('region', { name: 'Report by hand' });
+  expect(within(reporter).getByText('Click who won each game.')).toBeInTheDocument();
+  // The report page's reporter, without stocks or the stream.
+  expect(within(reporter).queryByRole('group', { name: 'Stream' })).not.toBeInTheDocument();
+  await userEvent.click(within(reporter).getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('region', { name: 'Report by hand' })).not.toBeInTheDocument();
+});
+
+test('opens the report by hand from a game', async () => {
+  serve(page({ games: won(1) }));
+  render(<Stream />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Game 1: Alice won. Correct it' }));
+  expect(screen.getByRole('region', { name: 'Report by hand' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Game 1: Alice won. Correct it' })).toHaveClass('chosen');
+});
+
+test('says when start.gg keeps refusing the score', async () => {
+  serve(page({ watcher: { ...watching, games: [1], retrying: { since: '2026-12-22T21:41:00-08:00', tries: 3, error: "can't reach start.gg" } } }));
+  render(<Stream />);
+  const needs = await screen.findByRole('region', { name: 'Needs you' });
+  expect(within(needs).getByRole('alert')).toHaveTextContent(/isn't saved on start.gg yet.*can't reach start.gg.*3 tries so far/);
 });
 
 test('swaps sides', async () => {
-  serve(page());
+  serve(page(), page({ swapped: true }));
   render(<Stream />);
   const onStream = await screen.findByRole('region', { name: 'On stream' });
   await userEvent.click(within(onStream).getByRole('button', { name: /Swap sides/ }));
@@ -98,8 +162,6 @@ test('swaps sides', async () => {
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/swap', body: { setId: 1, swapped: true } });
   expect(within(onStream).getByTitle('On the left of the screen')).toHaveTextContent('Bob');
 });
-
-const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: '', p2Char: '' }));
 
 test('finishes a set at its score', async () => {
   serve(page({ games: won(2, 1, 2) }));
@@ -123,6 +185,8 @@ test('queues sets and takes them off', async () => {
   serve(page());
   render(<Stream />);
   const add = await screen.findByRole('region', { name: 'Add to queue' });
+  // Sets show once searched for, to leave room for the chat.
+  expect(within(add).queryByRole('list')).not.toBeInTheDocument();
   await userEvent.type(within(add).getByRole('searchbox'), 'erin');
   expect(within(add).queryByText('Gus vs Hal')).not.toBeInTheDocument();
   await userEvent.click(within(add).getByRole('button', { name: 'Queue' }));
@@ -140,6 +204,7 @@ test('a set on another stream can be moved here', async () => {
   serve(page());
   render(<Stream />);
   const add = await screen.findByRole('region', { name: 'Add to queue' });
+  await userEvent.type(within(add).getByRole('searchbox'), 'gus');
   const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement; // eslint-disable-line testing-library/no-node-access
   expect(within(row).getByText('neturtle')).toBeInTheDocument();
   expect(within(row).getByRole('button', { name: 'Move here' })).toBeInTheDocument();
@@ -158,4 +223,11 @@ test('says when the tournament has no streams', async () => {
   serve(page({ streams: [], streamId: 0, current: null, queue: [] }));
   render(<Stream />);
   expect(await screen.findByText(/no streams on start.gg/)).toBeInTheDocument();
+});
+
+test('says who holds up a queued set', async () => {
+  serve(page({ sets: [set(3, 'Carol', 'Erin', { player1: { name: 'Carol', id: 21 }, state: 2, startedAt: new Date(Date.now() - 12 * 60_000).toISOString() })] }));
+  render(<Stream />);
+  const queue = await screen.findByRole('region', { name: 'Queue' });
+  expect(within(queue).getByText('Carol is playing Winners Round 2, 12 min in')).toBeInTheDocument();
 });

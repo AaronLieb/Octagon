@@ -15,6 +15,8 @@ interface SetReporterProps {
   noLongerOpen?: boolean;
   onBack: () => void;
   onReported: () => void;
+  /** Shown inside another page, as the Stream page's report by hand: closed rather than left, with the stream not offered. */
+  embedded?: boolean;
 }
 
 const MAX_GAMES = 5;
@@ -42,7 +44,7 @@ export const setDecided = (games: { winner: 1 | 2 }[]) =>
 
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported }: SetReporterProps) {
+export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded }: SetReporterProps) {
   const [games, setGames] = useState<GameResult[]>([]);
   // The stream the set is on. Its score can be saved as it goes, to show on stream.
   const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
@@ -273,10 +275,20 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   );
 
   return (
-    <div className="set-reporter">
+    <div className={`set-reporter ${embedded ? 'embedded' : ''}`}>
       <div className="header">
-        <button type="button" onClick={onBack}>← Back</button>
-        <h2>{roundLabel(set)}</h2>
+        {embedded ? (
+          <>
+            <h2>Report by hand</h2>
+            <span className="header-note">Click who won each game.</span>
+            <button type="button" className="header-close" aria-label="Close" onClick={onBack}>×</button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={onBack}>← Back</button>
+            <h2>{roundLabel(set)}</h2>
+          </>
+        )}
       </div>
 
       {noLongerOpen && (
@@ -285,7 +297,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         </div>
       )}
 
-      {(streams.length > 0 || stream) && (
+      {!embedded && (streams.length > 0 || stream) && (
         <div className="stream-row" role="group" aria-label="Stream">
           <span className="stream-label">Stream</span>
           {/* The set's stream is offered even if it's no longer enabled. */}
