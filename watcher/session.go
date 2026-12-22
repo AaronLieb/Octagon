@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -177,7 +178,10 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 			s.playing = false
 			if s.set != nil && !s.done && s.problem == "" {
 				s.unsure = len(s.games) + 1
-				s.problem = fmt.Sprintf("Game %d: %s.", s.unsure, e.Reason)
+				s.problem = fmt.Sprintf("Game %d: %s", s.unsure, e.Reason)
+				if !strings.HasSuffix(s.problem, "?") {
+					s.problem += "."
+				}
 				log.Warn("Stopped reporting the set", "set", s.set.ID, "reason", e.Reason)
 			}
 		}
