@@ -44,6 +44,11 @@ img/*.mkv
 img/*.mp4
 img/*.mov
 
+# Test recordings for the stream watcher (`octagon stream test media/<video>`).
+# The folder is kept, its contents never committed.
+media/*
+!media/.gitkeep
+
 # Generated output from the smash_percentage_extractor Python tool.
 tools/smash_percentage_extractor/output/
 tools/smash_percentage_extractor/preprocessed/
