@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { api, errorMessage } from '../utils/api';
 import { biasMeaning, biasText } from '../utils/bias';
 import './SeedPreflight.css';
@@ -19,6 +19,9 @@ export interface Preflight {
   biases: { id: string; name: string; spr: number; reason: string }[];
   skipped: number;
 }
+
+/** Longer lists of players not checked in start folded away. */
+export const COLLAPSE_OVER = 5;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -98,11 +101,11 @@ export function SeedPreflight({ tournament, redemption, refresh }: Props) {
 
       <div className="preflight-cards">
         <div className="preflight-column">
-          <Card title="No rating" count={unrated.length} warn={unrated.length > 0}
+          <Card title="No rating" count={unrated.length} warn={unrated.length > 0} names
             why="Seeded as if rated 0, so last." empty="Everyone has a rating.">
             {unrated.map(p => <li key={p.id}><span className="player">{p.name}</span></li>)}
           </Card>
-          <Card title="Not checked in" count={absent.length} warn={absent.length > 0}
+          <Card title="Not checked in" count={absent.length} warn={absent.length > 0} collapseOver={COLLAPSE_OVER} names
             why="Seeding still counts everyone entered. If they don't show, seed again." empty="Everyone entered is checked in."
             footer={<a href="/attendees">Check in on Attendees →</a>}>
             {absent.map(p => <li key={p.id}><span className="player">{p.name}</span></li>)}
@@ -143,23 +146,39 @@ export function SeedPreflight({ tournament, redemption, refresh }: Props) {
   );
 }
 
-function Card({ title, count, warn, why, empty, footer, children }: {
+function Card({ title, count, warn, why, empty, footer, collapseOver, names, children }: {
   title: string;
   count: number;
   warn?: boolean;
   why?: string;
   empty: string;
   footer?: React.ReactNode;
+  /** Folds the list away, to start with, when it is longer than this. */
+  collapseOver?: number;
+  /** Only names: side by side, not a row each. */
+  names?: boolean;
   children: React.ReactNode;
 }) {
+  const collapsible = collapseOver !== undefined;
+  const [open, setOpen] = useState(!collapsible || count <= collapseOver);
+  const listId = useId();
   return (
     <section className={`preflight-card${warn ? ' warn' : ''}`} aria-label={title}>
       <h2>
-        {title}
+        {collapsible && count > 0 ? (
+          <button type="button" className="fold" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(o => !o)}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M4 2.5L7.5 6L4 9.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+            {title}
+          </button>
+        ) : (
+          title
+        )}
         <span className="count">{count}</span>
       </h2>
       {why && count > 0 && <p className="why">{why}</p>}
-      {count > 0 ? <ul>{children}</ul> : <p className="empty">{empty}</p>}
+      {count === 0 ? <p className="empty">{empty}</p> : open && <ul id={listId} className={names ? 'names' : undefined}>{children}</ul>}
       {footer && count > 0 && <p className="footer">{footer}</p>}
     </section>
   );

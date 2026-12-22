@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { bracketShape, Preflight, SeedPreflight } from './SeedPreflight';
 
 const originalFetch = global.fetch;
@@ -79,4 +79,25 @@ test('bracketShape', () => {
   expect(bracketShape(20, 2)).toEqual({ value: '2 pools', sub: 'of 10' });
   expect(bracketShape(21, 2)).toEqual({ value: '2 pools', sub: 'of 11, 10' });
   expect(bracketShape(1, 1)).toEqual({ value: '1', sub: 'not enough to seed' });
+});
+
+test('a long list of players not checked in starts folded away', async () => {
+  const absent = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, i) => ({ id: String(i), name }));
+  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ ...check, absent }) })) as any;
+  render(<SeedPreflight tournament="octagon" redemption={false} refresh={0} />);
+  await act(async () => {});
+  const fold = card('Not checked in').getByRole('button', { name: 'Not checked in' });
+  expect(fold).toHaveAttribute('aria-expanded', 'false');
+  expect(card('Not checked in').queryByRole('listitem')).not.toBeInTheDocument();
+  expect(card('Not checked in').getByText('6')).toBeInTheDocument();
+  fireEvent.click(fold);
+  expect(fold).toHaveAttribute('aria-expanded', 'true');
+  expect(card('Not checked in').getAllByRole('listitem')).toHaveLength(6);
+});
+
+test('five or fewer start open', async () => {
+  render(<SeedPreflight tournament="octagon" redemption={false} refresh={0} />);
+  await act(async () => {});
+  expect(card('Not checked in').getByRole('button', { name: 'Not checked in' })).toHaveAttribute('aria-expanded', 'true');
+  expect(card('Not checked in').getAllByRole('listitem')).toHaveLength(2);
 });
