@@ -1,6 +1,7 @@
 // Package hud reads Super Smash Bros. Ultimate's HUD from a frame of a 1v1
-// game: each player's percent and stocks. The readers are small neural
-// networks trained in tools/hud and run here in plain Go.
+// game: each player's percent and stocks, and before a game the fighters'
+// names on the VS screen. The readers are small neural networks trained in
+// tools/hud and run here in plain Go.
 package hud
 
 import (

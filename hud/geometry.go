@@ -20,8 +20,8 @@ func box(r image.Rectangle, player int, bounds image.Rectangle) image.Rectangle 
 	sx := float64(bounds.Dx()) / 1920
 	sy := float64(bounds.Dy()) / 1080
 	return image.Rect(
-		bounds.Min.X+roundHalfEven(float64(r.Min.X)*sx), bounds.Min.Y+roundHalfEven(float64(r.Min.Y)*sy),
-		bounds.Min.X+roundHalfEven(float64(r.Max.X)*sx), bounds.Min.Y+roundHalfEven(float64(r.Max.Y)*sy),
+		bounds.Min.X+roundHalfEven(float64(float64(r.Min.X)*sx)), bounds.Min.Y+roundHalfEven(float64(float64(r.Min.Y)*sy)),
+		bounds.Min.X+roundHalfEven(float64(float64(r.Max.X)*sx)), bounds.Min.Y+roundHalfEven(float64(float64(r.Max.Y)*sy)),
 	)
 }
 

@@ -1,8 +1,9 @@
 # HUD reader training
 
-Trains the two small networks that read Super Smash Bros. Ultimate's HUD for
+Trains the small networks that read Super Smash Bros. Ultimate's HUD for
 the stream watcher (`octagon stream`): each player's damage percent (the
-whole number: hundreds, tens, ones) and their stock count. The Go package
+whole number: hundreds, tens, ones), their stock count, and the fighters' names
+on the VS screen before each game. The Go package
 `hud/` runs them, embedded in the `octagon` binary, so the stream PC needs
 none of this.
 
@@ -62,3 +63,25 @@ go test ../../hud/
 Export also saves the crop and PyTorch's answer for it in `hud/testdata/`,
 and `go test ./hud` checks that the Go reader gives the same.
 Then check the whole watcher on a recording: `octagon stream test vod.mp4`.
+
+## Fighters' names
+
+Before each game the VS screen names both fighters at the top, in white on
+a black banner: one line, or two for a long name such as CAPTAIN FALCON.
+`names.py` finds the lines (`hud/names.go` does the same: change both
+together), and a third network reads each one letter by letter (CTC). The
+watcher matches what it reads to a fighter (`characters.FromScreen`), so a
+misread letter in a long name is fine.
+
+The VODs show only some fighters, so most of its training is on made-up
+names (`names_synth.py`): every fighter's name, Miis' four digits, and
+random letters, in heavy fonts that come with macOS, slanted and scaled.
+The real lines teach it Ultimate's own font.
+
+```bash
+octagon stream test vod.mp4 | grep "game started" | cut -c1-8 > $D/starts.txt
+.venv/bin/python names_label.py vod.mp4 $D      # check $D/names/games.tsv, fix it, rerun with --keep
+.venv/bin/python names_train.py $D              # --hold "JOKER|ZELDA" tests names it hasn't seen
+.venv/bin/python names_export.py models/names.pt ../../hud/models/names.json <a 960x540 VS screen>.png
+go test ../../hud/
+```

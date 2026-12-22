@@ -81,3 +81,47 @@ func TestBoxScales(t *testing.T) {
 		t.Errorf("left percent box at 540p = %v", got)
 	}
 }
+
+// TestNamesMatchPyTorch reads the VS screen that tools/hud/names_export.py
+// saved, and compares the names, and how sure of them, with PyTorch's.
+func TestNamesMatchPyTorch(t *testing.T) {
+	r, err := NewReader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := readPNG(t, "testdata/names.png")
+	var want []struct {
+		Name string
+		Sure float64
+	}
+	data, err := os.ReadFile("testdata/names.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &want); err != nil {
+		t.Fatal(err)
+	}
+	got := r.Read(img)
+	for side, w := range want {
+		if got[side].Name != w.Name || math.Abs(got[side].NameSure-w.Sure) > 1e-3 {
+			t.Errorf("side %d: name %q, sure %v; PyTorch reads %q, sure %v", side, got[side].Name, got[side].NameSure, w.Name, w.Sure)
+		}
+	}
+	if got[0].Name == "" || got[1].Name == "" {
+		t.Errorf("names = %q, %q; want both read", got[0].Name, got[1].Name)
+	}
+}
+
+// A frame without the VS screen names nobody.
+func TestNamesNeedTheVSScreen(t *testing.T) {
+	r, err := NewReader()
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := readPNG(t, "testdata/percent.png") // the HUD, not the VS screen
+	for side, s := range r.Read(img) {
+		if s.Name != "" {
+			t.Errorf("side %d named %q", side, s.Name)
+		}
+	}
+}

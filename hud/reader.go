@@ -6,7 +6,7 @@ import (
 	"image"
 )
 
-//go:embed models/percent.json models/stocks.json
+//go:embed models/percent.json models/stocks.json models/names.json
 var models embed.FS
 
 // blank is a digit head's class for no digit, as in tools/hud/model.py.
@@ -22,6 +22,11 @@ type Side struct {
 	// PercentSure and StocksSure are how sure the reader is, 0..1: the
 	// least sure of the network's answers that went into each.
 	PercentSure, StocksSure float64
+	// Name is the fighter's name as the VS screen before a game shows it,
+	// such as CAPTAIN FALCON, or "" when it isn't up. NameSure is how sure
+	// the reader is of every letter.
+	Name     string
+	NameSure float64
 }
 
 // Reading is the HUD of one frame: the left player, then the right.
@@ -30,6 +35,7 @@ type Reading [2]Side
 // Reader reads the HUD. It is safe for use by one goroutine at a time.
 type Reader struct {
 	percent, stocks *net
+	names           *lineNet
 }
 
 // NewReader loads the embedded models.
@@ -49,10 +55,18 @@ func NewReader() (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Reader{percent: percent, stocks: stocks}, nil
+	data, err := models.ReadFile("models/names.json")
+	if err != nil {
+		return nil, fmt.Errorf("read names model: %w", err)
+	}
+	names, err := loadLineNet(data)
+	if err != nil {
+		return nil, err
+	}
+	return &Reader{percent: percent, stocks: stocks, names: names}, nil
 }
 
-// Read reads both players' percent and stocks from a frame of the game feed,
+// Read reads both players' percent, stocks and name from a frame of the game feed,
 // of any size with Ultimate's 16:9 picture filling it.
 func (r *Reader) Read(img image.Image) Reading {
 	var out Reading
@@ -61,6 +75,7 @@ func (r *Reader) Read(img image.Image) Reading {
 		out[p].Percent, out[p].PercentSure = percentOf(r.percent.forward(x))
 		x = input(img, box(stocksBox, p, img.Bounds()), r.stocks.Width, r.stocks.Height)
 		out[p].Stocks, out[p].StocksSure = stocksOf(r.stocks.forward(x))
+		out[p].Name, out[p].NameSure = r.name(img, p)
 	}
 	return out
 }
