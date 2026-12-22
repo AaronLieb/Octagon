@@ -248,8 +248,9 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     // Once the set is decided, the games left can't be played.
     const closed = !game && setDecided(games);
     const status = game ? (game.winner === player ? 'win' : 'loss') : closed ? 'closed' : defaults.p1Char || defaults.p2Char ? 'pending' : '';
-    // An empty cell enters the next game; a loss gives that game to this player instead.
-    const clickable = game ? game.winner !== player && withWinner(games, i, player) !== null : !closed;
+    // A loss gives that game to this player instead; an empty cell or a win enters the next game for them.
+    const changes = !!game && game.winner !== player;
+    const clickable = changes ? withWinner(games, i, player) !== null : !setDecided(games);
     return (
       <div className={`game-cell ${status}`}>
         <button
@@ -272,8 +273,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         <div
           className="game-click-area"
           aria-disabled={!clickable || undefined}
-          title={game && game.winner !== player && !clickable ? `${name} can't win game ${i + 1}: the set would be over before the games after it` : undefined}
-          onClick={() => (game ? changeWinner(i, player) : addGame(player))}
+          title={changes && !clickable ? `${name} can't win game ${i + 1}: the set would be over before the games after it` : undefined}
+          onClick={() => (changes ? changeWinner(i, player) : addGame(player))}
         >
           <div className="player-label">{name}</div>
         </div>

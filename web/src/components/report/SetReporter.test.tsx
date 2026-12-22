@@ -442,9 +442,20 @@ test("a game can't be given to a player if the set would be over before the game
   expect(screen.getByTitle(/Alice can't win game 3/)).toHaveAttribute('aria-disabled', 'true');
   fireEvent.click(cells('Alice')[2]);
   expect(screen.getByText('3 - 1')).toBeInTheDocument();
+  // The set is over, so a win enters no more games.
+  fireEvent.click(cells('Alice')[0]);
+  expect(screen.getByText('3 - 1')).toBeInTheDocument();
   // Bob can win game 1, though: 2 - 2.
   fireEvent.click(cells('Bob')[0]);
   expect(screen.getByText('2 - 2')).toBeInTheDocument();
   key('Enter');
   expect(onReported).not.toHaveBeenCalled();
+});
+
+test("clicking a player's win enters the next game for them", () => {
+  renderReporter();
+  key('j');
+  key('k');
+  fireEvent.click(cells('Alice')[0]);
+  expect(screen.getByText('2 - 1')).toBeInTheDocument();
 });
