@@ -77,16 +77,9 @@ test('marks unresolved conflicts, biases and missing ratings', async () => {
   expect(screen.getByRole('status')).toHaveTextContent("Couldn't fetch a rating for Dan");
 });
 
-test('asks on the page before publishing', async () => {
+test('publishes in one click', async () => {
   await generate();
   await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
-  const confirm = screen.getByRole('group', { name: 'Confirm publishing' });
-  expect(confirm).toHaveTextContent("Replace Ultimate Singles's seeding on start.gg with these 4, with 2 unresolved conflicts?");
-  await click(within(confirm).getByRole('button', { name: 'Cancel' }));
-  expect(publish).not.toHaveBeenCalled();
-
-  await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
-  await click(screen.getByRole('button', { name: 'Publish' }));
   expect(JSON.parse(publish.mock.calls[0][1].body).players.map((p: any) => p.name)).toEqual(['Alice', 'Cat', 'Bob', 'Dan']);
   expect(screen.getByText('Published 4 seeds to Ultimate Singles on start.gg.')).toBeInTheDocument();
 });
@@ -95,7 +88,6 @@ test('says why publishing failed', async () => {
   publish.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'no longer in the bracket: Dan' }) });
   await generate();
   await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
-  await click(screen.getByRole('button', { name: 'Publish' }));
   expect(screen.getByText(/no longer in the bracket: Dan/)).toBeInTheDocument();
   expect(screen.queryByText(/Published/)).not.toBeInTheDocument();
 });
@@ -186,7 +178,6 @@ describe('changing the seeding by hand', () => {
     fireEvent.keyDown(handle('Dan'), { key: 'ArrowUp' });
     await tick(CHECK_DELAY_MS);
     await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
-    await click(screen.getByRole('button', { name: 'Publish' }));
     expect(JSON.parse(publish.mock.calls[0][1].body).players.map((p: any) => `${p.seed} ${p.name}`)).toEqual(['1 Alice', '2 Cat', '3 Dan', '4 Bob']);
   });
 });

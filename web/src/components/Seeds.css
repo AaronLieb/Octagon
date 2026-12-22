@@ -303,14 +303,6 @@
   background-color: var(--bg-primary);
 }
 
-.publish-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  font-size: 14px;
-}
 
 @media (max-width: 768px) {
   .seeds.page-container {

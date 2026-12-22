@@ -56,7 +56,6 @@ const Seeds: React.FC = () => {
   const [redemption, setRedemption] = useState(false);
   const [seeding, setSeeding] = useState<Seeding | null>(null);
   const [generating, setGenerating] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +72,6 @@ const Seeds: React.FC = () => {
   // A seeding is for one tournament and event.
   useEffect(() => {
     setSeeding(null);
-    setConfirming(false);
     setPublished('');
     setError('');
     checkSeq.current++;
@@ -88,7 +86,6 @@ const Seeds: React.FC = () => {
     setGenerating(true);
     setError('');
     setPublished('');
-    setConfirming(false);
     try {
       const data = await post<{ seeds?: SeedResult[]; unresolved?: UnresolvedConflict[] }>('/api/seed', { tournament, redemption });
       const generated = { seeds: data.seeds ?? [], unresolved: data.unresolved ?? [] };
@@ -110,7 +107,6 @@ const Seeds: React.FC = () => {
     try {
       await post('/api/seed/publish', { tournament, redemption, players: seeding.seeds });
       setPublished(`Published ${plural(seeding.seeds.length, 'seed')} to ${seeding.event} on start.gg.`);
-      setConfirming(false);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -142,7 +138,6 @@ const Seeds: React.FC = () => {
     if (!seeding || to < 0 || to >= seeding.seeds.length || from === to) return;
     const seeds = moveSeed(seeding.seeds, from, to);
     setSeeding({ ...seeding, seeds });
-    setConfirming(false);
     setPublished('');
     window.clearTimeout(checkTimer.current);
     checkSeq.current++; // an earlier answer is about another order
@@ -156,7 +151,6 @@ const Seeds: React.FC = () => {
     checkSeq.current++;
     setChecking(false);
     setSeeding({ ...seeding, ...seeding.generated });
-    setConfirming(false);
   };
 
   // Dragging: by mouse, pen or touch, from the handle at the start of the row.
@@ -184,7 +178,6 @@ const Seeds: React.FC = () => {
       });
       return from === to ? current : { ...current, seeds: moveSeed(current.seeds, from, to) };
     });
-    setConfirming(false);
   };
 
   const onDragEnd = () => {
@@ -349,24 +342,9 @@ const Seeds: React.FC = () => {
 
           {seeds.length > 0 && (
             <div className="seeds-publish">
-              {!confirming ? (
-                <button type="button" className="btn btn-success" disabled={generating} onClick={() => { setConfirming(true); setPublished(''); }}>
-                  Publish to start.gg
-                </button>
-              ) : (
-                <span className="publish-confirm" role="group" aria-label="Confirm publishing">
-                  <span>
-                    Replace {seeding.event}'s seeding on start.gg with these {seeds.length}
-                    {unresolved.length > 0 ? `, with ${plural(unresolved.length, 'unresolved conflict')}` : ''}?
-                  </span>
-                  <button type="button" className="btn btn-success" disabled={publishing} onClick={publish}>
-                    {publishing ? 'Publishing…' : 'Publish'}
-                  </button>
-                  <button type="button" className="btn btn-secondary" disabled={publishing} onClick={() => setConfirming(false)}>
-                    Cancel
-                  </button>
-                </span>
-              )}
+              <button type="button" className="btn btn-success" disabled={generating || publishing} onClick={publish}>
+                {publishing ? 'Publishing…' : 'Publish to start.gg'}
+              </button>
             </div>
           )}
         </>
