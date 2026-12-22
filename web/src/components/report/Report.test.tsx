@@ -593,6 +593,19 @@ describe('bracket view', () => {
     expect(screen.getByRole('heading', { name: 'Losers' })).toBeInTheDocument();
   });
 
+  test('Predictions shows who is expected in every empty slot, and stays on', async () => {
+    renderReport();
+    const toggle = await screen.findByRole('button', { name: 'Predictions' });
+    const view = document.querySelector('.bracket-view')!;
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(view).not.toHaveClass('show-predicted');
+    expect(document.querySelectorAll('.bk-slot.predicted').length).toBeGreaterThan(0);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(view).toHaveClass('show-predicted');
+    expect(localStorage.getItem('report-bracket-predictions')).toBe('true');
+  });
+
   test('calls a ready set in one click', async () => {
     renderReport();
     fireEvent.click(await screen.findByRole('button', { name: 'Call Bea vs Cal' }));

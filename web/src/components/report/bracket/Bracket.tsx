@@ -6,6 +6,8 @@ import { findPlayer, predictor, setsOf } from './predict';
 import './Bracket.css';
 
 const EVENT_KEY = 'report-bracket-event';
+/** Whether predicted players show in every empty slot, not only the set hovered. */
+const PREDICTIONS_KEY = 'report-bracket-predictions';
 
 interface BracketProps {
   brackets: EventBracket[];
@@ -38,6 +40,11 @@ export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set)
 /** The whole bracket of one event, under the report page's lists. */
 export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProps) {
   const [chosen, setChosen] = useState(() => sessionStorage.getItem(EVENT_KEY) ?? '');
+  const [showPredicted, setShowPredicted] = useState(() => localStorage.getItem(PREDICTIONS_KEY) === 'true');
+  const togglePredicted = () => {
+    localStorage.setItem(PREDICTIONS_KEY, String(!showPredicted));
+    setShowPredicted(!showPredicted);
+  };
   const [query, setQuery] = useState('');
   const [step, setStep] = useState(0);
   const [flash, setFlash] = useState(0);
@@ -182,7 +189,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   };
 
   return (
-    <section className="bracket-view" aria-labelledby="bracket-heading">
+    <section className={`bracket-view${showPredicted ? ' show-predicted' : ''}`} aria-labelledby="bracket-heading">
       <div className="bracket-header">
         <h2 id="bracket-heading">Bracket</h2>
         {brackets.length > 1 && (
@@ -194,6 +201,15 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
             ))}
           </div>
         )}
+        <div className="bracket-tools">
+        <button type="button" className="bracket-predictions" aria-pressed={showPredicted} onClick={togglePredicted}
+          title="Show who is expected in every empty slot, by seed">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            <circle cx="8" cy="8" r="2" fill="currentColor" />
+          </svg>
+          Predictions
+        </button>
         <label className="bracket-search">
           <input
             ref={searchRef}
@@ -212,6 +228,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
           />
           <kbd aria-hidden="true">/</kbd>
         </label>
+        </div>
       </div>
 
       {sections.map(section => (

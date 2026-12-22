@@ -18,9 +18,48 @@
   font-size: 1.25rem;
 }
 
-.bracket-search {
+.bracket-tools {
   margin-left: auto;
-  flex: 0 1 300px;
+  flex: 0 1 440px;
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bracket-predictions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.bracket-predictions:hover {
+  color: var(--text-primary);
+}
+
+.bracket-predictions[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.bracket-predictions:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bracket-search {
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -243,7 +282,9 @@
 }
 
 .bk-card:hover .bk-slot.predicted .bk-seed,
-.bk-card:hover .bk-slot.predicted .bk-tag {
+.bk-card:hover .bk-slot.predicted .bk-tag,
+.show-predicted .bk-slot.predicted .bk-seed,
+.show-predicted .bk-slot.predicted .bk-tag {
   opacity: 1;
 }
 
@@ -318,7 +359,7 @@
     padding: 8px 12px 24px;
   }
 
-  .bracket-search {
+  .bracket-tools {
     flex-basis: 100%;
   }
 }
