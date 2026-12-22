@@ -1,0 +1,196 @@
+package watcher
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+)
+
+type save struct {
+	winners []int
+	final   bool
+}
+
+type fakeOctagon struct {
+	set     Set
+	onStage bool
+	saved   []int // games saved on start.gg before the watcher started
+	bestOf  int
+	swapped bool
+	saveErr error
+
+	saves    []save
+	statuses []Status
+}
+
+func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) { return f.set, f.onStage, nil }
+
+func (f *fakeOctagon) Progress(context.Context, Set) ([]int, int, error) {
+	return slices.Clone(f.saved), f.bestOf, nil
+}
+
+func (f *fakeOctagon) Save(_ context.Context, _ Set, winners []int, final bool) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	f.saves = append(f.saves, save{slices.Clone(winners), final})
+	return nil
+}
+
+func (f *fakeOctagon) Status(_ context.Context, s Status) (bool, error) {
+	f.statuses = append(f.statuses, s)
+	return f.swapped, nil
+}
+
+type fakeClipper struct {
+	mu     sync.Mutex
+	n      int
+	played chan []string
+}
+
+func (c *fakeClipper) Save() (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n++
+	return fmt.Sprintf("clip%d.mkv", c.n), nil
+}
+
+func (c *fakeClipper) Play(files []string) error {
+	c.played <- files
+	return nil
+}
+
+var t0 = time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+
+// game plays a game won by side, with a stock lost by the other at the start.
+func game(s *Session, at time.Time, side int) time.Time {
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
+	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(time.Minute), Side: 1 - side, Stocks: 2}})
+	s.Tick(ctx, at.Add(time.Minute+clipDelay))
+	end := at.Add(4 * time.Minute)
+	s.Handle(ctx, []Event{{Kind: GameWon, At: end, Side: side, Stocks: 1}})
+	return end.Add(time.Minute)
+}
+
+func newFake() *fakeOctagon {
+	return &fakeOctagon{set: Set{ID: 100, Entrant1: 11, Entrant2: 22, Player1: "Alice", Player2: "Bob"}, onStage: true, bestOf: 3}
+}
+
+func TestSessionReportsASet(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []string, 1)}
+	s := NewSession(api, clips, 5)
+	at := game(s, t0, 0)
+	game(s, at, 0)
+
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+	select {
+	case files := <-clips.played:
+		if len(files) != 2 {
+			t.Errorf("played %v, want a clip of each game's lost stock", files)
+		}
+	case <-time.After(time.Second):
+		t.Error("no replays played at the end of the set")
+	}
+}
+
+func TestSessionSwap(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0) // entrant 1 seems to win, from the left
+
+	// A TO says entrant 1 is on the right.
+	api.swapped = true
+	s.Tick(context.Background(), at)
+	game(s, at.Add(time.Minute), 0)
+
+	want := []save{{[]int{1}, false}, {[]int{2}, false}, {[]int{2, 2}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionCarriesOnASetStarted(t *testing.T) {
+	api := newFake()
+	api.saved = []int{2}
+	api.swapped = true // and the swap doesn't change games saved before
+	s := NewSession(api, nil, 5)
+	s.Tick(context.Background(), t0)
+	at := game(s, t0, 1) // entrant 1, on the right
+	game(s, at, 1)
+
+	want := []save{{[]int{2, 1}, false}, {[]int{2, 1, 1}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionStopsWhenUnclear(t *testing.T) {
+	api := newFake()
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}, {Kind: Unclear, At: at.Add(7 * time.Minute), Reason: "a timeout"}})
+	game(s, at.Add(8*time.Minute), 0) // a game after it isn't reported either
+
+	if len(api.saves) != 1 {
+		t.Errorf("saves = %v, want only game 1's", api.saves)
+	}
+	s.Tick(ctx, at.Add(time.Hour))
+	if got := api.statuses[len(api.statuses)-1].Problem; got == "" {
+		t.Error("no problem shown on the report page")
+	}
+}
+
+func TestSessionWithoutASetOnStream(t *testing.T) {
+	api := newFake()
+	api.onStage = false
+	s := NewSession(api, nil, 5)
+	game(s, t0, 0)
+	if len(api.saves) != 0 {
+		t.Errorf("saved %v with no set on stream", api.saves)
+	}
+}
+
+func TestSessionUnknownLength(t *testing.T) {
+	api := newFake()
+	api.bestOf = 0
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	game(s, at, 0)
+	for _, sv := range api.saves {
+		if sv.final {
+			t.Errorf("reported %v as final without knowing the set's length", sv.winners)
+		}
+	}
+}
+
+func TestSessionRetries(t *testing.T) {
+	api := newFake()
+	api.saveErr = errors.New("start.gg is down")
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	api.saveErr = nil
+	s.Tick(context.Background(), at.Add(-time.Minute+retryEvery))
+	if want := []save{{[]int{1}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionStopsWhenATOReported(t *testing.T) {
+	api := newFake()
+	api.saveErr = ErrReported
+	s := NewSession(api, nil, 5)
+	game(s, t0, 0)
+	if !s.done || s.pending {
+		t.Error("kept trying to save a set a TO reported")
+	}
+}
