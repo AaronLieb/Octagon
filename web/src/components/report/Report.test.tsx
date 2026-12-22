@@ -50,6 +50,7 @@ beforeEach(() => {
   assignStream = jest.fn().mockResolvedValue(ok({}));
   global.fetch = jest.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
+    if (String(url).includes('/api/stream/watchers')) return Promise.resolve(ok({ watchers: [] }));
     if (String(url).includes('/api/sets/start')) return start(url, init);
     if (String(url).includes('/api/brackets/start')) return startBracket(url, init);
     if (String(url).includes('/api/sets/stream')) return assignStream(url, init);
