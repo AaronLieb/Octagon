@@ -29,7 +29,7 @@ test('marks the page you are on, and only that one', () => {
 
 test('lists the pages in the order of a tournament night, conflicts last', () => {
   renderAt('/report');
-  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['Attendees', 'Seeds', 'Report', 'Results', 'Conflicts']);
+  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['Attendees', 'Seeds', 'Report', 'Stream', 'Results', 'Conflicts']);
 });
 
 test('the home page is the report page', () => {

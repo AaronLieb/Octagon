@@ -25,6 +25,47 @@ export interface Set {
 export interface Stream {
   id: number;
   name: string;
+  /** The stream is the Twitch channel called name. */
+  twitch?: boolean;
+}
+
+/** A set as the stream page shows it. */
+export interface StreamSet extends Set {
+  /** How many games the set is the best of: 3 or 5. */
+  bestOf: number;
+}
+
+/** What a stream watcher (`octagon stream watch`) sees. */
+export interface WatcherStatus {
+  streamId: number;
+  /** The set it is reporting, 0 for none. */
+  setId: number;
+  /** Entrant 1 plays on the right of the screen. */
+  swapped: boolean;
+  playing: boolean;
+  /** Stocks in the game being played: the left of the screen, then the right. */
+  stocks: [number, number];
+  /** Winners of the games so far: 1 or 2, for entrant 1 or 2. */
+  games: number[] | null;
+  /** Why it has stopped reporting the set, for a TO to finish. */
+  problem?: string;
+}
+
+/** GET /api/stream: what's on a stream, and what could be. */
+export interface StreamPage {
+  streams: Stream[];
+  /** The stream shown, 0 if the tournament has none. */
+  streamId: number;
+  /** The set being played on the stream, or the next to be. */
+  current: StreamSet | null;
+  /** The current set's entrant 1 plays on the right of the screen. */
+  swapped: boolean;
+  /** The sets on the stream after the current one, in order. */
+  queue: StreamSet[];
+  /** The other sets not finished, to put on the stream. */
+  sets: StreamSet[];
+  watcher: WatcherStatus | null;
+  warning?: string;
 }
 
 export interface Player {

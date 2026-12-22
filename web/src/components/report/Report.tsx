@@ -6,7 +6,6 @@ import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
 import { StartableEvent, useSets } from './useSets';
 import { Bracket, reportable } from './bracket/Bracket';
-import { StreamWatchers } from './StreamWatchers';
 import { COMPLETED, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
 
@@ -96,7 +95,6 @@ export function Report() {
   };
   return (
     <>
-      <StreamWatchers tournament={tournament} sets={sets} streams={streams} />
       <SetList
         {...status}
         sets={sets}

@@ -5,6 +5,7 @@ const PAGES = [
   ['/attendees', 'Attendees'],
   ['/seeds', 'Seeds'],
   ['/report', 'Report'],
+  ['/stream', 'Stream'],
   ['/results', 'Results'],
   ['/conflicts', 'Conflicts'], // the least used
 ];
