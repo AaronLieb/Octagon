@@ -71,7 +71,10 @@ test('marks unresolved conflicts, biases and missing ratings', async () => {
   expect(row('Alice')).toHaveClass('has-conflict');
   expect(row('Alice')).toHaveTextContent('meets Dan');
   expect(row('Cat')).toHaveTextContent('wants Bob');
-  expect(row('Cat')).toHaveTextContent('+1 SPR Bias sandbagging online');
+  expect(row('Cat')).toHaveTextContent('+1 SPR Bias');
+  // The reason is only on the conflicts page.
+  expect(row('Cat')).not.toHaveTextContent('sandbagging');
+  expect(within(row('Cat')).getByText(/SPR Bias/).getAttribute('title')).not.toContain('sandbagging');
   expect(within(row('Cat')).getByTitle(/^Seeded 1 placement group better than their rating/)).toBeInTheDocument();
   expect(row('Dan')).toHaveTextContent('no rating');
   expect(screen.getByRole('status')).toHaveTextContent("Couldn't fetch a rating for Dan");

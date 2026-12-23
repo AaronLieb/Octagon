@@ -161,9 +161,6 @@
   vertical-align: middle;
 }
 
-.bias-reason {
-  font-weight: 400;
-}
 
 .seeds .tag.unrated {
   background-color: var(--warn-soft);

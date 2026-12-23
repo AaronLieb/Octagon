@@ -324,7 +324,7 @@ const Seeds: React.FC = () => {
                       })}
                       {s.bias && (
                         <span className="tag bias" title={biasTitle(s.bias)}>
-                          {biasText(s.bias.spr)} SPR Bias{s.bias.reason && <span className="bias-reason"> {s.bias.reason}</span>}
+                          {biasText(s.bias.spr)} SPR Bias
                         </span>
                       )}
                       {s.unrated && <span className="tag unrated">no rating</span>}
@@ -354,8 +354,7 @@ const Seeds: React.FC = () => {
 };
 
 function biasTitle(bias: NonNullable<SeedResult['bias']>) {
-  const parts = [biasMeaning(bias.spr)];
-  if (bias.reason) parts.push(bias.reason);
+  const parts = [biasMeaning(bias.spr)]; // the reason is on the conflicts page
   if (bias.expiration) parts.push(`until ${new Date(bias.expiration).toLocaleDateString()}`);
   return parts.join(': ');
 }

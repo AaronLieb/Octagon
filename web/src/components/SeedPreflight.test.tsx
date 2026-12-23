@@ -43,7 +43,8 @@ test('shows what to check before seeding', async () => {
   expect(conflicts.getByText(/3 others don’t apply/)).toBeInTheDocument();
   expect(conflicts.getAllByRole('listitem')[0]).toHaveTextContent('Keep apartKestrelandJuniperSame crew');
   expect(conflicts.getAllByRole('listitem')[1]).toHaveTextContent('Must playQuillandWickin WR2');
-  expect(card('Rating biases').getByRole('listitem')).toHaveTextContent('MossBack from a break+1');
+  expect(card('Rating biases').getByRole('listitem')).toHaveTextContent('Moss+1');
+  expect(card('Rating biases').getByRole('listitem')).not.toHaveTextContent('Back from a break');
 });
 
 test('says so when there is nothing to check', async () => {
