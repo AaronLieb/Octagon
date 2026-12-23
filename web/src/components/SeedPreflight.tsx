@@ -114,6 +114,7 @@ export function SeedPreflight({ tournament, redemption, refresh }: Props) {
             {biases.map(b => (
               <li key={b.id}>
                 <span className="player">{b.name}</span>
+                {b.reason && <span className="sub">{b.reason}</span>}
                 <span className={`bias num ${b.spr > 0 ? 'up' : 'down'}`} title={biasMeaning(b.spr)}>{biasText(b.spr)}</span>
               </li>
             ))}
