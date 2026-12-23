@@ -134,7 +134,7 @@ export function predictor(sets: BracketSet[]) {
       // By round: winners sets whose losers go through an unlisted bye, and those byes.
       const dropping = new Map<number, BracketSet[]>();
       winners
-        .filter(s => !taken.has(s.id) && fed.has(s.id))
+        .filter(s => !taken.has(s.id) && fed.has(s.id) && s.roundText !== 'GF') // grand finals' loser goes to the reset
         .forEach(s => dropping.set(s.round, [...(dropping.get(s.round) ?? []), s]));
       const waiting = new Map<number, string[]>();
       losers.forEach(s => s.slots.forEach(slot => {
@@ -142,15 +142,42 @@ export function predictor(sets: BracketSet[]) {
       }));
       const from = Array.from(dropping.keys()).sort((a, b) => a - b);
       const into = Array.from(waiting.keys()).sort((a, b) => b - a); // -4, then -5
-      into.forEach((round, i) => {
-        const sources = (dropping.get(from[i]) ?? []).sort(numeric);
-        const ids = waiting.get(round)!.sort(numeric);
-        if (sources.length !== ids.length) return;
-        if (i % 2 === 1) sources.reverse();
-        ids.forEach((id, j) => dropped!.set(id, sources[j]));
-      });
+      const fits = into.every((round, i) => (dropping.get(from[i]) ?? []).length === waiting.get(round)!.length);
+      if (fits) {
+        into.forEach((round, i) => {
+          const sources = (dropping.get(from[i]) ?? []).sort(numeric);
+          const ids = waiting.get(round)!.sort(numeric);
+          if (i % 2 === 1) sources.reverse();
+          ids.forEach((id, j) => dropped!.set(id, sources[j]));
+        });
+        return;
+      }
+      // Otherwise a winners round's losers can go through byes for more than
+      // one round: with 13 players (#193), first-round losers each get a bye,
+      // then meet in pairs, and LR2 takes those of the pairs that are byes too.
+      // They keep their order: the byes, down the losers bracket, take the
+      // winners sets' losers in ID order.
+      const sources = from.flatMap(round => dropping.get(round)!.sort(numeric));
+      const ids = downTheBracket(losers);
+      if (sources.length === ids.length) ids.forEach((id, j) => dropped!.set(id, sources[j]));
     });
     return dropped;
+  }
+
+  // The unlisted IDs losers sets take players from, in order down the
+  // bracket: from its last set, each slot above the next.
+  function downTheBracket(losers: BracketSet[]): string[] {
+    const ids = new Set(losers.map(s => s.id));
+    const fed = new Set(losers.flatMap(s => s.slots.map(slot => slot.from)));
+    const out: string[] = [];
+    const walk = (s: BracketSet) =>
+      s.slots.forEach(slot => {
+        if (!slot.from || slot.player) return;
+        if (ids.has(slot.from)) walk(byId.get(slot.from)!);
+        else if (!byId.has(slot.from)) out.push(slot.from);
+      });
+    losers.filter(s => !fed.has(s.id)).forEach(walk);
+    return out;
   }
 
   // The set's winner and loser: as reported, or as expected by seed.

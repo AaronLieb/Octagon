@@ -74,6 +74,40 @@ test('a bracket without pools expects the losers start.gg passes on through unli
   expect(names('lf')).toEqual(['Bea', 'Cal']);
 });
 
+test('a winners round\'s losers spread over two losers rounds of byes go in bracket order', () => {
+  // #193: 13 players, so seeds 1 to 3 have byes. Each first-round loser goes
+  // to a set with a bye, then they meet in pairs; only Bread's and PlupFan's
+  // sets' losers play each other in a set start.gg lists.
+  const g = (id: string) => `preview_1_${id}`;
+  const sets = [
+    set(g('1_1'), 1, 'WR1', [p('Norf', 8), p('dchu', 9)]),
+    set(g('1_2'), 1, 'WR1', [p('Bread', 4), p('Omni', 13)]),
+    set(g('1_3'), 1, 'WR1', [p('Plup', 5), p('groink', 12)]),
+    set(g('1_5'), 1, 'WR1', [p('Orni', 7), p('turtle', 10)]),
+    set(g('1_7'), 1, 'WR1', [p('TV', 6), p('et', 11)]),
+    set(g('2_0'), 2, 'WQF', [p('Clune', 1), from(g('1_1'))]),
+    set(g('2_1'), 2, 'WQF', [from(g('1_2')), from(g('1_3'))]),
+    set(g('2_2'), 2, 'WQF', [p('alieb', 2), from(g('1_5'))]),
+    set(g('2_3'), 2, 'WQF', [p('dubois', 3), from(g('1_7'))]),
+    set(g('-3_1'), -3, 'LR1', [from(g('-2_2')), from(g('-2_3'))]),
+    set(g('-4_0'), -4, 'LR2', [from(g('2_3')), from(g('-3_0'))]),
+    set(g('-4_1'), -4, 'LR2', [from(g('2_2')), from(g('-3_1'))]),
+    set(g('-4_2'), -4, 'LR2', [from(g('2_1')), from(g('-3_2'))]),
+    set(g('-4_3'), -4, 'LR2', [from(g('2_0')), from(g('-3_3'))]),
+    set(g('-5_0'), -5, 'LR3', [from(g('-4_0')), from(g('-4_1'))]),
+    set(g('-5_1'), -5, 'LR3', [from(g('-4_2')), from(g('-4_3'))]),
+    set(g('5_0'), 5, 'GF', [from(g('2_0')), from(g('-5_0'))]),
+    set(g('5_1'), 5, 'GFR', [from(g('5_0')), from(g('5_0'))]),
+  ];
+  const predicted = predictor(sets);
+  const names = (id: string) => sets.find(s => s.id === g(id))!.slots.map(slot => predicted(sets.find(s => s.id === g(id))!, slot)?.name);
+  expect(names('-3_1')).toEqual(['Omni', 'groink']);
+  expect(names('-4_0')).toEqual(['TV', 'dchu']);
+  expect(names('-4_1')).toEqual(['Orni', 'groink']);
+  expect(names('-4_2')).toEqual(['Plup', 'turtle']);
+  expect(names('-4_3')).toEqual(['Norf', 'et']);
+});
+
 test("a pool's losers sets expect the losers start.gg passes on through unlisted byes", () => {
   // Each losers round with byes takes a winners round's losers: in ID order,
   // then in reverse.
