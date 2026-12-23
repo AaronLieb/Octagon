@@ -128,6 +128,30 @@ test('replaces the result only of a set opened as completed', async () => {
   expect(body.games.map((g: any) => g.winner)).toEqual([2, 2]);
 });
 
+test('a reported set opens with its games and characters, to edit them', async () => {
+  savedGames.mockResolvedValue(ok({ games: [
+    { winner: 1, p1Char: 'Mario', p2Char: 'Fox', p1Stocks: 2, p2Stocks: 0 },
+    { winner: 2, p1Char: 'Mario', p2Char: 'Fox', p1Stocks: 0, p2Stocks: 1 },
+    { winner: 1, p1Char: 'Mario', p2Char: 'Fox', p1Stocks: 1, p2Stocks: 0 },
+  ] }));
+  const onReported = renderReporter({ state: 3 });
+  expect(await screen.findByText('2 - 1')).toBeInTheDocument();
+  expect(screen.getByLabelText('Game 2 character for Bob')).toHaveTextContent('Fox');
+
+  // Bob won game 1, not Alice, and Alice won games 4 and 5.
+  fireEvent.click(screen.getAllByText('Bob', { selector: '.player-label' })[0]);
+  expect(screen.getByText('1 - 2')).toBeInTheDocument();
+  key('j');
+  key('j');
+  key('Enter');
+  await waitFor(() => expect(onReported).toHaveBeenCalled());
+  const body = JSON.parse(report.mock.calls[0][1].body);
+  expect(body.replace).toBe(true);
+  expect(body.games.map((g: any) => [g.winner, g.p1Char, g.p2Char])).toEqual([
+    [2, 'Mario', 'Fox'], [2, 'Mario', 'Fox'], [1, 'Mario', 'Fox'], [1, 'Mario', 'Fox'], [1, 'Mario', 'Fox'],
+  ]);
+});
+
 test('can be used without a keyboard', async () => {
   const onReported = renderReporter();
   // Each game's row: clicking a game already entered changes its winner.

@@ -113,9 +113,9 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     return () => window.removeEventListener('keydown', handleKeyDown);
   });
 
-  // Carry on from a score saved earlier, here or anywhere else.
+  // Carry on from a score saved earlier, here or anywhere else. A reported
+  // set opens with its games and characters, to edit them.
   useEffect(() => {
-    if (set.state === COMPLETED) return;
     let active = true;
     const query = new URLSearchParams({ entrant1: String(set.entrant1), entrant2: String(set.entrant2) });
     api<{ games: GameResult[] }>(`/api/sets/${set.id}/games?${query}`).then(
@@ -125,6 +125,9 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         setSaved(savedGames);
         // Unless games were entered in the meantime.
         setGames(current => (current.length === 0 ? savedGames : current));
+        // Games still to enter start with the characters of the last one.
+        const last = savedGames[savedGames.length - 1];
+        setDefaults(d => ({ p1Char: last.p1Char || d.p1Char, p2Char: last.p2Char || d.p2Char }));
       },
       () => {}, // Starting from 0 - 0 is what happened before saving progress existed.
     );
