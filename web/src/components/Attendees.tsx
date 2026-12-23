@@ -9,12 +9,14 @@ import { MoreMenu } from './common/MoreMenu';
 import { Freshness } from './common/Freshness';
 import { PaymentBreakdown } from './PaymentBreakdown';
 import { AddAttendee, REDEMPTION, TournamentEvent } from './AddAttendee';
-import { Attendee, Payment } from '../types';
+import { Attendee, Payment, ResultsResponse } from '../types';
 import './Attendees.css';
 
 export const REFRESH_MS = 15_000;
 // The server asks start.gg at most once a minute anyway.
 export const SESSION_REFRESH_MS = 60_000;
+/** How often the standings are read, for the names next to each prize. */
+export const RESULTS_REFRESH_MS = 30_000;
 
 // The usual payments get buttons. The rest are in a menu beside them.
 const PAYMENTS: { value: Payment; label: string }[] = [
@@ -58,6 +60,8 @@ const Attendees: React.FC = () => {
   const [removed, setRemoved] = useState<Record<string, number>>({});
   const { value: session, refresh: refreshSession } =
     usePolling<SessionStatus>('/api/startgg/session', 'startgg', SESSION_REFRESH_MS);
+  const { value: results } = usePolling<ResultsResponse>(
+    `/api/results?${new URLSearchParams({ tournament, redemption: 'false' })}`, `results ${tournament}`, RESULTS_REFRESH_MS);
 
   if (!value) return error ? <div className="page-container"><ErrorMessage message={error} /></div> : <LoadingSpinner />;
 
@@ -272,7 +276,7 @@ const Attendees: React.FC = () => {
           />
           {saveError && <div className="save-error" role="alert"><ErrorMessage message={saveError} /></div>}
         </div>
-        <PaymentBreakdown attendees={attendees} />
+        <PaymentBreakdown attendees={attendees} standings={results?.standings} />
       </div>
     </div>
   );

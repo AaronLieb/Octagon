@@ -1,5 +1,5 @@
 import React from 'react';
-import { Attendee } from '../types';
+import { Attendee, ResultStanding } from '../types';
 import { dollars, payout } from '../utils/payout';
 
 const ORDINALS = ['1st', '2nd', '3rd', '4th'];
@@ -7,19 +7,29 @@ const ORDINALS = ['1st', '2nd', '3rd', '4th'];
 interface LineProps {
   label: string;
   detail?: string;
+  /** Who gets it, once that's decided. */
+  who?: string;
   amount: string;
   total?: boolean;
 }
 
-const Line = ({ label, detail, amount, total }: LineProps) => (
+const Line = ({ label, detail, who, amount, total }: LineProps) => (
   <div className={`breakdown-line ${total ? 'total' : ''}`}>
-    <dt>{label}{detail && <span className="detail"> {detail}</span>}</dt>
+    <dt>{label}{who && <span className="winner"> {who}</span>}{detail && <span className="detail"> {detail}</span>}</dt>
     <dd>{amount}</dd>
   </div>
 );
 
-/** Where the money goes, for the whole tournament. */
-export function PaymentBreakdown({ attendees }: { attendees: Attendee[] }) {
+/**
+ * The player who finished in a place, once it's decided: they're out, or
+ * they won. Until then a placement is only the worst they can finish.
+ */
+function placed(standings: ResultStanding[] | undefined, place: number) {
+  return standings?.find(s => s.placement === place && (s.status === 'out' || s.status === 'champion'))?.name;
+}
+
+/** Where the money goes, for the whole tournament, and who wins the prizes. */
+export function PaymentBreakdown({ attendees, standings }: { attendees: Attendee[]; standings?: ResultStanding[] }) {
   const p = payout(attendees);
   return (
     <aside className="breakdown" aria-label="Payment breakdown">
@@ -31,7 +41,7 @@ export function PaymentBreakdown({ attendees }: { attendees: Attendee[] }) {
       <dl>
         <Line label="Prize pot" detail={`${p.entrants} in Ultimate Singles × $5`} amount={dollars(p.pot)} total />
         {p.places.map(({ percent, amount }, i) => (
-          <Line key={i} label={ORDINALS[i]} detail={`${percent}%`} amount={dollars(amount)} />
+          <Line key={i} label={ORDINALS[i]} who={placed(standings, i + 1)} detail={`${percent}%`} amount={dollars(amount)} />
         ))}
       </dl>
       <dl>

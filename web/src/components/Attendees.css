@@ -284,6 +284,11 @@
   font-size: 14px;
 }
 
+.breakdown-line dt .winner {
+  color: var(--ok);
+  font-weight: 600;
+}
+
 .breakdown-line dt .detail {
   display: block;
   font-size: 12px;

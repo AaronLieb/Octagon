@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import Attendees, { REFRESH_MS, REMOVED_MS, SESSION_REFRESH_MS } from './Attendees';
-import { Attendee } from '../types';
+import Attendees, { REFRESH_MS, REMOVED_MS, RESULTS_REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
+import { Attendee, ResultStanding } from '../types';
 
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
 const redemption = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
@@ -18,6 +18,7 @@ let del: jest.Mock;
 let events: { slug: string; name: string; started?: boolean }[];
 let connected: boolean;
 let expired: boolean;
+let standings: ResultStanding[];
 
 const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
@@ -39,9 +40,12 @@ beforeEach(async () => {
   connected = true;
   expired = false;
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
-  get = jest.fn(async (url: string) => (url.endsWith('/api/startgg/session')
-    ? ok({ connected, expired, user: 'alieb' })
-    : ok({ slug: 'tournament/octagon-7', events, attendees: server })));
+  standings = [];
+  get = jest.fn(async (url: string) => {
+    if (url.endsWith('/api/startgg/session')) return ok({ connected, expired, user: 'alieb' });
+    if (url.includes('/api/results?')) return ok({ started: true, finished: false, standings });
+    return ok({ slug: 'tournament/octagon-7', events, attendees: server });
+  });
   put = jest.fn(async (url: string, init) => {
     if (url.endsWith('/api/attendees/event')) {
       const { participantId, in: add } = JSON.parse(init.body);
@@ -88,6 +92,19 @@ test('shows everyone, the players not here yet, or the redemption bracket', asyn
   await click(payment('Alice', '$10'));
   expect(screen.queryByText('Alice')).not.toBeInTheDocument();
   expect(view(/Not here yet 2/)).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('names who wins each prize, once their place is decided', async () => {
+  const standing = (name: string, placement: number, status: ResultStanding['status']): ResultStanding =>
+    ({ id: name, name, placement, status, spr: 0, sprFinal: true, wins: 0, losses: 0, lostTo: [] });
+  // Alice won and Bob came 3rd; Cat is in grand finals, so 2nd is hers at worst but not decided.
+  standings = [standing('Alice', 1, 'champion'), standing('Cat', 2, 'losers'), standing('Bob', 3, 'out')];
+  await act(async () => { jest.advanceTimersByTime(RESULTS_REFRESH_MS); });
+  const prize = (place: string) => within(breakdown()).getByText(place).closest('.breakdown-line')!;
+  expect(prize('1st')).toHaveTextContent('1st Alice');
+  expect(prize('2nd')).not.toHaveTextContent('Cat');
+  expect(prize('3rd')).toHaveTextContent('3rd Bob');
+  expect(get.mock.calls.some(([url]) => /\/api\/results\?tournament=octagon&redemption=false/.test(url))).toBe(true);
 });
 
 test('checks people in, changes how they paid, and undoes it', async () => {
