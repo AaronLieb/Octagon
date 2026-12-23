@@ -42,3 +42,29 @@ func TestListUnresolved(t *testing.T) {
 		}
 	}
 }
+
+func TestListUnresolvedNamesOnlyThePlayersWhoMeet(t *testing.T) {
+	players := make([]brackets.Player, 8)
+	for i := range players {
+		players[i] = brackets.Player{Name: string(rune('A' + i)), ID: i + 1}
+	}
+	bracket := brackets.CreateBracket(len(players))
+	// A crew of three: D and E meet in WR1, and Z isn't entered.
+	cons := []Conflict{
+		{Priority: 3, Reason: "crew", Players: []Player{{Name: "Z", ID: 99}, {Name: "D", ID: 4}, {Name: "E", ID: 5}}},
+	}
+	got := ListUnresolved(bracket, cons, players)
+	if len(got) == 0 || got[0].Reason != "crew" {
+		t.Fatalf("got %+v, want the crew conflict", got)
+	}
+	var names []string
+	for _, p := range got[0].Players {
+		names = append(names, p.Name)
+	}
+	if !slices.Equal(names, []string{"D", "E"}) {
+		t.Errorf("crew names %v, want only D and E, who meet", names)
+	}
+	if len(cons[0].Players) != 3 {
+		t.Errorf("the saved conflict was changed: %+v", cons[0])
+	}
+}

@@ -27,17 +27,17 @@ func printConflicts(conflicts []Conflict) {
 // in a single pass, routing each to the formatter appropriate for its kind
 // so nothing is listed twice.
 func printUnresolved(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) {
-	unresolved := listUnresolvedConflicts(bracket, conflicts, players)
+	unresolved := ListUnresolved(bracket, conflicts, players)
 	if len(unresolved) == 0 {
 		return
 	}
 
 	var plainConflicts, setRequests []Conflict
-	for _, c := range unresolved {
-		if c.isRequest() {
-			setRequests = append(setRequests, c)
+	for _, u := range unresolved {
+		if u.isRequest() {
+			setRequests = append(setRequests, u.Conflict)
 		} else {
-			plainConflicts = append(plainConflicts, c)
+			plainConflicts = append(plainConflicts, u.Conflict) // only the players who meet
 		}
 	}
 
