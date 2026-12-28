@@ -5,7 +5,8 @@
 Reads DATA_DIR/vision.tsv (vision_ocr's output) and DATA_DIR/frames.csv, and
 writes DATA_DIR/labels/percent.auto.csv: id,label,doubt. Each player is
 followed through time with a Viterbi search: a percent stays the same, rises
-by at most RISE in a frame, drops to 0 when a stock is lost, or is hidden.
+by at most RISE in a frame, drops to 0 when a stock is lost, or is hidden,
+and comes back no lower, or at 0.
 Among those paths it takes the one that agrees most with Vision. doubt is 1
 where Vision read none of the label's digits: those are the crops to check.
 
@@ -68,55 +69,78 @@ def state(label):
 
 def viterbi(reads, forced_hidden, preds, fixes):
     """preds[t] is the model's (label, confidence) or None; fixes[t] a
-    reviewed label or None, which the path must take."""
+    reviewed label or None, which the path must take.
+
+    A hidden percent keeps its value: states 0..HIDDEN-1 are shown percents,
+    HIDDEN+v hidden at v. Shown again it is at v or higher (smoke hid some
+    hits) or 0 (a respawn). Never lower: the reader's and Vision's worst
+    misreads are a high percent read by its first digits, 133 as 1, and a
+    path that could hide for a frame and come back low learnt them."""
     n = len(reads)
-    back = np.zeros((n, HIDDEN + 1), np.int16)
+    back = np.zeros((n, 2 * HIDDEN), np.int16)
     prev = None
+    idx = np.arange(HIDDEN)
     for t, (cands, empty) in enumerate(reads):
-        emit = np.full(HIDDEN + 1, MISS_EMPTY if empty else MISS)
+        emit = np.full(2 * HIDDEN, MISS_EMPTY if empty else MISS)
         for c, cost in cands.items():
             emit[c] = cost
-        emit[HIDDEN] = HIDE_EMPTY if empty else HIDE_READ
+        emit[HIDDEN:] = HIDE_EMPTY if empty else HIDE_READ
         if preds[t]:
             label, conf = preds[t]
             penalty = MODEL * conf
             emit += penalty
-            emit[state(label)] -= penalty
+            if label == "-":
+                emit[HIDDEN:] -= penalty
+            else:
+                emit[int(label)] -= penalty
         if forced_hidden[t]:
             emit[:HIDDEN] = 1e6
-            emit[HIDDEN] = 0
+            emit[HIDDEN:] = 0
         if fixes[t] is not None:
             emit[:] = 1e6
-            emit[state(fixes[t])] = 0
+            if fixes[t] == "-":
+                emit[HIDDEN:] = 0
+            else:
+                emit[int(fixes[t])] = 0
         if prev is None:
             prev = emit.copy()
             continue
-        vals = prev[:HIDDEN]
-        best = vals.copy()
-        arg = np.arange(HIDDEN, dtype=np.int16)
-        for d in range(1, RISE + 1):  # rise by d
+        shown, hid = prev[:HIDDEN], prev[HIDDEN:]
+        # Shown: the same, a rise, a stock lost (to 0), or shown again at
+        # the hidden percent or above, or at 0.
+        best = shown.copy()
+        arg = idx.astype(np.int16).copy()
+        for d in range(0, RISE + 1):
+            if d:
+                cand = np.full(HIDDEN, np.inf)
+                cand[d:] = shown[:-d] + COST_RISE
+                better = cand < best
+                best[better] = cand[better]
+                arg[better] = (idx - d)[better]
             cand = np.full(HIDDEN, np.inf)
-            cand[d:] = vals[:-d] + COST_RISE
+            cand[d:] = hid[:HIDDEN - d] + COST_SHOW + d * SHOW_PER_PERCENT
             better = cand < best
             best[better] = cand[better]
-            arg[better] = (np.arange(HIDDEN) - d)[better]
-        low = int(np.argmin(vals))
-        if vals[low] + COST_ZERO < best[0]:  # stock lost
-            best[0], arg[0] = vals[low] + COST_ZERO, low
-        show = prev[HIDDEN] + COST_SHOW + np.arange(HIDDEN) * SHOW_PER_PERCENT  # shown again: at 0 after a KO, rarely high
-        better = show < best
-        best[better], arg[better] = show[better], HIDDEN
-        hide = min(prev[HIDDEN], vals[low] + COST_HIDE)
-        cur = np.empty(HIDDEN + 1)
+            arg[better] = (HIDDEN + idx - d)[better]
+        low = int(np.argmin(shown))
+        if shown[low] + COST_ZERO < best[0]:  # stock lost
+            best[0], arg[0] = shown[low] + COST_ZERO, low
+        hlow = int(np.argmin(hid))
+        if hid[hlow] + COST_SHOW < best[0]:  # a respawn
+            best[0], arg[0] = hid[hlow] + COST_SHOW, HIDDEN + hlow
+        # Hidden at v: hidden still, or hidden from shown at v.
+        hbest = np.minimum(hid, shown + COST_HIDE)
+        harg = np.where(hid <= shown + COST_HIDE, HIDDEN + idx, idx).astype(np.int16)
+        cur = np.empty(2 * HIDDEN)
         cur[:HIDDEN] = best + emit[:HIDDEN]
-        cur[HIDDEN] = hide + emit[HIDDEN]
+        cur[HIDDEN:] = hbest + emit[HIDDEN:]
         back[t, :HIDDEN] = arg
-        back[t, HIDDEN] = HIDDEN if prev[HIDDEN] <= vals[low] + COST_HIDE else low
+        back[t, HIDDEN:] = harg
         prev = cur
     path = [int(np.argmin(prev))]
     for t in range(n - 1, 0, -1):
         path.append(int(back[t, path[-1]]))
-    return path[::-1]
+    return [min(v, HIDDEN) for v in path[::-1]]
 
 
 def stocks(frames, path, other, games):
