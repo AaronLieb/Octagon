@@ -19,7 +19,7 @@ func WatchCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "watch",
 		Usage:     "Watch the game in OBS and report the stream's sets",
-		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--replay-scene Replays --replay-media Replay]",
+		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--no-replays]",
 		Description: `Reads each player's percent and stocks from the game source in OBS, and
 reports each game of the set on the stream to start.gg as it ends, then the
 set. A game is won on a last KO, or when the clock runs out (--timer), by
@@ -34,10 +34,10 @@ also a Bowser Jr. costume). A set is reported once someone has won 3 games; one 
 of 3 is finished from the stream page, which also shows which player is on
 the left of the screen, with a button to swap them.
 
-With --replay-scene and --replay-media, a clip is saved from OBS's replay
-buffer at each stock lost and each fast rise in percent, and when the set is
-reported they play in that media source, on that scene, before switching
-back.
+A clip is saved from OBS's replay buffer at each stock lost and each fast
+rise in percent, and when the set is reported they play on the Replays
+scene that octagon stream setup makes, each captioned, before switching
+back. Without that scene, or with --no-replays, no clips are saved.
 
 Needs OBS's WebSocket server (OBS_WS_ADDR, OBS_WS_PASS) and the Octagon API
 (OCTAGON_API, like https://user:password@octagon.beer; default
@@ -46,8 +46,9 @@ http://localhost:8080).`,
 			&cli.StringFlag{Name: "source", Aliases: []string{"g"}, Usage: "the OBS source showing the game, with nothing over it", Required: true},
 			&cli.StringFlag{Name: "tournament", Aliases: []string{"t"}, Value: "octagon", Usage: "tournament short slug"},
 			&cli.StringFlag{Name: "stream", Aliases: []string{"s"}, Usage: "the start.gg stream to report the sets of (default: the only one)"},
-			&cli.StringFlag{Name: "replay-scene", Usage: "OBS scene to play replays on"},
-			&cli.StringFlag{Name: "replay-media", Usage: "media source on the replay scene to play them in"},
+			&cli.StringFlag{Name: "replay-scene", Value: obs.ReplayScene, Usage: "OBS scene to play replays on"},
+			&cli.StringFlag{Name: "replay-media", Value: obs.ReplayMedia, Usage: "media source on the replay scene to play them in"},
+			&cli.BoolFlag{Name: "no-replays", Usage: "save and play no clips"},
 			&cli.FloatFlag{Name: "fps", Aliases: []string{"f"}, Value: 5, Usage: "screenshots a second"},
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width screenshots are taken at"},
 			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
@@ -61,9 +62,6 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 	source := cmd.String("source")
 	width := int(cmd.Int("width"))
 	scene, media := cmd.String("replay-scene"), cmd.String("replay-media")
-	if (scene == "") != (media == "") {
-		return errors.New("give both --replay-scene and --replay-media to play replays, or neither")
-	}
 
 	reader, err := hud.NewReader()
 	if err != nil {
@@ -73,11 +71,18 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("%w\nIs %q the name of the game's source in OBS?", err, source)
 	}
 	var clipper watcher.Clipper
-	if scene != "" {
-		if _, err := obs.SaveReplay(); errors.Is(err, obs.ErrNoReplayBuffer) {
+	if !cmd.Bool("no-replays") {
+		switch ok, err := obs.HasScene(scene); {
+		case err != nil:
 			return err
+		case !ok:
+			log.Warn("No replays: OBS has no replay scene. Run octagon stream setup to make it, or pass --no-replays", "scene", scene)
+		default:
+			if _, err := obs.SaveReplay(); errors.Is(err, obs.ErrNoReplayBuffer) {
+				return err
+			}
+			clipper = clips{scene, media}
 		}
-		clipper = clips{scene, media}
 	}
 
 	base := os.Getenv("OCTAGON_API")
@@ -158,8 +163,14 @@ func pickStream(ctx context.Context, c *watcher.Client, name string) (watcher.St
 // clips saves clips from OBS's replay buffer and plays them on a scene.
 type clips struct{ scene, media string }
 
-func (c clips) Save() (string, error)     { return obs.SaveReplay() }
-func (c clips) Play(files []string) error { return obs.PlayClips(c.scene, c.media, files) }
+func (c clips) Save() (string, error) { return obs.SaveReplay() }
+func (c clips) Play(clips []watcher.Clip) error {
+	out := make([]obs.Clip, len(clips))
+	for i, clip := range clips {
+		out[i] = obs.Clip{File: clip.File, Caption: clip.Caption, Last: clip.Last}
+	}
+	return obs.PlayClips(c.scene, c.media, out)
+}
 
 // dryRun says what would be saved instead of saving it.
 type dryRun struct{ *watcher.Client }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,10 @@ const (
 	// buffer is saved, so the clip shows the blast too. Another moment within
 	// it pushes the save back, so one clip covers both.
 	clipDelay = 3 * time.Second
+	// koLead and spikeLead are how much of a clip plays before its moment:
+	// before the KO, and before the rise began.
+	koLead    = 6 * time.Second
+	spikeLead = 2 * time.Second
 	// statusEvery is how often the watcher tells the stream page what it sees.
 	statusEvery = 2 * time.Second
 	// retryEvery is how often a report start.gg refused for a passing reason is retried.
@@ -79,7 +84,20 @@ type Clipper interface {
 	// Save saves the last seconds of the stream and returns the file.
 	Save() (string, error)
 	// Play plays clips on stream, one after another.
-	Play(files []string) error
+	Play(clips []Clip) error
+}
+
+// Clip is a saved moment of a set.
+type Clip struct {
+	File string
+	// Caption says what it shows, like "GAME 2 · CLUNE TAKES A STOCK".
+	Caption string
+	// Last is how much of the end of the file shows the moment: a replay
+	// buffer keeps more.
+	Last time.Duration
+	// From is when the moment began: clips play in this order, whatever
+	// order they were saved in.
+	From time.Time
 }
 
 // Status is what the watcher sees, for the stream page.
@@ -142,8 +160,9 @@ type Session struct {
 	fighters [2]int // the game's fighters on each side, 0 if unknown
 
 	mu      sync.Mutex // guards clips, which are saved in the background
-	clips   []string
+	clips   []Clip
 	clipDue time.Time
+	next    moment         // what the clip due shows
 	saving  sync.WaitGroup // clips being saved
 
 	lastStatus, lastTry time.Time
@@ -168,9 +187,9 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 			s.adopt(ctx)
 		case StockLost:
 			s.stocks[e.Side] = e.Stocks
-			s.clipSoon(e.At)
+			s.clipSoon(e.At, s.knockOut(e))
 		case Spike:
-			s.clipSoon(e.At)
+			s.clipSoon(e.At, s.combo(e))
 		case GameWon, Unclear:
 			s.playing = false
 			if e.ButtonCheck && s.set != nil && len(s.games) == 0 && s.problem == "" {
@@ -361,14 +380,77 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 	}
 }
 
-// clipSoon saves a clip shortly after a moment worth replaying.
-func (s *Session) clipSoon(at time.Time) {
+// moment is what a clip shows: the most important moment in it gives its
+// caption, and it starts before the first.
+type moment struct {
+	caption string
+	rank    int // a game-winning KO 3, a KO 2, a combo 1
+	from    time.Time
+}
+
+// knockOut is the moment a stock was taken.
+func (s *Session) knockOut(e Event) moment {
+	name, game := s.nameOn(1-e.Side), len(s.games)+1
+	if e.Stocks == 0 {
+		return moment{fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, e.At.Add(-koLead)}
+	}
+	return moment{fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, e.At.Add(-koLead)}
+}
+
+// combo is the moment a player's percent rose quickly: the other player's.
+func (s *Session) combo(e Event) moment {
+	return moment{fmt.Sprintf("GAME %d · %s · %d%% COMBO", len(s.games)+1, s.nameOn(1-e.Side), e.To-e.From),
+		1, e.At.Add(-spikeWithin - spikeLead)}
+}
+
+// nameOn is the name of the player on a side of the screen, short enough for
+// a caption.
+func (s *Session) nameOn(side int) string {
+	name := ""
+	if s.set != nil {
+		name = s.set.Player1
+		if (side == 1) != s.swapped {
+			name = s.set.Player2
+		}
+	}
+	if name == "" {
+		name = [2]string{"LEFT", "RIGHT"}[side]
+	}
+	if r := []rune(strings.ToUpper(name)); len(r) > 14 {
+		name = string(r[:13]) + "…"
+	}
+	return strings.ToUpper(name)
+}
+
+// clipSoon saves a clip shortly after a moment worth replaying. A moment
+// soon after another joins its clip.
+func (s *Session) clipSoon(at time.Time, m moment) {
 	if s.clipper == nil || s.set == nil || s.done {
 		return
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.clipDue.IsZero() && at.After(s.clipDue) {
+		// The last clip is overdue, as no tick has saved it: save it now.
+		overdue := s.next
+		s.saving.Add(1)
+		go func() {
+			defer s.saving.Done()
+			s.saveClip(overdue, at)
+		}()
+		s.clipDue = time.Time{}
+	}
+	if s.clipDue.IsZero() {
+		s.next = m
+	} else {
+		if m.rank >= s.next.rank {
+			s.next.caption, s.next.rank = m.caption, m.rank
+		}
+		if m.from.Before(s.next.from) {
+			s.next.from = m.from
+		}
+	}
 	s.clipDue = at.Add(clipDelay)
-	s.mu.Unlock()
 }
 
 // playClips plays the set's clips on stream, in the background, once any
@@ -379,17 +461,18 @@ func (s *Session) playClips() {
 	}
 	go func() {
 		s.mu.Lock()
-		due := !s.clipDue.IsZero()
+		due, next, at := !s.clipDue.IsZero(), s.next, s.clipDue
 		s.clipDue = time.Time{}
 		s.mu.Unlock()
 		if due {
-			s.saveClip()
+			s.saveClip(next, at)
 		}
 		s.saving.Wait()
 		s.mu.Lock()
 		clips := s.clips
 		s.clips = nil
 		s.mu.Unlock()
+		slices.SortStableFunc(clips, func(a, b Clip) int { return a.From.Compare(b.From) })
 		if len(clips) == 0 {
 			return
 		}
@@ -406,15 +489,16 @@ func (s *Session) dropClips() {
 	s.mu.Unlock()
 }
 
-// saveClip saves the replay buffer as a clip of the set.
-func (s *Session) saveClip() {
+// saveClip saves the replay buffer as a clip of the set, showing m. The
+// file ends about when it's saved, at.
+func (s *Session) saveClip(m moment, at time.Time) {
 	file, err := s.clipper.Save()
 	if err != nil {
 		log.Warn("Couldn't save a clip", "err", err)
 		return
 	}
 	s.mu.Lock()
-	s.clips = append(s.clips, file)
+	s.clips = append(s.clips, Clip{File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from})
 	s.mu.Unlock()
 }
 
@@ -423,7 +507,7 @@ func (s *Session) saveClip() {
 // set on stream.
 func (s *Session) Tick(ctx context.Context, now time.Time) {
 	s.mu.Lock()
-	due := !s.clipDue.IsZero() && !now.Before(s.clipDue)
+	due, next, at := !s.clipDue.IsZero() && !now.Before(s.clipDue), s.next, s.clipDue
 	if due {
 		s.clipDue = time.Time{}
 	}
@@ -432,7 +516,7 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 		s.saving.Add(1)
 		go func() {
 			defer s.saving.Done()
-			s.saveClip()
+			s.saveClip(next, at)
 		}()
 	}
 

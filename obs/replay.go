@@ -3,12 +3,15 @@ package obs
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/andreykaipov/goobs/api/requests/inputs"
 	"github.com/andreykaipov/goobs/api/requests/mediainputs"
 	"github.com/andreykaipov/goobs/api/requests/outputs"
 	"github.com/andreykaipov/goobs/api/requests/scenes"
+	"github.com/andreykaipov/goobs/api/requests/transitions"
+	"github.com/andreykaipov/goobs/api/typedefs"
 )
 
 // ErrNoReplayBuffer means OBS's replay buffer isn't running, so no clip can
@@ -44,9 +47,28 @@ func SaveReplay() (string, error) {
 	return "", errors.New("OBS didn't say where it saved the replay")
 }
 
-// PlayClips switches to a scene, plays each file in a media source on it one
-// after another, then switches back to the scene that was showing.
-func PlayClips(scene, media string, files []string) error {
+// Clip is a saved replay to play on stream.
+type Clip struct {
+	File string
+	// Caption says what it shows, under REPLAY: "" for none.
+	Caption string
+	// Last is how much of the end of the file to play, as a replay buffer
+	// saves more than the moment: 0 plays it all.
+	Last time.Duration
+}
+
+// clearFor is how long a media source is left without a file before the
+// next is loaded.
+const clearFor = 300 * time.Millisecond
+
+// stingerLength is how long the stinger plays, to wait for before putting
+// the transition back.
+const stingerLength = 900 * time.Millisecond
+
+// PlayClips switches to a scene and plays each clip in a media source on it,
+// one after another, then switches back. With the stinger transition, it
+// goes both ways through that, then puts back the transition that was set.
+func PlayClips(scene, media string, clips []Clip) error {
 	c, err := Client()
 	if err != nil {
 		return err
@@ -55,28 +77,87 @@ func PlayClips(scene, media string, files []string) error {
 	if err != nil {
 		return fmt.Errorf("current scene: %w", err)
 	}
-	if _, err := c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(scene)); err != nil {
-		return fmt.Errorf("switch to %q: %w", scene, err)
+	if transition, ok := useStinger(); ok {
+		defer func() {
+			time.Sleep(stingerLength) // let it play out
+			c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(transition))
+		}()
 	}
-	defer c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(current.SceneName))
-
-	for _, f := range files {
-		if _, err := c.Inputs.SetInputSettings(inputs.NewSetInputSettingsParams().
-			WithInputName(media).
-			WithInputSettings(map[string]any{"local_file": f, "is_local_file": true, "restart_on_activate": false}).
-			WithOverlay(true)); err != nil {
-			return fmt.Errorf("load %s into %q: %w", f, media, err)
+	for i, clip := range clips {
+		if err := load(media, clip); err != nil {
+			return err
 		}
-		if _, err := c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().
-			WithInputName(media).
-			WithMediaAction("OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART")); err != nil {
-			return fmt.Errorf("play %s: %w", f, err)
+		if i == 0 {
+			if _, err := c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(scene)); err != nil {
+				return fmt.Errorf("switch to %q: %w", scene, err)
+			}
+			defer c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(current.SceneName))
 		}
 		if err := waitForEnd(media); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// load starts a clip in a media source, from Last before its end, with its
+// caption.
+func load(media string, clip Clip) error {
+	c, _ := Client()
+	// The caption is optional: a scene made by hand may not have one.
+	c.Inputs.SetInputSettings(inputs.NewSetInputSettingsParams().
+		WithInputName(ReplayCaption).WithInputSettings(map[string]any{"text": clip.Caption}).WithOverlay(true))
+	// A new file plays at once. The same file again, or a restart while it
+	// opens, can leave the source stuck at its first frame: clear it first.
+	for i, file := range []string{"", clip.File} {
+		if i > 0 {
+			time.Sleep(clearFor) // or OBS takes both changes as one
+		}
+		if _, err := c.Inputs.SetInputSettings(inputs.NewSetInputSettingsParams().
+			WithInputName(media).
+			WithInputSettings(map[string]any{"local_file": file, "is_local_file": true, "restart_on_activate": false}).
+			WithOverlay(true)); err != nil {
+			return fmt.Errorf("load %s into %q: %w", clip.File, media, err)
+		}
+	}
+	// Once it plays, its cursor moving, start it Last before its end.
+	last := -1.0
+	for i := range 60 {
+		status, err := c.MediaInputs.GetMediaInputStatus(mediainputs.NewGetMediaInputStatusParams().WithInputName(media))
+		moving := err == nil && status.MediaState == "OBS_MEDIA_STATE_PLAYING" && last >= 0 && status.MediaCursor > last
+		if err == nil {
+			last = status.MediaCursor
+		}
+		if moving && status.MediaDuration > 0 {
+			if from := status.MediaDuration - float64(clip.Last.Milliseconds()); clip.Last > 0 && from > status.MediaCursor {
+				c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
+			}
+			return nil
+		}
+		if i == 20 { // a second and it hasn't started
+			c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().
+				WithInputName(media).WithMediaAction("OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return fmt.Errorf("%q didn't play %s", media, clip.File)
+}
+
+// useStinger makes the stinger the transition, if OBS has it, and returns
+// the one it replaced.
+func useStinger() (string, bool) {
+	c, _ := Client()
+	list, err := c.Transitions.GetSceneTransitionList()
+	if err != nil || list.CurrentSceneTransitionName == Stinger {
+		return "", false
+	}
+	if !slices.ContainsFunc(list.Transitions, func(t *typedefs.Transition) bool { return t.TransitionName == Stinger }) {
+		return "", false
+	}
+	if _, err := c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(Stinger)); err != nil {
+		return "", false
+	}
+	return list.CurrentSceneTransitionName, true
 }
 
 // waitForEnd waits for a media source to finish playing, for at most a minute.

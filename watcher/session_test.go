@@ -56,7 +56,7 @@ func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 type fakeClipper struct {
 	mu     sync.Mutex
 	n      int
-	played chan []string
+	played chan []Clip
 }
 
 func (c *fakeClipper) Save() (string, error) {
@@ -66,8 +66,8 @@ func (c *fakeClipper) Save() (string, error) {
 	return fmt.Sprintf("clip%d.mkv", c.n), nil
 }
 
-func (c *fakeClipper) Play(files []string) error {
-	c.played <- files
+func (c *fakeClipper) Play(clips []Clip) error {
+	c.played <- clips
 	return nil
 }
 
@@ -90,7 +90,7 @@ func newFake() *fakeOctagon {
 
 func TestSessionReportsASet(t *testing.T) {
 	api := newFake()
-	clips := &fakeClipper{played: make(chan []string, 1)}
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
 	s := NewSession(api, clips, 5)
 	at := game(s, t0, 0)
 	at = game(s, at, 0)
@@ -108,6 +108,71 @@ func TestSessionReportsASet(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Error("no replays played at the end of the set")
+	}
+}
+
+func TestSessionCaptionsClips(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	api.swapped = true // Bob on the left
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	at := t0
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
+	s.Tick(ctx, at) // hears the swap
+	// A combo on Alice, on the right, then Bob takes her stock within the
+	// clip's delay: one clip, captioned for the stock, from before the combo.
+	s.Handle(ctx, []Event{{Kind: Spike, At: at.Add(30 * time.Second), Side: 1, From: 20, To: 75}})
+	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(32 * time.Second), Side: 1, Stocks: 2}})
+	s.Tick(ctx, at.Add(32*time.Second+clipDelay))
+	// A combo alone, by Alice.
+	s.Handle(ctx, []Event{{Kind: Spike, At: at.Add(time.Minute), Side: 0, From: 0, To: 48}})
+	s.Tick(ctx, at.Add(time.Minute+clipDelay))
+	// Alice's last stock.
+	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(2 * time.Minute), Side: 1, Stocks: 0}})
+	s.Handle(ctx, []Event{{Kind: GameWon, At: at.Add(2*time.Minute + 2*time.Second), Side: 0, Stocks: 3}})
+	s.Tick(ctx, at.Add(2*time.Minute+clipDelay))
+	at = game(s, at.Add(3*time.Minute), 0)
+	game(s, at, 0)
+
+	select {
+	case got := <-clips.played:
+		want := []Clip{
+			{"clip1.mkv", "GAME 1 · BOB TAKES A STOCK", clipDelay + 2*time.Second + spikeWithin + spikeLead, t0.Add(30*time.Second - spikeWithin - spikeLead)},
+			{"clip2.mkv", "GAME 1 · ALICE · 48% COMBO", clipDelay + spikeWithin + spikeLead, t0.Add(time.Minute - spikeWithin - spikeLead)},
+			{"clip3.mkv", "GAME 1 · BOB WINS IT", clipDelay + koLead, t0.Add(2*time.Minute - koLead)},
+		}
+		for i := range got {
+			got[i].File = "" // saved in the background, numbered in any order
+		}
+		for i := range want {
+			want[i].File = ""
+		}
+		if len(got) < 3 || fmt.Sprint(got[:3]) != fmt.Sprint(want) {
+			t.Errorf("clips = %+v,\nwant %+v first", got, want)
+		}
+	case <-time.After(time.Second):
+		t.Error("no replays played at the end of the set")
+	}
+}
+
+func TestSessionSavesAnOverdueClipApart(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+	// No tick saves the first stock's clip before the second stock is lost.
+	s.Handle(ctx, []Event{{Kind: StockLost, At: t0.Add(30 * time.Second), Side: 1, Stocks: 2}})
+	s.Handle(ctx, []Event{{Kind: StockLost, At: t0.Add(90 * time.Second), Side: 1, Stocks: 1}})
+	s.Tick(ctx, t0.Add(90*time.Second+clipDelay))
+	s.saving.Wait()
+	s.mu.Lock()
+	got := slices.Clone(s.clips)
+	s.mu.Unlock()
+	slices.SortFunc(got, func(a, b Clip) int { return a.From.Compare(b.From) })
+	if len(got) != 2 || got[0].Last != time.Minute+koLead || got[1].Last != clipDelay+koLead {
+		t.Errorf("clips = %+v, want one for each stock", got)
 	}
 }
 
@@ -334,7 +399,7 @@ func TestSessionStatus(t *testing.T) {
 func TestSessionDropsAButtonCheck(t *testing.T) {
 	for _, kind := range []EventKind{GameWon, Unclear} {
 		api := newFake()
-		clips := &fakeClipper{played: make(chan []string, 1)}
+		clips := &fakeClipper{played: make(chan []Clip, 1)}
 		s := NewSession(api, clips, 5)
 		ctx := context.Background()
 		s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
