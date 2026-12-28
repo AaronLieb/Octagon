@@ -69,7 +69,9 @@ type clipInfo struct {
 	// KOPercent the percent a stock was taken at, -1 if unknown.
 	Dealt     int `json:"dealt"`
 	KOPercent int `json:"koPercent"`
-	StringMs  int `json:"stringMs"`
+	// KOEstimated is whether they were estimated: no read was sure of them.
+	KOEstimated bool `json:"koEstimated,omitempty"`
+	StringMs    int  `json:"stringMs"`
 	// InGame is how many seconds into its game it happened.
 	InGame int `json:"inGame"`
 }

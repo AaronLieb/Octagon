@@ -4,7 +4,6 @@ package watcher
 
 import (
 	"fmt"
-	"github.com/charmbracelet/log"
 	"time"
 
 	"github.com/AaronLieb/octagon/characters"
@@ -42,18 +41,10 @@ const (
 	// counts from when the player last went this long without being hit,
 	// or from their respawn.
 	stringGap = 2500 * time.Millisecond
-	// maxHeal is the most a player heals at once: a bigger drop is a
-	// misread, or a respawn, which the stocks say.
-	maxHeal = 15
 	// A rise of more than maxHit, plus maxRate a second since the last read
 	// taken, is a misread: the reader has read 18.2% as 182.
 	maxHit  = 70
 	maxRate = 30
-	// altRises is how many times the reads a string rejects must rise, as a
-	// track of their own, for the string to take them: then it was the
-	// string that was wrong. A misread holds still: the reader has read a
-	// clear 133% as "1" for 7 s, and 69% as 690 for 6 s.
-	altRises = 2
 	// koWithin is the most a stock is counted after its KO, when its
 	// percent was last read hidden.
 	koWithin = 8 * time.Second
@@ -133,6 +124,9 @@ type String struct {
 	// the percent vanished, at the hit that took the stock: its damage never
 	// shows.
 	Start, Last, KO time.Time
+	// Estimated is whether To, the KO's percent, was only estimated: no
+	// read was sure of it.
+	Estimated bool
 }
 
 // Dealt is the damage the string dealt before the hit that took the stock.
@@ -166,17 +160,8 @@ type Tracker struct {
 	lost     int          // stocks lost in the game
 	atZero   int          // of them, lost without taking damage
 	names    []names      // the fighters the VS screen named, since the last game
-	strings  [2]String    // each player's string of hits so far, this stock
+	decoders [2]decoder   // each player's percents through this stock
 	hidden   [2]time.Time // when each player's percent last began to read hidden, as at a KO
-	seen     [2]time.Time // when each player's string last took a read
-	alts     [2]alt       // the reads each player's string rejected, as a track
-}
-
-// alt follows the reads a string rejects, by the same rules.
-type alt struct {
-	String
-	seen  time.Time
-	rises int
 }
 
 // names are the fighters named on the VS screen in a frame.
@@ -234,7 +219,7 @@ func (t *Tracker) wait(at time.Time) []Event {
 	t.percents = [2][]sample{}
 	t.last, t.sudden = snapshot{}, false
 	t.peak, t.lost, t.atZero = [2]int{}, 0, 0
-	t.strings, t.hidden, t.seen, t.alts = [2]String{}, [2]time.Time{}, [2]time.Time{}, [2]alt{}
+	t.decoders, t.hidden = [2]decoder{}, [2]time.Time{}
 	chars := t.fighters(at)
 	t.names = nil
 	return []Event{{Kind: GameStarted, At: at, Stocks: s0, Characters: chars}}
@@ -309,7 +294,9 @@ func (t *Tracker) play(at time.Time) []Event {
 		}
 	}
 	for side := range 2 {
-		t.noteHidden(at, side)
+		if !t.sudden {
+			t.decode(at, side)
+		}
 		p, ok := t.percent(side)
 		if !ok {
 			continue
@@ -323,7 +310,6 @@ func (t *Tracker) play(at time.Time) []Event {
 		if !t.sudden {
 			events = append(events, t.spike(at, side, p)...)
 			t.peak[side] = max(t.peak[side], p)
-			t.follow(at, side, p)
 		}
 	}
 	_, sok0 := t.stockCount(0)
@@ -355,103 +341,44 @@ func (t *Tracker) play(at time.Time) []Event {
 	return append(events, result)
 }
 
-// noteHidden notes when a player's percent begins to read hidden, from this
-// frame's read alone: at a KO it is hidden for under a second.
-func (t *Tracker) noteHidden(at time.Time, side int) {
+// decode gives a player's decoder this frame's read of their percent, and
+// notes when it begins to read hidden: at a KO it is hidden for under a
+// second.
+func (t *Tracker) decode(at time.Time, side int) {
 	r := t.reads[len(t.reads)-1].Reading[side]
-	if r.PercentSure < sure {
-		return
-	}
 	if r.Percent < 0 {
+		if r.PercentSure < sure {
+			return
+		}
 		if prev := t.reads; len(prev) < 2 || prev[len(prev)-2].Reading[side].Percent >= 0 {
-			t.hidden[side] = at
+			if at.Sub(t.hidden[side]) >= flicker {
+				t.hidden[side] = at
+			}
+			t.decoders[side].hidden(at)
 		}
-	}
-}
-
-// follow follows a player's string of hits from their percent. Within a
-// stock a percent only rises, but for small heals: a read that drops further
-// is a misread, or the 0 of a respawn, and the string waits for the stocks
-// to say which. A rise no hit could deal is a misread too. The reads it
-// rejects make a track of their own, which it takes once that rises
-// altRises times: a wrong read may have started it.
-func (t *Tracker) follow(at time.Time, side, p int) {
-	s, a := &t.strings[side], &t.alts[side]
-	if !s.On {
-		*s = String{On: true, From: p, To: p, Start: at, Last: at}
-		t.seen[side], *a = at, alt{}
 		return
 	}
-	if took, _ := take(s, t.seen[side], at, p); took {
-		t.seen[side], *a = at, alt{}
-		return
+	guesses := r.Guesses
+	if len(guesses) == 0 {
+		guesses = []hud.Guess{{Percent: r.Percent, P: r.PercentSure}}
 	}
-	if shifted(p, s.To) {
-		return
-	}
-	if !a.On {
-		a.String, a.seen = String{On: true, From: p, To: p, Start: at, Last: at}, at
-		return
-	}
-	took, rose := take(&a.String, a.seen, at, p)
-	if took {
-		a.seen = at
-	}
-	if rose {
-		a.rises++
-	}
-	if a.rises >= altRises {
-		log.Debug("A string took the reads it rejected", "side", side, "was", s.To, "now", a.To)
-		*s, t.seen[side], *a = a.String, at, alt{}
-	}
-}
-
-// shifted says whether a read is a percent near a string's with its digits
-// in the wrong places, as the reader reads them: 133 as 1 or 13, or 69.0
-// as 690.
-func shifted(p, to int) bool {
-	lo, hi := to-maxHeal, to+maxHit
-	if p >= 100 && p/10 >= lo && p/10 <= hi {
-		return true // a decimal read as a digit
-	}
-	for scale := 10; scale <= 100 && p > 0; scale *= 10 {
-		// Digits dropped: p is the first digits of a percent near the string's.
-		if p*scale+scale-1 >= lo && p*scale <= hi {
-			return true
-		}
-	}
-	return false
-}
-
-// take adds a read to a string, if it can be the string's next: whether it
-// took it, and whether the percent rose.
-func take(s *String, seen, at time.Time, p int) (took, rose bool) {
-	since := at.Sub(seen).Seconds()
-	if p < s.To-maxHeal || float64(p-s.To) > maxHit+maxRate*since {
-		return false, false
-	}
-	switch {
-	case p < s.To:
-		s.To = p // a heal
-	case p > s.To:
-		if at.Sub(s.Last) > stringGap {
-			s.From, s.Start = s.To, at // a new string
-		}
-		s.To, s.Last, rose = p, at, true
-	}
-	return true, rose
+	t.decoders[side].add(at, guesses)
 }
 
 // knockedOutBy is the string that ended in a player's stock being taken,
 // counted at a time when its icon goes at the respawn. The next starts from
 // there.
 func (t *Tracker) knockedOutBy(at time.Time, side int) String {
+	d := &t.decoders[side]
 	ko := t.hidden[side]
-	if at.Sub(ko) > koWithin || ko.Before(t.strings[side].Last) {
+	s, estimated := d.end(ko)
+	if at.Sub(ko) > koWithin || ko.Before(s.Last) {
 		ko = time.Time{} // not seen to vanish
+		s, estimated = d.end(ko)
 	}
-	s := t.strings[side].endedAt(ko)
-	t.strings[side], t.hidden[side] = String{}, time.Time{}
+	s = s.endedAt(ko)
+	s.Estimated = estimated && s.On
+	*d, t.hidden[side] = decoder{}, time.Time{}
 	return s
 }
 

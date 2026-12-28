@@ -142,7 +142,7 @@ func TestSessionCaptionsClips(t *testing.T) {
 	s.Tick(ctx, at.Add(time.Minute+clipDelay))
 	// Alice's last stock.
 	// A string from 20% to 140% in 8 s, ending in the KO.
-	str := String{On: true, From: 20, To: 140, Start: at.Add(110 * time.Second), Last: at.Add(118 * time.Second), KO: at.Add(118 * time.Second)}
+	str := String{On: true, From: 20, To: 140, Start: at.Add(110 * time.Second), Last: at.Add(118 * time.Second), KO: at.Add(118 * time.Second), Estimated: true}
 	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(2 * time.Minute), Side: 1, Stocks: 0, String: str}})
 	s.Handle(ctx, []Event{{Kind: GameWon, At: at.Add(2*time.Minute + 2*time.Second), Side: 0, Stocks: 3}})
 	s.Tick(ctx, at.Add(2*time.Minute+clipDelay))
@@ -158,7 +158,7 @@ func TestSessionCaptionsClips(t *testing.T) {
 				Moment: Moment{Kind: "combo", Side: 1, Dealt: 48, KOPercent: -1, Took: spikeWithin, In: time.Minute}},
 			// From a second before the string, timed at its last hit.
 			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + 11*time.Second, From: t0.Add(109 * time.Second),
-				Moment: Moment{Kind: "game", Side: 0, Dealt: 120, KOPercent: 140, Took: 8 * time.Second, In: 118 * time.Second}},
+				Moment: Moment{Kind: "game", Side: 0, Dealt: 120, KOPercent: 140, KOEstimated: true, Took: 8 * time.Second, In: 118 * time.Second}},
 		}
 		for i := range got {
 			got[i].File, got[i].ID = "", 0 // saved in the background, numbered in any order

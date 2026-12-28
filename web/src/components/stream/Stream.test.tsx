@@ -270,6 +270,7 @@ test('plays a clip of the set on stream from its game\'s timeline', async () => 
     { id: 8, game: 1, caption: 'GAME 1 · ALICE · 48% COMBO', seconds: 7, at, kind: 'combo' as const, entrant: 1 as const, dealt: 48, koPercent: -1, stringMs: 2000, inGame: 60 },
     { id: 9, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at, kind: 'game' as const, entrant: 1 as const, dealt: 0, koPercent: 131, stringMs: 0, inGame: 200 },
     { id: 10, game: 2, caption: 'GAME 2 · ALICE TAKES A STOCK', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: -1, koPercent: -1, stringMs: 0, inGame: 100 },
+    { id: 11, game: 2, caption: 'GAME 2 · BOB TAKES A STOCK', seconds: 9, at, kind: 'stock' as const, entrant: 2 as const, dealt: 30, koPercent: 166, koEstimated: true, stringMs: 4400, inGame: 150 },
   ];
   const games = [{ winner: 2 as const, p1Char: 'Palutena', p2Char: 'Palutena' }, { winner: 1 as const, p1Char: 'Palutena', p2Char: 'Captain Falcon' }];
   const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], lengths: [271, 215], clips, clipsOf: 1 };
@@ -289,6 +290,7 @@ test('plays a clip of the set on stream from its game\'s timeline', async () => 
   const game2 = within(replays).getByRole('list', { name: 'Game 2' });
   expect(within(game2).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
     "Play on stream: Alice takes a stock · 1:40. The damage wasn't read",
+    'Play on stream: Bob takes a stock · 2:30. ~+30% in 4.4 s · KO at ~166% (not read clearly)',
     'Play on stream: Alice wins the game · 3:20. One hit, at 131%',
   ]);
   await userEvent.click(within(game2).getByRole('button', { name: /Alice wins the game/ }));

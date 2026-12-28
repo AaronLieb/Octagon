@@ -82,6 +82,8 @@ export interface Clip {
   dealt?: number;
   /** The percent a stock was taken at, -1 if unknown or a combo. */
   koPercent?: number;
+  /** Whether koPercent, and so dealt, were estimated: the watcher wasn't sure of any read of it. */
+  koEstimated?: boolean;
   /** How long the string took, first hit to last. */
   stringMs?: number;
   /** How many seconds into its game it happened. */

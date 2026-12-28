@@ -447,7 +447,7 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
 				{1, 5, 3, 67, 2}, {1, 5, 3, -1, 2}, {6, 5, 3, 690, 2}, {1, 5, 3, 74, 2}, {1, 5, 3, 80, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
 			},
-			from: 67, to: 80,
+			from: 69, to: 80, // 690 is 69.0
 		},
 		{
 			// 36:02: a fresh stock's first percent read as 182.
@@ -489,25 +489,25 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 	}
 }
 
-func TestShifted(t *testing.T) {
+func TestMisplacedAs(t *testing.T) {
 	tests := []struct {
-		p, to int
-		want  bool
+		read, percent int
+		want          bool
 	}{
-		{1, 121, true},    // 133 read as its first digit
+		{1, 133, true},    // 133 read as its first digit
 		{13, 133, true},   // and as its first two
-		{15, 140, true},   // 15x, a little higher
-		{690, 67, true},   // 69.0 with the decimal as a digit
+		{15, 152, true},   // 15x
+		{690, 69, true},   // 69.0 with the decimal as a digit
 		{182, 18, true},   // 18.2
 		{30, 182, false},  // a real percent below a wrong one
-		{5, 121, false},   // 5x isn't near 121
+		{5, 121, false},   // 5x isn't 121
 		{0, 120, false},   // a respawn
 		{125, 121, false}, // a hit
 		{40, 30, false},
 	}
 	for _, tt := range tests {
-		if got := shifted(tt.p, tt.to); got != tt.want {
-			t.Errorf("shifted(%d, %d) = %v, want %v", tt.p, tt.to, got, tt.want)
+		if got := misplacedAs(tt.read, tt.percent); got != tt.want {
+			t.Errorf("misplacedAs(%d, %d) = %v, want %v", tt.read, tt.percent, got, tt.want)
 		}
 	}
 }

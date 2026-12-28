@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 )
 
 // net is a reader: 3x3 convolutions, each followed by ReLU and 2x2 max
@@ -182,6 +183,21 @@ func linear(x []float32, l layer) []float32 {
 }
 
 // argmax returns the best class and how sure the network is of it (softmax).
+// softmax is the scores as probabilities.
+func softmax(scores []float32) []float64 {
+	top := slices.Max(scores)
+	out := make([]float64, len(scores))
+	var sum float64
+	for i, s := range scores {
+		out[i] = math.Exp(float64(s - top))
+		sum += out[i]
+	}
+	for i := range out {
+		out[i] /= sum
+	}
+	return out
+}
+
 func argmax(scores []float32) (int, float64) {
 	best := 0
 	for i, s := range scores {

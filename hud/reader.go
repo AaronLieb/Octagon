@@ -1,9 +1,11 @@
 package hud
 
 import (
+	"cmp"
 	"embed"
 	"fmt"
 	"image"
+	"slices"
 )
 
 //go:embed models/percent.json models/stocks.json models/names.json
@@ -27,6 +29,15 @@ type Side struct {
 	// the reader is of every letter.
 	Name     string
 	NameSure float64
+	// Guesses are the likeliest percents, best first, while one is shown:
+	// what else the reader may have seen, for a read that can't be right.
+	Guesses []Guess
+}
+
+// Guess is a percent the reader may have seen, and how likely it is, 0..1.
+type Guess struct {
+	Percent int
+	P       float64
 }
 
 // Reading is the HUD of one frame: the left player, then the right.
@@ -72,7 +83,11 @@ func (r *Reader) Read(img image.Image) Reading {
 	var out Reading
 	for p := range out {
 		x := input(img, box(percentBox, p, img.Bounds()), r.percent.Width, r.percent.Height)
-		out[p].Percent, out[p].PercentSure = percentOf(r.percent.forward(x))
+		heads := r.percent.forward(x)
+		out[p].Percent, out[p].PercentSure = percentOf(heads)
+		if out[p].Percent >= 0 {
+			out[p].Guesses = guesses(heads)
+		}
 		x = input(img, box(stocksBox, p, img.Bounds()), r.stocks.Width, r.stocks.Height)
 		out[p].Stocks, out[p].StocksSure = stocksOf(r.stocks.forward(x))
 		out[p].Name, out[p].NameSure = r.name(img, p)
@@ -96,6 +111,46 @@ func percentOf(heads [][]float32) (int, float64) {
 		n = n*10 + d
 	}
 	return n, sure
+}
+
+const (
+	// maxGuesses is how many guesses a read keeps, and minGuess the least
+	// likely it keeps.
+	maxGuesses = 5
+	minGuess   = 0.01
+)
+
+// guesses are the likeliest percents the heads read, as whole numbers:
+// no blank among digits.
+func guesses(heads [][]float32) []Guess {
+	var digits [3][]float64
+	for i, head := range heads[1:4] {
+		digits[i] = softmax(head)
+	}
+	var out []Guess
+	for h := range 11 {
+		for t := range 11 {
+			for o := range 10 {
+				if h != blank && t == blank { // a hundreds digit needs a tens digit
+					continue
+				}
+				p := digits[0][h] * digits[1][t] * digits[2][o]
+				if p < minGuess {
+					continue
+				}
+				n := o
+				if t != blank {
+					n += 10 * t
+				}
+				if h != blank {
+					n += 100 * h
+				}
+				out = append(out, Guess{n, p})
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b Guess) int { return cmp.Compare(b.P, a.P) })
+	return out[:min(len(out), maxGuesses)]
 }
 
 // stocksOf decodes the stock heads: shown, then how many.

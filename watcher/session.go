@@ -126,6 +126,9 @@ type Moment struct {
 	// unknown. KOPercent is the percent a stock was taken at, -1 if unknown
 	// or a combo.
 	Dealt, KOPercent int
+	// KOEstimated is whether the KO's percent, and so Dealt, was estimated:
+	// no read was sure of it.
+	KOEstimated bool
 	// Took is how long the string took, first hit to last.
 	Took time.Duration
 	// In is how far into the game it happened.
@@ -183,6 +186,8 @@ type ClipInfo struct {
 	// KOPercent the percent a stock was taken at, -1 if unknown.
 	Dealt     int `json:"dealt"`
 	KOPercent int `json:"koPercent"`
+	// KOEstimated is whether they were estimated: no read was sure of them.
+	KOEstimated bool `json:"koEstimated,omitempty"`
 	// StringMs is how long the string took, first hit to last.
 	StringMs int `json:"stringMs"`
 	// InGame is how many seconds into its game it happened.
@@ -468,7 +473,7 @@ func (s *Session) knockOut(e Event) moment {
 		// respawn. Show the whole string.
 		at = str.KO
 		from = earliest(from, str.Start.Add(-stringLead))
-		m.Dealt, m.KOPercent, m.Took = str.Dealt(), str.To, str.Last.Sub(str.Start)
+		m.Dealt, m.KOPercent, m.Took, m.KOEstimated = str.Dealt(), str.To, str.Last.Sub(str.Start), str.Estimated
 	}
 	m.In = s.inGame(at)
 	if e.Stocks == 0 {
@@ -730,7 +735,7 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	for _, c := range s.savedClips() {
 		st.Clips = append(st.Clips, ClipInfo{
 			ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From,
-			Kind: c.Kind, Entrant: s.entrant(c.Side), Dealt: c.Dealt, KOPercent: c.KOPercent,
+			Kind: c.Kind, Entrant: s.entrant(c.Side), Dealt: c.Dealt, KOPercent: c.KOPercent, KOEstimated: c.KOEstimated,
 			StringMs: int(c.Took.Milliseconds()), InGame: int(c.In.Round(time.Second) / time.Second),
 		})
 	}

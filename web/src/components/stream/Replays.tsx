@@ -216,8 +216,11 @@ function describe(c: Clip, who: string) {
   if (!c.kind) return { title: c.caption, detail: `${c.seconds} s`, tag: '' }; // from a watcher before the timeline
   const title = c.kind === 'combo' ? `${who}: a combo · ${at}` : `${who} ${c.kind === 'game' ? 'wins the game' : 'takes a stock'} · ${at}`;
   if (c.kind === 'combo') return { title, detail: `+${dealt}% in ${took} s`, tag: `+${dealt}%` };
-  if (dealt > 0) return { title, detail: `+${dealt}% in ${took} s${ko >= 0 ? ` · KO at ${ko}%` : ''}`, tag: `+${dealt}%` };
-  if (dealt === 0 && ko >= 0) return { title, detail: `One hit, at ${ko}%`, tag: `${ko}%` };
+  // An estimate says so: the percent wasn't read clearly.
+  const about = c.koEstimated ? '~' : '';
+  const unclear = c.koEstimated ? ' (not read clearly)' : '';
+  if (dealt > 0) return { title, detail: `${about}+${dealt}% in ${took} s${ko >= 0 ? ` · KO at ${about}${ko}%` : ''}${unclear}`, tag: `${about}+${dealt}%` };
+  if (dealt === 0 && ko >= 0) return { title, detail: `One hit, at ${about}${ko}%${unclear}`, tag: `${about}${ko}%` };
   return { title, detail: "The damage wasn't read", tag: '' };
 }
 
