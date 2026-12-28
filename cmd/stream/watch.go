@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -99,7 +100,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 	client.SetStream(stream.ID)
 	var api watcher.Octagon = client
 	if cmd.Bool("dry-run") {
-		api = dryRun{client}
+		api = newDryRun(client)
 	}
 
 	log.Info("Watching", "source", source, "tournament", cmd.String("tournament"), "stream", stream.Name, "replays", scene != "")
@@ -171,10 +172,27 @@ func (c clips) Play(clips []watcher.Clip) error {
 	return obs.PlayClips(c.scene, c.media, out)
 }
 
-// dryRun says what would be saved instead of saving it.
-type dryRun struct{ *watcher.Client }
+// dryRun says what would be saved instead of saving it, and answers with
+// what it would have saved: otherwise the watcher would take start.gg's
+// games, which it didn't save, for a TO's, and start each game afresh.
+type dryRun struct {
+	watcher.Octagon
+	saved map[int][]watcher.Game // by set
+}
 
-func (d dryRun) Save(_ context.Context, set watcher.Set, games []watcher.Game, final bool) error {
+func newDryRun(api watcher.Octagon) *dryRun {
+	return &dryRun{Octagon: api, saved: map[int][]watcher.Game{}}
+}
+
+func (d *dryRun) Progress(ctx context.Context, set watcher.Set) ([]watcher.Game, error) {
+	if games, ok := d.saved[set.ID]; ok {
+		return slices.Clone(games), nil
+	}
+	return d.Octagon.Progress(ctx, set)
+}
+
+func (d *dryRun) Save(_ context.Context, set watcher.Set, games []watcher.Game, final bool) error {
+	d.saved[set.ID] = slices.Clone(games)
 	what := "save the games so far"
 	if final {
 		what = "report the set"
