@@ -293,3 +293,11 @@ test('keeps the last set\'s clips until the next set starts', async () => {
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0].body).toEqual({ streamId: 5, setId: 3, clip: 7 });
 });
+
+test('shows clips from an API that doesn\'t say their set as the watcher\'s', async () => {
+  const clips = [{ id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' }];
+  serve(page({ watcher: { streamId: 5, setId: 1, swapped: false, playing: true, stocks: [3, 2], games: [], clips } }));
+  render(<Stream />);
+  const replays = await screen.findByRole('region', { name: 'Replays' });
+  expect(within(replays).getByRole('heading')).toHaveTextContent(/^Replays$/);
+});

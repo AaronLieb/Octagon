@@ -29,7 +29,8 @@ export function Replays({ watcher, setId, setName, onPlay }: Props) {
   }, [starting, replaying]);
 
   const clips = watcher?.clips ?? [];
-  const of = watcher?.clipsOf ?? 0;
+  // An API from before clipsOf leaves it out: then they're of the watcher's set.
+  const of = watcher?.clipsOf || watcher?.setId || 0;
   if (clips.length === 0 || !of) return null;
   const other = of !== setId ? setName(of) ?? 'the last set' : '';
   const games = clips.map(c => c.game).filter((g, i, all) => all.indexOf(g) === i).sort((a, b) => a - b);
