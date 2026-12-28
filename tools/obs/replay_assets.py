@@ -6,7 +6,8 @@ overlay's style: sand plates, deep navy, brass rims, purple.
 Writes replay-tag.png (a 1920x1080 frame, transparent but for the REPLAY
 plate in the bottom right, mirroring the overlay's event box in the bottom
 left) and stinger.webm (VP9 with alpha, 60 fps): an octagon grows from the
-middle until it covers the screen, holds THE OCTAGON, then opens from the
+middle until it covers the screen, holds The Octagon's logo
+(web/public/octagon-logo.png), then opens from the
 middle onto the next scene. It says nothing about replays, so it works both
 into a replay and back to the game. obs/setup.go must match STINGER_POINT_MS.
 """
@@ -74,23 +75,25 @@ def ease_in(p):
 
 R_MAX = 1300  # its inradius, 1201, is more than half the diagonal: it covers the screen
 RIM = 18
+LOGO = Path(__file__).resolve().parents[2] / 'web/public/octagon-logo.png'
+LOGO_SIZE = 460  # px across, held
+_logo = None
 
 
 def emblem(img, scale):
-    """THE OCTAGON on a sand plate, in a brass ring, at the middle."""
-    if scale <= 0:
+    """The Octagon's logo at the middle, LOGO_SIZE across at scale 1."""
+    global _logo
+    size = int(LOGO_SIZE * scale)
+    if size < 2:
         return
-    cx, cy = W / 2, H / 2
-    d = ImageDraw.Draw(img)
-    r = 210 * scale
-    d.polygon(octagon(cx, cy, r), fill=BRASS)
-    d.polygon(octagon(cx, cy, r - 12 * scale), fill=DEEP)
-    d.polygon(octagon(cx, cy, r - 22 * scale), fill=SAND)
-    if scale > 0.3:
-        for line, dy, size in (('THE', -44, 40), ('OCTAGON', 18, 62)):
-            f = font(max(1, int(size * scale)))
-            w = d.textlength(line, font=f)
-            d.text((cx - w / 2, cy + dy * scale - size * scale / 2), line, font=f, fill=PURPLE)
+    if _logo is None:
+        _logo = Image.open(LOGO).convert('RGBA')
+        _logo = _logo.crop(_logo.getbbox())
+        _logo.thumbnail((LOGO_SIZE * 1.1, LOGO_SIZE * 1.1), Image.LANCZOS)
+    w, h = _logo.size
+    k = size / max(w, h)
+    logo = _logo.resize((max(1, int(w * k)), max(1, int(h * k))), Image.LANCZOS)
+    img.alpha_composite(logo, (int(W / 2 - logo.width / 2), int(H / 2 - logo.height / 2)))
 
 
 def frame(i):
