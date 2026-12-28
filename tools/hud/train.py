@@ -12,6 +12,7 @@ ship on everything.
 import argparse
 import csv
 import random
+import zlib
 from pathlib import Path
 
 import cv2
@@ -21,7 +22,7 @@ from torch import nn
 
 import model
 
-HOLD_OUT_EVERY = 5  # every 5th 5-minute stretch is for testing
+HOLD_OUT_EVERY = 5  # every 5th 5-minute stretch of each video is for testing
 
 
 def load(data, kind):
@@ -35,9 +36,10 @@ def load(data, kind):
 
 
 def held_out(crop_id):
-    # ids are <video>_<seconds>_<player>
-    seconds = float(crop_id.rsplit("_", 2)[1])
-    return int(seconds // 300) % HOLD_OUT_EVERY == HOLD_OUT_EVERY - 1
+    # ids are <video>_<seconds>_<player>. Which stretches are held out turns
+    # with the video, so that short videos, a set each, are held out too.
+    video, seconds, _ = crop_id.rsplit("_", 2)
+    return (int(float(seconds) // 300) + zlib.crc32(video.encode())) % HOLD_OUT_EVERY == HOLD_OUT_EVERY - 1
 
 
 def augment(img, rng):
