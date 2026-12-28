@@ -269,7 +269,7 @@ test('plays a clip of the set on stream', async () => {
     { id: 8, game: 1, caption: 'GAME 1 · ALICE · 48% COMBO', seconds: 7, at: '2026-12-22T20:02:00-08:00' },
     { id: 9, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at: '2026-12-22T20:09:00-08:00' },
   ];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips };
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
   serve(page({ games: won(2, 1), watcher }), page({ games: won(2, 1), watcher: { ...watcher, replaying: true } }));
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
@@ -282,10 +282,14 @@ test('plays a clip of the set on stream', async () => {
   expect(within(replays).getByRole('button', { name: /ALICE WINS IT/ })).toHaveTextContent('Starting…');
 });
 
-test("offers no clips of another set", async () => {
-  const clips = [{ id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' }];
-  serve(page({ watcher: { streamId: 5, setId: 99, swapped: false, playing: false, stocks: [0, 0], games: [], clips } }));
+test('keeps the last set\'s clips until the next set starts', async () => {
+  const clips = [{ id: 7, game: 1, caption: 'GAME 1 · ERIN TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' }];
+  // The next set is up, but its first game hasn't started: the watcher still has set 3's clips.
+  serve(page({ watcher: { streamId: 5, setId: 3, swapped: false, playing: false, stocks: [0, 0], games: [], clips, clipsOf: 3 } }));
   render(<Stream />);
-  await screen.findByRole('region', { name: 'On stream' });
-  expect(screen.queryByRole('region', { name: 'Replays' })).not.toBeInTheDocument();
+  const replays = await screen.findByRole('region', { name: 'Replays' });
+  expect(within(replays).getByRole('heading')).toHaveTextContent('Replays · Erin vs Frank');
+  await userEvent.click(within(replays).getByRole('button', { name: /ERIN TAKES A STOCK/ }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].body).toEqual({ streamId: 5, setId: 3, clip: 7 });
 });

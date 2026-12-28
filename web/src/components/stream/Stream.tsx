@@ -176,7 +176,11 @@ export function Stream() {
             <Replays
               watcher={value.watcher}
               setId={(ended ? ended.set.id : value.current?.id) ?? 0}
-              onPlay={clip => playClip((ended ? ended.set.id : value.current?.id) ?? 0, clip)}
+              setName={id => {
+                const s = [value.ended?.set, value.current, ...value.queue, ...value.sets].find(s => s?.id === id);
+                return s ? `${s.player1.name} vs ${s.player2.name}` : undefined;
+              }}
+              onPlay={playClip}
             />
             {reporting > 0 && value.current && !ended && (
               <section ref={reporter} className="stream-card reporter-card" aria-label="Report by hand">

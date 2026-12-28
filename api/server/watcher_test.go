@@ -106,7 +106,7 @@ func TestWatcherPlay(t *testing.T) {
 	// No watcher running: nothing to play it.
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
 
-	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9}]}`, http.StatusOK, nil)
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9}]}`, http.StatusOK, nil)
 	if s, _ := w.status(5); len(s.Clips) != 1 || s.Clips[0].Caption != "GAME 1 · BOB TAKES A STOCK" {
 		t.Errorf("clips shown = %+v", s.Clips)
 	}
@@ -124,6 +124,11 @@ func TestWatcherPlay(t *testing.T) {
 	}
 	answer = watcherAnswer{}
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
+
+	// Between games the watcher may lose the set on stream: its clips can
+	// still be played.
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":0,"clipsOf":100,"clips":[{"id":1,"game":1}]}`, http.StatusOK, nil)
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
 	if len(answer.Play) != 0 {
 		t.Errorf("play sent again: %v", answer.Play)
 	}

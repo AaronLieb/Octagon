@@ -3,17 +3,19 @@ import { Clip, WatcherStatus } from '../../types';
 
 interface Props {
   watcher: WatcherStatus | null;
-  /** The set shown: only its clips are offered. */
+  /** The set shown: clips of another are named for theirs. */
   setId: number;
-  /** Asks the watcher to play a clip on stream. */
-  onPlay: (clip: Clip) => Promise<void>;
+  /** Names a set, like "Alice vs Bob", if it's known. */
+  setName: (id: number) => string | undefined;
+  /** Asks the watcher to play a clip of a set on stream. */
+  onPlay: (setId: number, clip: Clip) => Promise<void>;
 }
 
 /** How long a clip picked shows as starting, if the watcher doesn't say it's playing. */
 const STARTING_MS = 8_000;
 
-/** The set's clips, by game, to play one on stream. */
-export function Replays({ watcher, setId, onPlay }: Props) {
+/** The last set's clips, by game, to play one on stream: the watcher keeps them until the next set starts. */
+export function Replays({ watcher, setId, setName, onPlay }: Props) {
   const [starting, setStarting] = useState(0);
   const replaying = !!watcher?.replaying;
   useEffect(() => {
@@ -26,14 +28,16 @@ export function Replays({ watcher, setId, onPlay }: Props) {
     return () => clearTimeout(t);
   }, [starting, replaying]);
 
-  const clips = watcher && watcher.setId === setId ? watcher.clips ?? [] : [];
-  if (clips.length === 0) return null;
+  const clips = watcher?.clips ?? [];
+  const of = watcher?.clipsOf ?? 0;
+  if (clips.length === 0 || !of) return null;
+  const other = of !== setId ? setName(of) ?? 'the last set' : '';
   const games = clips.map(c => c.game).filter((g, i, all) => all.indexOf(g) === i).sort((a, b) => a - b);
 
   const play = async (clip: Clip) => {
     setStarting(clip.id);
     try {
-      await onPlay(clip);
+      await onPlay(of, clip);
     } catch {
       setStarting(0);
     }
@@ -42,7 +46,7 @@ export function Replays({ watcher, setId, onPlay }: Props) {
   return (
     <section className="stream-card replays" aria-label="Replays">
       <div className="replays-head">
-        <h2>Replays</h2>
+        <h2>Replays{other && <span className="replays-of"> · {other}</span>}</h2>
         {replaying ? (
           <span className="replays-on"><span className="live-dot" aria-hidden="true" />Playing on stream</span>
         ) : (

@@ -42,8 +42,11 @@ type watcherStatus struct {
 	Unsure int `json:"unsure,omitempty"`
 	// Retrying is set while start.gg refuses the score for a passing reason.
 	Retrying *retrying `json:"retrying,omitempty"`
-	// Clips are the set's saved clips, in the order they happened.
+	// Clips are the last set's saved clips, in the order they happened:
+	// they stay until the watcher takes on the next set.
 	Clips []clipInfo `json:"clips"`
+	// ClipsOf is the set they are of.
+	ClipsOf int `json:"clipsOf,omitempty"`
 	// Replaying is set while replays play on stream.
 	Replaying bool      `json:"replaying,omitempty"`
 	At        time.Time `json:"at"`
@@ -221,8 +224,8 @@ func (w *watchers) play(c *gin.Context) {
 		c.JSON(http.StatusConflict, gin.H{"error": "No stream watcher is running on this stream: start octagon stream watch on the stream PC."})
 		return
 	}
-	if s.SetID != req.SetID || !slices.ContainsFunc(s.Clips, func(clip clipInfo) bool { return clip.ID == req.Clip }) {
-		c.JSON(http.StatusConflict, gin.H{"error": "The watcher no longer has that clip: it keeps only the set on stream's."})
+	if s.ClipsOf != req.SetID || !slices.ContainsFunc(s.Clips, func(clip clipInfo) bool { return clip.ID == req.Clip }) {
+		c.JSON(http.StatusConflict, gin.H{"error": "The watcher no longer has that clip: it keeps the last set's until the next set starts."})
 		return
 	}
 	if !slices.Contains(w.picked[req.StreamID], req.Clip) {

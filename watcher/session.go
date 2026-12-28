@@ -130,9 +130,12 @@ type Status struct {
 	Unsure int `json:"unsure,omitempty"`
 	// Retrying is set while start.gg refuses the score for a passing reason.
 	Retrying *Retrying `json:"retrying,omitempty"`
-	// Clips are the set's saved clips, in the order they happened, for a TO
-	// to play on stream.
+	// Clips are the last set's saved clips, in the order they happened, for
+	// a TO to play on stream. They stay until the watcher takes on the next
+	// set, at its first game.
 	Clips []ClipInfo `json:"clips"`
+	// ClipsOf is the set the clips are of, 0 for none.
+	ClipsOf int `json:"clipsOf,omitempty"`
 	// Replaying is set while replays play on stream.
 	Replaying bool `json:"replaying,omitempty"`
 }
@@ -187,6 +190,7 @@ type Session struct {
 	next    moment         // what the clip due shows
 	saving  sync.WaitGroup // clips being saved
 	clipID  int            // the last clip's ID: IDs aren't reused, even for another set
+	clipsOf int            // the set the clips are of
 
 	replay    sync.Mutex // held while replays play, so one waits for another
 	replaying bool       // guarded by mu
@@ -269,7 +273,7 @@ func (s *Session) adopt(ctx context.Context) {
 	s.take(games)
 	s.swapped, s.done, s.pending = false, false, false
 	s.mu.Lock()
-	s.clips = nil
+	s.clips, s.clipsOf = nil, set.ID
 	s.mu.Unlock()
 	log.Info("Watching set", "set", set.ID, "left", set.Player1, "right", set.Player2, "games", s.winners())
 }
@@ -628,6 +632,9 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	}
 	s.mu.Lock()
 	st.Replaying = s.replaying
+	if len(st.Clips) > 0 {
+		st.ClipsOf = s.clipsOf
+	}
 	s.mu.Unlock()
 	settings, err := s.api.Status(ctx, st)
 	if err != nil {

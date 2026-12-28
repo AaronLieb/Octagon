@@ -196,6 +196,39 @@ func TestSessionPlaysAClipATOPicks(t *testing.T) {
 	}
 }
 
+func TestSessionKeepsClipsUntilTheNextSet(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	at := game(s, t0, 0)
+	at = game(s, at, 0)
+	at = game(s, at, 0) // Alice wins 3 - 0: the replays play
+	<-clips.played
+	status := func() Status {
+		s.Tick(ctx, at)
+		at = at.Add(statusEvery)
+		return api.statuses[len(api.statuses)-1]
+	}
+	if st := status(); len(st.Clips) != 3 || st.ClipsOf != 100 {
+		t.Fatalf("after the set: clips %+v of %d, want its 3", st.Clips, st.ClipsOf)
+	}
+
+	// Nothing on stream at the next game: the clips stay.
+	api.onStage = false
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
+	if st := status(); st.SetID != 0 || len(st.Clips) != 3 || st.ClipsOf != 100 {
+		t.Errorf("with no set: clips %+v of %d, want the last set's", st.Clips, st.ClipsOf)
+	}
+
+	// The next set starts: they go.
+	api.onStage, api.set, api.saved = true, Set{ID: 101, Entrant1: 33, Entrant2: 44, Player1: "Carol", Player2: "Dan"}, nil
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
+	if st := status(); len(st.Clips) != 0 || st.ClipsOf != 0 {
+		t.Errorf("next set: clips %+v of %d, want none", st.Clips, st.ClipsOf)
+	}
+}
+
 func TestSessionSavesAnOverdueClipApart(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}

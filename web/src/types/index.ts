@@ -55,8 +55,10 @@ export interface WatcherStatus {
   unsure?: number;
   /** A save start.gg keeps refusing, which it is retrying. */
   retrying?: { since: string; tries: number; error: string };
-  /** The set's saved clips, in the order they happened. */
+  /** The last set's saved clips, in the order they happened: they stay until it takes on the next set. */
   clips?: Clip[] | null;
+  /** The set they are of. */
+  clipsOf?: number;
   /** Replays are playing on stream. */
   replaying?: boolean;
 }

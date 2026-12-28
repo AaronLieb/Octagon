@@ -831,6 +831,11 @@ button.game-card.chosen {
   font-size: 15px;
 }
 
+.replays-of {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
 .replays-on {
   display: inline-flex;
   align-items: center;
