@@ -1024,8 +1024,6 @@ button.game-card.chosen {
   gap: 6px;
 }
 
-.replays-key b { color: var(--text-primary); }
-.replays-key-text { margin-left: auto; }
 
 .replays-key-ring {
   width: 12px;

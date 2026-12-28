@@ -139,7 +139,6 @@ export function Replays({ watcher, setId, setOf, onPlay, onClear }: Props) {
         <span><span className="replays-key-ring stock" />Stock taken</span>
         <span><span className="replays-key-ring game" />Game won</span>
         <span><span className="replays-key-ring combo" />Combo</span>
-        <span className="replays-key-text"><b>+64%</b> dealt in the string before it · <b>128%</b> taken in one hit, at that percent</span>
       </div>
     </section>
   );
