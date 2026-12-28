@@ -811,16 +811,16 @@ button.game-card.chosen {
   }
 }
 
-/* Replays: the set's clips, to play one on stream. */
+/* Replays: the set's clips on a timeline per game, a lane per player. */
 .replays {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .replays-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
@@ -849,69 +849,191 @@ button.game-card.chosen {
   font-weight: 600;
 }
 
-.replays-game {
-  display: grid;
-  grid-template-columns: 64px 1fr;
-  gap: 10px;
-  align-items: start;
-}
-
-.replays-game-label {
-  padding-top: 8px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.replays-clips {
+.replays-game-head {
   display: flex;
-  flex-wrap: wrap;
+  align-items: baseline;
   gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  font-size: 12px;
 }
 
-.replay-clip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
-  background: var(--bg-primary);
-  color: var(--text-primary);
-  font: inherit;
+.replays-game-n {
   font-size: 13px;
-  cursor: pointer;
+  font-weight: 700;
 }
 
-.replay-clip:hover:not(:disabled) {
-  border-color: var(--accent);
+.replays-game-length {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.replay-clip:disabled {
-  cursor: default;
-  opacity: 0.6;
+.replays-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+  height: 110px;
 }
 
-.replay-clip.starting {
-  border-color: var(--accent);
-  opacity: 1;
+.replays-lanes {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 22px 0;
 }
 
-.replay-clip-icon {
-  color: var(--accent);
-  font-size: 11px;
-}
-
-.replay-clip-caption {
+.replays-lane-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
   font-weight: 600;
 }
 
-.replay-clip-length {
+.replays-lane-name > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.replays-track {
+  position: relative;
+  height: 110px;
+}
+
+.replays-line {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 53px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-color);
+}
+
+.replays-tick {
+  position: absolute;
+  top: 49px;
+  width: 1px;
+  height: 11px;
+  background: var(--secondary);
+}
+
+.replay-item { display: contents; }
+
+.replay-mark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.replay-mark.top { top: 0; }
+.replay-mark.bottom { top: 58px; }
+
+/* Near the end of the line, the tag goes before the marker. */
+.replay-mark.flip {
+  flex-direction: row-reverse;
+  transform: translateX(calc(-100% + 32px));
+}
+
+.replay-mark:disabled { cursor: default; }
+
+.replay-mark-ring {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 2px solid var(--text-secondary);
+  border-radius: 50%;
+  background: var(--bg-primary);
+}
+
+.replay-mark.game .replay-mark-ring { border-color: var(--ok); }
+.replay-mark.combo .replay-mark-ring { border-color: var(--accent-hover); }
+.replay-mark:hover:not(:disabled) .replay-mark-ring,
+.replay-mark:focus-visible .replay-mark-ring,
+.replay-mark.starting .replay-mark-ring {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.replay-mark-tag {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.replay-mark.game .replay-mark-tag { color: var(--ok); }
+.replay-mark.combo .replay-mark-tag { color: var(--accent-hover); }
+
+.replay-mark-tip {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 7px 10px;
+  border: 1px solid var(--secondary);
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  text-align: left;
+  pointer-events: none;
+}
+
+.replay-mark.top .replay-mark-tip { top: calc(100% + 4px); }
+.replay-mark.bottom .replay-mark-tip { bottom: calc(100% + 4px); }
+.replay-mark.flip .replay-mark-tip { left: auto; right: 0; }
+.replay-mark-tip strong { font-size: 13px; }
+.replay-mark-tip span { color: var(--text-secondary); }
+
+.replay-mark:hover .replay-mark-tip,
+.replay-mark:focus-visible .replay-mark-tip,
+.replay-mark.starting .replay-mark-tip {
+  display: flex;
+}
+
+.replays-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+.replays-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replays-key b { color: var(--text-primary); }
+.replays-key-text { margin-left: auto; }
+
+.replays-key-ring {
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--text-secondary);
+  border-radius: 50%;
+}
+
+.replays-key-ring.game { border-color: var(--ok); }
+.replays-key-ring.combo { border-color: var(--accent-hover); }

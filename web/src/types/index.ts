@@ -74,6 +74,18 @@ export interface Clip {
   seconds: number;
   /** When its moment began, RFC 3339. */
   at: string;
+  /** A stock taken, the game's last, or a combo. Missing from watchers before the timeline. */
+  kind?: 'stock' | 'game' | 'combo';
+  /** Who did it: 1 or 2, for entrant 1 or 2. */
+  entrant?: 1 | 2;
+  /** The damage of the string that led to it, -1 if unknown: 0 for a stock taken by one hit. */
+  dealt?: number;
+  /** The percent a stock was taken at, -1 if unknown or a combo. */
+  koPercent?: number;
+  /** How long the string took, first hit to last. */
+  stringMs?: number;
+  /** How many seconds into its game it happened. */
+  inGame?: number;
 }
 
 /** GET /api/stream: what's on a stream, and what could be. */

@@ -141,7 +141,9 @@ func TestSessionCaptionsClips(t *testing.T) {
 	s.Handle(ctx, []Event{{Kind: Spike, At: at.Add(time.Minute), Side: 0, From: 0, To: 48}})
 	s.Tick(ctx, at.Add(time.Minute+clipDelay))
 	// Alice's last stock.
-	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(2 * time.Minute), Side: 1, Stocks: 0}})
+	// A string from 20% to 140% in 8 s, ending in the KO.
+	str := String{On: true, From: 20, To: 140, Start: at.Add(110 * time.Second), Last: at.Add(118 * time.Second), KO: at.Add(118 * time.Second)}
+	s.Handle(ctx, []Event{{Kind: StockLost, At: at.Add(2 * time.Minute), Side: 1, Stocks: 0, String: str}})
 	s.Handle(ctx, []Event{{Kind: GameWon, At: at.Add(2*time.Minute + 2*time.Second), Side: 0, Stocks: 3}})
 	s.Tick(ctx, at.Add(2*time.Minute+clipDelay))
 	at = game(s, at.Add(3*time.Minute), 0)
@@ -150,9 +152,13 @@ func TestSessionCaptionsClips(t *testing.T) {
 	select {
 	case got := <-clips.played:
 		want := []Clip{
-			{Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Last: clipDelay + 2*time.Second + spikeWithin + spikeLead, From: t0.Add(30*time.Second - spikeWithin - spikeLead)},
-			{Game: 1, Caption: "GAME 1 · ALICE · 48% COMBO", Last: clipDelay + spikeWithin + spikeLead, From: t0.Add(time.Minute - spikeWithin - spikeLead)},
-			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + koLead, From: t0.Add(2*time.Minute - koLead)},
+			{Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Last: clipDelay + 2*time.Second + spikeWithin + spikeLead, From: t0.Add(30*time.Second - spikeWithin - spikeLead),
+				Moment: Moment{Kind: "stock", Side: 0, Dealt: -1, KOPercent: -1, In: 32 * time.Second}},
+			{Game: 1, Caption: "GAME 1 · ALICE · 48% COMBO", Last: clipDelay + spikeWithin + spikeLead, From: t0.Add(time.Minute - spikeWithin - spikeLead),
+				Moment: Moment{Kind: "combo", Side: 1, Dealt: 48, KOPercent: -1, Took: spikeWithin, In: time.Minute}},
+			// From a second before the string, timed at its last hit.
+			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + 11*time.Second, From: t0.Add(109 * time.Second),
+				Moment: Moment{Kind: "game", Side: 0, Dealt: 120, KOPercent: 140, Took: 8 * time.Second, In: 118 * time.Second}},
 		}
 		for i := range got {
 			got[i].File, got[i].ID = "", 0 // saved in the background, numbered in any order
@@ -181,6 +187,12 @@ func TestSessionPlaysAClipATOPicks(t *testing.T) {
 	st := api.statuses[len(api.statuses)-1]
 	if len(st.Clips) != 2 || st.Clips[0].Game != 1 || st.Clips[1].Game != 2 || st.Clips[1].Caption != "GAME 2 · BOB TAKES A STOCK" {
 		t.Fatalf("clips sent = %+v, want one for each game", st.Clips)
+	}
+	// Alice took game 1's stock, Bob game 2's, a minute in.
+	for i, entrant := range []int{1, 2} {
+		if c := st.Clips[i]; c.Entrant != entrant || c.Kind != "stock" || c.InGame != 60 || c.Dealt != -1 {
+			t.Errorf("clip %d sent = %+v, want a stock by entrant %d a minute in", i+1, c, entrant)
+		}
 	}
 
 	// A TO picks game 2's: it plays alone.

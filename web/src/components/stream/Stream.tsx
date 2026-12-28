@@ -182,9 +182,11 @@ export function Stream() {
             <Replays
               watcher={value.watcher}
               setId={(ended ? ended.set.id : value.current?.id) ?? 0}
-              setName={id => {
-                const s = [value.ended?.set, value.current, ...value.queue, ...value.sets].find(s => s?.id === id);
-                return s ? `${s.player1.name} vs ${s.player2.name}` : undefined;
+              setOf={id => {
+                if (value.ended?.set.id === id) return { set: value.ended.set, games: value.ended.games, swapped: value.ended.swapped };
+                if (value.current?.id === id) return { set: value.current, games: value.games, swapped: value.swapped };
+                const s = [...value.queue, ...value.sets].find(s => s.id === id);
+                return s && { set: s, games: [], swapped: false };
               }}
               onPlay={playClip}
               onClear={clearClips}

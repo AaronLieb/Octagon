@@ -60,6 +60,18 @@ type clipInfo struct {
 	// Seconds is how long it plays.
 	Seconds int       `json:"seconds"`
 	At      time.Time `json:"at"`
+	// Kind is "stock", "game" or "combo": empty from a watcher before the
+	// timeline, which sends none of what follows.
+	Kind string `json:"kind,omitempty"`
+	// Entrant is who did it, 1 or 2.
+	Entrant int `json:"entrant,omitempty"`
+	// Dealt is the damage of the string before it, -1 if unknown;
+	// KOPercent the percent a stock was taken at, -1 if unknown.
+	Dealt     int `json:"dealt"`
+	KOPercent int `json:"koPercent"`
+	StringMs  int `json:"stringMs"`
+	// InGame is how many seconds into its game it happened.
+	InGame int `json:"inGame"`
 }
 
 // retrying is a save the watcher keeps trying.

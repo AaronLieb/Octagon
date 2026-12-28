@@ -37,6 +37,13 @@ const (
 	spikeWithin = 2 * time.Second
 	// maxRise is more than any real rise within spikeWithin: a bigger one is a misread.
 	maxRise = 150
+	// stringGap ends a string of hits: the damage before a stock was taken
+	// counts from when the player last went this long without being hit,
+	// or from their respawn.
+	stringGap = 2500 * time.Millisecond
+	// respawned is the most a percent can be just after a respawn: a drop
+	// to more is healing, or a misread.
+	respawned = 5
 	// clockDelay is how long after a game starts (when the watcher sees both
 	// players at 0% for startAfter) its clock starts: after 3, 2, 1, GO!
 	// Measured at 2 to 2.5 s on eight games of Scrims Showdown 203.
@@ -93,12 +100,30 @@ type Event struct {
 	// Characters are the fighters of a GameStarted, left then right: their
 	// start.gg IDs, 0 if unknown.
 	Characters [2]int
+	// String is the damage Side took in the string that ended in a
+	// StockLost: unknown (On false) when no percent was read.
+	String String
 	// ButtonCheck marks the end (GameWon or Unclear) of a game under
 	// buttonCheck long in which more than half of the stocks lost were lost
 	// at 0%. Before a set's first game, it was players checking their
 	// controllers, not a game of the set.
 	ButtonCheck bool
 }
+
+// String is a run of hits on a player, none more than stringGap after the
+// last: what led up to a stock being taken.
+type String struct {
+	On bool
+	// From is the percent before its first hit, To after its last.
+	From, To int
+	// Start is when its first hit landed, Last its last shown. KO is when
+	// the percent vanished, at the hit that took the stock: its damage never
+	// shows.
+	Start, Last, KO time.Time
+}
+
+// Dealt is the damage the string dealt before the hit that took the stock.
+func (s String) Dealt() int { return s.To - s.From }
 
 type read struct {
 	at time.Time
@@ -128,6 +153,9 @@ type Tracker struct {
 	lost     int          // stocks lost in the game
 	atZero   int          // of them, lost without taking damage
 	names    []names      // the fighters the VS screen named, since the last game
+	strings  [2]String    // each player's string of hits so far, this stock
+	ended    [2]String    // a string that ended at a respawn not yet counted as a stock lost
+	gone     [2]time.Time // when each player's percent vanished, as at a KO
 }
 
 // names are the fighters named on the VS screen in a frame.
@@ -185,6 +213,7 @@ func (t *Tracker) wait(at time.Time) []Event {
 	t.percents = [2][]sample{}
 	t.last, t.sudden = snapshot{}, false
 	t.peak, t.lost, t.atZero = [2]int{}, 0, 0
+	t.strings, t.ended, t.gone = [2]String{}, [2]String{}, [2]time.Time{}
 	chars := t.fighters(at)
 	t.names = nil
 	return []Event{{Kind: GameStarted, At: at, Stocks: s0, Characters: chars}}
@@ -255,12 +284,15 @@ func (t *Tracker) play(at time.Time) []Event {
 				t.lose(side)
 			}
 			t.stocks[side] = n
-			events = append(events, Event{Kind: StockLost, At: at, Side: side, Stocks: n})
+			events = append(events, Event{Kind: StockLost, At: at, Side: side, Stocks: n, String: t.knockedOutBy(side)})
 		}
 	}
 	for side := range 2 {
 		p, ok := t.percent(side)
 		if !ok {
+			if t.strings[side].On && t.gone[side].IsZero() {
+				t.gone[side] = at
+			}
 			continue
 		}
 		shown = true
@@ -272,6 +304,7 @@ func (t *Tracker) play(at time.Time) []Event {
 		if !t.sudden {
 			events = append(events, t.spike(at, side, p)...)
 			t.peak[side] = max(t.peak[side], p)
+			t.follow(at, side, p)
 		}
 	}
 	_, sok0 := t.stockCount(0)
@@ -294,13 +327,64 @@ func (t *Tracker) play(at time.Time) []Event {
 	if loser := 1 - result.Side; result.Kind == GameWon && !result.OnTime && t.stocks[loser] > 0 {
 		// The last KO, which no read of the stocks showed.
 		t.lose(loser)
-		events = append(events, Event{Kind: StockLost, At: t.shownAt[loser], Side: loser, Stocks: 0})
+		events = append(events, Event{Kind: StockLost, At: t.shownAt[loser], Side: loser, Stocks: 0, String: t.knockedOutBy(loser)})
 	} else if loser, losers := t.knockedOut(); result.Kind == Unclear && losers == 1 && t.stocks[loser] > 0 {
 		// A game too short to call still ended on a KO, for a button check.
 		t.lose(loser)
 	}
 	result.ButtonCheck = at.Sub(t.started) < buttonCheck && t.lost > 0 && 2*t.atZero > t.lost
 	return append(events, result)
+}
+
+// follow follows a player's string of hits from their percent.
+func (t *Tracker) follow(at time.Time, side, p int) {
+	s := &t.strings[side]
+	gone := t.gone[side]
+	t.gone[side] = time.Time{} // shown again: smoke or a blink hid it, unless it's a respawn
+	switch {
+	case !s.On:
+		*s = String{On: true, From: p, To: p, Start: at, Last: at}
+	case p < s.To && p <= respawned:
+		// A respawn: the stock's string ended at its KO. The icon goes at
+		// the respawn too, so the stock may not be counted lost yet.
+		t.ended[side] = s.endedAt(gone)
+		*s = String{On: true, From: p, To: p, Start: at, Last: at}
+	case p < s.To:
+		s.To = p // healing, or a misread: not a new stock
+	case p > s.To:
+		if at.Sub(s.Last) > stringGap {
+			s.From, s.Start = s.To, at // a new string
+		}
+		s.To, s.Last = p, at
+	}
+}
+
+// knockedOutBy is the string that ended in a player's stock being taken.
+func (t *Tracker) knockedOutBy(side int) String {
+	if ended := t.ended[side]; ended.On {
+		t.ended[side] = String{}
+		return ended
+	}
+	s := t.strings[side].endedAt(t.gone[side])
+	t.strings[side], t.gone[side] = String{}, time.Time{}
+	return s
+}
+
+// endedAt ends a string with the KO at a time, when the percent vanished:
+// zero if it wasn't seen to. A KO more than stringGap after the last hit
+// came alone.
+func (s String) endedAt(ko time.Time) String {
+	if !s.On {
+		return s
+	}
+	if ko.IsZero() {
+		ko = s.Last
+	}
+	s.KO = ko
+	if ko.Sub(s.Last) > stringGap {
+		s.From, s.Start, s.Last = s.To, ko, ko
+	}
+	return s
 }
 
 // lose counts a stock a player lost, and whether they had taken damage.

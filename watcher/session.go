@@ -22,6 +22,11 @@ const (
 	// before the KO, and before the rise began.
 	koLead    = 6 * time.Second
 	spikeLead = 2 * time.Second
+	// stringLead is how much of a KO's clip plays before its string's
+	// first hit, and longestClip the most a clip plays: the replay buffer
+	// keeps more.
+	stringLead  = time.Second
+	longestClip = 20 * time.Second
 	// statusEvery is how often the watcher tells the stream page what it sees.
 	statusEvery = 2 * time.Second
 	// retryEvery is how often a report start.gg refused for a passing reason is retried.
@@ -108,6 +113,23 @@ type Clip struct {
 	// From is when the moment began: clips play in this order, whatever
 	// order they were saved in.
 	From time.Time
+	Moment
+}
+
+// Moment is what a clip shows, for the stream page's timeline.
+type Moment struct {
+	// Kind is "stock", "game" (the game's last stock) or "combo".
+	Kind string
+	// Side is the side of the screen of the player who did it: 0 left, 1 right.
+	Side int
+	// Dealt is the damage of the string, or combo, that led to it: -1 if
+	// unknown. KOPercent is the percent a stock was taken at, -1 if unknown
+	// or a combo.
+	Dealt, KOPercent int
+	// Took is how long the string took, first hit to last.
+	Took time.Duration
+	// In is how far into the game it happened.
+	In time.Duration
 }
 
 // Status is what the watcher sees, for the stream page.
@@ -153,6 +175,18 @@ type ClipInfo struct {
 	Seconds int `json:"seconds"`
 	// At is when its moment began.
 	At time.Time `json:"at"`
+	// Kind is "stock", "game" or "combo".
+	Kind string `json:"kind"`
+	// Entrant is who did it, 1 or 2, as the sides are now.
+	Entrant int `json:"entrant"`
+	// Dealt is the damage of the string that led to it, -1 if unknown;
+	// KOPercent the percent a stock was taken at, -1 if unknown.
+	Dealt     int `json:"dealt"`
+	KOPercent int `json:"koPercent"`
+	// StringMs is how long the string took, first hit to last.
+	StringMs int `json:"stringMs"`
+	// InGame is how many seconds into its game it happened.
+	InGame int `json:"inGame"`
 }
 
 // Retrying is a save the watcher keeps trying.
@@ -421,22 +455,58 @@ type moment struct {
 	caption string
 	rank    int // a game-winning KO 3, a KO 2, a combo 1
 	from    time.Time
+	Moment
 }
 
 // knockOut is the moment a stock was taken.
 func (s *Session) knockOut(e Event) moment {
 	name, game := s.nameOn(1-e.Side), len(s.games)+1
-	if e.Stocks == 0 {
-		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, e.At.Add(-koLead)}
+	from, at := e.At.Add(-koLead), e.At
+	m := Moment{Kind: "stock", Side: 1 - e.Side, Dealt: -1, KOPercent: -1}
+	if str := e.String; str.On {
+		// The KO was when the percent vanished: the stock is counted at the
+		// respawn. Show the whole string.
+		at = str.KO
+		from = earliest(from, str.Start.Add(-stringLead))
+		m.Dealt, m.KOPercent, m.Took = str.Dealt(), str.To, str.Last.Sub(str.Start)
 	}
-	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, e.At.Add(-koLead)}
+	from = latest(from, e.At.Add(clipDelay-longestClip))
+	m.In = s.inGame(at)
+	if e.Stocks == 0 {
+		m.Kind = "game"
+		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, from, m}
+	}
+	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, from, m}
 }
 
 // combo is the moment a player's percent rose quickly: the other player's.
 func (s *Session) combo(e Event) moment {
 	game := len(s.games) + 1
+	m := Moment{Kind: "combo", Side: 1 - e.Side, Dealt: e.To - e.From, KOPercent: -1, Took: spikeWithin, In: s.inGame(e.At)}
 	return moment{game, fmt.Sprintf("GAME %d · %s · %d%% COMBO", game, s.nameOn(1-e.Side), e.To-e.From),
-		1, e.At.Add(-spikeWithin - spikeLead)}
+		1, e.At.Add(-spikeWithin - spikeLead), m}
+}
+
+// inGame is how far into the game being played a time is.
+func (s *Session) inGame(at time.Time) time.Duration {
+	if s.started.IsZero() || at.Before(s.started) {
+		return 0
+	}
+	return at.Sub(s.started)
+}
+
+func earliest(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
+func latest(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }
 
 // nameOn is the name of the player on a side of the screen, short enough for
@@ -480,7 +550,9 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 		s.next = m
 	} else {
 		if m.rank >= s.next.rank {
-			s.next.caption, s.next.rank = m.caption, m.rank
+			// The bigger moment says what the clip is: a combo that ends
+			// in a stock is the stock's string.
+			s.next.caption, s.next.rank, s.next.Moment = m.caption, m.rank, m.Moment
 		}
 		if m.from.Before(s.next.from) {
 			s.next.from = m.from
@@ -598,7 +670,7 @@ func (s *Session) saveClip(m moment, at time.Time) {
 	}
 	s.mu.Lock()
 	s.clipID++
-	s.clips = append(s.clips, Clip{ID: s.clipID, Game: m.game, File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from})
+	s.clips = append(s.clips, Clip{ID: s.clipID, Game: m.game, File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from, Moment: m.Moment})
 	s.mu.Unlock()
 }
 
@@ -654,7 +726,11 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	}
 	st.Clips = []ClipInfo{}
 	for _, c := range s.savedClips() {
-		st.Clips = append(st.Clips, ClipInfo{ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From})
+		st.Clips = append(st.Clips, ClipInfo{
+			ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From,
+			Kind: c.Kind, Entrant: s.entrant(c.Side), Dealt: c.Dealt, KOPercent: c.KOPercent,
+			StringMs: int(c.Took.Milliseconds()), InGame: int(c.In.Round(time.Second) / time.Second),
+		})
 	}
 	s.mu.Lock()
 	st.Replaying = s.replaying

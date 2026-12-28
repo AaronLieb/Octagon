@@ -106,8 +106,10 @@ func TestWatcherPlay(t *testing.T) {
 	// No watcher running: nothing to play it.
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
 
-	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9}]}`, http.StatusOK, nil)
-	if s, _ := w.status(5); len(s.Clips) != 1 || s.Clips[0].Caption != "GAME 1 · BOB TAKES A STOCK" {
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9,`+
+		`"kind":"stock","entrant":2,"dealt":64,"koPercent":118,"stringMs":4200,"inGame":135}]}`, http.StatusOK, nil)
+	want := clipInfo{ID: 1, Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Seconds: 9, Kind: "stock", Entrant: 2, Dealt: 64, KOPercent: 118, StringMs: 4200, InGame: 135}
+	if s, _ := w.status(5); len(s.Clips) != 1 || s.Clips[0] != want {
 		t.Errorf("clips shown = %+v", s.Clips)
 	}
 	// One it doesn't have, or of another set, can't be played.

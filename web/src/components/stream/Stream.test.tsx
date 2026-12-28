@@ -263,23 +263,58 @@ test('shows the next set once the minute is up', async () => {
   expect(screen.queryByRole('region', { name: 'Between sets' })).not.toBeInTheDocument();
 });
 
-test('plays a clip of the set on stream', async () => {
+test('plays a clip of the set on stream from its game\'s timeline', async () => {
+  const at = '2026-12-22T20:01:00-08:00';
   const clips = [
-    { id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' },
-    { id: 8, game: 1, caption: 'GAME 1 · ALICE · 48% COMBO', seconds: 7, at: '2026-12-22T20:02:00-08:00' },
-    { id: 9, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at: '2026-12-22T20:09:00-08:00' },
+    { id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 12, at, kind: 'stock' as const, entrant: 2 as const, dealt: 64, koPercent: 118, stringMs: 4200, inGame: 135 },
+    { id: 8, game: 1, caption: 'GAME 1 · ALICE · 48% COMBO', seconds: 7, at, kind: 'combo' as const, entrant: 1 as const, dealt: 48, koPercent: -1, stringMs: 2000, inGame: 60 },
+    { id: 9, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at, kind: 'game' as const, entrant: 1 as const, dealt: 0, koPercent: 131, stringMs: 0, inGame: 200 },
+    { id: 10, game: 2, caption: 'GAME 2 · ALICE TAKES A STOCK', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: -1, koPercent: -1, stringMs: 0, inGame: 100 },
   ];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
-  serve(page({ games: won(2, 1), watcher }), page({ games: won(2, 1), watcher: { ...watcher, replaying: true } }));
+  const games = [{ winner: 2 as const, p1Char: 'Palutena', p2Char: 'Palutena' }, { winner: 1 as const, p1Char: 'Palutena', p2Char: 'Captain Falcon' }];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], lengths: [271, 215], clips, clipsOf: 1 };
+  serve(page({ games, watcher }), page({ games, watcher: { ...watcher, replaying: true } }));
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
-  // By game, without the game in each caption.
-  expect(within(replays).getByRole('list', { name: 'Game 1' })).toHaveTextContent('BOB TAKES A STOCK9 s▶ALICE · 48% COMBO7 s');
-  expect(within(replays).getByRole('list', { name: 'Game 2' })).toHaveTextContent('ALICE WINS IT9 s');
-  await userEvent.click(within(replays).getByRole('button', { name: 'Play on stream: GAME 2 · ALICE WINS IT' }));
+  // In the order they happened, each with the damage of the string before it.
+  const game1 = within(replays).getByRole('list', { name: 'Game 1' });
+  expect(within(game1).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
+    'Play on stream: Alice: a combo · 1:00. +48% in 2 s',
+    'Play on stream: Bob takes a stock · 2:15. +64% in 4.2 s · KO at 118%',
+  ]);
+  expect(game1).toHaveTextContent('+48%');
+  expect(game1).toHaveTextContent('+64%');
+  // A ditto says so: the lanes name the players.
+  expect(replays).toHaveTextContent('Game 1Bob won· a Palutena ditto4:31');
+  const game2 = within(replays).getByRole('list', { name: 'Game 2' });
+  expect(within(game2).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
+    "Play on stream: Alice takes a stock · 1:40. The damage wasn't read",
+    'Play on stream: Alice wins the game · 3:20. One hit, at 131%',
+  ]);
+  await userEvent.click(within(game2).getByRole('button', { name: /Alice wins the game/ }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/play', body: { streamId: 5, setId: 1, clip: 9 } });
-  expect(within(replays).getByRole('button', { name: /ALICE WINS IT/ })).toHaveTextContent('Starting…');
+  expect(within(game2).getByRole('button', { name: /Alice wins the game/ })).toHaveTextContent('Starting…');
+});
+
+test('puts moments close together side by side, each player in their own lane', async () => {
+  const at = '2026-12-22T20:01:00-08:00';
+  const moment = (id: number, entrant: 1 | 2, inGame: number) =>
+    ({ id, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant, dealt: 30, koPercent: 120, stringMs: 1000, inGame });
+  const clips = [moment(7, 1, 60), moment(8, 1, 62), moment(9, 2, 61)];
+  // Alice, entrant 1, is on the right of the screen: she's the bottom lane.
+  const watcher = { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 2] as [number, number], games: [], clips, clipsOf: 1 };
+  serve(page({ swapped: true, watcher }));
+  render(<Stream />);
+  const game = await screen.findByRole('list', { name: 'Game 1' });
+  const [first, other, second] = within(game).getAllByRole('button');
+  const left = (b: HTMLElement) => parseFloat(b.style.left);
+  expect(left(second) - left(first)).toBeGreaterThanOrEqual(76);
+  // Pushed back from the end of the line, which is only as long as the game so far.
+  expect(left(second)).toBeLessThanOrEqual(560 - 32);
+  expect(first).toHaveClass('bottom');
+  expect(other).toHaveClass('top');
+  expect(within(screen.getByRole('region', { name: 'Replays' })).getByText('In play')).toBeInTheDocument();
 });
 
 test('keeps the last set\'s clips until the next set starts', async () => {

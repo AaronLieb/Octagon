@@ -363,3 +363,42 @@ func TestTrackerButtonCheck(t *testing.T) {
 		})
 	}
 }
+
+func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
+	start := frame{2, 0, 3, 0, 3}
+	long := frame{80, 5, 3, 5, 3}
+	events := run([]frame{
+		start, long,
+		// Hits a second apart from 5%, then the KO: the percent goes, and
+		// the icon with it at the respawn.
+		{1, 5, 3, 30, 3}, {1, 5, 3, 62, 3}, {1, 5, 3, 90, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+		// Hit to 30%, then nothing for 4 s: the string that takes the
+		// stock starts from 30%.
+		{1, 5, 3, 30, 2}, {4, 5, 3, 30, 2}, {1, 5, 3, 70, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+		// Hit to 50%, then 4 s later the KO, alone: no string before it.
+		{1, 5, 3, 50, 1}, {4, 5, 3, 50, 1}, {6, 5, 3, -1, 1}, {3, 5, 3, 0, 0},
+	}, 0)
+	var lost []Event
+	for _, e := range events {
+		if e.Kind == StockLost {
+			lost = append(lost, e)
+		}
+	}
+	if len(lost) != 3 {
+		t.Fatalf("stocks lost: %+v", lost)
+	}
+	for i, want := range []struct {
+		from, to int
+		took     time.Duration
+	}{{5, 90, 2 * time.Second}, {30, 70, 0}, {50, 50, 0}} {
+		s := lost[i].String
+		took := s.Last.Sub(s.Start)
+		if !s.On || s.From != want.from || s.To != want.to || took < want.took-500*time.Millisecond || took > want.took+500*time.Millisecond {
+			t.Errorf("stock %d: string %+v (%s), want %d%% to %d%% in about %s", i+1, s, took, want.from, want.to, want.took)
+		}
+		// The KO was when the percent went, 6 s before the respawn.
+		if gap := lost[i].At.Sub(s.KO); gap < 5*time.Second || gap > 7*time.Second {
+			t.Errorf("stock %d: KO %s before the stock was counted, want about 6 s: when the percent went", i+1, gap)
+		}
+	}
+}

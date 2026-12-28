@@ -107,6 +107,10 @@ func describe(e watcher.Event) string {
 		}
 		return fmt.Sprintf("game started, %d stocks each: %s vs %s", e.Stocks, names[0], names[1])
 	case watcher.StockLost:
+		if str := e.String; str.On {
+			return fmt.Sprintf("%s lost a stock, %d left: %d%% to %d%% in %.1f s, KO %.0f s before", side, e.Stocks,
+				str.From, str.To, str.Last.Sub(str.Start).Seconds(), e.At.Sub(str.Last).Seconds())
+		}
 		return fmt.Sprintf("%s lost a stock, %d left", side, e.Stocks)
 	case watcher.Spike:
 		return fmt.Sprintf("%s took %d%% to %d%%", side, e.From, e.To)
