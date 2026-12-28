@@ -350,7 +350,9 @@ func (t *Tracker) decode(at time.Time, side int) {
 		if r.PercentSure < sure {
 			return
 		}
-		if prev := t.reads; len(prev) < 2 || prev[len(prev)-2].Reading[side].Percent >= 0 {
+		// The first frame surely hidden: one before may be hidden, unsurely
+		// (SS203 2:08:43).
+		if prev := t.reads; len(prev) < 2 || !surelyHidden(prev[len(prev)-2].Reading[side]) {
 			d := &t.decoders[side]
 			d.hidden(at)
 			if ko := d.koAt(); !ko.IsZero() {
@@ -378,6 +380,9 @@ func (t *Tracker) respawned(at time.Time, side int) bool {
 	}
 	return !t.hidden[side].IsZero() && at.Sub(t.hidden[side]) <= koWithin
 }
+
+// surelyHidden says whether a read surely shows no percent.
+func surelyHidden(s hud.Side) bool { return s.Percent < 0 && s.PercentSure >= sure }
 
 // knockedOutBy is the string that ended in a player's stock being taken,
 // counted at a time when its icon goes at the respawn. The next starts from

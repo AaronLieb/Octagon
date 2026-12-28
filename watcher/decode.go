@@ -27,8 +27,10 @@ type decoderState struct {
 	cost   []float64
 	frames int
 	at     time.Time
-	top    int  // the likeliest percent then
-	lower  bool // a frame since was read surely lower, as a respawn's 0
+	top    int // the likeliest percent then
+	// low and read: a frame since was read surely, and one under half the
+	// percent then (a respawn's 0, or a misread of it).
+	low, read bool
 }
 
 const (
@@ -42,6 +44,10 @@ const (
 	// wrong.
 	misread   = 0.02
 	misplaced = 0.3
+	// doubt is how much of what the reader isn't sure of may be any
+	// percent: an unsure read just before a KO (64%, then 125% at 0.58,
+	// SS203 3:15:59) mustn't be enough for a rise.
+	doubt = 0.1
 	// hitCost and risePer, a percent risen, make a run rise only when reads
 	// say so, and not far for few: a whole stock rises about 150%. It never
 	// drops: heals are rare and small, and steps of one add up to a fall.
@@ -54,7 +60,8 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 	emit := emission(guesses)
 	if k := d.kept; k != nil {
 		for _, p := range sureOf(guesses) {
-			k.lower = k.lower || p < k.top
+			k.low = k.low || 2*p < k.top
+			k.read = true
 		}
 	}
 	if d.cost == nil {
@@ -95,12 +102,14 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 }
 
 // hidden notes that the percent began to read hidden, as at a KO. It
-// flickers back as it goes: reads between of a lower percent (the respawn's,
-// or a misread of it) don't count. Ones as high or higher are the stock's:
-// the KO hit flashes the percent hidden for a frame, then rolls its damage
-// up, blurred, before it vanishes (SS203 8:09: 105, hidden, 120, 128, 122).
+// flickers back as it goes: reads between don't count, unless one is sure
+// and none surely far lower. Those are the stock's: the KO hit flashes the
+// percent hidden for a frame, then rolls its damage up, blurred, before it
+// vanishes (SS203 8:09: 105, hidden, 120, 128, 122). A respawn's 0 is far
+// lower, and the KO's explosion misread (22:34: 120, hidden, 152 at 0.78)
+// isn't sure.
 func (d *decoder) hidden(at time.Time) {
-	if k := d.kept; k != nil && at.Sub(k.at) < flicker && k.lower {
+	if k := d.kept; k != nil && at.Sub(k.at) < flicker && (k.low || !k.read) {
 		return
 	}
 	if d.cost != nil {
@@ -179,9 +188,13 @@ func (d *decoder) end(ko time.Time) (String, bool) {
 // percent guessed, higher for one with its digits misplaced, highest for any
 // other.
 func emission(guesses []hud.Guess) []float64 {
+	top := 0.0
+	for _, g := range guesses {
+		top = max(top, g.P)
+	}
 	like := make([]float64, topPercent+1)
 	for i := range like {
-		like[i] = misread
+		like[i] = misread + doubt*(1-top)
 	}
 	for _, g := range guesses {
 		if g.Percent > topPercent {

@@ -54,6 +54,12 @@ func TestDecoder(t *testing.T) {
 			from: 121, to: 166, estimated: true,
 		},
 		{
+			// SS203 at 3:15:59: a single unsure read before the KO.
+			name:  "an unsure read alone",
+			reads: append(repeat(20, sureRead(64)), []hud.Guess{{125, 0.58}, {64, 0.1}}),
+			from:  64, to: 64, estimated: false,
+		},
+		{
 			// SS203 at 14:17: 69.0% read as 690 for 6 s, after a stock's
 			// worth of reads.
 			name:  "a decimal read as a digit",
@@ -116,6 +122,10 @@ func TestDecoderFlickers(t *testing.T) {
 		// then rolls its damage up before it vanishes.
 		{"the KO hit's damage after a flash", [][]hud.Guess{sureRead(120), sureRead(128), sureRead(122)}, 122, true},
 		{"the respawn's percent misread", [][]hud.Guess{sureRead(26)}, 105, false},
+		// 2:30:12: a misread first, unsurely, then the KO hit's damage.
+		{"an unsure misread higher, then a sure read", [][]hud.Guess{{{Percent: 147, P: 0.77}}, sureRead(120), sureRead(120)}, 120, true},
+		// 22:34: the KO's explosion, read unsurely.
+		{"an unsure read higher", [][]hud.Guess{{{Percent: 152, P: 0.78}}}, 105, false},
 		{"the respawn's 0", [][]hud.Guess{sureRead(0), sureRead(0)}, 105, false},
 	}
 	for _, tt := range tests {
