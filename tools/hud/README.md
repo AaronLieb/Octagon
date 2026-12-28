@@ -43,7 +43,10 @@ Then label, train and check, and go round again with the model's reads:
 ```
 
 `autolabel.py` follows each player through time: a percent stays, rises,
-drops to 0 at a KO, or is hidden, and stocks drop at each respawn. It takes
+drops to 0 at a KO, or is hidden, and comes back no lower, or at 0 after a
+respawn. Stocks drop at each respawn. (A path that could come back lower
+learnt the worst misread there is: Vision and the model both read 133% by
+its first digit, "1", and labels said so for 12 s on Scrims Showdown 203.) It takes
 the path that agrees most with Vision and, with `--pred`, the model.
 `predict.py` writes `labels/<kind>.pred.csv`; look at where it disagrees with
 the labels with `sheet.py` (a contact sheet of crops with labels printed on
@@ -63,6 +66,24 @@ call them hidden.
 
 `octagon stream test` prints when each game starts and ends, which makes a
 `games.csv` for a VOD the watcher already reads.
+
+## Checking KO percents
+
+The replays show the percent each stock was taken at, so the watcher is
+scored on those, not only on games. For a VOD, make contact sheets of each
+KO's last frames and write what they show to `truth/<vod>.csv`:
+
+```bash
+octagon stream test --reads vod.mp4 > run.txt
+.venv/bin/python ko_sheets.py vod.mp4 run.txt sheets/
+octagon stream test --truth truth/vod.csv vod.mp4 | tail -30
+```
+
+Each row has `before`, the steady percent before the hit that took the
+stock, and `after`, the last percent shown before it vanished: the KO hit's
+damage rolls up for a moment, blurred. `after` is the KO's percent: blank
+when the hit added none, `?` when too blurred to read. Keep the VODs a model
+is scored on out of its training.
 
 ## Export
 

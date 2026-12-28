@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"time"
@@ -31,6 +32,7 @@ in the video. Nothing is reported. Needs ffmpeg.`,
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width frames are scaled to, as OBS screenshots would be"},
 			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
 			&cli.BoolFlag{Name: "reads", Aliases: []string{"r"}, Usage: "print every frame's read too"},
+			&cli.StringFlag{Name: "truth", Aliases: []string{"t"}, Usage: "score KO percents against a file of them checked by hand, like tools/hud/truth/ult32.csv"},
 		},
 		Action: test,
 	}
@@ -43,6 +45,14 @@ func test(ctx context.Context, cmd *cli.Command) error {
 	start, err := clock(cmd.String("start"))
 	if err != nil {
 		return err
+	}
+	var score *koScore
+	if path := cmd.String("truth"); path != "" {
+		truth, err := readTruth(path)
+		if err != nil {
+			return err
+		}
+		score = &koScore{truth: truth}
 	}
 	end, err := clock(cmd.String("end"))
 	if err != nil {
@@ -89,7 +99,13 @@ func test(ctx context.Context, cmd *cli.Command) error {
 		}
 		for _, e := range tracker.Add(at, r) {
 			fmt.Printf("%s  %s\n", stamp(e.At.Sub(base)), describe(e))
+			if score != nil {
+				score.add(e.At.Sub(base), e)
+			}
 		}
+	}
+	if score != nil {
+		score.report(os.Stdout)
 	}
 	return nil
 }
@@ -108,8 +124,12 @@ func describe(e watcher.Event) string {
 		return fmt.Sprintf("game started, %d stocks each: %s vs %s", e.Stocks, names[0], names[1])
 	case watcher.StockLost:
 		if str := e.String; str.On {
-			return fmt.Sprintf("%s lost a stock, %d left: %d%% to %d%% in %.1f s, KO %.0f s before", side, e.Stocks,
-				str.From, str.To, str.Last.Sub(str.Start).Seconds(), e.At.Sub(str.Last).Seconds())
+			estimated := ""
+			if str.Estimated {
+				estimated = " (estimated)"
+			}
+			return fmt.Sprintf("%s lost a stock, %d left: %d%% to %d%%%s in %.1f s, KO %.0f s before", side, e.Stocks,
+				str.From, str.To, estimated, str.Last.Sub(str.Start).Seconds(), e.At.Sub(str.KO).Seconds())
 		}
 		return fmt.Sprintf("%s lost a stock, %d left", side, e.Stocks)
 	case watcher.Spike:

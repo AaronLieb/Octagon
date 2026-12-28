@@ -1,0 +1,31 @@
+# KO percents in ult32.mp4, checked by hand on ko_sheets.py's sheets.
+# time: when the watcher counts the stock lost, in the video; side: L or R,
+# who lost it. before: their percent before the hit that took the stock;
+# after: the last percent shown before it vanished, the KO's (blank when the
+# hit added none, ? when it showed too blurred to read).
+time,side,before,after
+0:01:20,L,121,140
+0:01:58,R,128,?
+0:02:52,L,130,147
+0:03:28,R,148,163
+0:04:36,R,94,109
+0:06:41,L,127,152
+0:07:24,R,151,167
+0:08:37,L,164,175
+0:09:47,R,157,173
+0:09:57,R,28,58
+0:12:25,R,114,134
+0:12:39,L,80,
+0:13:29,L,114,125
+0:13:59,R,128,143
+0:15:32,L,122,136
+0:17:44,L,98,
+0:18:24,R,122,141
+0:19:40,L,128,
+0:19:48,R,115,124
+0:21:38,R,109,129
+0:24:49,L,82,104
+0:25:55,L,94,
+0:26:02,R,136,150
+0:26:56,R,111,130
+0:27:46,L,149,162
