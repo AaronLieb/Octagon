@@ -24,6 +24,10 @@ type Side struct {
 	// PercentSure and StocksSure are how sure the reader is, 0..1: the
 	// least sure of the network's answers that went into each.
 	PercentSure, StocksSure float64
+	// ShownSure is how sure the reader is that a percent is shown, or isn't,
+	// whatever its digits: a clear percent over a busy background can be
+	// up for sure, its digits not (SS203 3:48, Greninja's 123%).
+	ShownSure float64
 	// Name is the fighter's name as the VS screen before a game shows it,
 	// such as CAPTAIN FALCON, or "" when it isn't up. NameSure is how sure
 	// the reader is of every letter.
@@ -85,6 +89,7 @@ func (r *Reader) Read(img image.Image) Reading {
 		x := input(img, box(percentBox, p, img.Bounds()), r.percent.Width, r.percent.Height)
 		heads := r.percent.forward(x)
 		out[p].Percent, out[p].PercentSure = percentOf(heads)
+		_, out[p].ShownSure = argmax(heads[0])
 		if out[p].Percent >= 0 {
 			out[p].Guesses = guesses(heads)
 		}

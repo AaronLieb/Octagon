@@ -533,3 +533,40 @@ func TestMisplacedAs(t *testing.T) {
 		}
 	}
 }
+
+// SS203 3:47: after Palutena's last KO at 101%, Greninja's 123% stayed up
+// for 4 s over a busy background, its digits read unsurely: the game is still
+// won, not called a quit.
+func TestTrackerLastKOWithTheWinnersDigitsUnsure(t *testing.T) {
+	tr := Tracker{Timer: 7 * time.Minute}
+	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	var events []Event
+	add := func(seconds float64, left, right hud.Side) {
+		for range int(seconds * 5) {
+			events = append(events, tr.Add(at, hud.Reading{left, right})...)
+			at = at.Add(200 * time.Millisecond)
+		}
+	}
+	side := func(p, s int, sure float64) hud.Side {
+		return hud.Side{Percent: p, Stocks: s, PercentSure: sure, ShownSure: 1, StocksSure: 1}
+	}
+	gone := hud.Side{Percent: -1, Stocks: -1, PercentSure: 1, ShownSure: 1, StocksSure: 1}
+	add(2, side(0, 3, 1), side(0, 3, 1))
+	add(80, side(40, 3, 1), side(60, 3, 1))
+	for _, s := range []int{2, 1} { // left knocks right down to 1 stock, right left
+		add(1, side(80, 3, 1), gone)
+		add(3, side(80, 3, 1), side(0, s, 1))
+		add(1, gone, side(60, s, 1))
+		add(3, side(0, s+1, 1), side(60, s, 1))
+	}
+	add(5, side(101, 1, 1), side(123, 1, 1))
+	// The KO: left's panel empties (its stocks read 0, unsurely); right's
+	// 123% stays up, read unsurely.
+	emptied := hud.Side{Percent: -1, Stocks: 0, PercentSure: 1, ShownSure: 1, StocksSure: 0.8}
+	add(4, emptied, side(123, 1, 0.7))
+	add(5, gone, gone)
+	won := events[len(events)-1]
+	if won.Kind != GameWon || won.Side != 1 || won.Stocks != 1 {
+		t.Fatalf("game ended %+v, want won by side 1 with 1 stock", won)
+	}
+}

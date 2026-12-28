@@ -297,15 +297,18 @@ func (t *Tracker) play(at time.Time) []Event {
 		if !t.sudden {
 			t.decode(at, side)
 		}
+		// A player is still in while both their percent and their stocks
+		// show, whether or not the percent's digits read surely: at a last
+		// KO either can go first.
+		if t.percentShown(side) {
+			shown = true
+			if _, ok := t.stockCount(side); ok {
+				t.shownAt[side] = at
+			}
+		}
 		p, ok := t.percent(side)
 		if !ok {
 			continue
-		}
-		shown = true
-		// A player is still in while both their percent and their stocks
-		// show: at a last KO either can go first.
-		if _, ok := t.stockCount(side); ok {
-			t.shownAt[side] = at
 		}
 		if !t.sudden {
 			events = append(events, t.spike(at, side, p)...)
@@ -550,6 +553,19 @@ func (t *Tracker) percent(side int) (int, bool) {
 		s := r[side]
 		return s.Percent, s.PercentSure >= sure && s.Percent >= 0
 	})
+}
+
+// percentShown says whether a player's percent is up over the window, its
+// digits read surely or not: most reads surely see one.
+func (t *Tracker) percentShown(side int) bool {
+	up, ok := t.vote(func(r hud.Reading) (int, bool) {
+		s := r[side]
+		if s.Percent < 0 {
+			return 0, max(s.ShownSure, s.PercentSure) >= sure
+		}
+		return 1, max(s.ShownSure, s.PercentSure) >= sure
+	})
+	return ok && up == 1
 }
 
 // stockCount is a player's stocks over the window, as percent is. While the
