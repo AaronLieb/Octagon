@@ -20,6 +20,7 @@ import (
 const (
 	ReplayScene   = "Replays"
 	ReplayMedia   = "Replay"         // plays the clips, full screen
+	ReplayMediaB  = "Replay 2"       // and the next, loaded while the last plays
 	ReplayTag     = "Replay Tag"     // the REPLAY plate, bottom right
 	ReplayCaption = "Replay Caption" // under REPLAY: what the clip is
 	// Stinger is the transition into and out of replays. OBS's WebSocket
@@ -82,7 +83,11 @@ func SetupReplays(dir string) (Setup, error) {
 		out.Made = append(out.Made, "scene "+ReplayScene)
 	}
 
-	// Bottom to top: the clip, the plate, the caption.
+	// Bottom to top: the clips, the plate, the caption.
+	media := map[string]any{
+		"is_local_file": true, "local_file": "", "looping": false,
+		"restart_on_activate": false, "close_when_inactive": false, "hw_decode": true,
+	}
 	full := transform(0, 0)
 	full.BoundsType, full.BoundsWidth, full.BoundsHeight = "OBS_BOUNDS_SCALE_INNER", 1920, 1080
 	full.BoundsAlignment = 0 // in the middle of the screen
@@ -91,10 +96,8 @@ func SetupReplays(dir string) (Setup, error) {
 		settings   map[string]any
 		at         *typedefs.SceneItemTransform
 	}{
-		{ReplayMedia, "ffmpeg_source", map[string]any{
-			"is_local_file": true, "local_file": "", "looping": false,
-			"restart_on_activate": false, "close_when_inactive": false, "hw_decode": true,
-		}, full},
+		{ReplayMedia, "ffmpeg_source", media, full},
+		{ReplayMediaB, "ffmpeg_source", media, full},
 		{ReplayTag, "image_source", map[string]any{"file": filepath.Join(dir, "replay-tag.png")}, transform(0, 0)},
 		{ReplayCaption, "text_ft2_source_v2", map[string]any{
 			"text": "", "color1": sandLight, "color2": sandLight,
@@ -109,6 +112,11 @@ func SetupReplays(dir string) (Setup, error) {
 		if made {
 			out.Made = append(out.Made, s.name)
 		}
+	}
+
+	// A scene made before the second player has it on top: put it with the first.
+	if id, err := itemID(ReplayScene, ReplayMediaB); err == nil {
+		c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().WithSceneName(ReplayScene).WithSceneItemId(id).WithSceneItemIndex(1))
 	}
 
 	out.ReplayBuffer, err = replayBufferOn()
