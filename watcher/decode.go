@@ -27,6 +27,8 @@ type decoderState struct {
 	cost   []float64
 	frames int
 	at     time.Time
+	top    int  // the likeliest percent then
+	lower  bool // a frame since was read surely lower, as a respawn's 0
 }
 
 const (
@@ -50,6 +52,11 @@ const (
 // add takes a frame's guesses at the percent.
 func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 	emit := emission(guesses)
+	if k := d.kept; k != nil {
+		for _, p := range sureOf(guesses) {
+			k.lower = k.lower || p < k.top
+		}
+	}
 	if d.cost == nil {
 		d.cost = emit
 		d.back = append(d.back, nil)
@@ -88,14 +95,37 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 }
 
 // hidden notes that the percent began to read hidden, as at a KO. It
-// flickers back as it goes: a read between doesn't count.
+// flickers back as it goes: reads between of a lower percent (the respawn's,
+// or a misread of it) don't count. Ones as high or higher are the stock's:
+// the KO hit flashes the percent hidden for a frame, then rolls its damage
+// up, blurred, before it vanishes (SS203 8:09: 105, hidden, 120, 128, 122).
 func (d *decoder) hidden(at time.Time) {
-	if k := d.kept; k != nil && at.Sub(k.at) < flicker {
+	if k := d.kept; k != nil && at.Sub(k.at) < flicker && k.lower {
 		return
 	}
 	if d.cost != nil {
-		d.kept = &decoderState{cost: d.cost, frames: len(d.times), at: at}
+		d.kept = &decoderState{cost: d.cost, frames: len(d.times), at: at, top: argmin(d.cost)}
 	}
+}
+
+// koAt is when the percent began to read hidden for the KO, as hidden
+// judged it: zero if it hasn't.
+func (d *decoder) koAt() time.Time {
+	if d.kept == nil {
+		return time.Time{}
+	}
+	return d.kept.at
+}
+
+// argmin is the index of the least of costs.
+func argmin(costs []float64) int {
+	v := 0
+	for p := range costs {
+		if costs[p] < costs[v] {
+			v = p
+		}
+	}
+	return v
 }
 
 // end is the stock's last string, up to a KO at a time (zero if unknown),
@@ -108,12 +138,7 @@ func (d *decoder) end(ko time.Time) (String, bool) {
 	if k := d.kept; k != nil && !ko.IsZero() && !ko.Before(k.at) {
 		cost, frames = k.cost, k.frames // before the reads of the respawn
 	}
-	v := 0
-	for p := range cost {
-		if cost[p] < cost[v] {
-			v = p
-		}
-	}
+	v := argmin(cost)
 	path := make([]int, frames)
 	for i := frames - 1; i >= 0; i-- {
 		path[i] = v

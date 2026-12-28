@@ -351,10 +351,13 @@ func (t *Tracker) decode(at time.Time, side int) {
 			return
 		}
 		if prev := t.reads; len(prev) < 2 || prev[len(prev)-2].Reading[side].Percent >= 0 {
-			if at.Sub(t.hidden[side]) >= flicker {
+			d := &t.decoders[side]
+			d.hidden(at)
+			if ko := d.koAt(); !ko.IsZero() {
+				t.hidden[side] = ko
+			} else if at.Sub(t.hidden[side]) >= flicker {
 				t.hidden[side] = at
 			}
-			t.decoders[side].hidden(at)
 		}
 		return
 	}

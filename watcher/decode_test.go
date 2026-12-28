@@ -104,3 +104,38 @@ func (d *decoder) pathForTest() []int {
 	}
 	return path
 }
+
+func TestDecoderFlickers(t *testing.T) {
+	tests := []struct {
+		name  string
+		after [][]hud.Guess // the reads between two hidden starts, under a second apart
+		want  int           // the KO's percent
+		again bool          // whether the KO is at the second hidden start
+	}{
+		// SS203 8:09: the KO hit flashes the percent hidden for a frame,
+		// then rolls its damage up before it vanishes.
+		{"the KO hit's damage after a flash", [][]hud.Guess{sureRead(120), sureRead(128), sureRead(122)}, 122, true},
+		{"the respawn's percent misread", [][]hud.Guess{sureRead(26)}, 105, false},
+		{"the respawn's 0", [][]hud.Guess{sureRead(0), sureRead(0)}, 105, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var d decoder
+			at := feed(&d, t0, repeat(20, sureRead(105))...)
+			d.hidden(at)
+			first := at
+			at = feed(&d, at.Add(200*time.Millisecond), tt.after...)
+			d.hidden(at)
+			want := first
+			if tt.again {
+				want = at
+			}
+			if got := d.koAt(); !got.Equal(want) {
+				t.Errorf("KO at %s, want %s", got.Sub(t0), want.Sub(t0))
+			}
+			if s, _ := d.end(d.koAt()); s.To != tt.want {
+				t.Errorf("KO at %d%%, want %d%%", s.To, tt.want)
+			}
+		})
+	}
+}

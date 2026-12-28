@@ -140,6 +140,7 @@ func (s *koScore) report(w io.Writer) {
 	for _, l := range s.lost {
 		if !l.got {
 			extra++
+			notes = append(notes, fmt.Sprintf("%s %c: a stock lost at %d%%, not in the truth", stamp(l.at), "LR"[l.e.Side], l.e.String.To))
 		}
 	}
 	scored := right + close + before + wrong + unread

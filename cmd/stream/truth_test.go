@@ -44,6 +44,7 @@ time,side,before,after
 		"1 too blurred to check, 1 KOs the watcher missed, 1 stocks lost that aren't in the truth",
 		"0:03:28 R: 148%, the percent before the KO hit, want 163%",
 		"0:05:00 L: no stock lost",
+		"0:04:40 L: a stock lost at 60%, not in the truth",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("report lacks %q:\n%s", want, out.String())
