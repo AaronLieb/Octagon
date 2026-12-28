@@ -40,6 +40,17 @@ def word():
         s = s[:i] + random.choice([' ', '.', '-', ' & ', '. ']) + s[i:]
     return s.strip()
 
+LONG = [n for n in NAMES if ' ' in n]
+
+
+def long_name():
+    """A fighter's name of two words or more on two lines, split between
+    words, as Ultimate wraps them (ZERO SUIT / SAMUS)."""
+    words = random.choice(LONG).split(' ')
+    k = random.randint(1, len(words) - 1)
+    return [' '.join(words[:k]), ' '.join(words[k:])]
+
+
 def render(text):
     """White letters, outlined, slanted, on transparent: an RGBA array."""
     f = font(random.randrange(len(FONTS)))
@@ -98,7 +109,7 @@ def sample():
         place(frame, a, x0 + random.randint(m, max(m, bw - a.shape[1] - m)), y0 + random.randint(m, max(m, bh - a.shape[0] - m)))
     else:
         th = random.uniform(names.MIN_LINE * H + 2, names.ONE_LINE * H - 2)
-        texts = [word(), word()]
+        texts = long_name() if random.random() < 0.3 else [word(), word()]
         gap = int(th * random.uniform(0.15, 0.35))
         top = y0 + max(2, (bh - 2 * int(th) - gap) // 2 + random.randint(-3, 3))
         cx = x0 + bw // 2 + random.randint(-40, 40)

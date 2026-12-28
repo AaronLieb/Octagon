@@ -88,7 +88,12 @@ misread letter in a long name is fine.
 The VODs show only some fighters, so most of its training is on made-up
 names (`names_synth.py`): every fighter's name, Miis' four digits, and
 random letters, in heavy fonts that come with macOS, slanted and scaled.
-The real lines teach it Ultimate's own font.
+The real lines teach it Ultimate's own font: a fighter with no real lines
+is read less surely (Zero Suit Samus's Z came out as a 2, just over
+`nameSure`). A name of more words than lines is split where the lines'
+widths say (`names.wrap`: ZERO SUIT / SAMUS), and the made-up names wrap
+fighters' names the same way. Check `games.tsv`: Vision misreads some names
+(Zero Suit Samus as DARK SAMUS, Pokémon Trainer not at all).
 
 ```bash
 octagon stream test vod.mp4 | grep "game started" | cut -c1-8 > $D/starts.txt

@@ -2,6 +2,7 @@
 how a line of one becomes the reader's input, exactly as hud/names.go does
 it. Change both together.
 """
+import math
 import numpy as np
 
 # Each side's name box in a 1920x1080 frame; the right one is OFFSET further.
@@ -113,6 +114,14 @@ def area(img, w, h):
 
 # The names Ultimate shows, as in characters/screen.go (Roy, ambiguous, is in
 # for reading; the Go side doesn't report it).
+def wrap(name, ratio):
+    """A long name's two lines, split between words where the first line's
+    width over the second's comes nearest ratio (ZERO SUIT / SAMUS)."""
+    words = name.split(' ')
+    splits = [(' '.join(words[:k]), ' '.join(words[k:])) for k in range(1, len(words))]
+    return list(min(splits, key=lambda s: abs(math.log(max(1, len(s[0])) / max(1, len(s[1]))) - math.log(max(ratio, 1e-3)))))
+
+
 NAMES = """MARIO|DONKEY KONG|LINK|SAMUS|DARK SAMUS|YOSHI|KIRBY|FOX|PIKACHU|LUIGI|NESS|CAPTAIN FALCON|JIGGLYPUFF|PEACH|DAISY|BOWSER|ICE CLIMBERS|SHEIK|ZELDA|DR. MARIO|PICHU|FALCO|MARTH|LUCINA|YOUNG LINK|GANONDORF|MEWTWO|ROY|CHROM|MR. GAME & WATCH|META KNIGHT|PIT|DARK PIT|ZERO SUIT SAMUS|WARIO|SNAKE|IKE|POKEMON TRAINER|DIDDY KONG|LUCAS|SONIC|KING DEDEDE|OLIMAR|ALPH|LUCARIO|R.O.B.|TOON LINK|WOLF|VILLAGER|MEGA MAN|WII FIT TRAINER|ROSALINA & LUMA|LITTLE MAC|GRENINJA|PALUTENA|PAC-MAN|ROBIN|SHULK|BOWSER JR.|LARRY|WENDY|IGGY|MORTON|LEMMY|LUDWIG|DUCK HUNT|RYU|KEN|CLOUD|CORRIN|BAYONETTA|INKLING|RIDLEY|SIMON|RICHTER|KING K. ROOL|ISABELLE|INCINEROAR|PIRANHA PLANT|JOKER|HERO|BANJO & KAZOOIE|TERRY|BYLETH|MIN MIN|STEVE|ALEX|ZOMBIE|ENDERMAN|SEPHIROTH|PYRA|MYTHRA|KAZUYA|SORA""".split("|")
 
 def letters(s):

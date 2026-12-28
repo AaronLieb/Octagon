@@ -9,7 +9,8 @@ Takes the 12 s before each game start in $D/starts.txt (H:MM:SS a line) at
 written to $D/names/games.tsv: check it, and correct it by hand where it is
 wrong, then run this again with --keep to use it. A name Ultimate writes on
 two lines is told apart from a name that is one of its words (FALCO, CAPTAIN
-FALCON) by its lines. Lines where Vision doesn't read the game's fighter
+FALCON) by its lines, and split where the lines' widths say (ZERO SUIT /
+SAMUS). Lines where Vision doesn't read the game's fighter
 are labelled '?' and not trained on.
 
 Writes $D/names/lines/*.png and $D/names/labels.csv: id,label,game.
@@ -121,10 +122,10 @@ def main():
         words = name.split(' ')
         if len(ls) == 1:
             labels = [name]
-        elif len(words) == 2:
-            labels = words
+        elif len(ls) == 2 and len(words) >= 2:
+            labels = names.wrap(name, ls[0].shape[1] / max(1, ls[1].shape[1]))
         else:
-            stats['two lines, split unknown'] += 1
+            stats['lines, split unknown'] += 1
             continue
         v = reads.get((frame, side), '')
         ok = bool(v) and (names.match(v)[0] == name or any(names.lev(names.letters(v), names.letters(w)) <= 1 for w in words if len(w) > 2))
