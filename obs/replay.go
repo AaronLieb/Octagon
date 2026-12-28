@@ -3,6 +3,7 @@ package obs
 import (
 	"errors"
 	"fmt"
+	"github.com/charmbracelet/log"
 	"slices"
 	"time"
 
@@ -78,10 +79,7 @@ func PlayClips(scene, media string, clips []Clip) error {
 		return fmt.Errorf("current scene: %w", err)
 	}
 	if transition, ok := useStinger(); ok {
-		defer func() {
-			time.Sleep(stingerLength) // let it play out
-			c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(transition))
-		}()
+		defer restoreTransition(transition)
 	}
 	for i, clip := range clips {
 		if err := load(media, clip); err != nil {
@@ -141,6 +139,27 @@ func load(media string, clip Clip) error {
 		time.Sleep(50 * time.Millisecond)
 	}
 	return fmt.Errorf("%q didn't play %s", media, clip.File)
+}
+
+// restoreTransition puts back the transition the stinger replaced, once the
+// stinger has played out: OBS takes the change without complaint while a
+// transition plays, and then forgets it.
+func restoreTransition(name string) {
+	c, _ := Client()
+	time.Sleep(stingerLength)
+	for range 15 {
+		cursor, err := c.Transitions.GetCurrentSceneTransitionCursor()
+		if err == nil && cursor.TransitionCursor > 0 && cursor.TransitionCursor < 1 {
+			time.Sleep(100 * time.Millisecond) // still playing
+			continue
+		}
+		c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(name))
+		time.Sleep(100 * time.Millisecond)
+		if now, err := c.Transitions.GetCurrentSceneTransition(); err == nil && now.TransitionName == name {
+			return
+		}
+	}
+	log.Warn("Couldn't put back OBS's transition after the replays: pick it again in OBS", "transition", name)
 }
 
 // useStinger makes the stinger the transition, if OBS has it, and returns
