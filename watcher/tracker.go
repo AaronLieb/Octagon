@@ -285,7 +285,7 @@ func (t *Tracker) play(at time.Time) []Event {
 			continue
 		}
 		shown = true
-		if n < t.stocks[side] && !t.sudden {
+		if n < t.stocks[side] && !t.sudden && t.respawned(at, side) {
 			for range t.stocks[side] - n {
 				t.lose(side)
 			}
@@ -363,6 +363,17 @@ func (t *Tracker) decode(at time.Time, side int) {
 		guesses = []hud.Guess{{Percent: r.Percent, P: r.PercentSure}}
 	}
 	t.decoders[side].add(at, guesses)
+}
+
+// respawned says whether a player can have just lost a stock: their stock
+// icon goes as they respawn at 0%, so their percent reads 0 or hidden, or
+// vanished at a KO within koWithin. A stock icon misread for a second
+// while a percent stays shown isn't a stock lost (SS203 1:33:02, at 38%).
+func (t *Tracker) respawned(at time.Time, side int) bool {
+	if p, ok := t.percent(side); !ok || p == 0 {
+		return true
+	}
+	return !t.hidden[side].IsZero() && at.Sub(t.hidden[side]) <= koWithin
 }
 
 // knockedOutBy is the string that ended in a player's stock being taken,

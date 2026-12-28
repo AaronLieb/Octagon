@@ -94,13 +94,35 @@ func TestTracker(t *testing.T) {
 		{
 			name: "a last KO with the empty percent misread is won by who stayed",
 			frames: []frame{
-				start, long, {3, 40, 2, 0, 3}, {3, 60, 1, 30, 3}, {3, 90, 1, 120, 3},
+				start, long, {3, 40, 3, 0, 3}, {1, -1, 3, 0, 3}, {3, 0, 2, 0, 3},
+				{3, 60, 2, 30, 3}, {1, -1, 2, 30, 3}, {3, 0, 1, 30, 3}, {3, 90, 1, 120, 3},
 				{2, 2, -1, 120, 3}, with(hidden, 5),
 			},
 			want: []EventKind{GameStarted, StockLost, StockLost, StockLost, GameWon},
 			check: func(t *testing.T, events []Event) {
 				if won := events[len(events)-1]; won.Side != 1 {
 					t.Errorf("won by side %d, want 1", won.Side)
+				}
+			},
+		},
+		{
+			// SS203 1:33:02: Captain Falcon's stocks read 1 for a second
+			// at a steady 38%.
+			name: "a stock icon misread while the percent stays shown isn't a stock lost",
+			frames: []frame{
+				start, long, {3, 38, 3, 20, 3}, {1.2, 38, 2, 20, 3}, {3, 38, 3, 20, 3},
+				{1, 38, 3, -1, 3}, {3, 38, 3, 0, 2}, {1, 38, 3, -1, 2}, {3, 38, 3, 0, 1},
+				{3, 50, 3, 90, 1}, {2, 55, 3, -1, 1}, with(hidden, 5),
+			},
+			want: []EventKind{GameStarted, StockLost, StockLost, StockLost, GameWon},
+			check: func(t *testing.T, events []Event) {
+				for _, e := range events[1:4] {
+					if e.Side != 1 {
+						t.Errorf("side %d lost a stock at %s, want only side 1", e.Side, e.At.Format("15:04:05.0"))
+					}
+				}
+				if won := events[len(events)-1]; won.Side != 0 || won.Stocks != 3 {
+					t.Errorf("won by side %d with %d stocks, want side 0 with 3", won.Side, won.Stocks)
 				}
 			},
 		},
