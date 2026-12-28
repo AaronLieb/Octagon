@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Clip, WatcherStatus } from '../../types';
+import { MoreMenu } from '../common/MoreMenu';
 
 interface Props {
   watcher: WatcherStatus | null;
@@ -9,13 +10,15 @@ interface Props {
   setName: (id: number) => string | undefined;
   /** Asks the watcher to play a clip of a set on stream. */
   onPlay: (setId: number, clip: Clip) => Promise<void>;
+  /** Deletes a set's clips. */
+  onClear: (setId: number) => void;
 }
 
 /** How long a clip picked shows as starting, if the watcher doesn't say it's playing. */
 const STARTING_MS = 8_000;
 
 /** The last set's clips, by game, to play one on stream: the watcher keeps them until the next set starts. */
-export function Replays({ watcher, setId, setName, onPlay }: Props) {
+export function Replays({ watcher, setId, setName, onPlay, onClear }: Props) {
   const [starting, setStarting] = useState(0);
   const replaying = !!watcher?.replaying;
   useEffect(() => {
@@ -33,6 +36,11 @@ export function Replays({ watcher, setId, setName, onPlay }: Props) {
   const of = watcher?.clipsOf || watcher?.setId || 0;
   if (clips.length === 0 || !of) return null;
   const other = of !== setId ? setName(of) ?? 'the last set' : '';
+  const clear = () => {
+    const which = setName(of) ?? 'this set';
+    const n = clips.length === 1 ? 'the replay' : `all ${clips.length} replays`;
+    if (window.confirm(`Delete ${n} of ${which}? They can't be played again.`)) onClear(of);
+  };
   const games = clips.map(c => c.game).filter((g, i, all) => all.indexOf(g) === i).sort((a, b) => a - b);
 
   const play = async (clip: Clip) => {
@@ -53,6 +61,9 @@ export function Replays({ watcher, setId, setName, onPlay }: Props) {
         ) : (
           <span className="muted">Click one to play it on stream{watcher?.playing ? ', over the game' : ''}.</span>
         )}
+        <span className="replays-menu">
+          <MoreMenu label="More for the replays" items={[{ label: 'Clear replays', danger: true, onSelect: clear }]} />
+        </span>
       </div>
       {games.map(game => (
         <div key={game} className="replays-game">

@@ -94,6 +94,12 @@ export function Stream() {
     }
   };
 
+  /** Deletes a set's clips: they go from the page at once. */
+  const clearClips = (setId: number) => {
+    update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, clips: [], clipsOf: 0 } } : v));
+    act("Couldn't clear the replays", () => post('/api/stream/watchers/clear', { streamId: value?.streamId, setId }));
+  };
+
   const stream = value?.streams.find(s => s.id === value.streamId);
   // For a minute after a set ends it stays up, before the next.
   const ended = value?.ended && Date.parse(value.ended.until) > now && value.ended.set.id !== skipped ? value.ended : null;
@@ -181,6 +187,7 @@ export function Stream() {
                 return s ? `${s.player1.name} vs ${s.player2.name}` : undefined;
               }}
               onPlay={playClip}
+              onClear={clearClips}
             />
             {reporting > 0 && value.current && !ended && (
               <section ref={reporter} className="stream-card reporter-card" aria-label="Report by hand">

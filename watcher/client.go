@@ -135,9 +135,10 @@ func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
 		Swapped  bool  `json:"swapped"`
 		Replayed int   `json:"replayed"`
 		Play     []int `json:"play"`
+		Clear    int   `json:"clear"`
 	}
 	err := c.do(ctx, "POST", "/api/stream/watchers", s, &out)
-	return Settings{Swapped: out.Swapped, Replayed: out.Replayed, Play: out.Play}, err
+	return Settings{Swapped: out.Swapped, Replayed: out.Replayed, Play: out.Play, Clear: out.Clear}, err
 }
 
 type apiError struct {

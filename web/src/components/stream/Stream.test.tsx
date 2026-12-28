@@ -301,3 +301,28 @@ test('shows clips from an API that doesn\'t say their set as the watcher\'s', as
   const replays = await screen.findByRole('region', { name: 'Replays' });
   expect(within(replays).getByRole('heading')).toHaveTextContent(/^Replays$/);
 });
+
+test('clears the set\'s replays from the menu, once confirmed', async () => {
+  const clips = [
+    { id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' },
+    { id: 8, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at: '2026-12-22T20:09:00-08:00' },
+  ];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
+  serve(page({ watcher }), page({ watcher: { ...watcher, clips: [], clipsOf: 0 } }));
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  render(<Stream />);
+  const replays = await screen.findByRole('region', { name: 'Replays' });
+
+  // Not confirmed: nothing happens.
+  await userEvent.click(within(replays).getByRole('button', { name: 'More for the replays' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Clear replays' }));
+  expect(confirm).toHaveBeenLastCalledWith("Delete all 2 replays of Alice vs Bob? They can't be played again.");
+  expect(posts).toHaveLength(0);
+
+  await userEvent.click(within(replays).getByRole('button', { name: 'More for the replays' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Clear replays' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/clear', body: { streamId: 5, setId: 1 } });
+  expect(screen.queryByRole('region', { name: 'Replays' })).not.toBeInTheDocument();
+  confirm.mockRestore();
+});

@@ -76,11 +76,12 @@ type watchers struct {
 	swapped  map[int]bool          // by set
 	replayed map[int]int           // by set: the game a TO said was replayed
 	picked   map[int][]int         // by stream: clips a TO picked to play, until the watcher hears
+	cleared  map[int]int           // by stream: a set whose clips a TO deleted, until the watcher hears
 	now      func() time.Time
 }
 
 func newWatchers() *watchers {
-	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, now: time.Now}
+	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{}, now: time.Now}
 }
 
 // watcherAnswer is what a TO has said about the watcher's set.
@@ -92,6 +93,8 @@ type watcherAnswer struct {
 	Replayed int `json:"replayed,omitempty"`
 	// Play are clips a TO picked to play on stream, by ID: each is sent once.
 	Play []int `json:"play,omitempty"`
+	// Clear is a set whose clips a TO deleted, sent once: 0 for none.
+	Clear int `json:"clear,omitempty"`
 }
 
 // post takes a watcher's status and answers which way round its set's
@@ -117,10 +120,16 @@ func (w *watchers) post(c *gin.Context) {
 		// Answered: the watcher carries on once it hears.
 		s.Unsure, s.Problem = 0, ""
 	}
+	clear := w.cleared[s.StreamID]
+	delete(w.cleared, s.StreamID)
+	if clear != 0 && s.ClipsOf == clear {
+		// Sent before the watcher heard: they're as good as gone.
+		s.Clips, s.ClipsOf = nil, 0
+	}
 	w.statuses[s.StreamID] = s
 	play := w.picked[s.StreamID]
 	delete(w.picked, s.StreamID)
-	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play})
+	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear})
 }
 
 // status returns the status of the watcher on a stream, if one is running.
@@ -233,4 +242,38 @@ func (w *watchers) play(c *gin.Context) {
 	}
 	log.Info("Replay picked", "stream", req.StreamID, "clip", req.Clip)
 	c.JSON(http.StatusOK, gin.H{"clip": req.Clip})
+}
+
+type clearRequest struct {
+	StreamID int `json:"streamId"`
+	SetID    int `json:"setId"`
+}
+
+// clear asks a stream's watcher to delete a set's clips. They go from the
+// stream page at once; the watcher deletes their files with its next status.
+func (w *watchers) clear(c *gin.Context) {
+	var req clearRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	if req.SetID <= 0 {
+		badRequest(c, "unknown set")
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s, ok := w.statuses[req.StreamID]
+	if !ok || w.now().Sub(s.At) >= watcherStale {
+		c.JSON(http.StatusConflict, gin.H{"error": "No stream watcher is running on this stream: start octagon stream watch on the stream PC."})
+		return
+	}
+	if s.ClipsOf == req.SetID {
+		s.Clips, s.ClipsOf = nil, 0
+		w.statuses[req.StreamID] = s
+		delete(w.picked, req.StreamID)
+	}
+	w.cleared[req.StreamID] = req.SetID
+	log.Info("Replays cleared", "stream", req.StreamID, "set", req.SetID)
+	c.JSON(http.StatusOK, gin.H{"cleared": req.SetID})
 }

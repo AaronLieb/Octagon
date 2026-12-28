@@ -23,6 +23,7 @@ type fakeOctagon struct {
 	saveErr  error
 	replayed int
 	play     []int // clips a TO picked, sent with the next status only
+	clear    int   // a set whose clips a TO deleted, sent with the next status only
 
 	saves    []save
 	last     []Game // the games last saved
@@ -51,15 +52,23 @@ func (f *fakeOctagon) Save(_ context.Context, _ Set, games []Game, final bool) e
 
 func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
-	play := f.play
-	f.play = nil
-	return Settings{Swapped: f.swapped, Replayed: f.replayed, Play: play}, nil
+	play, clear := f.play, f.clear
+	f.play, f.clear = nil, 0
+	return Settings{Swapped: f.swapped, Replayed: f.replayed, Play: play, Clear: clear}, nil
 }
 
 type fakeClipper struct {
-	mu     sync.Mutex
-	n      int
-	played chan []Clip
+	mu      sync.Mutex
+	n       int
+	played  chan []Clip
+	deleted []string
+}
+
+func (c *fakeClipper) Delete(file string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deleted = append(c.deleted, file)
+	return nil
 }
 
 func (c *fakeClipper) Save() (string, error) {
@@ -226,6 +235,42 @@ func TestSessionKeepsClipsUntilTheNextSet(t *testing.T) {
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
 	if st := status(); len(st.Clips) != 0 || st.ClipsOf != 0 {
 		t.Errorf("next set: clips %+v of %d, want none", st.Clips, st.ClipsOf)
+	}
+}
+
+func TestSessionDeletesClipsATOClears(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	at := game(s, t0, 0)
+	at = game(s, at, 1)
+	s.saving.Wait()
+
+	// Another set's clear changes nothing.
+	api.clear = 99
+	s.Tick(ctx, at)
+	if len(s.savedClips()) != 2 || len(clips.deleted) != 0 {
+		t.Fatalf("another set's clear: clips %d, deleted %v", len(s.savedClips()), clips.deleted)
+	}
+
+	api.clear = 100
+	s.Tick(ctx, at.Add(statusEvery))
+	slices.Sort(clips.deleted)
+	if len(s.savedClips()) != 0 || fmt.Sprint(clips.deleted) != "[clip1.mkv clip2.mkv]" {
+		t.Errorf("clips %+v left, deleted %v: want both deleted", s.savedClips(), clips.deleted)
+	}
+	// The page hears there are none.
+	s.Tick(ctx, at.Add(2*statusEvery))
+	if st := api.statuses[len(api.statuses)-1]; len(st.Clips) != 0 {
+		t.Errorf("clips sent after clearing: %+v", st.Clips)
+	}
+
+	// The set's later moments are clipped as usual.
+	game(s, at.Add(3*time.Minute), 0)
+	s.saving.Wait()
+	if got := s.savedClips(); len(got) != 1 || got[0].Game != 3 {
+		t.Errorf("clips after clearing = %+v, want game 3's", got)
 	}
 }
 

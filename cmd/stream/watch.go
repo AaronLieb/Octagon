@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"slices"
 	"strings"
@@ -164,6 +165,14 @@ func pickStream(ctx context.Context, c *watcher.Client, name string) (watcher.St
 type clips struct{ scene, media string }
 
 func (c clips) Save() (string, error) { return obs.SaveReplay() }
+
+// Delete deletes a clip OBS saved: they're files on this computer.
+func (c clips) Delete(file string) error {
+	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
 func (c clips) Play(clips []watcher.Clip) error {
 	out := make([]obs.Clip, len(clips))
 	for i, clip := range clips {

@@ -831,6 +831,10 @@ button.game-card.chosen {
   font-size: 15px;
 }
 
+.replays-menu {
+  margin-left: auto;
+}
+
 .replays-of {
   color: var(--text-secondary);
   font-weight: 500;

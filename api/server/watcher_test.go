@@ -137,3 +137,40 @@ func TestWatcherPlay(t *testing.T) {
 	now = now.Add(watcherStale)
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
 }
+
+func TestWatcherClear(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := newWatchers()
+	now := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	w.now = func() time.Time { return now }
+	r := gin.New()
+	r.POST("/watchers", w.post)
+	r.POST("/clear", w.clear)
+	r.POST("/play", w.play)
+	withClips := `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1},{"id":2,"game":1}]}`
+
+	serve(t, r, "POST", "/clear", `{"streamId":5,"setId":100}`, http.StatusConflict, nil) // no watcher
+	serve(t, r, "POST", "/watchers", withClips, http.StatusOK, nil)
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
+
+	// They go from the page at once, and a pick waiting with them.
+	serve(t, r, "POST", "/clear", `{"streamId":5,"setId":100}`, http.StatusOK, nil)
+	if s, _ := w.status(5); len(s.Clips) != 0 {
+		t.Errorf("clips shown after clearing: %+v", s.Clips)
+	}
+	// The watcher's next status, sent before it heard, still has them: it's
+	// told, and they stay gone.
+	var answer watcherAnswer
+	serve(t, r, "POST", "/watchers", withClips, http.StatusOK, &answer)
+	if answer.Clear != 100 || len(answer.Play) != 0 {
+		t.Errorf("answer = %+v, want clear 100 and no play", answer)
+	}
+	if s, _ := w.status(5); len(s.Clips) != 0 {
+		t.Errorf("clips back after the watcher's status: %+v", s.Clips)
+	}
+	answer = watcherAnswer{}
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
+	if answer.Clear != 0 {
+		t.Errorf("clear sent again: %+v", answer)
+	}
+}

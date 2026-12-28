@@ -62,6 +62,8 @@ type Settings struct {
 	Replayed int
 	// Play are clips a TO picked to play on stream, by ID.
 	Play []int
+	// Clear is a set whose clips a TO deleted, 0 for none.
+	Clear int
 }
 
 // ErrReported means start.gg already has the set as finished, such as when a
@@ -87,6 +89,8 @@ type Clipper interface {
 	Save() (string, error)
 	// Play plays clips on stream, one after another.
 	Play(clips []Clip) error
+	// Delete deletes a saved clip.
+	Delete(file string) error
 }
 
 // Clip is a saved moment of a set.
@@ -534,6 +538,28 @@ func (s *Session) play(clips []Clip) {
 	}
 }
 
+// clear deletes a set's clips, as a TO asked: their files too. Clips of a
+// moment still to be saved are saved as usual.
+func (s *Session) clear(setID int) {
+	if setID == 0 || s.clipper == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.clipsOf != setID {
+		s.mu.Unlock()
+		return
+	}
+	clips := s.clips
+	s.clips = nil
+	s.mu.Unlock()
+	for _, c := range clips {
+		if err := s.clipper.Delete(c.File); err != nil {
+			log.Warn("Couldn't delete a clip", "file", c.File, "err", err)
+		}
+	}
+	log.Info("A TO deleted the set's replays", "set", setID, "clips", len(clips))
+}
+
 // pick plays the clips a TO picked, in the background.
 func (s *Session) pick(ids []int) {
 	if s.clipper == nil || len(ids) == 0 {
@@ -641,6 +667,7 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 		log.Debug("Couldn't send the watcher's status", "err", err)
 		return
 	}
+	s.clear(settings.Clear)
 	s.pick(settings.Play)
 	if s.unsure != 0 && settings.Replayed == s.unsure {
 		log.Info("A TO says the game was replayed; carrying on", "set", s.set.ID, "game", s.unsure)
