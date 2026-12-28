@@ -104,7 +104,7 @@ DEBUG=1    # debug-level logging from charmbracelet/log
 PORT=8080  # api/ HTTP server port
 
 # Stream watcher (`octagon stream watch`), on the stream PC
-OCTAGON_API=https://user:pass@octagon.beer  # default http://localhost:8080; never log it
+OCTAGON_API=https://user:pass@octagon.beer  # default http://localhost:8080 (and with --local); never log it
 OBS_WS_ADDR=localhost:4455                  # the default
 OBS_WS_PASS=                                # OBS's WebSocket server password, if set
 ```

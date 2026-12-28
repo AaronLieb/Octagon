@@ -19,7 +19,7 @@ func WatchCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "watch",
 		Usage:     "Watch the game in OBS and report the stream's sets",
-		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--no-replays]",
+		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--local] [--no-replays]",
 		Description: `Reads each player's percent and stocks from the game source in OBS, and
 reports each game of the set on the stream to start.gg as it ends, then the
 set. A game is won on a last KO, or when the clock runs out (--timer), by
@@ -41,7 +41,8 @@ back. Without that scene, or with --no-replays, no clips are saved.
 
 Needs OBS's WebSocket server (OBS_WS_ADDR, OBS_WS_PASS) and the Octagon API
 (OCTAGON_API, like https://user:password@octagon.beer; default
-http://localhost:8080).`,
+http://localhost:8080). With --local it reports to the Octagon API running on
+this computer (./start-dev.sh, on PORT or 8080) whatever OCTAGON_API says.`,
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "source", Aliases: []string{"g"}, Usage: "the OBS source showing the game, with nothing over it", Required: true},
 			&cli.StringFlag{Name: "tournament", Aliases: []string{"t"}, Value: "octagon", Usage: "tournament short slug"},
@@ -52,6 +53,7 @@ http://localhost:8080).`,
 			&cli.FloatFlag{Name: "fps", Aliases: []string{"f"}, Value: 5, Usage: "screenshots a second"},
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width screenshots are taken at"},
 			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
+			&cli.BoolFlag{Name: "local", Aliases: []string{"l"}, Usage: "report to the Octagon API on this computer, not OCTAGON_API's"},
 			&cli.BoolFlag{Name: "dry-run", Aliases: []string{"n"}, Usage: "say what would be reported, without reporting it"},
 		},
 		Action: watch,
@@ -85,10 +87,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
-	base := os.Getenv("OCTAGON_API")
-	if base == "" {
-		base = "http://localhost:8080"
-	}
+	base := apiBase(cmd.Bool("local"))
 	client, err := watcher.NewClient(base, cmd.String("tournament"))
 	if err != nil {
 		return err
@@ -186,4 +185,17 @@ func (d dryRun) Save(_ context.Context, set watcher.Set, games []watcher.Game, f
 	}
 	log.Info("Would "+what, "set", set.ID, "players", set.Player1+" vs "+set.Player2, "winners", strings.Join(played, ", "))
 	return nil
+}
+
+// apiBase is the Octagon API the watcher reports to: OCTAGON_API, unless
+// local or it isn't set, when it's the one on this computer.
+func apiBase(local bool) string {
+	if base := os.Getenv("OCTAGON_API"); base != "" && !local {
+		return base
+	}
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	return "http://localhost:" + port
 }
