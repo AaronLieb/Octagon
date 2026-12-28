@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -41,7 +42,21 @@ type watcherStatus struct {
 	Unsure int `json:"unsure,omitempty"`
 	// Retrying is set while start.gg refuses the score for a passing reason.
 	Retrying *retrying `json:"retrying,omitempty"`
-	At       time.Time `json:"at"`
+	// Clips are the set's saved clips, in the order they happened.
+	Clips []clipInfo `json:"clips"`
+	// Replaying is set while replays play on stream.
+	Replaying bool      `json:"replaying,omitempty"`
+	At        time.Time `json:"at"`
+}
+
+// clipInfo is a clip the watcher saved, for a TO to play on stream.
+type clipInfo struct {
+	ID      int    `json:"id"`
+	Game    int    `json:"game"`
+	Caption string `json:"caption"`
+	// Seconds is how long it plays.
+	Seconds int       `json:"seconds"`
+	At      time.Time `json:"at"`
 }
 
 // retrying is a save the watcher keeps trying.
@@ -57,11 +72,12 @@ type watchers struct {
 	statuses map[int]watcherStatus // by stream
 	swapped  map[int]bool          // by set
 	replayed map[int]int           // by set: the game a TO said was replayed
+	picked   map[int][]int         // by stream: clips a TO picked to play, until the watcher hears
 	now      func() time.Time
 }
 
 func newWatchers() *watchers {
-	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, now: time.Now}
+	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, now: time.Now}
 }
 
 // watcherAnswer is what a TO has said about the watcher's set.
@@ -71,6 +87,8 @@ type watcherAnswer struct {
 	// Replayed is a game the watcher wasn't sure of that a TO said was
 	// replayed, so didn't count: 0 for none.
 	Replayed int `json:"replayed,omitempty"`
+	// Play are clips a TO picked to play on stream, by ID: each is sent once.
+	Play []int `json:"play,omitempty"`
 }
 
 // post takes a watcher's status and answers which way round its set's
@@ -97,7 +115,9 @@ func (w *watchers) post(c *gin.Context) {
 		s.Unsure, s.Problem = 0, ""
 	}
 	w.statuses[s.StreamID] = s
-	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed})
+	play := w.picked[s.StreamID]
+	delete(w.picked, s.StreamID)
+	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play})
 }
 
 // status returns the status of the watcher on a stream, if one is running.
@@ -178,4 +198,36 @@ func (w *watchers) replay(c *gin.Context) {
 	}
 	log.Info("Game replayed", "set", req.SetID, "game", req.Game)
 	c.JSON(http.StatusOK, gin.H{"replayed": req.Game})
+}
+
+type playRequest struct {
+	StreamID int `json:"streamId"`
+	SetID    int `json:"setId"`
+	Clip     int `json:"clip"`
+}
+
+// play asks a stream's watcher to play one of its clips on stream. It hears
+// with its next status, within a few seconds.
+func (w *watchers) play(c *gin.Context) {
+	var req playRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		badRequest(c, err.Error())
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	s, ok := w.statuses[req.StreamID]
+	if !ok || w.now().Sub(s.At) >= watcherStale {
+		c.JSON(http.StatusConflict, gin.H{"error": "No stream watcher is running on this stream: start octagon stream watch on the stream PC."})
+		return
+	}
+	if s.SetID != req.SetID || !slices.ContainsFunc(s.Clips, func(clip clipInfo) bool { return clip.ID == req.Clip }) {
+		c.JSON(http.StatusConflict, gin.H{"error": "The watcher no longer has that clip: it keeps only the set on stream's."})
+		return
+	}
+	if !slices.Contains(w.picked[req.StreamID], req.Clip) {
+		w.picked[req.StreamID] = append(w.picked[req.StreamID], req.Clip)
+	}
+	log.Info("Replay picked", "stream", req.StreamID, "clip", req.Clip)
+	c.JSON(http.StatusOK, gin.H{"clip": req.Clip})
 }

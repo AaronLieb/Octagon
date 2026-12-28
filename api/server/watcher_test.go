@@ -93,3 +93,42 @@ func TestWatcherReplayed(t *testing.T) {
 
 	serve(t, r, "POST", "/replayed", `{"setId":100}`, http.StatusBadRequest, nil)
 }
+
+func TestWatcherPlay(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := newWatchers()
+	now := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)
+	w.now = func() time.Time { return now }
+	r := gin.New()
+	r.POST("/watchers", w.post)
+	r.POST("/play", w.play)
+
+	// No watcher running: nothing to play it.
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
+
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9}]}`, http.StatusOK, nil)
+	if s, _ := w.status(5); len(s.Clips) != 1 || s.Clips[0].Caption != "GAME 1 · BOB TAKES A STOCK" {
+		t.Errorf("clips shown = %+v", s.Clips)
+	}
+	// One it doesn't have, or of another set, can't be played.
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":2}`, http.StatusConflict, nil)
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":99,"clip":1}`, http.StatusConflict, nil)
+
+	// Picked twice before the watcher hears: it plays once.
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
+	var answer watcherAnswer
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
+	if len(answer.Play) != 1 || answer.Play[0] != 1 {
+		t.Errorf("play sent = %v, want [1]", answer.Play)
+	}
+	answer = watcherAnswer{}
+	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
+	if len(answer.Play) != 0 {
+		t.Errorf("play sent again: %v", answer.Play)
+	}
+
+	// A watcher that has stopped plays nothing.
+	now = now.Add(watcherStale)
+	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
+}

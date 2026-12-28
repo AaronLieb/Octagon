@@ -60,6 +60,8 @@ type Settings struct {
 	// Replayed is a game the watcher wasn't sure of that a TO said was
 	// replayed, so didn't count: 0 for none.
 	Replayed int
+	// Play are clips a TO picked to play on stream, by ID.
+	Play []int
 }
 
 // ErrReported means start.gg already has the set as finished, such as when a
@@ -89,6 +91,10 @@ type Clipper interface {
 
 // Clip is a saved moment of a set.
 type Clip struct {
+	// ID tells it from the watcher's other clips, for a TO to pick.
+	ID int
+	// Game is the game of the set it's from, counted from 1.
+	Game int
 	File string
 	// Caption says what it shows, like "GAME 2 · CLUNE TAKES A STOCK".
 	Caption string
@@ -124,6 +130,22 @@ type Status struct {
 	Unsure int `json:"unsure,omitempty"`
 	// Retrying is set while start.gg refuses the score for a passing reason.
 	Retrying *Retrying `json:"retrying,omitempty"`
+	// Clips are the set's saved clips, in the order they happened, for a TO
+	// to play on stream.
+	Clips []ClipInfo `json:"clips"`
+	// Replaying is set while replays play on stream.
+	Replaying bool `json:"replaying,omitempty"`
+}
+
+// ClipInfo is a saved clip, as the stream page shows it.
+type ClipInfo struct {
+	ID      int    `json:"id"`
+	Game    int    `json:"game"`
+	Caption string `json:"caption"`
+	// Seconds is how long it plays.
+	Seconds int `json:"seconds"`
+	// At is when its moment began.
+	At time.Time `json:"at"`
 }
 
 // Retrying is a save the watcher keeps trying.
@@ -164,6 +186,10 @@ type Session struct {
 	clipDue time.Time
 	next    moment         // what the clip due shows
 	saving  sync.WaitGroup // clips being saved
+	clipID  int            // the last clip's ID: IDs aren't reused, even for another set
+
+	replay    sync.Mutex // held while replays play, so one waits for another
+	replaying bool       // guarded by mu
 
 	lastStatus, lastTry time.Time
 }
@@ -383,6 +409,7 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 // moment is what a clip shows: the most important moment in it gives its
 // caption, and it starts before the first.
 type moment struct {
+	game    int
 	caption string
 	rank    int // a game-winning KO 3, a KO 2, a combo 1
 	from    time.Time
@@ -392,14 +419,15 @@ type moment struct {
 func (s *Session) knockOut(e Event) moment {
 	name, game := s.nameOn(1-e.Side), len(s.games)+1
 	if e.Stocks == 0 {
-		return moment{fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, e.At.Add(-koLead)}
+		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, e.At.Add(-koLead)}
 	}
-	return moment{fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, e.At.Add(-koLead)}
+	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, e.At.Add(-koLead)}
 }
 
 // combo is the moment a player's percent rose quickly: the other player's.
 func (s *Session) combo(e Event) moment {
-	return moment{fmt.Sprintf("GAME %d · %s · %d%% COMBO", len(s.games)+1, s.nameOn(1-e.Side), e.To-e.From),
+	game := len(s.games) + 1
+	return moment{game, fmt.Sprintf("GAME %d · %s · %d%% COMBO", game, s.nameOn(1-e.Side), e.To-e.From),
 		1, e.At.Add(-spikeWithin - spikeLead)}
 }
 
@@ -468,18 +496,59 @@ func (s *Session) playClips() {
 			s.saveClip(next, at)
 		}
 		s.saving.Wait()
-		s.mu.Lock()
-		clips := s.clips
-		s.clips = nil
-		s.mu.Unlock()
-		slices.SortStableFunc(clips, func(a, b Clip) int { return a.From.Compare(b.From) })
-		if len(clips) == 0 {
-			return
-		}
-		if err := s.clipper.Play(clips); err != nil {
-			log.Warn("Couldn't play the replays", "err", err)
-		}
+		// They stay, for a TO to play again until the next set.
+		s.play(s.savedClips())
 	}()
+}
+
+// savedClips are the set's clips saved so far, in the order they happened.
+func (s *Session) savedClips() []Clip {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clips := slices.Clone(s.clips)
+	slices.SortStableFunc(clips, func(a, b Clip) int { return a.From.Compare(b.From) })
+	return clips
+}
+
+// play plays clips on stream, after any playing.
+func (s *Session) play(clips []Clip) {
+	if len(clips) == 0 {
+		return
+	}
+	s.replay.Lock()
+	defer s.replay.Unlock()
+	s.mu.Lock()
+	s.replaying = true
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.replaying = false
+		s.mu.Unlock()
+	}()
+	if err := s.clipper.Play(clips); err != nil {
+		log.Warn("Couldn't play the replays", "err", err)
+	}
+}
+
+// pick plays the clips a TO picked, in the background.
+func (s *Session) pick(ids []int) {
+	if s.clipper == nil || len(ids) == 0 {
+		return
+	}
+	var clips []Clip
+	for _, id := range ids {
+		for _, c := range s.savedClips() {
+			if c.ID == id {
+				clips = append(clips, c)
+			}
+		}
+	}
+	if len(clips) == 0 {
+		log.Warn("A TO picked a clip the watcher doesn't have", "clips", ids)
+		return
+	}
+	log.Info("Playing a replay a TO picked", "caption", clips[0].Caption)
+	go s.play(clips)
 }
 
 // dropClips forgets the clips saved so far, and any due.
@@ -498,7 +567,8 @@ func (s *Session) saveClip(m moment, at time.Time) {
 		return
 	}
 	s.mu.Lock()
-	s.clips = append(s.clips, Clip{File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from})
+	s.clipID++
+	s.clips = append(s.clips, Clip{ID: s.clipID, Game: m.game, File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from})
 	s.mu.Unlock()
 }
 
@@ -552,11 +622,19 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	if s.set != nil {
 		st.SetID = s.set.ID
 	}
+	st.Clips = []ClipInfo{}
+	for _, c := range s.savedClips() {
+		st.Clips = append(st.Clips, ClipInfo{ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From})
+	}
+	s.mu.Lock()
+	st.Replaying = s.replaying
+	s.mu.Unlock()
 	settings, err := s.api.Status(ctx, st)
 	if err != nil {
 		log.Debug("Couldn't send the watcher's status", "err", err)
 		return
 	}
+	s.pick(settings.Play)
 	if s.unsure != 0 && settings.Replayed == s.unsure {
 		log.Info("A TO says the game was replayed; carrying on", "set", s.set.ID, "game", s.unsure)
 		s.problem, s.unsure = "", 0

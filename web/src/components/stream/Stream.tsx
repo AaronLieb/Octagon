@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Set, StreamPage, WatcherStatus } from '../../types';
+import { Clip, Set, StreamPage, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
@@ -9,6 +9,7 @@ import { SetReporter } from '../report/SetReporter';
 import { NeedsYou } from './NeedsYou';
 import { OnStream } from './OnStream';
 import { Queue } from './Queue';
+import { Replays } from './Replays';
 import { clock, useNow } from './time';
 import { TwitchChat } from './TwitchChat';
 import './Stream.css';
@@ -80,6 +81,17 @@ export function Stream() {
   const replayed = (set: Set, game: number) => {
     update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, unsure: 0, problem: '' } } : v));
     act("Couldn't tell the watcher", () => post('/api/stream/watchers/replayed', { setId: set.id, game }));
+  };
+
+  /** Asks the watcher to play a clip on stream; it hears within a few seconds. */
+  const playClip = async (setId: number, clip: Clip) => {
+    setNotice('');
+    try {
+      await post('/api/stream/watchers/play', { streamId: value?.streamId, setId, clip: clip.id });
+    } catch (err) {
+      setNotice(`Couldn't play the replay: ${errorMessage(err)}`);
+      throw err;
+    }
   };
 
   const stream = value?.streams.find(s => s.id === value.streamId);
@@ -160,6 +172,11 @@ export function Stream() {
               watcher={value.watcher}
               onReport={game => setReporting(game || value.games.length + 1)}
               onReplayed={replayed}
+            />
+            <Replays
+              watcher={value.watcher}
+              setId={(ended ? ended.set.id : value.current?.id) ?? 0}
+              onPlay={clip => playClip((ended ? ended.set.id : value.current?.id) ?? 0, clip)}
             />
             {reporting > 0 && value.current && !ended && (
               <section ref={reporter} className="stream-card reporter-card" aria-label="Report by hand">

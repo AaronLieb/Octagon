@@ -55,6 +55,23 @@ export interface WatcherStatus {
   unsure?: number;
   /** A save start.gg keeps refusing, which it is retrying. */
   retrying?: { since: string; tries: number; error: string };
+  /** The set's saved clips, in the order they happened. */
+  clips?: Clip[] | null;
+  /** Replays are playing on stream. */
+  replaying?: boolean;
+}
+
+/** A moment of the set on stream the watcher saved, to replay. */
+export interface Clip {
+  id: number;
+  /** The game it's from, counted from 1. */
+  game: number;
+  /** As it shows on stream, like "GAME 2 · CLUNE TAKES A STOCK". */
+  caption: string;
+  /** How long it plays. */
+  seconds: number;
+  /** When its moment began, RFC 3339. */
+  at: string;
 }
 
 /** GET /api/stream: what's on a stream, and what could be. */

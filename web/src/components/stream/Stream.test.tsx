@@ -262,3 +262,30 @@ test('shows the next set once the minute is up', async () => {
   expect(within(onStream).getByText('LIVE')).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Between sets' })).not.toBeInTheDocument();
 });
+
+test('plays a clip of the set on stream', async () => {
+  const clips = [
+    { id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' },
+    { id: 8, game: 1, caption: 'GAME 1 · ALICE · 48% COMBO', seconds: 7, at: '2026-12-22T20:02:00-08:00' },
+    { id: 9, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at: '2026-12-22T20:09:00-08:00' },
+  ];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips };
+  serve(page({ games: won(2, 1), watcher }), page({ games: won(2, 1), watcher: { ...watcher, replaying: true } }));
+  render(<Stream />);
+  const replays = await screen.findByRole('region', { name: 'Replays' });
+  // By game, without the game in each caption.
+  expect(within(replays).getByRole('list', { name: 'Game 1' })).toHaveTextContent('BOB TAKES A STOCK9 s▶ALICE · 48% COMBO7 s');
+  expect(within(replays).getByRole('list', { name: 'Game 2' })).toHaveTextContent('ALICE WINS IT9 s');
+  await userEvent.click(within(replays).getByRole('button', { name: 'Play on stream: GAME 2 · ALICE WINS IT' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/play', body: { streamId: 5, setId: 1, clip: 9 } });
+  expect(within(replays).getByRole('button', { name: /ALICE WINS IT/ })).toHaveTextContent('Starting…');
+});
+
+test("offers no clips of another set", async () => {
+  const clips = [{ id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' }];
+  serve(page({ watcher: { streamId: 5, setId: 99, swapped: false, playing: false, stocks: [0, 0], games: [], clips } }));
+  render(<Stream />);
+  await screen.findByRole('region', { name: 'On stream' });
+  expect(screen.queryByRole('region', { name: 'Replays' })).not.toBeInTheDocument();
+});

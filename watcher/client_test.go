@@ -46,7 +46,7 @@ func TestClient(t *testing.T) {
 			}
 			w.Write([]byte(`{"message":"Progress saved"}`))
 		case "POST /api/stream/watchers":
-			w.Write([]byte(`{"swapped":true}`))
+			w.Write([]byte(`{"swapped":true,"play":[4]}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
@@ -84,7 +84,7 @@ func TestClient(t *testing.T) {
 	if err := c.Save(ctx, set, games, true); !errors.Is(err, ErrReported) {
 		t.Errorf("save of a reported set: %v, want ErrReported", err)
 	}
-	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || settings != (Settings{Swapped: true}) {
+	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || !settings.Swapped || fmt.Sprint(settings.Play) != "[4]" {
 		t.Errorf("status %+v %v", settings, err)
 	}
 

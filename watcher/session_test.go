@@ -22,6 +22,7 @@ type fakeOctagon struct {
 	swapped  bool
 	saveErr  error
 	replayed int
+	play     []int // clips a TO picked, sent with the next status only
 
 	saves    []save
 	last     []Game // the games last saved
@@ -50,7 +51,9 @@ func (f *fakeOctagon) Save(_ context.Context, _ Set, games []Game, final bool) e
 
 func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
-	return Settings{Swapped: f.swapped, Replayed: f.replayed}, nil
+	play := f.play
+	f.play = nil
+	return Settings{Swapped: f.swapped, Replayed: f.replayed, Play: play}, nil
 }
 
 type fakeClipper struct {
@@ -138,21 +141,58 @@ func TestSessionCaptionsClips(t *testing.T) {
 	select {
 	case got := <-clips.played:
 		want := []Clip{
-			{"clip1.mkv", "GAME 1 · BOB TAKES A STOCK", clipDelay + 2*time.Second + spikeWithin + spikeLead, t0.Add(30*time.Second - spikeWithin - spikeLead)},
-			{"clip2.mkv", "GAME 1 · ALICE · 48% COMBO", clipDelay + spikeWithin + spikeLead, t0.Add(time.Minute - spikeWithin - spikeLead)},
-			{"clip3.mkv", "GAME 1 · BOB WINS IT", clipDelay + koLead, t0.Add(2*time.Minute - koLead)},
+			{Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Last: clipDelay + 2*time.Second + spikeWithin + spikeLead, From: t0.Add(30*time.Second - spikeWithin - spikeLead)},
+			{Game: 1, Caption: "GAME 1 · ALICE · 48% COMBO", Last: clipDelay + spikeWithin + spikeLead, From: t0.Add(time.Minute - spikeWithin - spikeLead)},
+			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + koLead, From: t0.Add(2*time.Minute - koLead)},
 		}
 		for i := range got {
-			got[i].File = "" // saved in the background, numbered in any order
-		}
-		for i := range want {
-			want[i].File = ""
+			got[i].File, got[i].ID = "", 0 // saved in the background, numbered in any order
 		}
 		if len(got) < 3 || fmt.Sprint(got[:3]) != fmt.Sprint(want) {
 			t.Errorf("clips = %+v,\nwant %+v first", got, want)
 		}
 	case <-time.After(time.Second):
 		t.Error("no replays played at the end of the set")
+	}
+}
+
+func TestSessionPlaysAClipATOPicks(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	at := game(s, t0, 0)
+	game(s, at, 1)
+	now := at.Add(10 * time.Minute)
+	s.Tick(ctx, now)
+	s.saving.Wait()
+
+	// The stream page is told of the set's clips, in the order they happened.
+	s.Tick(ctx, now.Add(statusEvery))
+	st := api.statuses[len(api.statuses)-1]
+	if len(st.Clips) != 2 || st.Clips[0].Game != 1 || st.Clips[1].Game != 2 || st.Clips[1].Caption != "GAME 2 · BOB TAKES A STOCK" {
+		t.Fatalf("clips sent = %+v, want one for each game", st.Clips)
+	}
+
+	// A TO picks game 2's: it plays alone.
+	api.play = []int{st.Clips[1].ID}
+	s.Tick(ctx, now.Add(2*statusEvery))
+	select {
+	case got := <-clips.played:
+		if len(got) != 1 || got[0].ID != st.Clips[1].ID {
+			t.Errorf("played %+v, want game 2's clip", got)
+		}
+	case <-time.After(time.Second):
+		t.Error("the clip picked didn't play")
+	}
+
+	// One it doesn't have plays nothing.
+	api.play = []int{999}
+	s.Tick(ctx, now.Add(3*statusEvery))
+	select {
+	case got := <-clips.played:
+		t.Errorf("played %+v for an unknown clip", got)
+	case <-time.After(50 * time.Millisecond):
 	}
 }
 
