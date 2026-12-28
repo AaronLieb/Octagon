@@ -470,7 +470,6 @@ func (s *Session) knockOut(e Event) moment {
 		from = earliest(from, str.Start.Add(-stringLead))
 		m.Dealt, m.KOPercent, m.Took = str.Dealt(), str.To, str.Last.Sub(str.Start)
 	}
-	from = latest(from, e.At.Add(clipDelay-longestClip))
 	m.In = s.inGame(at)
 	if e.Stocks == 0 {
 		m.Kind = "game"
@@ -661,8 +660,9 @@ func (s *Session) dropClips() {
 }
 
 // saveClip saves the replay buffer as a clip of the set, showing m. The
-// file ends about when it's saved, at.
+// file ends about when it's saved, at, and keeps at most longestClip.
 func (s *Session) saveClip(m moment, at time.Time) {
+	m.from = latest(m.from, at.Add(-longestClip))
 	file, err := s.clipper.Save()
 	if err != nil {
 		log.Warn("Couldn't save a clip", "err", err)
@@ -679,7 +679,7 @@ func (s *Session) saveClip(m moment, at time.Time) {
 // set on stream.
 func (s *Session) Tick(ctx context.Context, now time.Time) {
 	s.mu.Lock()
-	due, next, at := !s.clipDue.IsZero() && !now.Before(s.clipDue), s.next, s.clipDue
+	due, next := !s.clipDue.IsZero() && !now.Before(s.clipDue), s.next
 	if due {
 		s.clipDue = time.Time{}
 	}
@@ -688,7 +688,9 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 		s.saving.Add(1)
 		go func() {
 			defer s.saving.Done()
-			s.saveClip(next, at)
+			// The buffer ends now, which can be long after the moment: the
+			// game's last stock is counted only once the HUD has gone.
+			s.saveClip(next, now)
 		}()
 	}
 

@@ -301,8 +301,32 @@ func TestSessionSavesAnOverdueClipApart(t *testing.T) {
 	got := slices.Clone(s.clips)
 	s.mu.Unlock()
 	slices.SortFunc(got, func(a, b Clip) int { return a.From.Compare(b.From) })
-	if len(got) != 2 || got[0].Last != time.Minute+koLead || got[1].Last != clipDelay+koLead {
+	// The first is saved a minute late: the buffer keeps only longestClip.
+	if len(got) != 2 || got[0].Last != longestClip || got[1].Last != clipDelay+koLead {
 		t.Errorf("clips = %+v, want one for each stock", got)
+	}
+}
+
+// The game's last stock is counted once the HUD has gone, long after the KO:
+// its clip still shows the string before it.
+func TestSessionClipsTheLastStockFromItsString(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(api, clips, 5)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+	ko := t0.Add(2 * time.Minute)
+	str := String{On: true, From: 60, To: 100, Start: ko.Add(-6 * time.Second), Last: ko.Add(-time.Second), KO: ko}
+	counted := ko.Add(9 * time.Second)
+	s.Handle(ctx, []Event{{Kind: StockLost, At: ko, Side: 1, Stocks: 0, String: str}})
+	s.Tick(ctx, counted)
+	s.saving.Wait()
+	got := s.savedClips()
+	if len(got) != 1 {
+		t.Fatalf("clips = %+v, want the last stock's", got)
+	}
+	if c := got[0]; !c.From.Equal(str.Start.Add(-stringLead)) || c.Last != counted.Sub(c.From) {
+		t.Errorf("clip from %s for %s, want from a second before the string, %s, to when it was saved", c.From, c.Last, str.Start.Add(-stringLead))
 	}
 }
 

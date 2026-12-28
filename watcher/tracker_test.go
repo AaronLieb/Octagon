@@ -402,3 +402,112 @@ func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
 		}
 	}
 }
+
+// Misreads seen on Scrims Showdown 203 that gave replays a KO at 1% to 5%.
+func TestTrackerStringsIgnoreMisreads(t *testing.T) {
+	start := frame{2, 0, 3, 0, 3}
+	long := frame{80, 5, 3, 5, 3}
+	tests := []struct {
+		name     string
+		frames   []frame
+		from, to int // the string of the second stock the right side loses
+		first    int // the first stock's KO percent, if checked
+	}{
+		{
+			// 1:01: Greninja's 121% and up read as "1", sure, for 6 s.
+			name: "a percent over 100 read as its first digit",
+			frames: []frame{
+				{1, 5, 3, 100, 3}, {1, 5, 3, 121, 3}, {4, 5, 3, 1, 3}, {1, 5, 3, 5, 3}, {1, 5, 3, 15, 3}, {1, 5, 3, 149, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+				{1, 5, 3, 40, 2}, {1, 5, 3, 90, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 0, to: 90, first: 149,
+		},
+		{
+			// 18:55: a respawn read "2", then "0".
+			name: "a respawn read as 2, then 0",
+			frames: []frame{
+				{1, 5, 3, 115, 3}, {1, 5, 3, -1, 3}, {1, 5, 3, 2, 2}, {2, 5, 3, 0, 2},
+				{1, 5, 3, 30, 2}, {1, 5, 3, 80, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 0, to: 80,
+		},
+		{
+			// 40:24: an 18% read as "1" with no KO.
+			name: "a low percent read lower, with no KO",
+			frames: []frame{
+				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+				{1, 5, 3, 18, 2}, {1, 5, 3, 1, 2}, {1, 5, 3, 24, 2}, {1, 5, 3, 60, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 0, to: 60,
+		},
+		{
+			// 14:17: Palutena's 69.0% read as 690 for 6 s, after a second unread.
+			name: "a percent read with its decimal as a digit",
+			frames: []frame{
+				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+				{1, 5, 3, 67, 2}, {1, 5, 3, -1, 2}, {6, 5, 3, 690, 2}, {1, 5, 3, 74, 2}, {1, 5, 3, 80, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 67, to: 80,
+		},
+		{
+			// 36:02: a fresh stock's first percent read as 182.
+			name: "a wrong first read, which later reads correct",
+			frames: []frame{
+				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+				{1, 5, 3, 182, 2}, {12, 5, 3, 30, 2}, {1, 5, 3, 60, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 30, to: 60,
+		},
+		{
+			name: "a percent read far too high for a frame",
+			frames: []frame{
+				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+				{1, 5, 3, 20, 2}, {0.6, 5, 3, 180, 2}, {1, 5, 3, 45, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+			},
+			from: 0, to: 45,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			events := run(append([]frame{start, long}, tt.frames...), 0)
+			var lost []Event
+			for _, e := range events {
+				if e.Kind == StockLost && e.Side == 1 {
+					lost = append(lost, e)
+				}
+			}
+			if len(lost) != 2 {
+				t.Fatalf("right lost %d stocks, want 2: %v", len(lost), kinds(events, false))
+			}
+			if s := lost[0].String; tt.first != 0 && s.To != tt.first {
+				t.Errorf("first stock taken at %d%%, want %d%%", s.To, tt.first)
+			}
+			if s := lost[1].String; !s.On || s.From != tt.from || s.To != tt.to {
+				t.Errorf("second stock's string = %d%% to %d%%, want %d%% to %d%%", s.From, s.To, tt.from, tt.to)
+			}
+		})
+	}
+}
+
+func TestShifted(t *testing.T) {
+	tests := []struct {
+		p, to int
+		want  bool
+	}{
+		{1, 121, true},    // 133 read as its first digit
+		{13, 133, true},   // and as its first two
+		{15, 140, true},   // 15x, a little higher
+		{690, 67, true},   // 69.0 with the decimal as a digit
+		{182, 18, true},   // 18.2
+		{30, 182, false},  // a real percent below a wrong one
+		{5, 121, false},   // 5x isn't near 121
+		{0, 120, false},   // a respawn
+		{125, 121, false}, // a hit
+		{40, 30, false},
+	}
+	for _, tt := range tests {
+		if got := shifted(tt.p, tt.to); got != tt.want {
+			t.Errorf("shifted(%d, %d) = %v, want %v", tt.p, tt.to, got, tt.want)
+		}
+	}
+}
