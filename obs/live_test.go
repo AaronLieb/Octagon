@@ -19,7 +19,7 @@ func TestLiveReplayScene(t *testing.T) {
 	if os.Getenv("OBS_LIVE") == "" {
 		t.Skip("needs a running OBS: set OBS_LIVE=1")
 	}
-	clip := Clip{File: os.Getenv("CLIP"), Caption: "GAME 3 · SHARP TAKES A STOCK", Last: 9 * time.Second}
+	clip := Clip{File: os.Getenv("CLIP"), Last: 9 * time.Second}
 	if err := load(ReplayMedia, clip); err != nil {
 		t.Fatal(err)
 	}

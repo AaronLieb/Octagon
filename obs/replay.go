@@ -53,8 +53,6 @@ func SaveReplay() (string, error) {
 // Clip is a saved replay to play on stream.
 type Clip struct {
 	File string
-	// Caption says what it shows, under REPLAY: "" for none.
-	Caption string
 	// Last is how much of the end of the file to play, as a replay buffer
 	// saves more than the moment: 0 plays it all.
 	Last time.Duration
@@ -116,7 +114,6 @@ func PlayClips(scene, media string, clips []Clip) error {
 	if err := load(players[0], clips[0]); err != nil {
 		return err
 	}
-	caption(clips[0].Caption)
 	enable(players[0], true)
 	for _, p := range players[1:] {
 		enable(p, false)
@@ -157,7 +154,6 @@ func PlayClips(scene, media string, clips []Clip) error {
 				return err
 			}
 		}
-		caption(clips[i+1].Caption)
 		if ready {
 			// A pause can land late, after the clip played on: check it's at
 			// its start.
@@ -232,14 +228,6 @@ func itemID(scene, source string) (int, error) {
 func mediaAction(media, action string) {
 	c, _ := Client()
 	c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().WithInputName(media).WithMediaAction(action))
-}
-
-// caption sets the replay's caption. It's optional: a scene made by hand may
-// not have one.
-func caption(text string) {
-	c, _ := Client()
-	c.Inputs.SetInputSettings(inputs.NewSetInputSettingsParams().
-		WithInputName(ReplayCaption).WithInputSettings(map[string]any{"text": text}).WithOverlay(true))
 }
 
 // load starts a clip in a media source, from Last before its end.

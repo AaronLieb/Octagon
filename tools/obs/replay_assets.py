@@ -3,9 +3,8 @@ overlay's style: sand plates, deep navy, brass rims, purple.
 
     ../hud/.venv/bin/python replay_assets.py ../../obs/assets
 
-Writes replay-tag.png (a 1920x1080 frame, transparent but for the REPLAY
-plate in the bottom right, mirroring the overlay's event box in the bottom
-left) and stinger.webm (VP9 with alpha, 60 fps): an octagon grows from the
+Writes replay-tag.png (a 1920x1080 frame, transparent but for a big REPLAY
+plate in the bottom right) and stinger.webm (VP9 with alpha, 60 fps): an octagon grows from the
 middle until it covers the screen, holds The Octagon's logo
 (web/public/octagon-logo.png), then opens from the
 middle onto the next scene. It says nothing about replays, so it works both
@@ -33,10 +32,11 @@ SAND, SAND_LIGHT, PURPLE, DEEP, BRASS = '#f1d3a0', '#f6deb2', '#68458f', '#20294
 FONT = '/System/Library/Fonts/Avenir Next.ttc'
 HEAVY, BOLD = 8, 0  # faces in the collection
 
-# The plate mirrors the overlay's event box, which is 28..278 x 980..1040.
-TAG = (1492, 980, 1892, 1040)
-CAPTION_AT = (1540, 1012)  # where the caption text source goes: obs/setup.go
-CAPTION_SIZE = 20
+# The plate sits in the bottom right, its bottom level with the overlay's
+# event box (28..278 x 980..1040), clear of the game's HUD in the middle and
+# its clock in the top right. It's big, so no one takes a replay for the game.
+TAG = (1424, 924, 1892, 1040)
+TAG_TEXT = 84
 
 
 def font(size, face=HEAVY):
@@ -44,18 +44,24 @@ def font(size, face=HEAVY):
 
 
 def tag():
-    """The REPLAY plate, with room for a caption line under it."""
+    """The REPLAY plate."""
     img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     x0, y0, x1, y1 = TAG
     shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle((x0 + 3, y0 + 5, x1 + 3, y1 + 5), 16, fill=(10, 14, 30, 140))
     img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(3)))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(TAG, 16, fill=PURPLE, outline=DEEP, width=4)
-    # A play mark in brass, then REPLAY.
-    cx, cy = x0 + 26, y0 + 18
-    d.polygon([(cx - 7, cy - 9), (cx - 7, cy + 9), (cx + 9, cy)], fill=BRASS)
-    d.text((x0 + 48, y0 + 5), 'REPLAY', font=font(22), fill=SAND_LIGHT)
+    d.rounded_rectangle(TAG, 24, fill=PURPLE, outline=DEEP, width=6)
+    d.rounded_rectangle((x0 + 8, y0 + 8, x1 - 8, y1 - 8), 18, outline=BRASS, width=2)
+    # A play mark in brass, then REPLAY, together in the middle of the plate.
+    f = font(TAG_TEXT)
+    left, top, right, bottom = d.textbbox((0, 0), 'REPLAY', font=f)
+    mark, gap = 46, 22
+    width = mark + gap + (right - left)
+    x = (x0 + x1 - width) / 2
+    cy = (y0 + y1) / 2
+    d.polygon([(x, cy - mark * 0.55), (x, cy + mark * 0.55), (x + mark, cy)], fill=BRASS)
+    d.text((x + mark + gap - left, cy - (top + bottom) / 2), 'REPLAY', font=f, fill=SAND_LIGHT)
     return img
 
 

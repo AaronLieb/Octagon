@@ -18,25 +18,21 @@ import (
 
 // The replay scene SetupReplays makes, and what is in it.
 const (
-	ReplayScene   = "Replays"
-	ReplayMedia   = "Replay"         // plays the clips, full screen
-	ReplayMediaB  = "Replay 2"       // and the next, loaded while the last plays
-	ReplayTag     = "Replay Tag"     // the REPLAY plate, bottom right
-	ReplayCaption = "Replay Caption" // under REPLAY: what the clip is
+	ReplayScene  = "Replays"
+	ReplayMedia  = "Replay"     // plays the clips, full screen
+	ReplayMediaB = "Replay 2"   // and the next, loaded while the last plays
+	ReplayTag    = "Replay Tag" // the REPLAY plate, bottom right
+	// oldCaption was a line under REPLAY saying what the clip was: setup
+	// removes it, as the plate alone says it's a replay.
+	oldCaption = "Replay Caption"
 	// Stinger is the transition into and out of replays. OBS's WebSocket
 	// can't make transitions, so a TO adds it once by hand.
 	Stinger = "Replay Stinger"
 )
 
-// The stinger switches scenes 450 ms in, while it covers the screen, and the
-// caption sits under REPLAY on the plate: as tools/obs/replay_assets.py.
-const (
-	stingerPointMS     = 450
-	captionX, captionY = 1540, 1012
-	captionWidth       = 338 // to the plate's right edge: longer captions shrink to fit
-	captionSize        = 20
-	sandLight          = 0xffb2def6 // #f6deb2, as OBS's ABGR
-)
+// The stinger switches scenes 450 ms in, while it covers the screen: as
+// tools/obs/replay_assets.py.
+const stingerPointMS = 450
 
 //go:embed assets/replay-tag.png assets/stinger.webm
 var assets embed.FS
@@ -44,6 +40,7 @@ var assets embed.FS
 // Setup is what SetupReplays did, and what is left to do by hand.
 type Setup struct {
 	Made         []string // what it added to OBS
+	Removed      []string // what it took out, as no longer used
 	Assets       string   // where the tag and stinger were written
 	StingerFile  string
 	StingerReady bool // the stinger transition exists and plays StingerFile
@@ -51,7 +48,7 @@ type Setup struct {
 }
 
 // SetupReplays makes the replay scene: a media source for the clips, full
-// screen, the REPLAY plate and its caption, over the clip as it was
+// screen, and the REPLAY plate over it, the clip as it was
 // recorded. It writes the plate and the stinger to dir, turns on the replay
 // buffer, and points the stinger transition at its file if a TO has added
 // it. It can be run again: it adds only what is missing.
@@ -83,7 +80,7 @@ func SetupReplays(dir string) (Setup, error) {
 		out.Made = append(out.Made, "scene "+ReplayScene)
 	}
 
-	// Bottom to top: the clips, the plate, the caption.
+	// Bottom to top: the clips, the plate.
 	media := map[string]any{
 		"is_local_file": true, "local_file": "", "looping": false,
 		"restart_on_activate": false, "close_when_inactive": false, "hw_decode": true,
@@ -99,10 +96,6 @@ func SetupReplays(dir string) (Setup, error) {
 		{ReplayMedia, "ffmpeg_source", media, full},
 		{ReplayMediaB, "ffmpeg_source", media, full},
 		{ReplayTag, "image_source", map[string]any{"file": filepath.Join(dir, "replay-tag.png")}, transform(0, 0)},
-		{ReplayCaption, "text_ft2_source_v2", map[string]any{
-			"text": "", "color1": sandLight, "color2": sandLight,
-			"font": map[string]any{"face": "Avenir Next", "style": "Heavy", "size": captionSize, "flags": 0},
-		}, captionBox()},
 	}
 	for _, s := range sources {
 		made, err := addSource(ReplayScene, s.name, s.kind, s.settings, s.at)
@@ -112,6 +105,14 @@ func SetupReplays(dir string) (Setup, error) {
 		if made {
 			out.Made = append(out.Made, s.name)
 		}
+	}
+
+	// A scene made before has a caption under REPLAY: the plate says enough.
+	if _, err := c.Inputs.GetInputSettings(inputs.NewGetInputSettingsParams().WithInputName(oldCaption)); err == nil {
+		if _, err := c.Inputs.RemoveInput(inputs.NewRemoveInputParams().WithInputName(oldCaption)); err != nil {
+			return out, fmt.Errorf("remove %q: %w", oldCaption, err)
+		}
+		out.Removed = append(out.Removed, oldCaption)
 	}
 
 	// A scene made before the second player has it on top: put it with the first.
@@ -143,15 +144,6 @@ func HasScene(name string) (bool, error) {
 // alignTopLeft is OBS_ALIGN_TOP | OBS_ALIGN_LEFT: positions are of the top
 // left corner. OBS's 0 is the middle.
 const alignTopLeft = 5
-
-// captionBox places the caption under REPLAY, shrinking it if it's too long
-// for the plate, never growing it.
-func captionBox() *typedefs.SceneItemTransform {
-	t := transform(captionX, captionY)
-	t.BoundsType, t.BoundsWidth, t.BoundsHeight = "OBS_BOUNDS_MAX_ONLY", captionWidth, captionSize+6
-	t.BoundsAlignment = 1 // left, in the middle of the line
-	return t
-}
 
 func transform(x, y float64) *typedefs.SceneItemTransform {
 	return &typedefs.SceneItemTransform{PositionX: x, PositionY: y, ScaleX: 1, ScaleY: 1, Alignment: alignTopLeft,

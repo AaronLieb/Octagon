@@ -38,8 +38,8 @@ the left of the screen, with a button to swap them.
 
 A clip is saved from OBS's replay buffer at each stock lost and each fast
 rise in percent, and when the set is reported they play on the Replays
-scene that octagon stream setup makes, each captioned, before switching
-back. Without that scene, or with --no-replays, no clips are saved.
+scene that octagon stream setup makes, under a big REPLAY plate, before
+switching back. Without that scene, or with --no-replays, no clips are saved.
 
 Needs OBS's WebSocket server (OBS_WS_ADDR, OBS_WS_PASS) and the Octagon API
 (OCTAGON_API, like https://user:password@octagon.beer; default
@@ -176,7 +176,7 @@ func (c clips) Delete(file string) error {
 func (c clips) Play(clips []watcher.Clip) error {
 	out := make([]obs.Clip, len(clips))
 	for i, clip := range clips {
-		out[i] = obs.Clip{File: clip.File, Caption: clip.Caption, Last: clip.Last}
+		out[i] = obs.Clip{File: clip.File, Last: clip.Last}
 	}
 	return obs.PlayClips(c.scene, c.media, out)
 }

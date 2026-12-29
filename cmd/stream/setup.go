@@ -16,8 +16,8 @@ func SetupCommand() *cli.Command {
 		Usage:     "Make OBS's replay scene and stinger for the watcher's replays",
 		UsageText: "octagon stream setup",
 		Description: `Makes the "Replays" scene in OBS: a media source that plays each clip full
-screen, as the stream showed it, with a REPLAY plate and a caption in the
-bottom right, in the stream overlay's style. Turns on and starts OBS's
+screen, as the stream showed it, with a big REPLAY plate in the bottom
+right, in the stream overlay's style. Turns on and starts OBS's
 replay buffer, which clips are saved from.
 
 Replays go in and out through a stinger, an octagon that covers the screen
@@ -36,7 +36,10 @@ func setup(ctx context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	if len(done.Made) == 0 {
+	for _, r := range done.Removed {
+		fmt.Println("Removed", r, "(no longer used)")
+	}
+	if len(done.Made) == 0 && len(done.Removed) == 0 {
 		fmt.Printf("The %q scene was already set up.\n", obs.ReplayScene)
 	} else {
 		for _, m := range done.Made {
