@@ -6,7 +6,7 @@ import { SetList } from './SetList';
 import { SetReporter } from './SetReporter';
 import { StartableEvent, useSets } from './useSets';
 import { Bracket, reportable } from './bracket/Bracket';
-import { COMPLETED, Set } from '../../types';
+import { COMPLETED, READY_STATES, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
 
 export function Report() {
@@ -73,12 +73,15 @@ export function Report() {
 
   if (selected) {
     const gone = sets !== null && (!latest || (latest.state === COMPLETED && selected.state !== COMPLETED));
+    // The set as start.gg has it now, not as it was when opened: once called, it isn't offered again.
+    const now = latest ?? selected;
     return (
       <SetReporter
         key={selected.id}
         set={selected}
         streams={streams}
         noLongerOpen={gone}
+        onCall={!gone && READY_STATES.includes(now.state) ? () => startSet(now) : undefined}
         onBack={close}
         onReported={() => {
           markReported(selected.id);

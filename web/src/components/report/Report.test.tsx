@@ -227,6 +227,36 @@ describe('calling sets', () => {
     expect(within(sidebar()).getByRole('button', { name: 'Call Eve vs Fay' })).toBeInTheDocument();
   });
 
+  test('calls a set from its report, once', async () => {
+    renderReport();
+    await tick(0);
+    fireEvent.click(within(sidebar()).getByRole('button', { name: 'Report Carol vs Dan' }));
+    const call = await screen.findByRole('button', { name: 'Call Carol vs Dan' });
+    await act(async () => { fireEvent.click(call); });
+    expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
+    // Called now, so it isn't offered again, and the set stays open to report.
+    expect(screen.queryByRole('button', { name: 'Call Carol vs Dan' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
+  });
+
+  test("doesn't offer to call a set already in progress", async () => {
+    renderReport();
+    await tick(0);
+    fireEvent.click(within(column(/In progress/)).getByRole('button', { name: 'Report Alice vs Bob' }));
+    await screen.findByRole('button', { name: '← Back' });
+    expect(screen.queryByRole('button', { name: 'Call Alice vs Bob' })).not.toBeInTheDocument();
+  });
+
+  test('says why calling from a report failed, and offers it again', async () => {
+    start.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'this set has already been reported' }) });
+    renderReport();
+    await tick(0);
+    fireEvent.click(within(sidebar()).getByRole('button', { name: 'Report Carol vs Dan' }));
+    await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Call Carol vs Dan' })); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Not called: this set has already been reported');
+    expect(screen.getByRole('button', { name: 'Call Carol vs Dan' })).toBeEnabled();
+  });
+
   test('opens a set from the sidebar to report it', async () => {
     renderReport();
     await tick(0);

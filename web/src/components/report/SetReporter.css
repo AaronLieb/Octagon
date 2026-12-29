@@ -44,6 +44,17 @@
   font-size: 16px;
 }
 
+/* Calls the set, when it's ready and hasn't been: at the far end of the header. */
+.set-reporter .header .header-call {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.set-reporter .header .header-call:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
 .header-note {
   color: var(--text-secondary);
   font-size: 13px;

@@ -17,6 +17,8 @@ interface SetReporterProps {
   onReported: () => void;
   /** Shown inside another page, as the Stream page's report by hand: closed rather than left, with the stream not offered. */
   embedded?: boolean;
+  /** Calls the set on start.gg, if it's ready and hasn't been called. Throws if that fails. */
+  onCall?: () => Promise<void>;
 }
 
 const MAX_GAMES = 5;
@@ -57,7 +59,21 @@ export function withWinner(games: GameResult[], i: number, winner: 1 | 2): GameR
 
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded }: SetReporterProps) {
+export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall }: SetReporterProps) {
+  const [calling, setCalling] = useState(false);
+  const [callError, setCallError] = useState('');
+  const call = async () => {
+    if (!onCall) return;
+    setCalling(true);
+    setCallError('');
+    try {
+      await onCall();
+    } catch (err) {
+      setCallError(`Not called: ${errorMessage(err)}`);
+    } finally {
+      setCalling(false);
+    }
+  };
   const [games, setGames] = useState<GameResult[]>([]);
   // The stream the set is on. Its score can be saved as it goes, to show on stream.
   const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
@@ -319,9 +335,16 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           <>
             <button type="button" onClick={onBack}>← Back</button>
             <h2>{roundLabel(set)}</h2>
+            {onCall && (
+              <button type="button" className="header-call" disabled={calling} onClick={call}
+                aria-label={`Call ${set.player1.name} vs ${set.player2.name}`}>
+                {calling ? 'Calling…' : 'Call'}
+              </button>
+            )}
           </>
         )}
       </div>
+      {callError && <div className="error" role="alert">{callError}</div>}
 
       {noLongerOpen && (
         <div className="notice" role="status">
