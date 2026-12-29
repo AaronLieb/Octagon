@@ -65,6 +65,10 @@ var shortRoundNames = map[string]string{
 	"Losers Final":          "LF",
 	"Losers Semi-Final":     "LSF",
 	"Losers Quarter-Final":  "LQF",
+	// A single elimination bracket's: its first rounds are "Round 1".
+	"Final":         "F",
+	"Semi-Final":    "SF",
+	"Quarter-Final": "QF",
 }
 
 // RoundLabel returns a short name for a set's round, like "WR2", "LQF" or "GFR",
@@ -76,7 +80,7 @@ func RoundLabel(fullRoundText string, round int) string {
 	if short, ok := shortRoundNames[fullRoundText]; ok {
 		return short
 	}
-	for prefix, letter := range map[string]string{"Winners Round ": "WR", "Losers Round ": "LR"} {
+	for prefix, letter := range map[string]string{"Winners Round ": "WR", "Losers Round ": "LR", "Round ": "R"} {
 		if n, ok := strings.CutPrefix(fullRoundText, prefix); ok {
 			if _, err := strconv.Atoi(n); err == nil {
 				return letter + n

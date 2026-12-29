@@ -426,3 +426,20 @@
     font-size: 12px;
   }
 }
+
+/* A side bracket the player is in, beside their tag. */
+.attendees .tag.side-bracket {
+  display: inline-block;
+  max-width: 14em;
+  margin-left: 8px;
+  overflow: hidden;
+  padding: 1px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  white-space: nowrap;
+}

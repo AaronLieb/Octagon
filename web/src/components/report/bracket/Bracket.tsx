@@ -17,6 +17,9 @@ interface BracketProps {
   onStartSet: (set: Set) => void;
 }
 
+/** Whether an event is a side bracket: anything but singles and redemption. */
+export const isSideBracket = (event: string) => event !== 'ultimate-singles' && event !== 'redemption-bracket';
+
 /** The set to report for a set in the bracket, if it has both players. */
 export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set): Set | undefined {
   if (listed) return listed;
@@ -31,6 +34,8 @@ export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set)
     entrant1: a.entrant,
     entrant2: b.entrant,
     isRedemption: bracket.event === 'redemption-bracket',
+    event: bracket.event,
+    sideBracket: isSideBracket(bracket.event) ? bracket.title : undefined,
     pool: set.pool ?? (bracket.sets.some(s => s.phase !== set.phase) ? set.phase : undefined),
     startedAt: set.startedAt,
     stream: set.stream,
@@ -231,7 +236,8 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
 
       {sections.map(section => (
         <div key={section.side} className="bracket-section">
-          <h3>{section.side === 'winners' ? 'Winners' : 'Losers'}</h3>
+          {/* A single elimination bracket is all winners. */}
+          {sections.length > 1 && <h3>{section.side === 'winners' ? 'Winners' : 'Losers'}</h3>}
           <div className="bracket-scroll">
             <div className="bracket-canvas" style={{ width: section.width, height: section.height }}>
               {section.boxes.map(box => (

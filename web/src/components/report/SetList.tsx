@@ -23,8 +23,8 @@ interface SetListProps {
   onStartSet: (set: Set) => void;
 }
 
-/** Both events, and each pool, have the same round names, so say which one a set is from. */
-export const roundLabel = (set: Set) => [set.isRedemption && 'Redemption', set.pool, set.round].filter(Boolean).join(' ');
+/** Every event, and each pool, has the same round names, so say which one a set is from. */
+export const roundLabel = (set: Set) => [set.isRedemption && 'Redemption', set.sideBracket, set.pool, set.round].filter(Boolean).join(' ');
 
 /** The pool chosen to show, kept while the page is open in this tab. */
 const POOL_KEY = 'report-pool';
@@ -182,6 +182,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
           )}
           {set.stream && <span className="tag stream" title="On stream">{set.stream.name}</span>}
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
+          {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
           {set.pool && <span className="tag pool">{set.pool}</span>}
           <span className="tag">{set.round}</span>
           {!onCall && <span className="chevron" aria-hidden="true">›</span>}

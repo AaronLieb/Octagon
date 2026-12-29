@@ -22,6 +22,7 @@ function Round({ set, n }: { set: Set; n?: number }) {
     <span className="queue-round">
       {n !== undefined && <span className="queue-n">{n}</span>}
       {set.isRedemption && <span className="tag redemption">Redemption</span>}
+          {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
       {set.pool && <span className="tag pool">{set.pool}</span>}
       {set.round}
     </span>

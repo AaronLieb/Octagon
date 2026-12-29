@@ -50,6 +50,11 @@ type setResponse struct {
 	P1Char       string `json:"p1Char,omitempty"`
 	P2Char       string `json:"p2Char,omitempty"`
 	IsRedemption bool   `json:"isRedemption"`
+	// Event is the event the set is in, like "redemption-bracket".
+	Event string `json:"event,omitempty"`
+	// SideBracket names the side bracket the set is in: empty in singles and
+	// redemption.
+	SideBracket string `json:"sideBracket,omitempty"`
 	// Pool is the pool or phase the set is in, like "Pool 1", when the bracket
 	// has more than one.
 	Pool string `json:"pool,omitempty"`
@@ -104,8 +109,13 @@ type setsHandler struct {
 	queues  *memo[map[int][]int]           // stream queues, by stream
 	games   *memo[[]tournament.GameResult] // games saved on the set on stream, by set
 	seeds   *memo[tournament.Seeds]
+	side    *memo[[]tournament.Event] // each tournament's side brackets
 	session *sessionHandler
 }
+
+// sideTTL is how long a tournament's side brackets are kept: a TO can add one
+// during the night.
+const sideTTL = time.Minute
 
 func newSetsHandler(session *sessionHandler) *setsHandler {
 	return &setsHandler{
@@ -115,6 +125,7 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 		queues:  newMemo[map[int][]int](streamTTL),
 		games:   newMemo[[]tournament.GameResult](streamTTL),
 		seeds:   newMemo[tournament.Seeds](seedsTTL),
+		side:    newMemo[[]tournament.Event](sideTTL),
 		session: session,
 	}
 }
@@ -196,16 +207,41 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 	return out
 }
 
-// fetch returns the sets from both of a tournament's events. If only one event
-// fails, the other's sets are returned with a warning to show the TO.
+// events are a tournament's events whose sets the report page shows: singles,
+// redemption, then its side brackets. If the side brackets can't be listed,
+// they're left out with a warning.
+func (h *setsHandler) events(ctx context.Context, tournamentSlug string) ([]tournament.Event, string) {
+	events := []tournament.Event{
+		{Slug: startgg.EventUltimateSingles, Name: "Ultimate Singles"},
+		{Slug: startgg.EventRedemptionBracket, Name: "Redemption Bracket"},
+	}
+	side, err := h.side.get(ctx, tournamentSlug, func(ctx context.Context) ([]tournament.Event, error) {
+		return tournament.SideEvents(ctx, tournamentSlug)
+	})
+	if err != nil {
+		log.Error("failed to list side brackets", "tournament", tournamentSlug, "err", err)
+		return events, "Couldn't load the side brackets, so their sets are missing from this list."
+	}
+	return append(events, side...), ""
+}
+
+// isSide says whether an event is a side bracket, not singles or redemption.
+func isSide(event string) bool {
+	return event != startgg.EventUltimateSingles && event != startgg.EventRedemptionBracket
+}
+
+// fetch returns the sets from a tournament's events. If only some fail, the
+// others' sets are returned with a warning to show the TO.
 //
 // With withBrackets, it returns their brackets too, with seeds where start.gg
 // has them: a bracket without seeds is still worth showing.
 func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted, withBrackets bool) (tournamentSets, error) {
 	var out tournamentSets
-	events := []struct{ name, title string }{
-		{startgg.EventUltimateSingles, "Ultimate Singles"},
-		{startgg.EventRedemptionBracket, "Redemption Bracket"},
+	list, warning := h.events(ctx, tournamentSlug)
+	out.warning = warning
+	events := make([]struct{ name, title string }, len(list))
+	for i, e := range list {
+		events[i].name, events[i].title = e.Slug, e.Name
 	}
 	results := make([]tournament.EventSets, len(events))
 	errs := make([]error, len(events))
@@ -229,6 +265,12 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 					log.Warn("failed to fetch seeds", "event", slug, "err", err)
 				}
 				results[i].Bracket = seeds.Apply(results[i].Bracket)
+			}
+			if isSide(event.name) {
+				results[i].Sets = slices.Clone(results[i].Sets)
+				for j := range results[i].Sets {
+					results[i].Sets[j].SideBracket = event.title
+				}
 			}
 			if !includeCompleted {
 				results[i].Sets = slices.DeleteFunc(slices.Clone(results[i].Sets), func(s tournament.Set) bool {
@@ -291,6 +333,8 @@ func newSetResponse(set tournament.Set) setResponse {
 		P1Char:       p1Char,
 		P2Char:       p2Char,
 		IsRedemption: set.IsRedemption,
+		SideBracket:  set.SideBracket,
+		Event:        set.Event,
 		Pool:         set.Pool,
 		Waiting:      set.Waiting,
 	}
@@ -522,10 +566,6 @@ func (h *setsHandler) startBracket(c *gin.Context) {
 		badRequest(c, err.Error())
 		return
 	}
-	if req.Event != startgg.EventUltimateSingles && req.Event != startgg.EventRedemptionBracket {
-		badRequest(c, "unknown event")
-		return
-	}
 	short := req.Tournament
 	if short == "" {
 		short = defaultTournament
@@ -538,6 +578,10 @@ func (h *setsHandler) startBracket(c *gin.Context) {
 		return
 	}
 
+	if events, _ := h.events(c.Request.Context(), tournamentSlug); !slices.ContainsFunc(events, func(e tournament.Event) bool { return e.Slug == req.Event }) {
+		badRequest(c, "unknown event")
+		return
+	}
 	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event), req.Phase)
 	h.changed()
 	switch {

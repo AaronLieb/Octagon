@@ -10,7 +10,7 @@ import { fourPlayers, p as bracketPlayer, set as bracketSet } from './bracket/fi
 
 const makeSet = (id: number, p1: string, p2: string, more: Partial<Set> = {}): Set => ({
   id, player1: { name: p1, id: id * 10 }, player2: { name: p2, id: id * 10 + 1 },
-  round: 'WR1', state: 2, entrant1: id * 100, entrant2: id * 100 + 1, isRedemption: false, ...more,
+  round: 'WR1', state: 2, entrant1: id * 100, entrant2: id * 100 + 1, isRedemption: false, event: 'ultimate-singles', ...more,
 });
 const alice = makeSet(1, 'Alice', 'Bob');
 const carol = makeSet(2, 'Carol', 'Dan', { state: 1 });
@@ -248,7 +248,7 @@ test('ignores a slow answer for the previous tournament', async () => {
 });
 
 test('shows warnings, redemption rounds and every ready set', async () => {
-  const many = Array.from({ length: 16 }, (_, i) => makeSet(i + 1, `P${i}`, `Q${i}`, { state: 1, isRedemption: true }));
+  const many = Array.from({ length: 16 }, (_, i) => makeSet(i + 1, `P${i}`, `Q${i}`, { state: 1, isRedemption: true, event: 'redemption-bracket' }));
   getSets.mockResolvedValue(ok({ sets: many, warning: "Couldn't load the Ultimate Singles sets" }));
   renderReport();
   await tick(0);
@@ -338,7 +338,7 @@ describe('starting a bracket', () => {
     fireEvent.click(button('Cancel'));
     expect(startBracket).not.toHaveBeenCalled();
 
-    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true }] }));
+    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true, event: 'redemption-bracket' }] }));
     fireEvent.click(button('Start bracket'));
     await act(async () => { fireEvent.click(button('Start now')); });
     expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'redemption-bracket' });
@@ -536,7 +536,7 @@ describe('a bracket just started', () => {
     await tick(REFRESH_MS);
     expect(screen.getByText(/Setting up/)).toBeInTheDocument();
 
-    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true }] }));
+    getSets.mockResolvedValue(ok({ sets: [alice, { ...carol, isRedemption: true, event: 'redemption-bracket' }] }));
     await tick(REFRESH_MS);
     expect(screen.queryByText(/Setting up/)).not.toBeInTheDocument();
     expect(count(/Ready to call/)).toBe('1');
@@ -591,6 +591,32 @@ describe('bracket view', () => {
     expect(getSets.mock.calls[0][0]).toContain('bracket=true');
     expect(screen.getByRole('heading', { name: 'Winners' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Losers' })).toBeInTheDocument();
+  });
+
+  // #194's side bracket: single elimination, so all winners, under a tab of its own.
+  test('draws a side bracket, and opens its sets named for it', async () => {
+    const side = {
+      event: '6pm-dubois-spacies-side-bracket',
+      title: '6pm - Dubois Spacies Side Bracket',
+      sets: [
+        bracketSet('s1', 1, 'R1', [bracketPlayer('Orni', 1), bracketPlayer('Raf', 2)], { setId: 31 }),
+        bracketSet('s2', 1, 'R1', [bracketPlayer('Cozy', 3), bracketPlayer('Grek', 4)], { setId: 32 }),
+        bracketSet('sf', 2, 'F', [{ from: 's1' }, { from: 's2' }]),
+      ],
+    };
+    getSets.mockResolvedValue(ok({
+      sets: [makeSet(31, 'Orni', 'Raf', { state: 1, event: side.event, sideBracket: side.title, round: 'R1' })],
+      brackets: [...brackets, side],
+    }));
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    // The list names its bracket.
+    expect(within(column(/Ready to call/)).getByTitle(side.title)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Event' })).getByRole('button', { name: side.title }));
+    expect(screen.queryByRole('heading', { name: 'Winners' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Losers' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Report Cozy vs Grek, R1' }));
+    expect(await screen.findByRole('heading', { name: `${side.title} R1` })).toBeInTheDocument();
   });
 
   test('Predictions shows who is expected in every empty slot, and stays on', async () => {

@@ -38,6 +38,9 @@ func setup(t *testing.T, h handlers) *startggtest.Fake {
 	if _, ok := h["GetTournament"]; !ok {
 		h["GetTournament"] = startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`)
 	}
+	if _, ok := h["GetTournamentEvents"]; !ok { // no side brackets
+		h["GetTournamentEvents"] = startggtest.JSON(`{"tournament":{"events":[{"slug":"tournament/octagon-136/event/ultimate-singles","name":"Ultimate Singles"},{"slug":"tournament/octagon-136/event/redemption-bracket","name":"Redemption Bracket"}]}}`)
+	}
 	return startggtest.Install(t, h)
 }
 
@@ -93,11 +96,11 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 	if len(body.Sets) != 2 {
 		t.Fatalf("got %d sets, want 2", len(body.Sets))
 	}
-	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario"}
+	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario", Event: "ultimate-singles"}
 	if !reflect.DeepEqual(body.Sets[0], want) {
 		t.Errorf("got %+v, want %+v", body.Sets[0], want)
 	}
-	if !body.Sets[1].IsRedemption {
+	if !body.Sets[1].IsRedemption || body.Sets[1].Event != "redemption-bracket" {
 		t.Error("second set should be marked as redemption")
 	}
 }
@@ -141,13 +144,14 @@ func TestStartBracket(t *testing.T) {
 		{"already started", started, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusConflict, 0},
 		{"logged out", notStarted, `{"event":"redemption-bracket"}`, `{"currentUser":null}`, http.StatusForbidden, 0},
 		{"unknown event", notStarted, `{"event":"squad-strike"}`, `{"currentUser":{"id":5}}`, http.StatusBadRequest, 0},
+		{"side bracket", notStarted, `{"event":"spacies-side-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusOK, 1},
 		{"top 16", poolsOver, `{"event":"redemption-bracket","phase":"Top 16"}`, `{"currentUser":{"id":5}}`, http.StatusOK, 1},
 		// Starting the bracket after the pools have, as from an old page, doesn't start the Top 16.
 		{"bracket after pools", poolsOver, `{"event":"redemption-bracket"}`, `{"currentUser":{"id":5}}`, http.StatusConflict, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake := setup(t, handlers{"GetEventPhaseGroups": startggtest.JSON(tt.event)})
+			fake := setup(t, handlers{"GetEventPhaseGroups": startggtest.JSON(tt.event), "GetTournamentEvents": startggtest.JSON(withSide)})
 			if err := config.WriteJSONPrivate("startgg-session.json", startggprod.Session{Cookie: "gg_session=abc"}); err != nil {
 				t.Fatal(err)
 			}
@@ -166,10 +170,72 @@ func TestStartBracket(t *testing.T) {
 			if len(starts) != tt.starts {
 				t.Errorf("started %v, want %d", starts, tt.starts)
 			}
-			if tt.starts > 0 && fake.Calls("GetEventPhaseGroups")[0].Vars["slug"] != "tournament/octagon-136/event/redemption-bracket" {
+			if want := "tournament/octagon-136/event/" + strings.Split(tt.body, `"`)[3]; tt.starts > 0 && fake.Calls("GetEventPhaseGroups")[0].Vars["slug"] != want {
 				t.Errorf("read %v", fake.Calls("GetEventPhaseGroups")[0].Vars)
 			}
 		})
+	}
+}
+
+// withSide is a tournament with a side bracket, as #194 had.
+const withSide = `{"tournament":{"events":[` +
+	`{"slug":"tournament/octagon-136/event/spacies-side-bracket","name":"Spacies Side Bracket"},` +
+	`{"slug":"tournament/octagon-136/event/ultimate-singles","name":"Ultimate Singles"},` +
+	`{"slug":"tournament/octagon-136/event/redemption-bracket","name":"Redemption Bracket"}]}}`
+
+// A side bracket's sets are listed with the others, named for it, and so is
+// its bracket; it can be started like the others.
+func TestGetSetsSideBrackets(t *testing.T) {
+	preview := strings.Replace(setNode(5, 1), `"id":5,`, `"id":"preview_5",`, 1)
+	fake := setup(t, handlers{
+		"GetTournamentEvents": startggtest.JSON(withSide),
+		"GetReportableSets": func(vars map[string]any) (string, error) {
+			switch slug := vars["slug"].(string); {
+			case strings.HasSuffix(slug, "/spacies-side-bracket"):
+				return sets(setNode(300, 2)), nil
+			case strings.HasSuffix(slug, "/redemption-bracket"):
+				return `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + preview + `]}}}`, nil
+			default:
+				return sets(setNode(100, 2)), nil
+			}
+		},
+		"GetEventSeeds": startggtest.JSON(`{"event":{"phases":[]}}`),
+	})
+	var body setsBody
+	got := request(t, "GET", "/api/sets?bracket=true", "", http.StatusOK, &body)
+	if len(body.Sets) != 2 {
+		t.Fatalf("sets = %+v, want singles' and the side bracket's", body.Sets)
+	}
+	for _, set := range body.Sets {
+		if want := map[int]string{100: "", 300: "Spacies Side Bracket"}[set.ID]; set.SideBracket != want || set.IsRedemption {
+			t.Errorf("set %d in side bracket %q, redemption %v; want %q", set.ID, set.SideBracket, set.IsRedemption, want)
+		}
+	}
+	if !strings.Contains(got, `{"event":"spacies-side-bracket","title":"Spacies Side Bracket","sets":[`) {
+		t.Errorf("no side bracket: %s", got)
+	}
+	// The tournament's events are read once a minute, not each refresh.
+	before := len(fake.Calls("GetTournamentEvents"))
+	router := New()
+	for range 2 {
+		router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/sets", nil))
+	}
+	if n := len(fake.Calls("GetTournamentEvents")) - before; n != 1 {
+		t.Errorf("read the events %d times", n)
+	}
+}
+
+// Without its list of events, the report page still shows singles and
+// redemption, and says the side brackets are missing.
+func TestGetSetsWithoutTheSideBrackets(t *testing.T) {
+	setup(t, handlers{
+		"GetTournamentEvents": startggtest.Error(errors.New("boom")),
+		"GetReportableSets":   startggtest.JSON(sets(setNode(100, 2))),
+	})
+	var body setsBody
+	request(t, "GET", "/api/sets", "", http.StatusOK, &body)
+	if len(body.Sets) != 2 || !strings.Contains(body.Warning, "side brackets") {
+		t.Errorf("got %+v", body)
 	}
 }
 

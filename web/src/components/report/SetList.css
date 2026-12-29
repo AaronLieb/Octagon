@@ -427,3 +427,12 @@
 .tag.pool {
   color: var(--text-primary);
 }
+
+/* A side bracket's name, which can be long: "6pm - Dubois Spacies Side Bracket". */
+.tag.side {
+  max-width: 16em;
+  overflow: hidden;
+  color: var(--text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

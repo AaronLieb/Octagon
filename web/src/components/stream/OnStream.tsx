@@ -72,6 +72,7 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
         )}
         <span className="on-stream-round">
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
+          {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
           {set.pool && <span className="tag pool">{set.pool}</span>}
           {set.round}
         </span>

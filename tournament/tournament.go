@@ -2,6 +2,7 @@
 package tournament
 
 import (
+	"path"
 	"strconv"
 	"time"
 
@@ -43,6 +44,12 @@ type Set struct {
 	Entrant2     int
 	State        int // one of the State constants
 	IsRedemption bool
+	// Event is the event the set is in, like "redemption-bracket": the last
+	// part of its slug.
+	Event string
+	// SideBracket names the side bracket the set is in, like "Spacies Side
+	// Bracket": empty in singles and redemption.
+	SideBracket string
 	// Pool is the pool or phase the set is in, like "Pool 1" or "Top 16", when
 	// the bracket has more than one; otherwise empty.
 	Pool      string
@@ -123,6 +130,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		}
 		if set, ok := parseSet(node); ok {
 			set.IsRedemption = isRedemption
+			set.Event = path.Base(eventSlug)
 			set.Pool = pool(node)
 			set.Round = round(node)
 			set.Waiting = waiting[setKey(set.ID)]

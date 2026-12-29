@@ -91,8 +91,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   // minute or so: show it as being set up until its sets arrive.
   const settingUp: string[] = [];
   startedBrackets.current.forEach(({ title, at, event, phase }, key) => {
-    const redemption = event === 'redemption-bracket';
-    const arrived = phase ? sets?.some(s => s.pool === phase) : sets?.some(s => s.isRedemption === redemption);
+    const arrived = phase ? sets?.some(s => s.pool === phase) : sets?.some(s => s.event === event);
     if (Date.now() - at > SETTING_UP_MS || arrived) {
       startedBrackets.current.delete(key);
     } else {

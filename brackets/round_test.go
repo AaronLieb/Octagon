@@ -72,6 +72,11 @@ func TestRoundLabel(t *testing.T) {
 		{"Losers Quarter-Final", -6, "LQF"},
 		{"Losers Semi-Final", -7, "LSF"},
 		{"Losers Final", -8, "LF"},
+		// A single elimination side bracket's (#194's Spacies Side Bracket).
+		{"Round 1", 1, "R1"},
+		{"Quarter-Final", 2, "QF"},
+		{"Semi-Final", 3, "SF"},
+		{"Final", 4, "F"},
 		// Names it doesn't know fall back to the number.
 		{"", 2, "WR2"},
 		{"", -4, "LR4"},

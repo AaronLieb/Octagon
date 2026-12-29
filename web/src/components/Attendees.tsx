@@ -5,10 +5,10 @@ import { usePolling } from '../utils/usePolling';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
 import { Notes } from './Notes';
-import { MoreMenu } from './common/MoreMenu';
+import { MoreMenu, MoreMenuItem } from './common/MoreMenu';
 import { Freshness } from './common/Freshness';
 import { PaymentBreakdown } from './PaymentBreakdown';
-import { AddAttendee, REDEMPTION, TournamentEvent } from './AddAttendee';
+import { AddAttendee, MAIN, REDEMPTION, TournamentEvent } from './AddAttendee';
 import { Attendee, Payment, ResultsResponse } from '../types';
 import './Attendees.css';
 
@@ -54,8 +54,9 @@ const Attendees: React.FC = () => {
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
   const [saving, setSaving] = useState<Record<string, Payment>>({});
   const [saveError, setSaveError] = useState('');
-  // Players whose redemption entry is being changed, by participant ID.
-  const [moving, setMoving] = useState<Record<string, boolean>>({});
+  // Players whose entry in an event is being changed, by participant ID: the
+  // event, and whether they're going into it.
+  const [moving, setMoving] = useState<Record<string, { event: string; in: boolean }>>({});
   // Players removed from the tournament here, by participant ID, with when.
   const [removed, setRemoved] = useState<Record<string, number>>({});
   const { value: session, refresh: refreshSession } =
@@ -69,6 +70,8 @@ const Attendees: React.FC = () => {
     .filter(a => !(Date.now() - (removed[a.id] ?? -Infinity) < REMOVED_MS))
     .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
   const redemption = value.events?.find(e => e.slug === REDEMPTION);
+  // Side brackets: every event but singles and redemption.
+  const sideBrackets = (value.events ?? []).filter(e => e.slug !== MAIN && e.slug !== REDEMPTION);
   const views: [View, string, Attendee[]][] = [
     ['everyone', 'Everyone', attendees],
     ['absent', 'Not here yet', attendees.filter(a => !a.payment)],
@@ -105,34 +108,49 @@ const Attendees: React.FC = () => {
     setSaving(({ [playerId]: _, ...rest }) => rest);
   };
 
-  // Add a player to the redemption bracket on start.gg, or take them out.
-  const setRedemption = async (attendee: Attendee, inRedemption: boolean) => {
+  // Add a player to an event on start.gg, like redemption or a side bracket, or take them out.
+  const setEvent = async (attendee: Attendee, event: TournamentEvent, inEvent: boolean) => {
     const { id, gamerTag } = attendee;
-    if (!inRedemption && !window.confirm(`Take ${gamerTag} out of ${redemption?.name}?`)) return;
+    if (!inEvent && !window.confirm(`Take ${gamerTag} out of ${event.name}?`)) return;
     setSaveError('');
-    setMoving(m => ({ ...m, [id]: inRedemption }));
+    setMoving(m => ({ ...m, [id]: { event: event.slug, in: inEvent } }));
     try {
       await api('/api/attendees/event', {
         method: 'PUT',
-        body: JSON.stringify({ participantId: id, event: REDEMPTION, in: inRedemption }),
+        body: JSON.stringify({ participantId: id, event: event.slug, in: inEvent }),
       });
       update(v => ({
         ...v,
         attendees: v.attendees.map(a => (a.id !== id ? a : {
           ...a,
-          events: inRedemption
-            ? [...a.events.filter(e => e.slug !== REDEMPTION), { name: redemption?.name ?? '', slug: REDEMPTION }]
-            : a.events.filter(e => e.slug !== REDEMPTION),
+          events: inEvent
+            ? [...a.events.filter(e => e.slug !== event.slug), { name: event.name, slug: event.slug }]
+            : a.events.filter(e => e.slug !== event.slug),
         })),
       }));
       refresh();
     } catch (err) {
-      setSaveError(`${gamerTag} not ${inRedemption ? 'added to' : 'taken out of'} redemption: ${errorMessage(err)}`);
+      setSaveError(`${gamerTag} not ${inEvent ? 'added to' : 'taken out of'} ${event.slug === REDEMPTION ? 'redemption' : event.name}: ${errorMessage(err)}`);
       refreshSession(); // in case the failure was the login expiring
     } finally {
       setMoving(({ [id]: _, ...rest }) => rest);
     }
   };
+
+  // Whether a player is in an event, or going in or out of it now.
+  const inEvent = (a: Attendee, slug: string) =>
+    moving[a.id]?.event === slug ? moving[a.id].in : a.events.some(e => e.slug === slug);
+
+  // The ⋯ menu's items for the side brackets: add to each, or take out.
+  const sideItems = (a: Attendee): MoreMenuItem[] => sideBrackets.map(e => {
+    const isIn = inEvent(a, e.slug);
+    return {
+      label: `${isIn ? 'Take out of' : 'Add to'} ${e.name}${e.started ? ' (started)' : ''}`,
+      disabled: e.started || a.id in moving,
+      danger: isIn,
+      onSelect: () => setEvent(a, e, !isIn),
+    };
+  });
 
   // Remove a player from the tournament on start.gg. Reports whether it worked.
   const remove = async (attendee: Attendee): Promise<boolean> => {
@@ -190,7 +208,19 @@ const Attendees: React.FC = () => {
           <DataTable
             data={shown}
             columns={[
-              { key: 'gamerTag', label: 'Gamer Tag' },
+              {
+                key: 'gamerTag',
+                label: 'Gamer Tag',
+                render: (a) => {
+                  const side = sideBrackets.filter(e => inEvent(a, e.slug));
+                  return (
+                    <>
+                      {a.gamerTag}
+                      {side.map(e => <span key={e.slug} className="tag side-bracket" title={`In ${e.name}`}>{e.name}</span>)}
+                    </>
+                  );
+                }
+              },
               {
                 key: 'name',
                 label: 'Name',
@@ -240,8 +270,8 @@ const Attendees: React.FC = () => {
                 key: 'redemption',
                 label: redemption.name,
                 render: (a: Attendee) => {
-                  const pending = a.id in moving;
-                  const inRedemption = pending ? moving[a.id] : a.events.some(e => e.slug === REDEMPTION);
+                  const pending = moving[a.id]?.event === REDEMPTION;
+                  const inRedemption = inEvent(a, REDEMPTION);
                   return (
                     <button
                       type="button"
@@ -254,7 +284,7 @@ const Attendees: React.FC = () => {
                         ? `${redemption.name} has started`
                         : inRedemption ? `Take out of ${redemption.name}` : `Add to ${redemption.name}`}
                       disabled={pending || redemption.started}
-                      onClick={() => setRedemption(a, !inRedemption)}
+                      onClick={() => setEvent(a, redemption, !inRedemption)}
                     >
                       <span className="knob" />
                     </button>
@@ -269,7 +299,7 @@ const Attendees: React.FC = () => {
               {
                 key: 'remove',
                 label: '',
-                render: (a) => <RemoveAttendee key={a.id} attendee={a} onRemove={remove} />
+                render: (a) => <RemoveAttendee key={a.id} attendee={a} onRemove={remove} items={sideItems(a)} />
               }
             ]}
             keyExtractor={(a) => a.id}
@@ -282,8 +312,8 @@ const Attendees: React.FC = () => {
   );
 };
 
-/** Removes a player from the tournament, after asking on the page. */
-function RemoveAttendee({ attendee, onRemove }: { attendee: Attendee; onRemove: (a: Attendee) => Promise<boolean> }) {
+/** A player's ⋯ menu: the side brackets' items, then removing them from the tournament, after asking on the page. */
+function RemoveAttendee({ attendee, onRemove, items }: { attendee: Attendee; onRemove: (a: Attendee) => Promise<boolean>; items: MoreMenuItem[] }) {
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);
   const { gamerTag } = attendee;
@@ -292,7 +322,7 @@ function RemoveAttendee({ attendee, onRemove }: { attendee: Attendee; onRemove: 
     return (
       <MoreMenu
         label={`More for ${gamerTag}`}
-        items={[{ label: 'Remove from tournament…', danger: true, onSelect: () => setConfirming(true) }]}
+        items={[...items, { label: 'Remove from tournament…', danger: true, onSelect: () => setConfirming(true) }]}
       />
     );
   }

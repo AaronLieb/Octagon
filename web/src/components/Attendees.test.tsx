@@ -48,9 +48,10 @@ beforeEach(async () => {
   });
   put = jest.fn(async (url: string, init) => {
     if (url.endsWith('/api/attendees/event')) {
-      const { participantId, in: add } = JSON.parse(init.body);
+      const { participantId, event: slug, in: add } = JSON.parse(init.body);
+      const event = events.find(e => e.slug === slug)!;
       server = server.map(a => (a.id !== participantId ? a : {
-        ...a, events: add ? [...a.events, redemption] : a.events.filter(e => e !== redemption),
+        ...a, events: add ? [...a.events, event] : a.events.filter(e => e.slug !== slug),
       }));
       return ok({ changed: true });
     }
@@ -207,6 +208,49 @@ describe('notes', () => {
     await tick(REFRESH_MS);
     expect(notes('Bob').value).toBe('hi');
     expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe('side brackets', () => {
+  const spacies = { slug: '6pm-dubois-spacies-side-bracket', name: '6pm - Dubois Spacies Side Bracket' };
+  const eventCalls = () => put.mock.calls.filter(([url]) => url.endsWith('/api/attendees/event'));
+  const item = async (tag: string, name: RegExp) => {
+    await click(screen.getByRole('button', { name: `More for ${tag}` }));
+    return screen.getByRole('menuitem', { name });
+  };
+  const row = (tag: string) => screen.getByRole('switch', { name: `${tag} in Redemption Bracket` }).closest('tr')!;
+
+  beforeEach(async () => {
+    cleanup();
+    events = [spacies, singles, redemption];
+    server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, spacies] })];
+    await renderPage();
+  });
+
+  test("adds a player from their menu, and names the side brackets they're in", async () => {
+    expect(within(row('Bob')).getByText(spacies.name)).toBeInTheDocument();
+    expect(within(row('Alice')).queryByText(spacies.name)).not.toBeInTheDocument();
+    await click(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket/));
+    expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: spacies.slug, in: true });
+    expect(within(row('Alice')).getByText(spacies.name)).toBeInTheDocument();
+    // Redemption isn't touched.
+    expect(screen.getByRole('switch', { name: 'Alice in Redemption Bracket' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  test('takes a player out, once confirmed', async () => {
+    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    await click(await item('Bob', /Take out of 6pm - Dubois Spacies Side Bracket/));
+    expect(confirm).toHaveBeenLastCalledWith('Take Bob out of 6pm - Dubois Spacies Side Bracket?');
+    expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p2', event: spacies.slug, in: false });
+    expect(within(row('Bob')).queryByText(spacies.name)).not.toBeInTheDocument();
+    confirm.mockRestore();
+  });
+
+  test("can't be changed once the side bracket has started", async () => {
+    cleanup();
+    events = [{ ...spacies, started: true }, singles, redemption];
+    await renderPage();
+    expect(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket \(started\)/)).toBeDisabled();
   });
 });
 
