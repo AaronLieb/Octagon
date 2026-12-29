@@ -937,12 +937,6 @@ button.game-card.chosen {
 .replay-mark.top { top: 0; }
 .replay-mark.bottom { top: 58px; }
 
-/* Near the end of the line, the tag goes before the marker. */
-.replay-mark.flip {
-  flex-direction: row-reverse;
-  transform: translateX(calc(-100% + 32px));
-}
-
 .replay-mark:disabled { cursor: default; }
 
 .replay-mark-ring {
@@ -976,8 +970,6 @@ button.game-card.chosen {
   line-height: 1.1;
   white-space: nowrap;
 }
-
-.replay-mark.flip .replay-mark-tag { align-items: flex-end; }
 
 .replay-mark-ko {
   font-size: 12px;
@@ -1014,7 +1006,7 @@ button.game-card.chosen {
 
 .replay-mark.top .replay-mark-tip { top: calc(100% + 4px); }
 .replay-mark.bottom .replay-mark-tip { bottom: calc(100% + 4px); }
-.replay-mark.flip .replay-mark-tip { left: auto; right: 0; }
+.replay-mark.end .replay-mark-tip { left: auto; right: 0; }
 .replay-mark-tip strong { font-size: 13px; }
 .replay-mark-tip span { color: var(--text-secondary); }
 

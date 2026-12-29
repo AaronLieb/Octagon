@@ -27,9 +27,13 @@ interface Props {
 
 /** How long a clip picked shows as starting, if the watcher doesn't say it's playing. */
 const STARTING_MS = 8_000;
-/** A marker's circle, and the room a marker and its tag take on the line. */
+/**
+ * A marker's circle, and the room a marker and its tag take on the line:
+ * tags always go right of their marker, so the line's time ends this much
+ * before its end, leaving the last tag room.
+ */
 const MARK = 32;
-const MARK_ROOM = 76;
+const MARK_ROOM = 84;
 /**
  * The shortest time the line of the game in play spans, in seconds: a game's
  * usual length, so its moments stay put while it's played. A longer game
@@ -171,7 +175,8 @@ interface TrackProps {
 function Track({ label, clips, length, live, lanes, names, chars, characters, starting, onPlay }: TrackProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
-  const span = Math.max(1, width - MARK);
+  // The line runs on past the game's end, so a tag there has room.
+  const span = Math.max(1, width - MARK_ROOM);
   const spans = live ? Math.max(length, MIN_LINE_S) : Math.max(1, length);
   // Where each moment goes: at its time, pushed along when it would sit on the last in its lane.
   const placed = new Map<number, number>();
@@ -183,7 +188,8 @@ function Track({ label, clips, length, live, lanes, names, chars, characters, st
     for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.max(0, Math.min(xs[i], i + 1 < xs.length ? xs[i + 1] - MARK_ROOM : span));
     inLane.forEach((c, i) => placed.set(c.id, xs[i]));
   }
-  const minutes = Array.from({ length: Math.floor(spans / 60) }, (_, i) => (i + 1) * 60 / spans * span);
+  const lineSpans = spans * Math.max(1, width - MARK) / span;
+  const minutes = Array.from({ length: Math.floor(lineSpans / 60) }, (_, i) => (i + 1) * 60 / spans * span);
   return (
     <div className="replays-track" ref={ref} role="list" aria-label={label}>
       <span className="replays-line" />
@@ -192,12 +198,13 @@ function Track({ label, clips, length, live, lanes, names, chars, characters, st
         const entrant = c.entrant ?? 1;
         const x = placed.get(c.id) ?? 0;
         const { title, detail, tag } = describe(c, names[entrant - 1]);
-        const flip = x > span - MARK_ROOM + MARK;
+        // A tooltip near the end opens leftwards, to stay on the page.
+        const end = x > span - MARK_ROOM;
         return (
           <span key={c.id} role="listitem" className="replay-item">
           <button
             type="button"
-            className={`replay-mark ${c.kind ?? 'stock'} ${entrant === lanes[0] ? 'top' : 'bottom'} ${flip ? 'flip' : ''} ${starting === c.id ? 'starting' : ''}`}
+            className={`replay-mark ${c.kind ?? 'stock'} ${entrant === lanes[0] ? 'top' : 'bottom'} ${end ? 'end' : ''} ${starting === c.id ? 'starting' : ''}`}
             style={{ left: x }}
             disabled={!!starting}
             onClick={() => onPlay(c)}

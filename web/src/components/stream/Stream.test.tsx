@@ -313,9 +313,9 @@ test('puts moments close together side by side, each player in their own lane', 
   const game = await screen.findByRole('list', { name: 'Game 1' });
   const [first, other, second] = within(game).getAllByRole('button');
   const left = (b: HTMLElement) => parseFloat(b.style.left);
-  expect(left(second) - left(first)).toBeGreaterThanOrEqual(76);
+  expect(left(second) - left(first)).toBeGreaterThanOrEqual(84);
   // The line spans 4:30 while the game is shorter, so moments stay put as it's played.
-  expect(left(first)).toBeCloseTo(60 / 270 * (560 - 32), 0);
+  expect(left(first)).toBeCloseTo(60 / 270 * (560 - 84), 0);
   expect(first).toHaveClass('bottom');
   expect(other).toHaveClass('top');
   expect(within(screen.getByRole('region', { name: 'Replays' })).getByText('In play')).toBeInTheDocument();
@@ -329,7 +329,19 @@ test('squeezes the line of a game longer than 4:30', async () => {
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
   const [mark] = within(game).getAllByRole('button');
-  expect(parseFloat(mark.style.left)).toBeCloseTo(300 / 360 * (560 - 32), 0);
+  expect(parseFloat(mark.style.left)).toBeCloseTo(300 / 360 * (560 - 84), 0);
+});
+
+test("leaves room for the tag of a game's last moment, right of its marker", async () => {
+  const at = '2026-12-22T20:01:00-08:00';
+  const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'game' as const, entrant: 1 as const, dealt: 64, koPercent: 118, stringMs: 4000, inGame: 175 }];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
+  serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
+  render(<Stream />);
+  const game = await screen.findByRole('list', { name: 'Game 1' });
+  const [mark] = within(game).getAllByRole('button');
+  expect(mark).not.toHaveClass('flip');
+  expect(parseFloat(mark.style.left) + 84).toBeLessThanOrEqual(560);
 });
 
 test('fits the line of a game shorter than 4:30 to it once it ends', async () => {
@@ -340,7 +352,7 @@ test('fits the line of a game shorter than 4:30 to it once it ends', async () =>
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
   const [mark] = within(game).getAllByRole('button');
-  expect(parseFloat(mark.style.left)).toBeCloseTo(90 / 180 * (560 - 32), 0);
+  expect(parseFloat(mark.style.left)).toBeCloseTo(90 / 180 * (560 - 84), 0);
 });
 
 test('keeps the last set\'s clips until the next set starts', async () => {
