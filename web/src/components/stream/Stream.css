@@ -967,15 +967,31 @@ button.game-card.chosen {
   border-color: var(--accent);
 }
 
+/* A KO's percent over the damage of the combo that led to it. */
 .replay-mark-tag {
-  font-size: 12px;
-  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
   white-space: nowrap;
 }
 
-.replay-mark.game .replay-mark-tag { color: var(--ok); }
-.replay-mark.combo .replay-mark-tag { color: var(--accent-hover); }
+.replay-mark.flip .replay-mark-tag { align-items: flex-end; }
+
+.replay-mark-ko {
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.replay-mark-dealt {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-hover);
+}
+
+.replay-mark.combo .replay-mark-dealt { font-size: 12px; font-weight: 800; }
+.replay-mark.game .replay-mark-ko { color: var(--ok); }
 
 .replay-mark-tip {
   position: absolute;

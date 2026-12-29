@@ -30,6 +30,12 @@ const STARTING_MS = 8_000;
 /** A marker's circle, and the room a marker and its tag take on the line. */
 const MARK = 32;
 const MARK_ROOM = 76;
+/**
+ * The shortest time the line of the game in play spans, in seconds: a game's
+ * usual length, so its moments stay put while it's played. A longer game
+ * squeezes them; a game over spans its own length.
+ */
+const MIN_LINE_S = 270;
 /** The line's width before it's measured, as in tests. */
 const DEFAULT_WIDTH = 560;
 
@@ -124,6 +130,7 @@ export function Replays({ watcher, setId, setOf, onPlay, onClear }: Props) {
                 label={`Game ${n}`}
                 clips={ofGame}
                 length={length}
+                live={live}
                 lanes={lanes}
                 names={names}
                 chars={chars}
@@ -149,6 +156,8 @@ interface TrackProps {
   clips: Clip[];
   /** The game's length in seconds, so far for the game in play. */
   length: number;
+  /** Whether the game is being played. */
+  live: boolean;
   /** The entrants on the top and bottom lanes. */
   lanes: (1 | 2)[];
   names: string[];
@@ -159,21 +168,22 @@ interface TrackProps {
 }
 
 /** A game's line, with its moments where they happened: each player's in their lane. */
-function Track({ label, clips, length, lanes, names, chars, characters, starting, onPlay }: TrackProps) {
+function Track({ label, clips, length, live, lanes, names, chars, characters, starting, onPlay }: TrackProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
   const span = Math.max(1, width - MARK);
+  const spans = live ? Math.max(length, MIN_LINE_S) : Math.max(1, length);
   // Where each moment goes: at its time, pushed along when it would sit on the last in its lane.
   const placed = new Map<number, number>();
   for (const lane of lanes) {
     const inLane = clips.filter(c => (c.entrant ?? 1) === lane).sort((a, b) => (a.inGame ?? 0) - (b.inGame ?? 0));
-    const xs = inLane.map(c => (c.inGame ?? 0) / length * span);
+    const xs = inLane.map(c => (c.inGame ?? 0) / spans * span);
     for (let i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i - 1] + MARK_ROOM);
     // Those pushed past the end push back the ones before them.
     for (let i = xs.length - 1; i >= 0; i--) xs[i] = Math.max(0, Math.min(xs[i], i + 1 < xs.length ? xs[i + 1] - MARK_ROOM : span));
     inLane.forEach((c, i) => placed.set(c.id, xs[i]));
   }
-  const minutes = Array.from({ length: Math.floor(length / 60) }, (_, i) => (i + 1) * 60 / length * span);
+  const minutes = Array.from({ length: Math.floor(spans / 60) }, (_, i) => (i + 1) * 60 / spans * span);
   return (
     <div className="replays-track" ref={ref} role="list" aria-label={label}>
       <span className="replays-line" />
@@ -194,7 +204,12 @@ function Track({ label, clips, length, lanes, names, chars, characters, starting
             aria-label={`Play on stream: ${title}. ${detail}`}
           >
             <span className="replay-mark-ring"><Icon character={chars[entrant]} characters={characters} size={20} /></span>
-            {tag && <span className="replay-mark-tag">{tag}</span>}
+            {(tag.main || tag.combo) && (
+              <span className="replay-mark-tag">
+                {tag.main && <span className="replay-mark-ko">{tag.main}</span>}
+                {tag.combo && <span className="replay-mark-dealt">{tag.combo}</span>}
+              </span>
+            )}
             <span className="replay-mark-tip" aria-hidden="true">
               <strong>{title}</strong>
               <span>{starting === c.id ? 'Starting…' : detail}</span>
@@ -207,21 +222,29 @@ function Track({ label, clips, length, lanes, names, chars, characters, starting
   );
 }
 
-/** What a moment was, for its tag and its tooltip. */
-function describe(c: Clip, who: string) {
+/**
+ * What a moment was, for its tooltip and its tag: for a KO, the percent
+ * it was at over the damage of the combo that led to it.
+ */
+function describe(c: Clip, who: string): { title: string; detail: string; tag: { main: string; combo: string } } {
+  const none = { main: '', combo: '' };
   const at = clock(c.inGame ?? 0);
   const dealt = c.dealt ?? -1;
   const ko = c.koPercent ?? -1;
   const took = Math.round((c.stringMs ?? 0) / 100) / 10;
-  if (!c.kind) return { title: c.caption, detail: `${c.seconds} s`, tag: '' }; // from a watcher before the timeline
+  if (!c.kind) return { title: c.caption, detail: `${c.seconds} s`, tag: none }; // from a watcher before the timeline
   const title = c.kind === 'combo' ? `${who}: a combo · ${at}` : `${who} ${c.kind === 'game' ? 'wins the game' : 'takes a stock'} · ${at}`;
-  if (c.kind === 'combo') return { title, detail: `+${dealt}% in ${took} s`, tag: `+${dealt}%` };
+  if (c.kind === 'combo') return { title, detail: `+${dealt}% in ${took} s`, tag: { main: '', combo: `+${dealt}%` } };
   // An estimate says so: the percent wasn't read clearly.
   const about = c.koEstimated ? '~' : '';
   const unclear = c.koEstimated ? ' (not read clearly)' : '';
-  if (dealt > 0) return { title, detail: `${about}+${dealt}% in ${took} s${ko >= 0 ? ` · KO at ${about}${ko}%` : ''}${unclear}`, tag: `${about}+${dealt}%` };
-  if (dealt === 0 && ko >= 0) return { title, detail: `One hit, at ${about}${ko}%${unclear}`, tag: `${about}${ko}%` };
-  return { title, detail: "The damage wasn't read", tag: '' };
+  if (dealt > 0) {
+    const combo = `a combo of ${about}+${dealt}% in ${took} s`;
+    if (ko < 0) return { title, detail: `After ${combo}${unclear}`, tag: { main: '', combo: `${about}+${dealt}%` } };
+    return { title, detail: `KO at ${about}${ko}%, after ${combo}${unclear}`, tag: { main: `${about}${ko}%`, combo: `${about}+${dealt}%` } };
+  }
+  if (dealt === 0 && ko >= 0) return { title, detail: `KO at ${about}${ko}%, in one hit${unclear}`, tag: { main: `${about}${ko}%`, combo: '' } };
+  return { title, detail: "The damage wasn't read", tag: none };
 }
 
 /** A character's stock icon, or a dot when it isn't known. */

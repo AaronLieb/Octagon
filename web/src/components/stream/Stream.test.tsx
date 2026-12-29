@@ -281,18 +281,20 @@ test('plays a clip of the set on stream from its game\'s timeline', async () => 
   const game1 = within(replays).getByRole('list', { name: 'Game 1' });
   expect(within(game1).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
     'Play on stream: Alice: a combo · 1:00. +48% in 2 s',
-    'Play on stream: Bob takes a stock · 2:15. +64% in 4.2 s · KO at 118%',
+    'Play on stream: Bob takes a stock · 2:15. KO at 118%, after a combo of +64% in 4.2 s',
   ]);
   expect(game1).toHaveTextContent('+48%');
-  expect(game1).toHaveTextContent('+64%');
+  // A KO's percent, over the combo that led to it.
+  expect(within(game1).getByRole('button', { name: /Bob takes a stock/ })).toHaveTextContent(/^118%\+64%/);
   // A ditto says so: the lanes name the players.
   expect(replays).toHaveTextContent('Game 1Bob won· a Palutena ditto4:31');
   const game2 = within(replays).getByRole('list', { name: 'Game 2' });
   expect(within(game2).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
     "Play on stream: Alice takes a stock · 1:40. The damage wasn't read",
-    'Play on stream: Bob takes a stock · 2:30. ~+30% in 4.4 s · KO at ~166% (not read clearly)',
-    'Play on stream: Alice wins the game · 3:20. One hit, at 131%',
+    'Play on stream: Bob takes a stock · 2:30. KO at ~166%, after a combo of ~+30% in 4.4 s (not read clearly)',
+    'Play on stream: Alice wins the game · 3:20. KO at 131%, in one hit',
   ]);
+  expect(within(game2).getByRole('button', { name: /Alice wins the game/ })).toHaveTextContent(/^131%/);
   await userEvent.click(within(game2).getByRole('button', { name: /Alice wins the game/ }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/play', body: { streamId: 5, setId: 1, clip: 9 } });
@@ -312,11 +314,33 @@ test('puts moments close together side by side, each player in their own lane', 
   const [first, other, second] = within(game).getAllByRole('button');
   const left = (b: HTMLElement) => parseFloat(b.style.left);
   expect(left(second) - left(first)).toBeGreaterThanOrEqual(76);
-  // Pushed back from the end of the line, which is only as long as the game so far.
-  expect(left(second)).toBeLessThanOrEqual(560 - 32);
+  // The line spans 4:30 while the game is shorter, so moments stay put as it's played.
+  expect(left(first)).toBeCloseTo(60 / 270 * (560 - 32), 0);
   expect(first).toHaveClass('bottom');
   expect(other).toHaveClass('top');
   expect(within(screen.getByRole('region', { name: 'Replays' })).getByText('In play')).toBeInTheDocument();
+});
+
+test('squeezes the line of a game longer than 4:30', async () => {
+  const at = '2026-12-22T20:01:00-08:00';
+  const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: 30, koPercent: 120, stringMs: 1000, inGame: 300 }];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [360], clips, clipsOf: 1 };
+  serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
+  render(<Stream />);
+  const game = await screen.findByRole('list', { name: 'Game 1' });
+  const [mark] = within(game).getAllByRole('button');
+  expect(parseFloat(mark.style.left)).toBeCloseTo(300 / 360 * (560 - 32), 0);
+});
+
+test('fits the line of a game shorter than 4:30 to it once it ends', async () => {
+  const at = '2026-12-22T20:01:00-08:00';
+  const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: 30, koPercent: 120, stringMs: 1000, inGame: 90 }];
+  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
+  serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
+  render(<Stream />);
+  const game = await screen.findByRole('list', { name: 'Game 1' });
+  const [mark] = within(game).getAllByRole('button');
+  expect(parseFloat(mark.style.left)).toBeCloseTo(90 / 180 * (560 - 32), 0);
 });
 
 test('keeps the last set\'s clips until the next set starts', async () => {
