@@ -39,8 +39,10 @@ const (
 	maxRise = 150
 	// stringGap ends a string of hits: the damage before a stock was taken
 	// counts from when the player last went this long without being hit,
-	// or from their respawn.
-	stringGap = 2500 * time.Millisecond
+	// last hit back, or respawned. A player launched at high percent takes
+	// seconds to come back, and is hit again as they do (SS203 0:57 to 1:12:
+	// 100% to 166%, 6.5 s of it recovering from a launch at 133%).
+	stringGap = 8 * time.Second
 	// A rise of more than maxHit, plus maxRate a second since the last read
 	// taken, is a misread: the reader has read 18.2% as 182.
 	maxHit  = 70
@@ -115,7 +117,7 @@ type Event struct {
 }
 
 // String is a run of hits on a player, none more than stringGap after the
-// last: what led up to a stock being taken.
+// last, and none of theirs back between: what led up to a stock being taken.
 type String struct {
 	On bool
 	// From is the percent before its first hit, To after its last.
@@ -393,10 +395,11 @@ func surelyHidden(s hud.Side) bool { return s.Percent < 0 && s.PercentSure >= su
 func (t *Tracker) knockedOutBy(at time.Time, side int) String {
 	d := &t.decoders[side]
 	ko := t.hidden[side]
-	s, estimated := d.end(ko)
+	answered := t.decoders[1-side].rises() // the player's hits back
+	s, estimated := d.end(ko, answered)
 	if at.Sub(ko) > koWithin || ko.Before(s.Last) {
 		ko = time.Time{} // not seen to vanish
-		s, estimated = d.end(ko)
+		s, estimated = d.end(ko, answered)
 	}
 	s = s.endedAt(ko)
 	s.Estimated = estimated && s.On

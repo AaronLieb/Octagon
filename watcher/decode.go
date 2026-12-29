@@ -139,7 +139,9 @@ func argmin(costs []float64) int {
 
 // end is the stock's last string, up to a KO at a time (zero if unknown),
 // and whether the KO's percent was only estimated: no frame read it surely.
-func (d *decoder) end(ko time.Time) (String, bool) {
+// The string ends at a gap of stringGap, or at a hit back: answered are
+// when the other player's percent rose.
+func (d *decoder) end(ko time.Time, answered []time.Time) (String, bool) {
 	if d.cost == nil {
 		return String{}, false
 	}
@@ -158,11 +160,12 @@ func (d *decoder) end(ko time.Time) (String, bool) {
 
 	ko2 := path[frames-1]
 	s := String{On: true, From: path[0], To: ko2, Start: d.times[0], Last: d.times[0]}
-	// The string is the last run of rises, each within stringGap of the next.
+	// The string is the last run of rises, each within stringGap of the next
+	// and with no hit back between.
 	end := -1
 	for i := frames - 1; i > 0; i-- {
 		if path[i] > path[i-1] {
-			if end >= 0 && d.times[end].Sub(d.times[i]) > stringGap {
+			if end >= 0 && (d.times[end].Sub(d.times[i]) > stringGap || between(answered, d.times[i], d.times[end])) {
 				break
 			}
 			if end < 0 {
@@ -182,6 +185,33 @@ func (d *decoder) end(ko time.Time) (String, bool) {
 		}
 	}
 	return s, !read
+}
+
+// rises are when the run likeliest so far rises: the player's hits taken.
+func (d *decoder) rises() []time.Time {
+	if d.cost == nil {
+		return nil
+	}
+	var out []time.Time
+	v := argmin(d.cost)
+	for i := len(d.times) - 1; i > 0; i-- {
+		u := int(d.back[i][v])
+		if u < v {
+			out = append(out, d.times[i])
+		}
+		v = u
+	}
+	return out
+}
+
+// between says whether any of times is after from and before to.
+func between(times []time.Time, from, to time.Time) bool {
+	for _, t := range times {
+		if t.After(from) && t.Before(to) {
+			return true
+		}
+	}
+	return false
 }
 
 // emission is the cost of each percent given a frame's guesses: low for a

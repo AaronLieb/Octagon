@@ -51,7 +51,7 @@ func TestDecoder(t *testing.T) {
 				[]hud.Guess{{15, 0.6}, {155, 0.3}},
 				[]hud.Guess{{166, 0.6}, {66, 0.2}},
 			),
-			from: 121, to: 166, estimated: true,
+			from: 100, to: 166, estimated: true, // all one string: 100% at 0:57 to the KO
 		},
 		{
 			// SS203 at 3:15:59: a single unsure read before the KO.
@@ -63,7 +63,7 @@ func TestDecoder(t *testing.T) {
 			// SS203 at 14:17: 69.0% read as 690 for 6 s, after a stock's
 			// worth of reads.
 			name:  "a decimal read as a digit",
-			reads: append(append(append(repeat(100, sureRead(30)), repeat(20, sureRead(60))...), repeat(30, sureRead(690))...), sureRead(74)),
+			reads: append(append(append(repeat(100, sureRead(30)), repeat(20, sureRead(60))...), repeat(45, sureRead(690))...), sureRead(74)),
 			from:  69, to: 74, // 690 is 69.0
 		},
 	}
@@ -71,7 +71,7 @@ func TestDecoder(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var d decoder
 			feed(&d, t0, tt.reads...)
-			s, estimated := d.end(time.Time{})
+			s, estimated := d.end(time.Time{}, nil)
 			if !s.On || s.To != tt.to || estimated != tt.estimated {
 				t.Errorf("ended at %d%% (estimated %v), want %d%% (estimated %v)", s.To, estimated, tt.to, tt.estimated)
 			}
@@ -89,7 +89,7 @@ func TestDecoderEndsAtTheKO(t *testing.T) {
 	d.hidden(at)
 	ko := at
 	feed(&d, at.Add(time.Second), sureRead(26), sureRead(0), sureRead(0))
-	if s, _ := d.end(ko); s.To != 90 {
+	if s, _ := d.end(ko, nil); s.To != 90 {
 		t.Errorf("KO at %d%%, want 90%%", s.To)
 	}
 }
@@ -143,7 +143,7 @@ func TestDecoderFlickers(t *testing.T) {
 			if got := d.koAt(); !got.Equal(want) {
 				t.Errorf("KO at %s, want %s", got.Sub(t0), want.Sub(t0))
 			}
-			if s, _ := d.end(d.koAt()); s.To != tt.want {
+			if s, _ := d.end(d.koAt(), nil); s.To != tt.want {
 				t.Errorf("KO at %d%%, want %d%%", s.To, tt.want)
 			}
 		})

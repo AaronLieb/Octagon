@@ -391,14 +391,15 @@ func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
 	long := frame{80, 5, 3, 5, 3}
 	events := run([]frame{
 		start, long,
-		// Hits a second apart from 5%, then the KO: the percent goes, and
-		// the icon with it at the respawn.
-		{1, 5, 3, 30, 3}, {1, 5, 3, 62, 3}, {1, 5, 3, 90, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
-		// Hit to 30%, then nothing for 4 s: the string that takes the
-		// stock starts from 30%.
-		{1, 5, 3, 30, 2}, {4, 5, 3, 30, 2}, {1, 5, 3, 70, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
-		// Hit to 50%, then 4 s later the KO, alone: no string before it.
-		{1, 5, 3, 50, 1}, {4, 5, 3, 50, 1}, {6, 5, 3, -1, 1}, {3, 5, 3, 0, 0},
+		// Hits 3 s apart from 5%, as a player launched comes back and is
+		// hit again, then the KO: the percent goes, and the icon with it at
+		// the respawn.
+		{3, 5, 3, 30, 3}, {3, 5, 3, 62, 3}, {1, 5, 3, 90, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
+		// Hit to 30%, then they hit back: the string that takes the stock
+		// starts from 30%.
+		{1, 5, 3, 30, 2}, {1, 20, 3, 30, 2}, {1, 20, 3, 70, 2}, {6, 20, 3, -1, 2}, {3, 20, 3, 0, 1},
+		// Hit to 50%, then 9 s later the KO, alone: no string before it.
+		{1, 20, 3, 50, 1}, {9, 20, 3, 50, 1}, {6, 20, 3, -1, 1}, {3, 20, 3, 0, 0},
 	}, 0)
 	var lost []Event
 	for _, e := range events {
@@ -412,7 +413,7 @@ func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
 	for i, want := range []struct {
 		from, to int
 		took     time.Duration
-	}{{5, 90, 2 * time.Second}, {30, 70, 0}, {50, 50, 0}} {
+	}{{5, 90, 6 * time.Second}, {30, 70, 0}, {50, 50, 0}} {
 		s := lost[i].String
 		took := s.Last.Sub(s.Start)
 		if !s.On || s.From != want.from || s.To != want.to || took < want.took-500*time.Millisecond || took > want.took+500*time.Millisecond {
@@ -463,11 +464,11 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 			from: 0, to: 60,
 		},
 		{
-			// 14:17: Palutena's 69.0% read as 690 for 6 s, after a second unread.
+			// 14:17: Palutena's 69.0% read as 690 for 6 s (9 here, longer than a string's gaps), after a second unread.
 			name: "a percent read with its decimal as a digit",
 			frames: []frame{
 				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
-				{1, 5, 3, 67, 2}, {1, 5, 3, -1, 2}, {6, 5, 3, 690, 2}, {1, 5, 3, 74, 2}, {1, 5, 3, 80, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
+				{1, 5, 3, 67, 2}, {1, 5, 3, -1, 2}, {9, 5, 3, 690, 2}, {1, 5, 3, 74, 2}, {1, 5, 3, 80, 2}, {6, 5, 3, -1, 2}, {3, 5, 3, 0, 1},
 			},
 			from: 69, to: 80, // 690 is 69.0
 		},
