@@ -4,7 +4,7 @@ overlay's style: sand plates, deep navy, brass rims, purple.
     ../hud/.venv/bin/python replay_assets.py ../../obs/assets
 
 Writes replay-tag.png (a 1920x1080 frame, transparent but for a big REPLAY
-plate in the bottom right) and stinger.webm (VP9 with alpha, 60 fps): an octagon grows from the
+plate in the bottom right), replay-sound.wav (played as replays start) and stinger.webm (VP9 with alpha, 60 fps): an octagon grows from the
 middle until it covers the screen, holds The Octagon's logo
 (web/public/octagon-logo.png), then opens from the
 middle onto the next scene. It says nothing about replays, so it works both
@@ -14,6 +14,7 @@ import math
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -35,8 +36,8 @@ HEAVY, BOLD = 8, 0  # faces in the collection
 # The plate sits in the bottom right, its bottom level with the overlay's
 # event box (28..278 x 980..1040), clear of the game's HUD in the middle and
 # its clock in the top right. It's big, so no one takes a replay for the game.
-TAG = (1424, 924, 1892, 1040)
-TAG_TEXT = 84
+TAG = (1540, 952, 1892, 1040)
+TAG_TEXT = 62
 
 
 def font(size, face=HEAVY):
@@ -51,12 +52,12 @@ def tag():
     ImageDraw.Draw(shadow).rounded_rectangle((x0 + 3, y0 + 5, x1 + 3, y1 + 5), 16, fill=(10, 14, 30, 140))
     img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(3)))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle(TAG, 24, fill=PURPLE, outline=DEEP, width=6)
-    d.rounded_rectangle((x0 + 8, y0 + 8, x1 - 8, y1 - 8), 18, outline=BRASS, width=2)
+    d.rounded_rectangle(TAG, 20, fill=PURPLE, outline=DEEP, width=5)
+    d.rounded_rectangle((x0 + 7, y0 + 7, x1 - 7, y1 - 7), 15, outline=BRASS, width=2)
     # A play mark in brass, then REPLAY, together in the middle of the plate.
     f = font(TAG_TEXT)
     left, top, right, bottom = d.textbbox((0, 0), 'REPLAY', font=f)
-    mark, gap = 46, 22
+    mark, gap = 34, 16
     width = mark + gap + (right - left)
     x = (x0 + x1 - width) / 2
     cy = (y0 + y1) / 2
@@ -132,17 +133,65 @@ def frame(i):
     return img
 
 
+RATE = 48000
+
+
+def sound():
+    """The sound replays start with: a whoosh that rises until the stinger
+    covers the screen (STINGER_POINT_MS), then a chime as the logo shows.
+    OBS fades the next scene's audio in from the transition point, so the
+    chime is what's heard most."""
+    hit = STINGER_POINT_MS / 1000
+    n = int(RATE * (hit + 1.0))
+    t = np.arange(n) / RATE
+    rng = np.random.default_rng(8)
+    # The whoosh: noise through a band-pass sweeping up, swelling to the hit.
+    noise = rng.standard_normal(n)
+    out = np.zeros(n)
+    y1 = y2 = x1 = x2 = 0.0
+    q = 4.0
+    for i in range(int(RATE * (hit + 0.12))):
+        f = 250 * (14 ** min(1.0, t[i] / hit))
+        w = 2 * math.pi * f / RATE
+        alpha = math.sin(w) / (2 * q)
+        b0, a0, a1, a2 = alpha, 1 + alpha, -2 * math.cos(w), 1 - alpha
+        x = noise[i]
+        y = (b0 * x - b0 * x2 - a1 * y1 - a2 * y2) / a0
+        x2, x1, y2, y1 = x1, x, y1, y
+        out[i] = y
+    swell = np.clip(t / hit, 0, 1) ** 2 * np.exp(-np.clip(t - hit, 0, None) * 40)
+    out *= swell / (np.abs(out).max() or 1) * 0.6
+    # The chime: two bell-like notes a fifth apart, the second just after.
+    after = np.clip(t - hit, 0, None)
+    on = t >= hit
+    for start, f, gain in ((0.0, 1318.5, 1.0), (0.07, 1975.5, 0.8)):
+        a = np.clip(after - start, 0, None)
+        ring = sum(g * np.sin(2 * math.pi * f * k * a) * np.exp(-a * d)
+                   for k, g, d in ((1, 1.0, 4.5), (2.76, 0.35, 9), (5.4, 0.15, 16)))
+        out += np.where(on & (after >= start), ring * gain * 0.5 * np.clip(a * 400, 0, 1), 0)
+    # A low thump under the hit.
+    out += np.where(on, np.sin(2 * math.pi * 70 * after) * np.exp(-after * 22) * 0.7, 0)
+    out *= 0.5 / np.abs(out).max()  # peaks at -6 dBFS
+    out[-int(RATE * 0.05):] *= np.linspace(1, 0, int(RATE * 0.05))
+    return (out * 32767).astype('<i2').tobytes()
+
+
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
     out.mkdir(parents=True, exist_ok=True)
     tag().save(out / 'replay-tag.png', optimize=True)
+    with wave.open(str(out / 'replay-sound.wav'), 'wb') as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(sound())
     with tempfile.TemporaryDirectory() as tmp:
         for i in range(FRAMES):
             frame(i).save(f'{tmp}/f{i:03d}.png')
         subprocess.run(['ffmpeg', '-nostdin', '-loglevel', 'error', '-y', '-framerate', str(FPS), '-i', f'{tmp}/f%03d.png',
                         '-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-b:v', '3M', '-auto-alt-ref', '0',
                         '-metadata:s:v:0', 'alpha_mode=1', str(out / 'stinger.webm')], check=True)
-    print('wrote', out / 'replay-tag.png', out / 'stinger.webm', f'transition point {STINGER_POINT_MS} ms')
+    print('wrote', out / 'replay-tag.png', out / 'replay-sound.wav', out / 'stinger.webm', f'transition point {STINGER_POINT_MS} ms')
 
 
 if __name__ == '__main__':

@@ -19,9 +19,10 @@ import (
 // The replay scene SetupReplays makes, and what is in it.
 const (
 	ReplayScene  = "Replays"
-	ReplayMedia  = "Replay"     // plays the clips, full screen
-	ReplayMediaB = "Replay 2"   // and the next, loaded while the last plays
-	ReplayTag    = "Replay Tag" // the REPLAY plate, bottom right
+	ReplayMedia  = "Replay"       // plays the clips, full screen
+	ReplayMediaB = "Replay 2"     // and the next, loaded while the last plays
+	ReplayTag    = "Replay Tag"   // the REPLAY plate, bottom right
+	ReplaySound  = "Replay Sound" // plays as the scene comes on: replays start
 	// oldCaption was a line under REPLAY saying what the clip was: setup
 	// removes it, as the plate alone says it's a replay.
 	oldCaption = "Replay Caption"
@@ -34,7 +35,7 @@ const (
 // tools/obs/replay_assets.py.
 const stingerPointMS = 450
 
-//go:embed assets/replay-tag.png assets/stinger.webm
+//go:embed assets/replay-tag.png assets/replay-sound.wav assets/stinger.webm
 var assets embed.FS
 
 // Setup is what SetupReplays did, and what is left to do by hand.
@@ -48,8 +49,8 @@ type Setup struct {
 }
 
 // SetupReplays makes the replay scene: a media source for the clips, full
-// screen, and the REPLAY plate over it, the clip as it was
-// recorded. It writes the plate and the stinger to dir, turns on the replay
+// screen, and the REPLAY plate over it, with a sound as it comes on: the clip as it was
+// recorded. It writes the plate, the sound and the stinger to dir, turns on the replay
 // buffer, and points the stinger transition at its file if a TO has added
 // it. It can be run again: it adds only what is missing.
 func SetupReplays(dir string) (Setup, error) {
@@ -61,7 +62,7 @@ func SetupReplays(dir string) (Setup, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return out, fmt.Errorf("make %s: %w", dir, err)
 	}
-	for _, name := range []string{"replay-tag.png", "stinger.webm"} {
+	for _, name := range []string{"replay-tag.png", "replay-sound.wav", "stinger.webm"} {
 		data, _ := assets.ReadFile("assets/" + name)
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
 			return out, fmt.Errorf("write %s: %w", name, err)
@@ -80,7 +81,9 @@ func SetupReplays(dir string) (Setup, error) {
 		out.Made = append(out.Made, "scene "+ReplayScene)
 	}
 
-	// Bottom to top: the clips, the plate.
+	// Bottom to top: the clips, the plate, and the sound, which OBS plays
+	// from its start each time the scene goes on air, so once as a set's
+	// replays start, not at each clip.
 	media := map[string]any{
 		"is_local_file": true, "local_file": "", "looping": false,
 		"restart_on_activate": false, "close_when_inactive": false, "hw_decode": true,
@@ -96,6 +99,10 @@ func SetupReplays(dir string) (Setup, error) {
 		{ReplayMedia, "ffmpeg_source", media, full},
 		{ReplayMediaB, "ffmpeg_source", media, full},
 		{ReplayTag, "image_source", map[string]any{"file": filepath.Join(dir, "replay-tag.png")}, transform(0, 0)},
+		{ReplaySound, "ffmpeg_source", map[string]any{
+			"is_local_file": true, "local_file": filepath.Join(dir, "replay-sound.wav"), "looping": false,
+			"restart_on_activate": true, "close_when_inactive": false,
+		}, transform(0, 0)},
 	}
 	for _, s := range sources {
 		made, err := addSource(ReplayScene, s.name, s.kind, s.settings, s.at)

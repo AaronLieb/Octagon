@@ -17,7 +17,8 @@ func SetupCommand() *cli.Command {
 		UsageText: "octagon stream setup",
 		Description: `Makes the "Replays" scene in OBS: a media source that plays each clip full
 screen, as the stream showed it, with a big REPLAY plate in the bottom
-right, in the stream overlay's style. Turns on and starts OBS's
+right, in the stream overlay's style, and a sound that plays as replays
+start. Turns on and starts OBS's
 replay buffer, which clips are saved from.
 
 Replays go in and out through a stinger, an octagon that covers the screen
