@@ -64,6 +64,27 @@ func (m *memo[T]) get(ctx context.Context, key string, fetch func(context.Contex
 	}
 }
 
+// forget forgets key's value if it was fetched at least age ago, and reports
+// whether it did.
+func (m *memo[T]) forget(key string, age time.Duration) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	entry, ok := m.entries[key]
+	if !ok {
+		return false
+	}
+	select {
+	case <-entry.done:
+	default:
+		return false // still fetching
+	}
+	if time.Until(entry.expires) > m.ttl-age {
+		return false
+	}
+	delete(m.entries, key)
+	return true
+}
+
 // clear forgets everything, including calls that haven't finished, which may have
 // read data from before whatever prompted the clear.
 func (m *memo[T]) clear() {

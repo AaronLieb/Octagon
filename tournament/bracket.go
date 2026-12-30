@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -189,6 +190,30 @@ func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 	return seeds, nil
 }
 
+// Stale reports whether a later phase's slot takes its player from a set
+// start.gg doesn't list (a bye) that these seeds don't know: they were read
+// before the phase started, when its bye sets had other IDs.
+func (s Seeds) Stale(sets []BracketSet) bool {
+	if len(s.feeds) == 0 {
+		return false
+	}
+	listed := make(map[string]bool, len(sets))
+	for _, set := range sets {
+		listed[set.ID] = true
+	}
+	for _, set := range sets {
+		if set.Pool != "" {
+			continue
+		}
+		for _, slot := range set.Slots {
+			if _, known := s.feeds[slot.From]; slot.From != "" && !listed[slot.From] && !known {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // readFeeds reads where each set of an earlier phase sends its winner and
 // loser in a later one, like a pool's to a Top 16: into a seed, which a set
 // takes, or a bye set start.gg leaves out of its lists, which a set takes from.
@@ -221,6 +246,14 @@ func (s Seeds) readFeeds(ctx context.Context, eventSlug, firstPhase string) erro
 				return fmt.Errorf("byes of %s: %w", phase.Name, err)
 			}
 			for _, set := range sets {
+				// Only a bye set: a seed against a bye. A Top 16's first winners
+				// sets hold two seeds, and are listed: the sets after them take
+				// their winners, not the pools'.
+				if !slices.ContainsFunc(set.Slots, func(slot startgg.GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot) bool {
+					return slot.PrereqType == "bye"
+				}) {
+					continue
+				}
 				for _, slot := range set.Slots {
 					if f, ok := s.feeds[slot.PrereqId]; ok && slot.PrereqType == "seed" {
 						s.feeds[startgg.ToString(set.Id)] = f

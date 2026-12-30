@@ -37,6 +37,9 @@ const (
 	// seedsTTL is how long the bracket view takes to show a change of seeds,
 	// and of who goes to a Top 16 once the pools are done.
 	seedsTTL = time.Minute
+	// staleSeedsAge is how often seeds that don't fit the bracket, as after a
+	// Top 16 starts, are read again.
+	staleSeedsAge = 10 * time.Second
 )
 
 type setResponse struct {
@@ -263,9 +266,12 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 				return tournament.FetchEventSets(ctx, slug, true)
 			})
 			if withBrackets && errs[i] == nil && len(results[i].Bracket) > 0 {
-				seeds, err := h.seeds.get(ctx, slug, func(ctx context.Context) (tournament.Seeds, error) {
-					return tournament.FetchSeeds(ctx, slug)
-				})
+				fetch := func(ctx context.Context) (tournament.Seeds, error) { return tournament.FetchSeeds(ctx, slug) }
+				seeds, err := h.seeds.get(ctx, slug, fetch)
+				// Read before a Top 16 started, they name its bye sets by their old IDs.
+				if err == nil && seeds.Stale(results[i].Bracket) && h.seeds.forget(slug, staleSeedsAge) {
+					seeds, err = h.seeds.get(ctx, slug, fetch)
+				}
 				if err != nil {
 					log.Warn("failed to fetch seeds", "event", slug, "err", err)
 				}

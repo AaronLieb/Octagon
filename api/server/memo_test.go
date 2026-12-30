@@ -89,3 +89,24 @@ func TestMemoClearDiscardsCallsInFlight(t *testing.T) {
 		t.Errorf("got %q from before the clear", got)
 	}
 }
+
+func TestMemoForgetsOnlyOldValues(t *testing.T) {
+	m := newMemo[int](time.Minute)
+	calls := 0
+	fetch := func(context.Context) (int, error) { calls++; return calls, nil }
+	if _, err := m.get(context.Background(), "k", fetch); err != nil {
+		t.Fatal(err)
+	}
+	if m.forget("k", 10*time.Second) {
+		t.Error("forgot a value fetched just now")
+	}
+	if m.forget("other", 0) {
+		t.Error("forgot a key it never had")
+	}
+	if !m.forget("k", 0) {
+		t.Fatal("didn't forget")
+	}
+	if v, _ := m.get(context.Background(), "k", fetch); v != 2 {
+		t.Errorf("got %d after forgetting, want a new fetch", v)
+	}
+}

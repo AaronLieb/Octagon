@@ -117,7 +117,8 @@ func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 		"GetEventPhaseGroups": startggtest.JSON(`{"event":{"phases":[{"id":1,"name":"Pools","phaseGroups":{"nodes":[{"id":10},{"id":11}]}},{"id":2,"name":"Top 16","phaseGroups":{"nodes":[{"id":3571383}]}}]}}`),
 		"GetByeSets": startggtest.JSON(`{"phaseGroup":{"sets":{"pageInfo":{"totalPages":1},"nodes":[
 			{"id":"preview_3571383_-2_0","slots":[{"prereqType":"seed","prereqId":"43140017"},{"prereqType":"bye","prereqId":"preview_3571383_-1_0"}]},
-			{"id":"preview_3571383_-2_5","slots":[{"prereqType":"seed","prereqId":"43140023"},{"prereqType":"bye","prereqId":"preview_3571383_-1_5"}]}]}}}`),
+			{"id":"preview_3571383_-2_5","slots":[{"prereqType":"seed","prereqId":"43140023"},{"prereqType":"bye","prereqId":"preview_3571383_-1_5"}]},
+			{"id":"preview_3571383_2_0","slots":[{"prereqType":"seed","prereqId":"43140009"},{"prereqType":"seed","prereqId":"43140015"}]}]}}}`),
 	})
 	seeds, err := FetchSeeds(context.Background(), "e")
 	if err != nil {
@@ -126,10 +127,14 @@ func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 	got := seeds.Apply([]BracketSet{
 		{Slots: [2]BracketSlot{{SeedID: "43140009"}, {SeedID: "43140099"}}},
 		{Slots: [2]BracketSlot{{From: "preview_3571383_-2_0"}, {From: "preview_3571383_-2_5"}}},
+		// Regression: a first winners set holds seeds too, but the set after it
+		// takes its winner, not a pool set's.
+		{Slots: [2]BracketSlot{{From: "preview_3571383_2_0"}, {}}},
 	})
 	want := [][2]BracketSlot{
 		{{SeedID: "43140009", FromSet: "111441786"}, {SeedID: "43140099"}},
 		{{From: "preview_3571383_-2_0", FromSet: "111441817"}, {From: "preview_3571383_-2_5", FromSet: "111441786", FromLoser: true}},
+		{{From: "preview_3571383_2_0"}, {}},
 	}
 	for i := range want {
 		if got[i].Slots != want[i] {
@@ -139,6 +144,35 @@ func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 	// Only the later phase's byes are read.
 	if calls := fake.Calls("GetByeSets"); len(calls) != 1 || calls[0].Vars["phaseGroupId"] != float64(3571383) {
 		t.Errorf("bye requests: %+v", calls)
+	}
+}
+
+// Regression: seeds read before #200's Top 16 started named its bye sets by
+// their preview IDs, so once started its first losers sets had no sources.
+func TestSeedsStale(t *testing.T) {
+	seeds := Seeds{feeds: map[string]feed{"preview_1_-2_0": {set: "p1"}}}
+	pool := BracketSet{ID: "p1", Pool: "Pool 1", Slots: [2]BracketSlot{{From: "pool-bye"}, {}}}
+	tests := []struct {
+		name string
+		top  BracketSlot
+		want bool
+	}{
+		{"known bye", BracketSlot{From: "preview_1_-2_0"}, false},
+		{"listed set", BracketSlot{From: "p1"}, false},
+		{"seed", BracketSlot{SeedID: "9"}, false},
+		{"bye with a new ID", BracketSlot{From: "111613006"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sets := []BracketSet{pool, {ID: "t", Slots: [2]BracketSlot{tt.top, {}}}}
+			if got := seeds.Stale(sets); got != tt.want {
+				t.Errorf("Stale = %v, want %v", got, tt.want)
+			}
+		})
+	}
+	// Without pools, nothing is known and nothing is stale.
+	if (Seeds{}).Stale([]BracketSet{{ID: "t", Slots: [2]BracketSlot{{From: "bye"}, {}}}}) {
+		t.Error("seeds of one phase stale")
 	}
 }
 
