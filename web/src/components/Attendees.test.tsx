@@ -344,7 +344,7 @@ describe('redemption', () => {
     put.mockImplementationOnce(async () => {
       connected = false;
       expired = true;
-      return { ok: false, json: async () => ({ error: "the website's start.gg login has expired or was never set up", login: true }) };
+      return { ok: false, json: async () => ({ error: "the website's start.gg login has expired or was never set up", code: 'not_logged_in' }) };
     });
     await click(toggle('Alice'));
     await tick(0);

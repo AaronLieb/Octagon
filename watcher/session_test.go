@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/AaronLieb/octagon/api/wire"
 )
 
 type save struct {
@@ -213,7 +215,7 @@ func TestSessionPlaysAClipATOPicks(t *testing.T) {
 		t.Fatalf("clips sent = %+v, want one for each game", st.Clips)
 	}
 	// Alice took game 1's stock, Bob game 2's, a minute in.
-	for i, entrant := range []int{1, 2} {
+	for i, entrant := range []wire.Entrant{1, 2} {
 		if c := st.Clips[i]; c.Entrant != entrant || c.Kind != "stock" || c.InGame != 60 || c.Dealt != -1 {
 			t.Errorf("clip %d sent = %+v, want a stock by entrant %d a minute in", i+1, c, entrant)
 		}

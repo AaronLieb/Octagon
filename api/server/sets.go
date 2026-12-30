@@ -36,7 +36,7 @@ const (
 func gameResults(games []tournament.GameResult) []wire.Game {
 	out := make([]wire.Game, len(games))
 	for i, g := range games {
-		out[i] = wire.Game{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.P1Stocks, P2Stocks: g.P2Stocks}
+		out[i] = wire.Game{Winner: wire.Entrant(g.Winner), P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.P1Stocks, P2Stocks: g.P2Stocks}
 	}
 	return out
 }
@@ -115,7 +115,7 @@ type bracketSetResult struct {
 	Phase     string         `json:"phase"`
 	Pool      string         `json:"pool,omitempty"`
 	State     int            `json:"state"`
-	Winner    int            `json:"winner,omitempty"`
+	Winner    wire.Entrant   `json:"winner,omitempty"`
 	Scores    []string       `json:"scores,omitempty"`
 	StartedAt *time.Time     `json:"startedAt,omitempty"`
 	Stream    *wire.Stream   `json:"stream,omitempty"`
@@ -139,7 +139,7 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 	for i, set := range sets {
 		r := bracketSetResult{
 			ID: set.ID, SetID: set.SetID, Round: set.Round, RoundText: set.RoundText,
-			Phase: set.Phase, Pool: set.Pool, State: set.State, Winner: set.Winner,
+			Phase: set.Phase, Pool: set.Pool, State: set.State, Winner: wire.Entrant(set.Winner),
 		}
 		if set.Scores != [2]string{} {
 			r.Scores = set.Scores[:]
@@ -355,7 +355,7 @@ func (h *setsHandler) report(c *gin.Context) {
 		p1CharID, _ := characters.GetCharacterID(game.P1Char)
 		p2CharID, _ := characters.GetCharacterID(game.P2Char)
 		games[i] = tournament.GameResult{
-			Winner:   game.Winner,
+			Winner:   int(game.Winner),
 			P1Char:   game.P1Char,
 			P2Char:   game.P2Char,
 			P1CharID: p1CharID,
@@ -515,9 +515,9 @@ func (h *setsHandler) start(c *gin.Context) {
 }
 
 type startBracketRequest struct {
-	Tournament string `json:"tournament"`
+	Tournament string `json:"tournament,omitempty"`
 	Event      string `json:"event" binding:"required"`
-	Phase      string `json:"phase"` // empty for the first: see tournament.StartBracket
+	Phase      string `json:"phase,omitempty"` // empty for the first: see tournament.StartBracket
 }
 
 func (h *setsHandler) startBracket(c *gin.Context) {

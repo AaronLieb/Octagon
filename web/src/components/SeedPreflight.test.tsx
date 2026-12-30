@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { Preflight, SeedPreflight } from './SeedPreflight';
+import { SeedPreflight } from './SeedPreflight';
+import { Preflight } from '../types';
 
 const originalFetch = global.fetch;
 const check: Preflight = {

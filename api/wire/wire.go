@@ -28,6 +28,14 @@ type Message struct {
 	Message string `json:"message"`
 }
 
+// Entrant is one of a set's two entrants.
+type Entrant int
+
+const (
+	Entrant1 Entrant = 1
+	Entrant2 Entrant = 2
+)
+
 // Stream is one of a tournament's streams on start.gg.
 type Stream struct {
 	ID   int    `json:"id"`
@@ -65,9 +73,9 @@ type Set struct {
 
 // Game is a game of a set.
 type Game struct {
-	Winner int    `json:"winner"`
-	P1Char string `json:"p1Char"`
-	P2Char string `json:"p2Char"`
+	Winner Entrant `json:"winner"`
+	P1Char string  `json:"p1Char"`
+	P2Char string  `json:"p2Char"`
 	// Stocks left, 0 for the loser; both missing if unknown.
 	P1Stocks int `json:"p1Stocks,omitempty"`
 	P2Stocks int `json:"p2Stocks,omitempty"`
@@ -78,9 +86,9 @@ type ReportSetRequest struct {
 	SetID    int    `json:"setId" binding:"required"`
 	Entrant1 int    `json:"entrant1" binding:"required"`
 	Entrant2 int    `json:"entrant2" binding:"required"`
-	Replace  bool   `json:"replace"`
-	DQ       int    `json:"dq"` // 1 or 2; Games is then ignored
-	Progress bool   `json:"progress"`
+	Replace  bool   `json:"replace,omitempty"`
+	DQ       int    `json:"dq,omitempty"` // 1 or 2; Games is then ignored
+	Progress bool   `json:"progress,omitempty"`
 	Games    []Game `json:"games"`
 }
 
@@ -126,8 +134,8 @@ type WatcherStatus struct {
 	// Percents are -1 if not shown.
 	Percents [2]int     `json:"percents"`
 	Started  *time.Time `json:"started,omitempty"`
-	// Games are the winners so far, 1 or 2.
-	Games []int `json:"games" ts:"nullable"`
+	// Games are the winners so far.
+	Games []Entrant `json:"games" ts:"nullable"`
 	// Lengths are in seconds, 0 if the game wasn't seen.
 	Lengths []int  `json:"lengths" ts:"nullable"`
 	Problem string `json:"problem,omitempty"`
@@ -162,8 +170,8 @@ type Clip struct {
 	At      time.Time `json:"at"`
 	// Kind is empty from an older watcher, which sends none of what follows.
 	Kind ClipKind `json:"kind,omitempty"`
-	// Entrant is who did it: 1 or 2, as the sides are now.
-	Entrant int `json:"entrant,omitempty"`
+	// Entrant is who did it, as the sides are now.
+	Entrant Entrant `json:"entrant,omitempty"`
 	// Dealt and KOPercent are -1 if unknown.
 	Dealt       int  `json:"dealt"`
 	KOPercent   int  `json:"koPercent"`

@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Stream } from './Stream';
-import { Set, StreamPage } from '../../types';
+import { Clip, Set, StreamPage, WatcherStatus } from '../../types';
 
 const set = (id: number, p1: string, p2: string, extra: Partial<Set> = {}): Set => ({
   id, entrant1: id * 10 + 1, entrant2: id * 10 + 2, state: 1, round: 'Winners Round 2', isRedemption: false,
@@ -9,10 +9,19 @@ const set = (id: number, p1: string, p2: string, extra: Partial<Set> = {}): Set 
 });
 
 const streams = [{ id: 5, name: 'satellitesmash', twitch: true }, { id: 6, name: 'neturtle', twitch: true }];
-const page = (change: Partial<StreamPage> = {}): StreamPage => ({
+type WatcherChange = Partial<Omit<WatcherStatus, 'clips'>> & { clips?: (Partial<Clip> & Pick<Clip, 'id' | 'game' | 'caption' | 'seconds' | 'at'>)[] };
+
+/** A watcher's status as the API sends it: a clip from an older watcher has no kind, and zeros. */
+const status = ({ clips = [], ...change }: WatcherChange): WatcherStatus => ({
+  streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0], characters: ['', ''], percents: [-1, -1],
+  games: [], lengths: [], ...change,
+  clips: clips.map(c => ({ dealt: 0, koPercent: 0, stringMs: 0, inGame: 0, ...c })),
+});
+
+const page = ({ watcher, ...change }: Partial<Omit<StreamPage, 'watcher'>> & { watcher?: WatcherChange | null } = {}): StreamPage => ({
   streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), games: [], swapped: false,
   queue: [set(2, 'Carol', 'Dan')], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })],
-  watcher: null, ...change,
+  watcher: watcher ? status(watcher) : null, ...change,
 });
 
 const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: '', p2Char: '' }));
@@ -293,7 +302,7 @@ test('plays a clip of the set on stream from its game\'s timeline', async () => 
     { id: 11, game: 2, caption: 'GAME 2 · BOB TAKES A STOCK', seconds: 9, at, kind: 'stock' as const, entrant: 2 as const, dealt: 30, koPercent: 166, koEstimated: true, stringMs: 4400, inGame: 150 },
   ];
   const games = [{ winner: 2 as const, p1Char: 'Palutena', p2Char: 'Palutena' }, { winner: 1 as const, p1Char: 'Palutena', p2Char: 'Captain Falcon' }];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], lengths: [271, 215], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], lengths: [271, 215], clips, clipsOf: 1 };
   serve(page({ games, watcher }), page({ games, watcher: { ...watcher, replaying: true } }));
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
@@ -324,7 +333,7 @@ test('puts moments close together side by side, each player in their own lane', 
     ({ id, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant, dealt: 30, koPercent: 120, stringMs: 1000, inGame });
   const clips = [moment(7, 1, 60), moment(8, 1, 62), moment(9, 2, 61)];
   // Alice, entrant 1, is on the right of the screen: she's the bottom lane.
-  const watcher = { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 2] as [number, number], games: [], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: true, playing: true, stocks: [2, 2] as [number, number], games: [], clips, clipsOf: 1 };
   serve(page({ swapped: true, watcher }));
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
@@ -342,7 +351,7 @@ test('puts moments close together side by side, each player in their own lane', 
 test('squeezes the line of a game longer than 4:30', async () => {
   const at = '2026-12-22T20:01:00-08:00';
   const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: 30, koPercent: 120, stringMs: 1000, inGame: 300 }];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [360], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [360], clips, clipsOf: 1 };
   serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
@@ -353,7 +362,7 @@ test('squeezes the line of a game longer than 4:30', async () => {
 test("leaves room for the tag of a game's last moment, right of its marker", async () => {
   const at = '2026-12-22T20:01:00-08:00';
   const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'game' as const, entrant: 1 as const, dealt: 64, koPercent: 118, stringMs: 4000, inGame: 175 }];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
   serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
@@ -365,7 +374,7 @@ test("leaves room for the tag of a game's last moment, right of its marker", asy
 test('fits the line of a game shorter than 4:30 to it once it ends', async () => {
   const at = '2026-12-22T20:01:00-08:00';
   const clips = [{ id: 7, game: 1, caption: '', seconds: 9, at, kind: 'stock' as const, entrant: 1 as const, dealt: 30, koPercent: 120, stringMs: 1000, inGame: 90 }];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [1], lengths: [180], clips, clipsOf: 1 };
   serve(page({ games: [{ winner: 1 as const, p1Char: 'Palutena', p2Char: 'Greninja' }], watcher }));
   render(<Stream />);
   const game = await screen.findByRole('list', { name: 'Game 1' });
@@ -398,7 +407,7 @@ test('clears the set\'s replays from the menu, once confirmed', async () => {
     { id: 7, game: 1, caption: 'GAME 1 · BOB TAKES A STOCK', seconds: 9, at: '2026-12-22T20:01:00-08:00' },
     { id: 8, game: 2, caption: 'GAME 2 · ALICE WINS IT', seconds: 9, at: '2026-12-22T20:09:00-08:00' },
   ];
-  const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
+  const watcher: WatcherChange = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
   serve(page({ watcher }), page({ watcher: { ...watcher, clips: [], clipsOf: 0 } }));
   const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   render(<Stream />);

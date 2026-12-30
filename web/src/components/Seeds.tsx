@@ -1,7 +1,7 @@
 import React, { SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { errorMessage, post } from '../utils/api';
-import { SeedResult, UnresolvedConflict } from '../types';
+import { CheckRequest, CheckResponse, PublishRequest, SeedRequest, SeedResponse, SeedResult, UnresolvedConflict } from '../types';
 import './Seeds.css';
 import { SeedPreflight } from './SeedPreflight';
 import { biasMeaning, biasText } from '../utils/bias';
@@ -95,7 +95,7 @@ const Seeds: React.FC = () => {
   const generate = async () => {
     setGenerating(true);
     try {
-      const data = await post<{ seeds?: SeedResult[]; unresolved?: UnresolvedConflict[] }>('/api/seed', { tournament, redemption });
+      const data = await post<SeedResponse>('/api/seed', { tournament, redemption } satisfies SeedRequest);
       const generated = { seeds: data.seeds ?? [], unresolved: data.unresolved ?? [] };
       checkSeq.current++;
       setChecking(false);
@@ -112,7 +112,7 @@ const Seeds: React.FC = () => {
     if (!seeding) return;
     setPublishing(true);
     try {
-      await post('/api/seed/publish', { tournament, redemption, players: seeding.seeds });
+      await post('/api/seed/publish', { tournament, redemption, players: seeding.seeds } satisfies PublishRequest);
       const done = { order: order(seeding.seeds), at: new Date().toISOString() };
       setSeeding(s => s && { ...s, published: done });
       notify('ok', `Published ${plural(seeding.seeds.length, 'seed')} to ${seeding.event} on start.gg.`);
@@ -128,9 +128,9 @@ const Seeds: React.FC = () => {
     const seq = ++checkSeq.current;
     setChecking(true);
     try {
-      const data = await post<{ unresolved?: UnresolvedConflict[] }>('/api/seed/check', {
+      const data = await post<CheckResponse>('/api/seed/check', {
         tournament, redemption, players: seeds.map(({ id, name }) => ({ id, name })),
-      });
+      } satisfies CheckRequest);
       if (seq !== checkSeq.current) return;
       setSeeding(s => s && order(s.seeds) === order(seeds) ? { ...s, unresolved: data.unresolved ?? [] } : s);
     } catch (err) {

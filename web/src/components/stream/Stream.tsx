@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clip, Set, StreamPage, WatcherStatus } from '../../types';
+import { AssignStreamRequest, ClearRequest, Clip, FinishRequest, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
@@ -64,26 +64,26 @@ export function Stream() {
 
   const putOn = (set: Set, id: number) =>
     act(id ? "Couldn't queue the set" : "Couldn't take the set off stream", () =>
-      post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: id }));
+      post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: id } satisfies AssignStreamRequest));
 
   const finish = (set: Set) =>
-    act("Couldn't finish the set", () => post('/api/stream/finish', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 }));
+    act("Couldn't finish the set", () => post('/api/stream/finish', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 } satisfies FinishRequest));
 
   const swap = (set: Set, swapped: boolean) => {
     // A TO has said which way round they are: nothing left to check.
     update(v => ({ ...v, swapped, watcher: v.watcher && { ...v.watcher, checkSides: false } }));
-    act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped }));
+    act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped } satisfies SwapRequest));
   };
 
   const replayed = (set: Set, game: number) => {
     update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, unsure: 0, problem: '' } } : v));
-    act("Couldn't tell the watcher", () => post('/api/stream/watchers/replayed', { setId: set.id, game }));
+    act("Couldn't tell the watcher", () => post('/api/stream/watchers/replayed', { setId: set.id, game } satisfies ReplayedRequest));
   };
 
   /** Asks the watcher to play a clip on stream; it hears within a few seconds. */
   const playClip = async (setId: number, clip: Clip) => {
     try {
-      await post('/api/stream/watchers/play', { streamId: value?.streamId, setId, clip: clip.id });
+      await post('/api/stream/watchers/play', { streamId: value?.streamId ?? 0, setId, clip: clip.id } satisfies PlayRequest);
     } catch (err) {
       notify('error', `Couldn't play the replay: ${errorMessage(err)}`);
       throw err;
@@ -92,7 +92,7 @@ export function Stream() {
 
   const clearClips = (setId: number) => {
     update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, clips: [], clipsOf: 0 } } : v));
-    act("Couldn't clear the replays", () => post('/api/stream/watchers/clear', { streamId: value?.streamId, setId }));
+    act("Couldn't clear the replays", () => post('/api/stream/watchers/clear', { streamId: value?.streamId ?? 0, setId } satisfies ClearRequest));
   };
 
   const stream = value?.streams.find(s => s.id === value.streamId);

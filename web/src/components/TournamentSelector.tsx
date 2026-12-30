@@ -1,16 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../utils/api';
 import { useTournament } from '../utils/tournament';
+import { TournamentInfo } from '../types';
 import './TournamentSelector.css';
-
-export interface TournamentInfo {
-  name: string;
-  /** As in its address, without "tournament/": octagon-193. */
-  slug: string;
-  startAt?: string;
-  /** The tournament's own, so the date is the night it's on. */
-  timezone?: string;
-}
 
 const RECENT_KEY = 'recent-tournaments';
 const RECENT_MAX = 5;

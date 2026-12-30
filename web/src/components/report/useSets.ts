@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COMPLETED, EventBracket, IN_PROGRESS, Set, Stream } from '../../types';
+import { COMPLETED, IN_PROGRESS, Set, SetsResponse, StartBracketRequest, StartSetRequest, StartableEvent } from '../../types';
 import { post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 
@@ -12,27 +12,12 @@ const PENDING_MS = 6 * REFRESH_MS;
 /** How long a bracket started from this page shows as being set up, at most. */
 export const SETTING_UP_MS = 3 * 60_000;
 
-export interface StartableEvent {
-  event: string; // like "redemption-bracket"
-  title: string;
-  phase?: string; // the phase to start, like "Top 16" after pools; none for the bracket
-}
-
 const startKey = ({ event, phase }: StartableEvent) => (phase ? `${event} ${phase}` : event);
 
 export function useSets(tournament: string, includeCompleted: boolean) {
   // The bracket view's sets come with the lists: start.gg is asked for them anyway.
   const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted), bracket: 'true' });
-  const { value, refresh, update, ...status } = usePolling<{
-    sets?: Set[];
-    warning?: string;
-    building?: string[];
-    startable?: StartableEvent[];
-    streams?: Stream[];
-    brackets?: EventBracket[];
-    busy?: boolean; // start.gg is holding requests over its limit
-    fetchedAt?: string; // when the sets were fetched, if a while ago
-  }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+  const { value, refresh, update, ...status } = usePolling<SetsResponse>(`/api/sets?${query}`, tournament, REFRESH_MS);
   // Sets being called, until start.gg has them started: the server may be
   // holding the request in its queue for start.gg.
   const callingNow = useRef(new globalThis.Set<number>());
@@ -66,7 +51,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     callingNow.current.add(set.id);
     setCalling(new globalThis.Set(callingNow.current));
     try {
-      await post('/api/sets/start', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 });
+      await post('/api/sets/start', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 } satisfies StartSetRequest);
       started.current.set(set.id, Date.now());
     } finally {
       callingNow.current.delete(set.id);
@@ -78,7 +63,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
   /** Throws if it fails. */
   const startBracket = useCallback(async (bracket: StartableEvent) => {
     try {
-      await post('/api/brackets/start', { tournament, event: bracket.event, ...(bracket.phase && { phase: bracket.phase }) });
+      await post('/api/brackets/start', { tournament, event: bracket.event, ...(bracket.phase && { phase: bracket.phase }) } satisfies StartBracketRequest);
       startedBrackets.current.set(startKey(bracket), { ...bracket, at: Date.now() });
     } finally {
       refreshAfterChange();

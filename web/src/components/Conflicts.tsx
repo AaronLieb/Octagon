@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { api, errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
-import { Attendee, Bias, Conflict } from '../types';
+import { Attendee, Bias, BiasesResponse, Conflict, ConflictPlayer, ConflictRequest, ConflictsResponse } from '../types';
 import { MoreMenu } from './common/MoreMenu';
 import './Conflicts.css';
 import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
@@ -21,7 +21,7 @@ export const EXPIRIES = [
 const ROUNDS = ['WR1', 'WR2', 'WR3', 'WR4', 'WR5', 'LR1', 'LR2', 'LR3', 'LR4', 'LR5', 'LR6'];
 const STRICTNESS = [1, 2, 3];
 
-type Player = { id: string; name: string };
+type Player = ConflictPlayer;
 type Kind = 'apart' | 'play';
 
 const expiresAt = (ms: number) => (ms ? new Date(Date.now() + ms).toISOString() : null);
@@ -102,8 +102,8 @@ const Conflicts: React.FC = () => {
   const load = useCallback(async () => {
     try {
       const [c, b] = await Promise.all([
-        api<{ conflicts: Conflict[] }>(CONFLICTS),
-        api<{ biases: Bias[] }>(BIASES),
+        api<ConflictsResponse>(CONFLICTS),
+        api<BiasesResponse>(BIASES),
       ]);
       remember(CONFLICTS, c.conflicts ?? []);
       remember(BIASES, b.biases ?? []);
@@ -155,7 +155,7 @@ const Conflicts: React.FC = () => {
       reason: form.reason.trim(),
       round: form.round || null,
       expiration: expiresAt(form.expiry),
-    }));
+    } satisfies ConflictRequest));
     if (saved) setForm({ ...emptyConflict, kind: form.kind, strictness: form.strictness });
   };
 
@@ -171,7 +171,7 @@ const Conflicts: React.FC = () => {
       spr,
       reason: biasForm.reason.trim(),
       expiration: expiresAt(biasForm.expiry),
-    }));
+    } satisfies Bias));
     if (saved) setBiasForm(emptyBias);
   };
 

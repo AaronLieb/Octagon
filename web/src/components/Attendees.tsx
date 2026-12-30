@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTournament } from '../utils/tournament';
-import { api, errorMessage } from '../utils/api';
+import { api, errorCode, errorMessage } from '../utils/api';
 import { usePolling } from '../utils/usePolling';
 import { DataTable } from './common/DataTable';
 import { LoadingSpinner, ErrorMessage } from './common/LoadingError';
@@ -8,8 +8,8 @@ import { Notes } from './Notes';
 import { MoreMenu, MoreMenuItem } from './common/MoreMenu';
 import { Freshness } from './common/Freshness';
 import { PaymentBreakdown } from './PaymentBreakdown';
-import { AddAttendee, MAIN, REDEMPTION, TournamentEvent } from './AddAttendee';
-import { Attendee, Payment, ResultsResponse } from '../types';
+import { AddAttendee, MAIN, REDEMPTION } from './AddAttendee';
+import { Attendee, AttendeesResponse, EventRequest, Payment, ResultsResponse, SessionStatus, TournamentEvent } from '../types';
 import './Attendees.css';
 import { notify } from '../utils/notifications';
 
@@ -33,18 +33,6 @@ type View = 'everyone' | 'absent' | 'redemption';
 
 /** How long a removed player stays hidden while start.gg's list catches up. */
 export const REMOVED_MS = 2 * 60_000;
-
-interface AttendeesResponse {
-  slug: string;
-  events: TournamentEvent[] | null;
-  attendees: Attendee[];
-}
-
-interface SessionStatus {
-  connected: boolean;
-  expired?: boolean;
-  user?: string;
-}
 
 const Attendees: React.FC = () => {
   const [tournament] = useTournament();
@@ -111,7 +99,7 @@ const Attendees: React.FC = () => {
     try {
       await api('/api/attendees/event', {
         method: 'PUT',
-        body: JSON.stringify({ participantId: id, event: event.slug, in: inEvent }),
+        body: JSON.stringify({ participantId: id, event: event.slug, in: inEvent } satisfies EventRequest),
       });
       update(v => ({
         ...v,
@@ -126,7 +114,7 @@ const Attendees: React.FC = () => {
       refresh();
     } catch (err) {
       notify('error', `${gamerTag} not ${inEvent ? 'added to' : 'taken out of'} ${event.slug === REDEMPTION ? 'redemption' : event.name}: ${errorMessage(err)}`);
-      refreshSession(); // in case the failure was the login expiring
+      if (errorCode(err) === 'not_logged_in') refreshSession();
     } finally {
       setMoving(({ [id]: _, ...rest }) => rest);
     }
@@ -155,7 +143,7 @@ const Attendees: React.FC = () => {
       return true;
     } catch (err) {
       notify('error', `${gamerTag} not removed: ${errorMessage(err)}`);
-      refreshSession(); // in case the failure was the login expiring
+      if (errorCode(err) === 'not_logged_in') refreshSession();
       return false;
     }
   };

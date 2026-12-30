@@ -38,8 +38,9 @@ func TestClient(t *testing.T) {
 			}
 			w.Write([]byte(`{"games":[{"winner":2,"p1Char":"Mario","p2Char":"Fox","p2Stocks":2}]}`))
 		case "POST /api/sets/report":
+			reported = nil
 			json.NewDecoder(r.Body).Decode(&reported)
-			if reported["progress"] == false {
+			if reported["progress"] != true {
 				w.WriteHeader(http.StatusConflict)
 				w.Write([]byte(`{"error":"this set has already been reported. To change the result, go back"}`))
 				return

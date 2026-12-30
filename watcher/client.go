@@ -78,7 +78,7 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 	}
 	games := make([]Game, len(out.Games))
 	for i, g := range out.Games {
-		games[i] = Game{Winner: g.Winner, Stocks: [2]int{g.P1Stocks, g.P2Stocks}, P1Char: g.P1Char, P2Char: g.P2Char}
+		games[i] = Game{Winner: int(g.Winner), Stocks: [2]int{g.P1Stocks, g.P2Stocks}, P1Char: g.P1Char, P2Char: g.P2Char}
 	}
 	return games, nil
 }
@@ -87,7 +87,7 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) error {
 	body := wire.ReportSetRequest{SetID: set.ID, Entrant1: set.Entrant1, Entrant2: set.Entrant2, Progress: !final, Games: make([]wire.Game, len(games))}
 	for i, g := range games {
-		body.Games[i] = wire.Game{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
+		body.Games[i] = wire.Game{Winner: wire.Entrant(g.Winner), P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
 	}
 	err := c.do(ctx, "POST", "/api/sets/report", body, nil)
 	if e, ok := errors.AsType[*apiError](err); ok && e.reported() {

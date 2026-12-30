@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { COMPLETED, Set, Character, GameResult, Stream } from '../../types';
+import { COMPLETED, Set, Character, GameResult, GamesResponse, ReportSetRequest, AssignStreamRequest, Stream } from '../../types';
 import { CharacterIcon } from './CharacterIcon';
 import { ListSearch } from './ListSearch';
 import { roundLabel } from './SetList';
@@ -132,7 +132,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   useEffect(() => {
     let active = true;
     const query = new URLSearchParams({ entrant1: String(set.entrant1), entrant2: String(set.entrant2) });
-    api<{ games: GameResult[] }>(`/api/sets/${set.id}/games?${query}`).then(
+    api<GamesResponse>(`/api/sets/${set.id}/games?${query}`).then(
       body => {
         const savedGames = body?.games ?? [];
         if (!active || savedGames.length === 0) return;
@@ -153,7 +153,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     setStream(next);
     setError('');
     try {
-      await post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: next?.id ?? 0 });
+      await post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: next?.id ?? 0 } satisfies AssignStreamRequest);
     } catch (err) {
       setStream(previous);
       notify('error', `Couldn't change ${players}'s stream: ${errorMessage(err)}`);
@@ -167,7 +167,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     setError('');
     const saving = games;
     try {
-      await post('/api/sets/report', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, progress: true, games: saving });
+      await post('/api/sets/report', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, progress: true, games: saving } satisfies ReportSetRequest);
       setSaved(saving);
     } catch (err) {
       notify('error', `${players}'s score not saved for the stream: ${errorMessage(err)}`);
@@ -234,7 +234,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         entrant2: set.entrant2,
         replace: set.state === COMPLETED,
         ...(dq ? { dq, games: [] } : { games }),
-      });
+      } satisfies ReportSetRequest);
       const score = dq ? (dq === 1 ? `${set.player1.name} DQ'd` : `${set.player2.name} DQ'd`)
         : `${set.player1.name} ${games.filter(g => g.winner === 1).length} - ${games.filter(g => g.winner === 2).length} ${set.player2.name}`;
       notify('ok', `Reported ${score}`);

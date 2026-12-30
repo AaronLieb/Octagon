@@ -3,6 +3,7 @@ import { api, errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import './AddAttendee.css';
 import { notify } from '../utils/notifications';
+import { AddRequest, AddResponse, FoundPlayer, Region, SearchResponse, TournamentEvent } from '../types';
 
 export const MAIN = 'ultimate-singles';
 export const REDEMPTION = 'redemption-bracket';
@@ -10,38 +11,6 @@ export const SEARCH_DELAY_MS = 300;
 export const MIN_SEARCH = 1;
 /** start.gg's longest tag. */
 export const MAX_TAG = 25;
-
-export interface TournamentEvent {
-  name: string;
-  slug: string;
-  started?: boolean;
-}
-
-export type Region = 'octagon' | 'washington' | 'oregon' | 'vancouver' | 'other';
-
-export interface FoundPlayer {
-  playerId: string;
-  prefix?: string;
-  gamerTag: string;
-  aliases?: string[];
-  octagons: number;
-  image?: string;
-  location?: string;
-  region: Region;
-  registered: boolean;
-}
-
-interface SearchResponse {
-  players: FoundPlayer[];
-  login?: boolean;
-  error?: string;
-}
-
-interface AddResponse {
-  participantId: string;
-  gamerTag: string;
-  event: string;
-}
 
 const REGION_LABELS: Record<Region, string> = {
   octagon: 'Been to the Octagon',
@@ -79,7 +48,7 @@ export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
     if (!event) return false;
     setAdding(true);
     try {
-      const res = await post<AddResponse>('/api/attendees', { tournament, event: event.slug, ...player });
+      const res = await post<AddResponse>('/api/attendees', { tournament, event: event.slug, ...player } satisfies AddRequest);
       notify('ok', `Added ${res.gamerTag} to ${res.event}`);
       if (player.playerId) setJustAdded(a => ({ ...a, [player.playerId!]: true }));
       onAdded();

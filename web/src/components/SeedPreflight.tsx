@@ -3,22 +3,7 @@ import { api, errorMessage } from '../utils/api';
 import { biasMeaning, biasText } from '../utils/bias';
 import './SeedPreflight.css';
 import { lastSeen, remember } from '../utils/lastSeen';
-
-interface Player {
-  id: string;
-  name: string;
-}
-
-/** What GET /api/seed/preflight says about an event, before it is seeded. */
-export interface Preflight {
-  entered: number;
-  checkedIn: number;
-  unrated: Player[];
-  absent: Player[];
-  conflicts: { id: string; players: Player[]; priority: number; reason: string; request: boolean; round?: string }[];
-  biases: { id: string; name: string; spr: number; reason: string }[];
-  skipped: number;
-}
+import { Preflight } from '../types';
 
 /** Longer lists of players not checked in start folded away. */
 export const COLLAPSE_OVER = 5;

@@ -1,7 +1,8 @@
 import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { AddAttendee, FoundPlayer, SEARCH_DELAY_MS, TournamentEvent, defaultEvent } from './AddAttendee';
+import { AddAttendee, SEARCH_DELAY_MS, defaultEvent } from './AddAttendee';
+import { FoundPlayer, TournamentEvent } from '../types';
 import { latestNotice } from '../utils/notifications';
 
 const singles: TournamentEvent = { slug: 'ultimate-singles', name: 'Ultimate Singles' };

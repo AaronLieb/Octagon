@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
+import { Set, READY_STATES, STARTED_STATES, COMPLETED, StartableEvent } from '../../types';
 import { ErrorMessage } from '../common/LoadingError';
-import { StartableEvent } from './useSets';
 import { Freshness } from '../common/Freshness';
 import { CallLabel, useCalling } from './calling';
 import './SetList.css';

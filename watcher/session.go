@@ -303,12 +303,12 @@ func (s *Session) watched(i int) Game {
 	return g
 }
 
-func (s *Session) winners() []int { return winners(s.games) }
+func (s *Session) winners() []wire.Entrant { return winners(s.games) }
 
-func winners(games []Game) []int {
-	out := make([]int, len(games))
+func winners(games []Game) []wire.Entrant {
+	out := make([]wire.Entrant, len(games))
 	for i, g := range games {
-		out[i] = g.Winner
+		out[i] = wire.Entrant(g.Winner)
 	}
 	return out
 }
@@ -611,7 +611,7 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	for _, c := range s.savedClips() {
 		st.Clips = append(st.Clips, ClipInfo{
 			ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From,
-			Kind: c.Kind, Entrant: s.entrant(c.Side), Dealt: c.Dealt, KOPercent: c.KOPercent, KOEstimated: c.KOEstimated,
+			Kind: c.Kind, Entrant: wire.Entrant(s.entrant(c.Side)), Dealt: c.Dealt, KOPercent: c.KOPercent, KOEstimated: c.KOEstimated,
 			StringMs: int(c.Took.Milliseconds()), InGame: int(c.In.Round(time.Second) / time.Second),
 		})
 	}

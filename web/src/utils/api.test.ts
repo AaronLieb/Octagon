@@ -1,5 +1,5 @@
 import type { Mock } from 'vitest';
-import { api, post } from './api';
+import { ApiError, api, errorCode, post } from './api';
 
 const originalFetch = global.fetch;
 const mockFetch = (impl: () => Promise<any>) => {
@@ -28,4 +28,12 @@ test.each([
 ])('reports %s', async (_, impl, message) => {
   mockFetch(impl);
   await expect(api('/api/thing')).rejects.toThrow(message);
+});
+
+test('keeps the code of the error the server answered', async () => {
+  mockFetch(async () => ({ ok: false, status: 409, json: async () => ({ error: 'already reported', code: 'already_reported' }) }));
+  const err = await api('/api/thing').catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(ApiError);
+  expect(errorCode(err)).toBe('already_reported');
+  expect((err as ApiError).status).toBe(409);
 });

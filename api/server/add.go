@@ -213,11 +213,12 @@ func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 	c.JSON(http.StatusOK, resp)
 }
 
+// addRequest's omitempty fields may be left out.
 type addRequest struct {
-	Tournament string `json:"tournament"`
+	Tournament string `json:"tournament,omitempty"`
 	// PlayerID is empty for a player without a start.gg account.
-	PlayerID string `json:"playerId"`
-	Prefix   string `json:"prefix"`
+	PlayerID string `json:"playerId,omitempty"`
+	Prefix   string `json:"prefix,omitempty"`
 	GamerTag string `json:"gamerTag"`
 	Event    string `json:"event"`
 }
