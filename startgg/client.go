@@ -26,6 +26,14 @@ const (
 	URL        = BaseURL + APIVersion
 )
 
+// apiURL is URL unless STARTGG_API_URL points the client at a fake start.gg.
+func apiURL() string {
+	if url := os.Getenv("STARTGG_API_URL"); url != "" {
+		return url
+	}
+	return URL
+}
+
 type authedTransport struct {
 	key     string
 	wrapped http.RoundTripper
@@ -45,7 +53,7 @@ func GetClient(ctx context.Context) (graphql.Client, error) {
 			return
 		}
 		log.Debug("Found API Key")
-		client = newClient(URL, key)
+		client = newClient(apiURL(), key)
 	})
 
 	return client, clientErr

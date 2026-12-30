@@ -2,6 +2,7 @@
 package cache
 
 import (
+	"os"
 	"time"
 
 	"github.com/charmbracelet/log"
@@ -12,11 +13,20 @@ const PATH = "/tmp/octagon-cache"
 
 var db *badger.DB
 
+// Path is PATH, unless OCTAGON_CACHE names another directory.
+func Path() string {
+	if path := os.Getenv("OCTAGON_CACHE"); path != "" {
+		return path
+	}
+	return PATH
+}
+
 func Open() *badger.DB {
-	log.Debug("Opening cache", "path", PATH)
+	path := Path()
+	log.Debug("Opening cache", "path", path)
 
 	var err error
-	db, err = badger.Open(badger.DefaultOptions(PATH).WithLoggingLevel(badger.WARNING))
+	db, err = badger.Open(badger.DefaultOptions(path).WithLoggingLevel(badger.WARNING))
 	if err != nil {
 		log.Fatal(err)
 	}

@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,7 +15,15 @@ import (
 )
 
 // URL is start.gg's website GraphQL API; tests change it.
-var URL = "https://www.start.gg/api/-/gql"
+var URL = siteURL() + "/api/-/gql"
+
+// siteURL is start.gg's website, unless STARTGG_SITE_URL points the client at a fake start.gg.
+func siteURL() string {
+	if url := os.Getenv("STARTGG_SITE_URL"); url != "" {
+		return strings.TrimSuffix(url, "/")
+	}
+	return "https://www.start.gg"
+}
 
 // clientVersion imitates start.gg's website: if refused, its pages give the current "clientVersion".
 const clientVersion = "20"

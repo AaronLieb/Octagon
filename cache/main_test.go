@@ -91,3 +91,14 @@ func TestTTL(t *testing.T) {
 		t.Errorf("Expected %s, got %s", value, retrieved)
 	}
 }
+
+func TestPath(t *testing.T) {
+	t.Setenv("OCTAGON_CACHE", "")
+	if got := Path(); got != PATH {
+		t.Errorf("Path() = %q, want %q", got, PATH)
+	}
+	t.Setenv("OCTAGON_CACHE", "/tmp/elsewhere")
+	if got := Path(); got != "/tmp/elsewhere" {
+		t.Errorf("Path() = %q with OCTAGON_CACHE set", got)
+	}
+}

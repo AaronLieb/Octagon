@@ -7,3 +7,5 @@ func SetConfirmWaits(waits []time.Duration) (restore func()) {
 	confirmWaits = waits
 	return func() { confirmWaits = prev }
 }
+
+var SiteURL = siteURL

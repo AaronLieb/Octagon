@@ -12,7 +12,7 @@ import (
 )
 
 // RESTURL is start.gg's website REST API; tests change it.
-var RESTURL = "https://www.start.gg/api/-/rest/"
+var RESTURL = siteURL() + "/api/-/rest/"
 
 // StartPhaseGroup starts a phase group without calling a set, as start.gg's "Start bracket" button does.
 func StartPhaseGroup(ctx context.Context, phaseGroupID int) error {

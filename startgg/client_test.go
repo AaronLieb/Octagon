@@ -26,3 +26,14 @@ func TestBadKey(t *testing.T) {
 		t.Errorf("err = %v, want ErrBadKey", err)
 	}
 }
+
+func TestAPIURL(t *testing.T) {
+	t.Setenv("STARTGG_API_URL", "")
+	if got := apiURL(); got != "https://api.start.gg/gql/alpha" {
+		t.Errorf("apiURL() = %q", got)
+	}
+	t.Setenv("STARTGG_API_URL", "http://127.0.0.1:9/gql/alpha")
+	if got := apiURL(); got != "http://127.0.0.1:9/gql/alpha" {
+		t.Errorf("apiURL() = %q with STARTGG_API_URL set", got)
+	}
+}
