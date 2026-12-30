@@ -1,6 +1,7 @@
 import { layoutBracket, Section, SET_H } from './layout';
 import { fourPlayers, from, p, pools, set } from './fixtures';
 import { predictor } from './predict';
+import octagon200 from './octagon200.json';
 
 const centre = (section: Section, id: string) => {
   const placed = section.sets.filter(p => p.set.id === id);
@@ -116,7 +117,7 @@ test("a top bracket's losers sets sit between the pool sets their players leave 
 // from the pools and two that start.gg doesn't say the pools of. The two kinds
 // were placed apart from each other, and overlapped, LR3 with them.
 test("never puts a later phase's first sets on top of each other (#200)", () => {
-  const sets = require('./octagon200.json');
+  const sets = octagon200 as unknown as Parameters<typeof predictor>[0];
   const predicted = predictor(sets);
   for (const section of layoutBracket(sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined)) {
     const columns = new Map<number, number[]>();
@@ -133,7 +134,7 @@ test("never puts a later phase's first sets on top of each other (#200)", () => 
 // losers set, as start.gg says (fromSet), and sits level with it, joined by a
 // line straight across. Guessed, half were joined to two pool sets, half to none.
 test("joins each of a Top 16's first losers sets to the one pool set it takes from (#200)", () => {
-  const sets = require('./octagon200.json');
+  const sets = octagon200 as unknown as Parameters<typeof predictor>[0];
   const predicted = predictor(sets);
   const losers = layoutBracket(sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined).find(s => s.side === 'losers')!;
   const first = losers.sets.filter(p => p.set.phase === 'Top 16' && p.set.round === -3);

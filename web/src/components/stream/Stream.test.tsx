@@ -20,7 +20,7 @@ const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: 
 let posts: { path: string; body: any }[];
 function serve(...answers: StreamPage[]) {
   posts = [];
-  const fetchMock = jest.fn(async (url: any, init?: any) => {
+  const fetchMock = vi.fn(async (url: any, init?: any) => {
     const path = new URL(String(url)).pathname;
     if (init?.method === 'POST') {
       posts.push({ path, body: JSON.parse(init.body) });
@@ -338,7 +338,8 @@ test('puts moments close together side by side, each player in their own lane', 
   const game = await screen.findByRole('list', { name: 'Game 1' });
   const [first, other, second] = within(game).getAllByRole('button');
   const left = (b: HTMLElement) => parseFloat(b.style.left);
-  expect(left(second) - left(first)).toBeGreaterThanOrEqual(84);
+  // jsdom keeps every digit of a left, so allow for floating point's last one.
+  expect(left(second) - left(first)).toBeGreaterThanOrEqual(84 - 1e-9);
   // The line spans 4:30 while the game is shorter, so moments stay put as it's played.
   expect(left(first)).toBeCloseTo(60 / 270 * (560 - 84), 0);
   expect(first).toHaveClass('bottom');
@@ -407,7 +408,7 @@ test('clears the set\'s replays from the menu, once confirmed', async () => {
   ];
   const watcher = { streamId: 5, setId: 1, swapped: false, playing: false, stocks: [0, 0] as [number, number], games: [2, 1], clips, clipsOf: 1 };
   serve(page({ watcher }), page({ watcher: { ...watcher, clips: [], clipsOf: 0 } }));
-  const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
 

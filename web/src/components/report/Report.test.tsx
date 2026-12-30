@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -18,12 +19,12 @@ const carol = makeSet(2, 'Carol', 'Dan', { state: 1 });
 
 const ok = (body: any) => ({ ok: true, json: async () => body });
 const originalFetch = global.fetch;
-let getSets: jest.Mock;
-let report: jest.Mock;
-let start: jest.Mock;
-let startBracket: jest.Mock;
-let savedGames: jest.Mock;
-let assignStream: jest.Mock;
+let getSets: Mock;
+let report: Mock;
+let start: Mock;
+let startBracket: Mock;
+let savedGames: Mock;
+let assignStream: Mock;
 let hidden = false;
 
 const renderReport = (url = '/report') =>
@@ -32,24 +33,24 @@ const renderReport = (url = '/report') =>
 const options = () => Array.from(document.querySelectorAll('.set-card-main')).map(e => e.getAttribute('aria-label')!.replace(/^Report /, ''));
 const column = (name: RegExp) => screen.getByRole('region', { name });
 const count = (name: RegExp) => within(column(name)).getByRole('heading').querySelector('.count')!.textContent;
-const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const setHidden = (value: boolean) => act(async () => {
   hidden = value;
   document.dispatchEvent(new Event('visibilitychange'));
 });
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   localStorage.clear();
   hidden = false;
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-  getSets = jest.fn().mockResolvedValue(ok({ sets: [alice, carol] }));
-  report = jest.fn().mockResolvedValue(ok({}));
-  start = jest.fn().mockResolvedValue(ok({}));
-  startBracket = jest.fn().mockResolvedValue(ok({}));
-  savedGames = jest.fn().mockResolvedValue(ok({ games: [] }));
-  assignStream = jest.fn().mockResolvedValue(ok({}));
-  global.fetch = jest.fn((url: any, init?: any) => {
+  getSets = vi.fn().mockResolvedValue(ok({ sets: [alice, carol] }));
+  report = vi.fn().mockResolvedValue(ok({}));
+  start = vi.fn().mockResolvedValue(ok({}));
+  startBracket = vi.fn().mockResolvedValue(ok({}));
+  savedGames = vi.fn().mockResolvedValue(ok({ games: [] }));
+  assignStream = vi.fn().mockResolvedValue(ok({}));
+  global.fetch = vi.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
     if (String(url).includes('/api/sets/start')) return start(url, init);
     if (String(url).includes('/api/brackets/start')) return startBracket(url, init);
@@ -60,7 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   global.fetch = originalFetch;
   delete (document as any).hidden;
 });
@@ -404,7 +405,7 @@ describe('starting a bracket', () => {
 
   test('asks on the page before starting, and stops offering once started', async () => {
     getSets.mockResolvedValue(ok({ sets: [alice], startable: [redemption] }));
-    const confirm = jest.spyOn(window, 'confirm');
+    const confirm = vi.spyOn(window, 'confirm');
     renderReport();
     await tick(0);
     expect(brackets()).toHaveTextContent("Redemption Bracket hasn't started");
@@ -502,7 +503,7 @@ describe('how long sets have been going', () => {
   });
 
   test('shown on sets in progress, and kept current', async () => {
-    jest.setSystemTime(Date.parse('2026-12-16T22:20:30-08:00'));
+    vi.setSystemTime(Date.parse('2026-12-16T22:20:30-08:00'));
     getSets.mockResolvedValue(ok({ sets: [
       { ...alice, startedAt: '2026-12-16T22:08:00-08:00' },
       { ...carol, startedAt: '2026-12-16T22:00:00-08:00' }, // ready again: not shown
@@ -517,7 +518,7 @@ describe('how long sets have been going', () => {
   });
 
   test('flags sets running long', async () => {
-    jest.setSystemTime(Date.parse('2026-12-16T22:30:00-08:00'));
+    vi.setSystemTime(Date.parse('2026-12-16T22:30:00-08:00'));
     getSets.mockResolvedValue(ok({ sets: [
       { ...alice, startedAt: '2026-12-16T22:10:00-08:00' },
       makeSet(3, 'Eve', 'Fay', { startedAt: '2026-12-16T22:04:00-08:00' }),

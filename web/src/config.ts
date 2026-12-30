@@ -1,4 +1,4 @@
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
+const API_URL = import.meta.env.REACT_APP_API_URL || 'http://localhost:8080';
 
 export function getAuthHeaders(): HeadersInit {
   const auth = localStorage.getItem('auth');

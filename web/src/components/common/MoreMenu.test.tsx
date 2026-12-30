@@ -1,17 +1,18 @@
+import type { Mock } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MoreMenu } from './MoreMenu';
 
-let edit: jest.Mock;
-let remove: jest.Mock;
+let edit: Mock;
+let remove: Mock;
 
 const renderMenu = () => {
-  edit = jest.fn();
-  remove = jest.fn();
+  edit = vi.fn();
+  remove = vi.fn();
   render(
     <>
       <MoreMenu label="More for Alice" items={[
         { label: 'Edit', onSelect: edit },
-        { label: 'Locked', onSelect: jest.fn(), disabled: true },
+        { label: 'Locked', onSelect: vi.fn(), disabled: true },
         { label: 'Remove', onSelect: remove, danger: true },
       ]} />
       <p>Elsewhere</p>

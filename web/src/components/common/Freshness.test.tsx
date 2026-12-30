@@ -2,11 +2,11 @@ import { act, render, screen } from '@testing-library/react';
 import { Freshness, STALE_MS, ago } from './Freshness';
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  jest.setSystemTime(new Date('2026-12-22T20:00:00Z'));
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-22T20:00:00Z'));
 });
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => vi.useRealTimers());
 
 test('says how long ago, in seconds, then minutes', () => {
   const now = Date.now();
@@ -18,9 +18,9 @@ test('says how long ago, in seconds, then minutes', () => {
 test('counts up, and turns amber once the data is old', () => {
   render(<Freshness updatedAt={new Date()} />);
   expect(screen.getByText('Live · updated 0s ago')).toHaveClass('live');
-  act(() => { jest.advanceTimersByTime(5_000); });
+  act(() => { vi.advanceTimersByTime(5_000); });
   expect(screen.getByText('Live · updated 5s ago')).toBeInTheDocument();
-  act(() => { jest.advanceTimersByTime(STALE_MS); });
+  act(() => { vi.advanceTimersByTime(STALE_MS); });
   expect(screen.getByText('Updated 35s ago')).toHaveClass('stale');
 });
 

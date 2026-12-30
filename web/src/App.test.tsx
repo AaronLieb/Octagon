@@ -14,7 +14,7 @@ const originalFetch = global.fetch;
 
 beforeEach(() => {
   localStorage.clear();
-  global.fetch = jest.fn().mockResolvedValue({
+  global.fetch = vi.fn().mockResolvedValue({
     ok: true,
     status: 200,
     json: async () => ({

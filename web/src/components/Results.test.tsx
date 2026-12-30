@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Results, { ordinal, sprText } from './Results';
@@ -11,14 +12,14 @@ const standing = (name: string, more: Partial<ResultStanding>): ResultStanding =
 
 let singles: ResultsResponse;
 let redemption: ResultsResponse;
-let get: jest.Mock;
+let get: Mock;
 
-const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const row = (name: string) => screen.getAllByText(name).find(el => el.classList.contains('name'))!.closest('tr') as HTMLElement;
 const cells = (name: string) => within(row(name)).getAllByRole('cell').map(c => c.textContent);
 
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   localStorage.clear();
   singles = {
     started: true,
@@ -33,13 +34,13 @@ beforeEach(() => {
     ],
   };
   redemption = { started: false, finished: false, standings: [standing('Dee', { status: 'waiting', seed: 1, sprFinal: false })] };
-  get = jest.fn(async (url: string) => ok(url.includes('redemption=true') ? redemption : singles));
+  get = vi.fn(async (url: string) => ok(url.includes('redemption=true') ? redemption : singles));
   global.fetch = get as any;
 });
 
 afterEach(() => {
   cleanup();
-  jest.useRealTimers();
+  vi.useRealTimers();
   global.fetch = originalFetch;
 });
 

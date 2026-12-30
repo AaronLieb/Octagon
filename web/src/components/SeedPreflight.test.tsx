@@ -18,7 +18,7 @@ let fetched: string[];
 
 beforeEach(() => {
   fetched = [];
-  global.fetch = jest.fn(async (url: any) => {
+  global.fetch = vi.fn(async (url: any) => {
     fetched.push(String(url));
     return { ok: true, json: async () => check };
   }) as any;
@@ -47,7 +47,7 @@ test('shows what to check before seeding', async () => {
 });
 
 test('says so when there is nothing to check', async () => {
-  global.fetch = jest.fn(async () => ({
+  global.fetch = vi.fn(async () => ({
     ok: true,
     json: async () => ({ ...check, checkedIn: 31, unrated: [], absent: [], conflicts: [], biases: [], skipped: 0 }),
   })) as any;
@@ -71,7 +71,7 @@ test('is read again when asked, as after generating seeds', async () => {
 
 test('a long list of players not checked in starts folded away', async () => {
   const absent = ['A', 'B', 'C', 'D', 'E', 'F'].map((name, i) => ({ id: String(i), name }));
-  global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ ...check, absent }) })) as any;
+  global.fetch = vi.fn(async () => ({ ok: true, json: async () => ({ ...check, absent }) })) as any;
   render(<SeedPreflight tournament="octagon" redemption={false} refresh={0} />);
   await act(async () => {});
   const fold = card('Not checked in').getByRole('button', { name: 'Not checked in' });

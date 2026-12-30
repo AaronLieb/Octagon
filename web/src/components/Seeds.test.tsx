@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Seeds, { CHECK_DELAY_MS, moveSeed } from './Seeds';
@@ -18,16 +19,16 @@ const seeding = {
     { players: [{ id: '3', name: 'Cat' }, { id: '2', name: 'Bob' }], priority: -1, reason: 'rivals', request: true, round: 'WR2', meets: [] },
   ],
 };
-let publish: jest.Mock;
-let check: jest.Mock;
+let publish: Mock;
+let check: Mock;
 
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const row = (name: string) => screen.getByText(name, { selector: '.name' }).closest('tr') as HTMLElement;
 
 beforeEach(() => {
-  publish = jest.fn(async () => ok({ message: 'ok' }));
-  check = jest.fn(async () => ok({ unresolved: [] }));
-  global.fetch = jest.fn(async (url: any, init: any) => {
+  publish = vi.fn(async () => ok({ message: 'ok' }));
+  check = vi.fn(async () => ok({ unresolved: [] }));
+  global.fetch = vi.fn(async (url: any, init: any) => {
     if (String(url).endsWith('/api/seed/publish')) return publish(url, init);
     if (String(url).endsWith('/api/seed/check')) return check(url, init);
     return ok(seeding);
@@ -47,7 +48,7 @@ test('seeds the chosen event', async () => {
   render(<Seeds />);
   await click(screen.getByRole('button', { name: 'Redemption Bracket' }));
   await click(screen.getByRole('button', { name: 'Generate seeds' }));
-  const [, init] = (global.fetch as jest.Mock).mock.calls.find(([url]) => String(url).endsWith('/api/seed'))!;
+  const [, init] = (global.fetch as Mock).mock.calls.find(([url]) => String(url).endsWith('/api/seed'))!;
   expect(JSON.parse(init.body)).toMatchObject({ redemption: true });
   // Switching events drops a seeding made for another.
   await click(screen.getByRole('button', { name: 'Ultimate Singles' }));
@@ -100,10 +101,10 @@ describe('changing the seeding by hand', () => {
   const names = () => screen.getAllByText(/./, { selector: '.name' }).map(el => el.textContent);
   const handle = (name: string) => screen.getByRole('button', { name: new RegExp(`^Move ${name},`) });
   const checkedOrder = (call = check.mock.calls.length - 1) => JSON.parse(check.mock.calls[call][1].body).players.map((p: any) => p.name);
-  const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+  const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 
-  beforeEach(() => jest.useFakeTimers());
-  afterEach(() => jest.useRealTimers());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
   test('moves a player with the arrow keys, then checks for conflicts once the keys stop', async () => {
     check.mockImplementation(async () => ok({

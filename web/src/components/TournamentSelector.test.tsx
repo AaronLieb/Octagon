@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { TournamentSelector, tournamentDate } from './TournamentSelector';
 
@@ -11,13 +12,13 @@ const button = () => screen.getByRole('button', { name: /^Tournament:/ });
 
 beforeEach(() => {
   localStorage.clear();
-  global.fetch = jest.fn(async (url: any) => {
+  global.fetch = vi.fn(async (url: any) => {
     const slug = new URL(String(url), 'http://x').searchParams.get('tournament')!;
     const info = known[slug];
     return info
       ? { ok: true, status: 200, json: async () => info }
       : { ok: false, status: 404, json: async () => ({ error: `start.gg has no tournament called ${slug}` }) };
-  }) as jest.Mock;
+  }) as Mock;
 });
 afterEach(() => {
   global.fetch = originalFetch;

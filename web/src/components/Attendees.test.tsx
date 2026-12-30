@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Attendees, { REFRESH_MS, REMOVED_MS, RESULTS_REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
@@ -13,9 +14,9 @@ const makeAttendee = (id: string, gamerTag: string, more: Partial<Attendee> = {}
 const originalFetch = global.fetch;
 const ok = (body: any) => ({ ok: true, json: async () => body });
 let server: Attendee[];
-let put: jest.Mock;
-let get: jest.Mock;
-let del: jest.Mock;
+let put: Mock;
+let get: Mock;
+let del: Mock;
 let events: { slug: string; name: string; started?: boolean }[];
 let connected: boolean;
 let expired: boolean;
@@ -25,7 +26,7 @@ const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
 const other = (tag: string) => screen.getByRole('combobox', { name: `Other payment for ${tag}` }) as HTMLSelectElement;
 const choose = (tag: string, value: string) => act(async () => { fireEvent.change(other(tag), { target: { value } }); });
-const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const breakdown = () => screen.getByRole('complementary', { name: 'Payment breakdown' });
 
@@ -35,19 +36,19 @@ const renderPage = async () => {
 };
 
 beforeEach(async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   localStorage.clear();
   events = [singles, redemption];
   connected = true;
   expired = false;
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
   standings = [];
-  get = jest.fn(async (url: string) => {
+  get = vi.fn(async (url: string) => {
     if (url.endsWith('/api/startgg/session')) return ok({ connected, expired, user: 'alieb' });
     if (url.includes('/api/results?')) return ok({ started: true, finished: false, standings });
     return ok({ slug: 'tournament/octagon-7', events, attendees: server });
   });
-  put = jest.fn(async (url: string, init) => {
+  put = vi.fn(async (url: string, init) => {
     if (url.endsWith('/api/attendees/event')) {
       const { participantId, event: slug, in: add } = JSON.parse(init.body);
       const event = events.find(e => e.slug === slug)!;
@@ -60,11 +61,11 @@ beforeEach(async () => {
     server = server.map(a => (a.playerId === playerId ? { ...a, ...change } : a));
     return ok({});
   });
-  del = jest.fn(async (url: string) => {
+  del = vi.fn(async (url: string) => {
     server = server.filter(a => !url.endsWith(`/api/attendees/${a.id}`));
     return ok({ removed: true });
   });
-  global.fetch = jest.fn((url: any, init: any) => {
+  global.fetch = vi.fn((url: any, init: any) => {
     if (init?.method === 'PUT') return put(url, init);
     if (init?.method === 'DELETE') return del(url, init);
     return get(url, init);
@@ -73,7 +74,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   global.fetch = originalFetch;
 });
 
@@ -101,7 +102,7 @@ test('names who wins each prize, once their place is decided', async () => {
     ({ id: name, name, placement, status, spr: 0, sprFinal: true, wins: 0, losses: 0, lostTo: [] });
   // Alice won and Bob came 3rd; Cat is in grand finals, so 2nd is hers at worst but not decided.
   standings = [standing('Alice', 1, 'champion'), standing('Cat', 2, 'losers'), standing('Bob', 3, 'out')];
-  await act(async () => { jest.advanceTimersByTime(RESULTS_REFRESH_MS); });
+  await act(async () => { vi.advanceTimersByTime(RESULTS_REFRESH_MS); });
   const prize = (place: string) => within(breakdown()).getByText(place).closest('.breakdown-line')!;
   expect(prize('1st')).toHaveTextContent('1st Alice');
   expect(prize('2nd')).not.toHaveTextContent('Cat');
@@ -239,7 +240,7 @@ describe('side brackets', () => {
   });
 
   test('takes a player out, once confirmed', async () => {
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValue(true);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await click(await item('Bob', /Take out of 6pm - Dubois Spacies Side Bracket/));
     expect(confirm).toHaveBeenLastCalledWith('Take Bob out of 6pm - Dubois Spacies Side Bracket?');
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p2', event: spacies.slug, in: false });
@@ -283,7 +284,7 @@ describe('redemption', () => {
   });
 
   test('asks before taking a player out', async () => {
-    const confirm = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     await click(toggle('Bob'));
     expect(eventCalls()).toHaveLength(0);
     expect(toggle('Bob')).toHaveAttribute('aria-checked', 'true');

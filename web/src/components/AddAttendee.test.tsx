@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { AddAttendee, FoundPlayer, SEARCH_DELAY_MS, TournamentEvent, defaultEvent } from './AddAttendee';
@@ -13,11 +14,11 @@ const player = (playerId: string, gamerTag: string, more: Partial<FoundPlayer> =
 const originalFetch = global.fetch;
 const ok = (body: any) => ({ ok: true, json: async () => body });
 const fail = (status: number, error: string) => ({ ok: false, status, json: async () => ({ error }) });
-let search: jest.Mock;
-let add: jest.Mock;
-let onAdded: jest.Mock;
+let search: Mock;
+let add: Mock;
+let onAdded: Mock;
 
-const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const type = async (text: string) => {
   fireEvent.change(screen.getByRole('searchbox', { name: 'Add a player' }), { target: { value: text } });
@@ -29,21 +30,21 @@ const renderAdd = (events = [singles, redemption], canAdd = true) =>
   render(<AddAttendee tournament="octagon" events={events} canAdd={canAdd} onAdded={onAdded} />);
 
 beforeEach(() => {
-  jest.useFakeTimers();
-  onAdded = jest.fn();
-  search = jest.fn(async () => ok({
+  vi.useFakeTimers();
+  onAdded = vi.fn();
+  search = vi.fn(async () => ok({
     players: [
       player('7', 'Bobby', { octagons: 12, aliases: ['Bob'], region: 'octagon', location: 'Seattle, WA', image: 'https://img/7.png' }),
       player('8', 'Boba', { region: 'washington', registered: true }),
       player('9', 'Bobo', { prefix: 'PDX', region: 'oregon' }),
     ],
   }));
-  add = jest.fn(async (_url: string, init: any) => ok({ participantId: '600', gamerTag: JSON.parse(init.body).gamerTag, event: 'Ultimate Singles' }));
-  global.fetch = jest.fn((url: any, init: any) => (init?.method === 'POST' ? add(url, init) : search(url, init))) as any;
+  add = vi.fn(async (_url: string, init: any) => ok({ participantId: '600', gamerTag: JSON.parse(init.body).gamerTag, event: 'Ultimate Singles' }));
+  global.fetch = vi.fn((url: any, init: any) => (init?.method === 'POST' ? add(url, init) : search(url, init))) as any;
 });
 
 afterEach(() => {
-  jest.useRealTimers();
+  vi.useRealTimers();
   global.fetch = originalFetch;
 });
 

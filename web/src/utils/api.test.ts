@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { api, post } from './api';
 
 const originalFetch = global.fetch;
 const mockFetch = (impl: () => Promise<any>) => {
-  global.fetch = jest.fn(impl) as any;
+  global.fetch = vi.fn(impl) as any;
 };
 
 afterEach(() => {
@@ -15,7 +16,7 @@ test('returns the decoded response and sends saved credentials', async () => {
   mockFetch(async () => ({ ok: true, json: async () => ({ x: 1 }) }));
 
   await expect(post('/api/thing', { a: 2 })).resolves.toEqual({ x: 1 });
-  const [url, init] = (global.fetch as jest.Mock).mock.calls[0];
+  const [url, init] = (global.fetch as Mock).mock.calls[0];
   expect(url).toMatch(/\/api\/thing$/);
   expect(init).toMatchObject({ method: 'POST', body: '{"a":2}', headers: { Authorization: 'Basic abc' } });
 });

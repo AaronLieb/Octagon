@@ -5,7 +5,7 @@ import { NavBar } from './NavBar';
 const originalFetch = global.fetch;
 beforeEach(() => {
   localStorage.clear();
-  global.fetch = jest.fn().mockResolvedValue({
+  global.fetch = vi.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ name: 'Octagon #193', slug: 'octagon-193', startAt: '2026-12-22T19:00:00-08:00', timezone: 'America/Los_Angeles' }),
   });

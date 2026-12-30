@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SetReporter } from './SetReporter';
@@ -20,23 +21,23 @@ const characters = [{ id: 1302, name: 'Mario', aliases: [] }, { id: 1746, name: 
 
 const key = (k: string) => fireEvent.keyDown(window, { key: k });
 const originalFetch = global.fetch;
-let report: jest.Mock;
-let savedGames: jest.Mock;
-let assignStream: jest.Mock;
+let report: Mock;
+let savedGames: Mock;
+let assignStream: Mock;
 const ok = (body: any) => ({ ok: true, json: async () => body });
 
 const renderReporter = (props: Partial<Set> = {}, streams: Stream[] = []) => {
-  const onReported = jest.fn();
-  render(<SetReporter set={{ ...set, ...props }} streams={streams} onBack={jest.fn()} onReported={onReported} />);
+  const onReported = vi.fn();
+  render(<SetReporter set={{ ...set, ...props }} streams={streams} onBack={vi.fn()} onReported={onReported} />);
   return onReported;
 };
 
 beforeEach(() => {
   localStorage.clear();
-  report = jest.fn().mockResolvedValue(ok({}));
-  savedGames = jest.fn().mockResolvedValue(ok({ games: [] }));
-  assignStream = jest.fn().mockResolvedValue(ok({}));
-  global.fetch = jest.fn((url: any, init?: any) => {
+  report = vi.fn().mockResolvedValue(ok({}));
+  savedGames = vi.fn().mockResolvedValue(ok({ games: [] }));
+  assignStream = vi.fn().mockResolvedValue(ok({}));
+  global.fetch = vi.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters }));
     if (/\/api\/sets\/\d+\/games/.test(String(url))) return savedGames(url, init);
     if (String(url).includes('/api/sets/stream')) return assignStream(url, init);
@@ -69,7 +70,7 @@ test('reports games with the characters in use', async () => {
 
 test('shows the stock icon of each character', async () => {
   const { container } = render(
-    <SetReporter set={{ ...set, p2Char: 'Random' }} onBack={jest.fn()} onReported={jest.fn()} />
+    <SetReporter set={{ ...set, p2Char: 'Random' }} onBack={vi.fn()} onReported={vi.fn()} />
   );
   await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(10));
   const icons = Array.from(container.querySelectorAll('img')).map(i => i.getAttribute('src'));
@@ -398,7 +399,7 @@ describe('keyboard shortcuts', () => {
   const shown = () => document.getElementById('shortcuts') !== null;
 
   test('are hidden until asked for, and that is remembered', () => {
-    const { unmount } = render(<SetReporter set={set} onBack={jest.fn()} onReported={jest.fn()} />);
+    const { unmount } = render(<SetReporter set={set} onBack={vi.fn()} onReported={vi.fn()} />);
     expect(shown()).toBe(false);
     expect(toggle()).toHaveTextContent('Show keyboard shortcuts');
     expect(toggle()).toHaveAttribute('aria-expanded', 'false');

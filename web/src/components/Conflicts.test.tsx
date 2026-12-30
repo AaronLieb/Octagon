@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Conflicts, { EXPIRIES } from './Conflicts';
@@ -13,7 +14,7 @@ let conflicts: any[];
 let biases: any[];
 
 const requests = (method: string) =>
-  (global.fetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === method);
+  (global.fetch as Mock).mock.calls.filter(([, init]) => init?.method === method);
 const body = (method: string, i = 0) => JSON.parse(requests(method)[i][1].body);
 const settle = () => act(async () => {});
 const click = async (el: HTMLElement) => { fireEvent.click(el); await settle(); };
@@ -26,7 +27,7 @@ const pick = (name: string) => fireEvent.change(addForm().getByRole('combobox', 
 beforeEach(async () => {
   conflicts = [];
   biases = [];
-  global.fetch = jest.fn(async (url: any) => {
+  global.fetch = vi.fn(async (url: any) => {
     const u = String(url);
     const data = u.includes('/attendees') ? { attendees } : u.includes('/biases') ? { biases } : { conflicts };
     return { ok: true, json: async () => data };
@@ -43,7 +44,7 @@ const renderPage = async () => {
 };
 
 test('keeps a group of players apart', async () => {
-  jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2999, 0, 1));
+  vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2999, 0, 1));
   await renderPage();
   expect(addForm().getByRole('button', { name: 'Add conflict' })).toBeDisabled();
   pick('Alice');
@@ -63,7 +64,7 @@ test('keeps a group of players apart', async () => {
   });
   // The form empties for the next one.
   expect(addForm().queryByRole('button', { name: 'Remove Alice' })).not.toBeInTheDocument();
-  (Date.now as jest.Mock).mockRestore();
+  (Date.now as Mock).mockRestore();
 });
 
 test('makes two players play, as a set request', async () => {
@@ -130,7 +131,7 @@ test('saves, lists and deletes rating biases', async () => {
 
 test('says what failed', async () => {
   await renderPage();
-  (global.fetch as jest.Mock).mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
+  (global.fetch as Mock).mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
   pick('Alice');
   pick('Bob');
   await click(addForm().getByRole('button', { name: 'Add conflict' }));
