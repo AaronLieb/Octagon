@@ -17,7 +17,7 @@ if [[ -s "$HOME/.nvm/nvm.sh" ]]; then
   . "$HOME/.nvm/nvm.sh" >/dev/null
 fi
 # shellcheck disable=SC2016 # JavaScript's template string, not the shell's
-node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<20||(a===20&&b<19)) {console.error(`Node ${process.versions.node} is too old: the web build needs 20.19 or newer (nvm install --lts)`); process.exit(1)}'
+node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<22)||a===23||(a===24&&b<15)) {console.error(`Node ${process.versions.node} is too old: the web tests need 22.22 or 24.15 or newer (nvm install 24)`); process.exit(1)}'
 
 if ! $force; then
   watchers=$(curl -fsS "$health" 2>/dev/null | sed -nE 's/.*"watchers":([0-9]+).*/\1/p')
