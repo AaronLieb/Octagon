@@ -65,7 +65,6 @@
 }
 
 /* Messages, by how much they matter. */
-.seeds-published,
 .seeds-warning,
 .unresolved {
   margin: 0 0 12px;
@@ -75,22 +74,6 @@
   background-color: var(--bg-secondary);
   font-size: 14px;
   overflow-wrap: anywhere;
-}
-
-.seeds-published {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.seeds-published .dismiss {
-  padding: 0 4px;
-  border: none;
-  background: none;
-  color: var(--text-secondary);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
 }
 
 .seeds-warning {

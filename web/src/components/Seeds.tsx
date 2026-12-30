@@ -1,12 +1,12 @@
 import React, { SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { errorMessage, post } from '../utils/api';
-import { ErrorMessage } from './common/LoadingError';
 import { SeedResult, UnresolvedConflict } from '../types';
 import './Seeds.css';
 import { SeedPreflight } from './SeedPreflight';
 import { biasMeaning, biasText } from '../utils/bias';
 import { lastSeen, remember } from '../utils/lastSeen';
+import { notify } from '../utils/notifications';
 
 const EVENTS = [
   { redemption: false, name: 'Ultimate Singles' },
@@ -73,8 +73,6 @@ const Seeds: React.FC = () => {
   }), [seedingKey]);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [published, setPublished] = useState('');
-  const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
   // Read the check again after each seeding: people enter and check in meanwhile.
@@ -88,8 +86,6 @@ const Seeds: React.FC = () => {
   // A seeding is for one tournament and event.
   useEffect(() => {
     setSeedingState(lastSeen<Seeding | null>(seedingKey)?.value ?? null);
-    setPublished('');
-    setError('');
     checkSeq.current++;
     setChecking(false);
   }, [seedingKey]);
@@ -100,8 +96,6 @@ const Seeds: React.FC = () => {
 
   const generate = async () => {
     setGenerating(true);
-    setError('');
-    setPublished('');
     try {
       const data = await post<{ seeds?: SeedResult[]; unresolved?: UnresolvedConflict[] }>('/api/seed', { tournament, redemption });
       const generated = { seeds: data.seeds ?? [], unresolved: data.unresolved ?? [] };
@@ -109,7 +103,7 @@ const Seeds: React.FC = () => {
       setChecking(false);
       setSeeding({ event: eventName, ...generated, generated });
     } catch (err) {
-      setError(errorMessage(err));
+      notify('error', `${eventName} not seeded: ${errorMessage(err)}`);
     } finally {
       setGenerating(false);
       setGenerations(n => n + 1);
@@ -119,14 +113,13 @@ const Seeds: React.FC = () => {
   const publish = async () => {
     if (!seeding) return;
     setPublishing(true);
-    setError('');
     try {
       await post('/api/seed/publish', { tournament, redemption, players: seeding.seeds });
       const done = { order: order(seeding.seeds), at: new Date().toISOString() };
       setSeeding(s => s && { ...s, published: done });
-      setPublished(`Published ${plural(seeding.seeds.length, 'seed')} to ${seeding.event} on start.gg.`);
+      notify('ok', `Published ${plural(seeding.seeds.length, 'seed')} to ${seeding.event} on start.gg.`);
     } catch (err) {
-      setError(errorMessage(err));
+      notify('error', `Seeds not published to ${seeding.event}: ${errorMessage(err)}`);
     } finally {
       setPublishing(false);
     }
@@ -143,9 +136,8 @@ const Seeds: React.FC = () => {
       });
       if (seq !== checkSeq.current) return;
       setSeeding(s => s && order(s.seeds) === order(seeds) ? { ...s, unresolved: data.unresolved ?? [] } : s);
-      setError('');
     } catch (err) {
-      if (seq === checkSeq.current) setError(`Couldn't check the new order for conflicts: ${errorMessage(err)}`);
+      if (seq === checkSeq.current) notify('error', `Couldn't check the new order for conflicts: ${errorMessage(err)}`);
     } finally {
       if (seq === checkSeq.current) setChecking(false);
     }
@@ -156,7 +148,6 @@ const Seeds: React.FC = () => {
     if (!seeding || to < 0 || to >= seeding.seeds.length || from === to) return;
     const seeds = moveSeed(seeding.seeds, from, to);
     setSeeding({ ...seeding, seeds });
-    setPublished('');
     window.clearTimeout(checkTimer.current);
     checkSeq.current++; // an earlier answer is about another order
     setChecking(true);
@@ -248,13 +239,6 @@ const Seeds: React.FC = () => {
         </button>
       </div>
 
-      {error && <ErrorMessage message={error} />}
-      {published && (
-        <p className="seeds-published" role="status">
-          {published}
-          <button type="button" className="dismiss" aria-label="Dismiss" onClick={() => setPublished('')}>×</button>
-        </p>
-      )}
 
       <SeedPreflight tournament={tournament} redemption={redemption} refresh={generations} />
 

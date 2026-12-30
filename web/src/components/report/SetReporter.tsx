@@ -7,6 +7,7 @@ import { api, errorMessage, post } from '../../utils/api';
 import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
 import { CallLabel, useCalling } from './calling';
+import { notify } from '../../utils/notifications';
 
 interface SetReporterProps {
   set: Set;
@@ -64,15 +65,14 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const [callingHere, setCalling] = useState(false);
   const queue = useCalling(set.id);
   const calling = callingHere || queue.calling;
-  const [callError, setCallError] = useState('');
+  const players = `${set.player1.name} vs ${set.player2.name}`;
   const call = async () => {
     if (!onCall) return;
     setCalling(true);
-    setCallError('');
     try {
       await onCall();
     } catch (err) {
-      setCallError(`Not called: ${errorMessage(err)}`);
+      notify('error', `${players} not called: ${errorMessage(err)}`);
     } finally {
       setCalling(false);
     }
@@ -161,7 +161,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       await post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: next?.id ?? 0 });
     } catch (err) {
       setStream(previous);
-      setError(`Couldn't change the stream: ${errorMessage(err)}`);
+      notify('error', `Couldn't change ${players}'s stream: ${errorMessage(err)}`);
     }
   };
 
@@ -176,7 +176,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       await post('/api/sets/report', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, progress: true, games: saving });
       setSaved(saving);
     } catch (err) {
-      setError(`Failed to save progress: ${errorMessage(err)}`);
+      notify('error', `${players}'s score not saved for the stream: ${errorMessage(err)}`);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -244,9 +244,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         replace: set.state === COMPLETED,
         ...(dq ? { dq, games: [] } : { games }),
       });
+      const score = dq ? (dq === 1 ? `${set.player1.name} DQ'd` : `${set.player2.name} DQ'd`)
+        : `${set.player1.name} ${games.filter(g => g.winner === 1).length} - ${games.filter(g => g.winner === 2).length} ${set.player2.name}`;
+      notify('ok', `Reported ${score}`);
       onReported();
     } catch (err) {
-      setError(`Failed to report set: ${errorMessage(err)}`);
+      notify('error', `${players} not reported: ${errorMessage(err)}`);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -347,7 +350,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           </>
         )}
       </div>
-      {callError && <div className="error" role="alert">{callError}</div>}
 
       {noLongerOpen && (
         <div className="notice" role="status">

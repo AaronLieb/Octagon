@@ -11,6 +11,7 @@ import { PaymentBreakdown } from './PaymentBreakdown';
 import { AddAttendee, MAIN, REDEMPTION, TournamentEvent } from './AddAttendee';
 import { Attendee, Payment, ResultsResponse } from '../types';
 import './Attendees.css';
+import { notify } from '../utils/notifications';
 
 export const REFRESH_MS = 15_000;
 // The server asks start.gg at most once a minute anyway.
@@ -53,7 +54,6 @@ const Attendees: React.FC = () => {
   const [view, setView] = useState<View>('everyone');
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
   const [saving, setSaving] = useState<Record<string, Payment>>({});
-  const [saveError, setSaveError] = useState('');
   // Players whose entry in an event is being changed, by participant ID: the
   // event, and whether they're going into it.
   const [moving, setMoving] = useState<Record<string, { event: string; in: boolean }>>({});
@@ -83,7 +83,6 @@ const Attendees: React.FC = () => {
   // Save one field of an attendee, and report whether it worked.
   const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
     const { playerId } = attendee;
-    setSaveError('');
     try {
       await api(`/api/attendees/${field}`, {
         method: 'PUT',
@@ -96,7 +95,7 @@ const Attendees: React.FC = () => {
       refresh(); // drops any answer from before the change
       return true;
     } catch (err) {
-      setSaveError(`${attendee.gamerTag}'s ${field} not saved: ${errorMessage(err)}`);
+      notify('error', `${attendee.gamerTag}'s ${field} not saved: ${errorMessage(err)}`);
       return false;
     }
   };
@@ -112,7 +111,6 @@ const Attendees: React.FC = () => {
   const setEvent = async (attendee: Attendee, event: TournamentEvent, inEvent: boolean) => {
     const { id, gamerTag } = attendee;
     if (!inEvent && !window.confirm(`Take ${gamerTag} out of ${event.name}?`)) return;
-    setSaveError('');
     setMoving(m => ({ ...m, [id]: { event: event.slug, in: inEvent } }));
     try {
       await api('/api/attendees/event', {
@@ -128,9 +126,10 @@ const Attendees: React.FC = () => {
             : a.events.filter(e => e.slug !== event.slug),
         })),
       }));
+      notify('ok', `${inEvent ? 'Added' : 'Took'} ${gamerTag} ${inEvent ? 'to' : 'out of'} ${event.slug === REDEMPTION ? 'redemption' : event.name}`);
       refresh();
     } catch (err) {
-      setSaveError(`${gamerTag} not ${inEvent ? 'added to' : 'taken out of'} ${event.slug === REDEMPTION ? 'redemption' : event.name}: ${errorMessage(err)}`);
+      notify('error', `${gamerTag} not ${inEvent ? 'added to' : 'taken out of'} ${event.slug === REDEMPTION ? 'redemption' : event.name}: ${errorMessage(err)}`);
       refreshSession(); // in case the failure was the login expiring
     } finally {
       setMoving(({ [id]: _, ...rest }) => rest);
@@ -155,14 +154,14 @@ const Attendees: React.FC = () => {
   // Remove a player from the tournament on start.gg. Reports whether it worked.
   const remove = async (attendee: Attendee): Promise<boolean> => {
     const { id, gamerTag } = attendee;
-    setSaveError('');
     try {
       await api(`/api/attendees/${encodeURIComponent(id)}`, { method: 'DELETE' });
       setRemoved(r => ({ ...r, [id]: Date.now() }));
+      notify('ok', `Removed ${gamerTag} from the tournament`);
       refresh();
       return true;
     } catch (err) {
-      setSaveError(`${gamerTag} not removed: ${errorMessage(err)}`);
+      notify('error', `${gamerTag} not removed: ${errorMessage(err)}`);
       refreshSession(); // in case the failure was the login expiring
       return false;
     }
@@ -296,7 +295,6 @@ const Attendees: React.FC = () => {
             ]}
             keyExtractor={(a) => a.id}
           />
-          {saveError && <div className="save-error" role="alert"><ErrorMessage message={saveError} /></div>}
         </div>
         <PaymentBreakdown attendees={attendees} standings={results?.standings} />
       </div>

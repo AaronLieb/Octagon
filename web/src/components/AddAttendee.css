@@ -73,16 +73,6 @@
 }
 
 .add-attendee-note,
-.add-attendee-done {
-  margin: 6px 0 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.add-attendee-done {
-  color: var(--ok);
-}
-
 .add-attendee-search > .add-attendee-note[role='status'] {
   display: inline-block;
   margin-left: 8px;

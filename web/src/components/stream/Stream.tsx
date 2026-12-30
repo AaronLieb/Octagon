@@ -13,6 +13,7 @@ import { Replays } from './Replays';
 import { clock, useNow } from './time';
 import { TwitchChat } from './TwitchChat';
 import './Stream.css';
+import { notify } from '../../utils/notifications';
 
 const REFRESH_MS = 3_000;
 /** The stream last shown, by name: stream IDs change with each tournament. */
@@ -22,7 +23,6 @@ const STREAM_KEY = 'stream';
 export function Stream() {
   const [tournament] = useTournament();
   const [name, setName] = useState(() => localStorage.getItem(STREAM_KEY) ?? '');
-  const [notice, setNotice] = useState('');
   const [streamId, setStreamId] = useState(0);
   // The game whose report by hand is open, 0 for none.
   const [reporting, setReporting] = useState(0);
@@ -57,11 +57,10 @@ export function Stream() {
 
   /** Does something, then refreshes; says what went wrong if it fails. */
   const act = async (what: string, request: () => Promise<unknown>) => {
-    setNotice('');
     try {
       await request();
     } catch (err) {
-      setNotice(`${what}: ${errorMessage(err)}`);
+      notify('error', `${what}: ${errorMessage(err)}`);
     }
     refresh();
   };
@@ -86,11 +85,10 @@ export function Stream() {
 
   /** Asks the watcher to play a clip on stream; it hears within a few seconds. */
   const playClip = async (setId: number, clip: Clip) => {
-    setNotice('');
     try {
       await post('/api/stream/watchers/play', { streamId: value?.streamId, setId, clip: clip.id });
     } catch (err) {
-      setNotice(`Couldn't play the replay: ${errorMessage(err)}`);
+      notify('error', `Couldn't play the replay: ${errorMessage(err)}`);
       throw err;
     }
   };
@@ -130,7 +128,6 @@ export function Stream() {
       </div>
 
       {error && <ErrorMessage message={value ? `${error}. This may be out of date.` : error} />}
-      {notice && <div className="stream-notice" role="alert">{notice}</div>}
       {value?.warning && <div className="stream-notice">{value.warning}</div>}
       {!value && !error && <LoadingSpinner />}
 

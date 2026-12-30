@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { AddAttendee, FoundPlayer, SEARCH_DELAY_MS, TournamentEvent, defaultEvent } from './AddAttendee';
+import { latestNotice } from '../utils/notifications';
 
 const singles: TournamentEvent = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
 const redemption: TournamentEvent = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
@@ -98,7 +99,7 @@ test('adds a player to the main bracket, or to redemption if chosen', async () =
   await click(screen.getByRole('button', { name: 'Add Bobby' }));
   expect(add.mock.calls[0][0]).toContain('/api/attendees');
   expect(JSON.parse(add.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', playerId: '7', gamerTag: 'Bobby' });
-  expect(screen.getByRole('status')).toHaveTextContent('Added Bobby to Ultimate Singles');
+  expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Added Bobby to Ultimate Singles' });
   expect(onAdded).toHaveBeenCalled();
   // Shown as registered until the search is run again.
   expect(screen.queryByRole('button', { name: 'Add Bobby' })).toBeNull();
@@ -144,7 +145,7 @@ test('explains why a player was not added', async () => {
   renderAdd();
   await type('alice');
   await click(screen.getByRole('button', { name: 'Add alice without a start.gg account' }));
-  expect(screen.getByText(/alice not added: someone named Alice is already registered/)).toBeInTheDocument();
+  expect(latestNotice()).toMatchObject({ tone: 'error', text: expect.stringMatching(/alice not added: someone named Alice is already registered/) });
   expect(screen.getByRole('searchbox', { name: 'Add a player' })).toHaveValue('alice'); // kept, to fix
   expect(onAdded).not.toHaveBeenCalled();
 });

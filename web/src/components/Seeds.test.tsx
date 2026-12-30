@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Seeds, { CHECK_DELAY_MS, moveSeed } from './Seeds';
+import { latestNotice } from '../utils/notifications';
 
 const originalFetch = global.fetch;
 const ok = (body: any) => ({ ok: true, json: async () => body });
@@ -84,14 +85,14 @@ test('publishes in one click', async () => {
   await generate();
   await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
   expect(JSON.parse(publish.mock.calls[0][1].body).players.map((p: any) => p.name)).toEqual(['Alice', 'Cat', 'Bob', 'Dan']);
-  expect(screen.getByText('Published 4 seeds to Ultimate Singles on start.gg.')).toBeInTheDocument();
+  expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Published 4 seeds to Ultimate Singles on start.gg.' });
 });
 
 test('says why publishing failed', async () => {
   publish.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'no longer in the bracket: Dan' }) });
   await generate();
   await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
-  expect(screen.getByText(/no longer in the bracket: Dan/)).toBeInTheDocument();
+  expect(latestNotice()?.text).toMatch(/not published to Ultimate Singles: no longer in the bracket: Dan/);
   expect(screen.queryByText(/Published/)).not.toBeInTheDocument();
 });
 

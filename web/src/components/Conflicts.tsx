@@ -7,6 +7,7 @@ import { MoreMenu } from './common/MoreMenu';
 import './Conflicts.css';
 import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
 import { lastSeen, remember } from '../utils/lastSeen';
+import { notify } from '../utils/notifications';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How long a conflict or bias lasts, from now. */
@@ -109,8 +110,9 @@ const Conflicts: React.FC = () => {
       remember(BIASES, b.biases ?? []);
       setConflicts(c.conflicts ?? []);
       setBiases(b.biases ?? []);
+      setError('');
     } catch (err) {
-      setError(errorMessage(err));
+      setError(`Couldn't load the conflicts and biases: ${errorMessage(err)}`);
     }
   }, []);
 
@@ -127,15 +129,16 @@ const Conflicts: React.FC = () => {
       .catch(() => setAttendees(lastSeen<Attendee[]>(`${attendeesPath} sorted`)?.value ?? [])); // players can only be chosen from a tournament's attendees
   }, [attendeesPath]);
 
-  const change = async (what: string, request: () => Promise<unknown>) => {
+  /** Makes a change, then loads the lists again; says in the hub how it went. */
+  const change = async (what: string, done: string, request: () => Promise<unknown>) => {
     setSaving(true);
-    setError('');
     try {
       await request();
+      notify('ok', done);
       await load();
       return true;
     } catch (err) {
-      setError(`${what}: ${errorMessage(err)}`);
+      notify('error', `${what}: ${errorMessage(err)}`);
       return false;
     } finally {
       setSaving(false);
@@ -147,7 +150,7 @@ const Conflicts: React.FC = () => {
   const canAdd = players.length >= 2 && !saving;
 
   const addConflict = async () => {
-    const saved = await change('Conflict not saved', () => post('/api/conflicts', {
+    const saved = await change('Conflict not saved', 'Conflict saved', () => post('/api/conflicts', {
       players,
       priority: play ? -form.strictness : form.strictness,
       reason: form.reason.trim(),
@@ -163,7 +166,7 @@ const Conflicts: React.FC = () => {
 
   const saveBias = async () => {
     if (!biasPlayer) return;
-    const saved = await change('Bias not saved', () => post('/api/biases', {
+    const saved = await change('Bias not saved', 'Rating bias saved', () => post('/api/biases', {
       playerId: biasPlayer.playerId,
       name: biasPlayer.gamerTag,
       spr,
@@ -282,7 +285,7 @@ const Conflicts: React.FC = () => {
                   <td>
                     <MoreMenu
                       label={`More for ${names.join(', ')}`}
-                      items={[{ label: 'Delete conflict', danger: true, disabled: saving, onSelect: () => change('Conflict not deleted', () => api(`/api/conflicts/${c.id}`, { method: 'DELETE' })) }]}
+                      items={[{ label: 'Delete conflict', danger: true, disabled: saving, onSelect: () => change('Conflict not deleted', 'Conflict deleted', () => api(`/api/conflicts/${c.id}`, { method: 'DELETE' })) }]}
                     />
                   </td>
                 </tr>
@@ -349,7 +352,7 @@ const Conflicts: React.FC = () => {
                   <td>
                     <MoreMenu
                       label={`More for ${name}'s bias`}
-                      items={[{ label: 'Delete bias', danger: true, disabled: saving, onSelect: () => change('Bias not deleted', () => api(`/api/biases/${encodeURIComponent(b.playerId)}`, { method: 'DELETE' })) }]}
+                      items={[{ label: 'Delete bias', danger: true, disabled: saving, onSelect: () => change('Bias not deleted', 'Rating bias deleted', () => api(`/api/biases/${encodeURIComponent(b.playerId)}`, { method: 'DELETE' })) }]}
                     />
                   </td>
                 </tr>

@@ -2,6 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Attendees, { REFRESH_MS, REMOVED_MS, RESULTS_REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
 import { Attendee, ResultStanding } from '../types';
+import { latestNotice } from '../utils/notifications';
 
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
 const redemption = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
@@ -142,7 +143,7 @@ test('undoes a change that failed to save and says whose', async () => {
   put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
   await click(payment('Alice', '$10'));
   expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.getByRole('alert')).toHaveTextContent("Alice's payment not saved: disk full");
+  expect(latestNotice()?.text).toBe("Alice's payment not saved: disk full");
 });
 
 test("shows other TOs' check-ins", async () => {
@@ -194,7 +195,7 @@ describe('notes', () => {
     put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
     type('Alice', 'important');
     await leave('Alice');
-    expect(screen.getByRole('alert')).toHaveTextContent("Alice's notes not saved: disk full");
+    expect(latestNotice()?.text).toBe("Alice's notes not saved: disk full");
     await tick(REFRESH_MS);
     expect(notes('Alice').value).toBe('important');
   });
@@ -297,7 +298,7 @@ describe('redemption', () => {
   test('says why a change failed and keeps what start.gg has', async () => {
     put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website isn't logged in to start.gg" }) });
     await click(toggle('Alice'));
-    expect(screen.getByRole('alert')).toHaveTextContent("Alice not added to redemption: the website isn't logged in to start.gg");
+    expect(latestNotice()?.text).toContain("Alice not added to redemption: the website isn't logged in to start.gg");
     expect(toggle('Alice')).toHaveAttribute('aria-checked', 'false');
   });
 
@@ -335,7 +336,7 @@ describe('redemption', () => {
     });
     await click(toggle('Alice'));
     await tick(0);
-    expect(screen.getByRole('alert')).toHaveTextContent('Alice not added to redemption');
+    expect(latestNotice()?.text).toContain('Alice not added to redemption');
     expect(screen.getByRole('status')).toHaveTextContent('has expired');
   });
 
@@ -386,7 +387,7 @@ describe('removing a player from the tournament', () => {
     del.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
     await click(await removeButton('Bob'));
     await click(within(confirm('Bob')).getByRole('button', { name: 'Remove' }));
-    expect(screen.getByRole('alert')).toHaveTextContent("Bob not removed: the website's start.gg login has expired");
+    expect(latestNotice()?.text).toContain("Bob not removed: the website's start.gg login has expired");
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(menuButton('Bob')).toBeInTheDocument();
   });

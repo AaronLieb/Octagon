@@ -7,6 +7,7 @@ import { MIN_SPIN_MS, elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 import { fourPlayers, p as bracketPlayer, set as bracketSet } from './bracket/fixtures';
+import { latestNotice } from '../../utils/notifications';
 
 const makeSet = (id: number, p1: string, p2: string, more: Partial<Set> = {}): Set => ({
   id, player1: { name: p1, id: id * 10 }, player2: { name: p2, id: id * 10 + 1 },
@@ -227,7 +228,7 @@ describe('calling sets', () => {
     renderReport();
     await tick(0);
     await act(async () => { fireEvent.click(callButton()); });
-    expect(screen.getByRole('status')).toHaveTextContent('Carol vs Dan not started: this set has already been reported');
+    expect(latestNotice()).toMatchObject({ tone: 'error', text: 'Carol vs Dan not called: this set has already been reported' });
     expect(count(/Ready to call/)).toBe('1');
   });
 
@@ -298,7 +299,7 @@ describe('calling sets', () => {
     await tick(0);
     fireEvent.click(within(sidebar()).getByRole('button', { name: 'Report Carol vs Dan' }));
     await act(async () => { fireEvent.click(await screen.findByRole('button', { name: 'Call Carol vs Dan' })); });
-    expect(screen.getByRole('alert')).toHaveTextContent('Not called: this set has already been reported');
+    expect(latestNotice()?.text).toMatch(/not called: this set has already been reported/);
     expect(screen.getByRole('button', { name: 'Call Carol vs Dan' })).toBeEnabled();
   });
 
@@ -433,7 +434,7 @@ describe('starting a bracket', () => {
     expect(screen.queryByText(/No open sets/)).not.toBeInTheDocument();
     fireEvent.click(button('Start bracket'));
     await act(async () => { fireEvent.click(button('Start now')); });
-    expect(screen.getByRole('status')).toHaveTextContent("Redemption Bracket not started: the website's start.gg login has expired");
+    expect(latestNotice()?.text).toContain("Redemption Bracket not started: the website's start.gg login has expired");
     expect(button('Start bracket')).toBeEnabled();
   });
 });

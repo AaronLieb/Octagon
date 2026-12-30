@@ -9,13 +9,13 @@ import { Bracket, reportable } from './bracket/Bracket';
 import { COMPLETED, READY_STATES, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
 import { CallingContext } from './calling';
+import { notify } from '../../utils/notifications';
 
 export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
   const { sets, markReported, startSet, startBracket, streams, brackets, calling, busy, ...status } = useSets(tournament, includeCompleted);
-  const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
   const [opened, setOpened] = useState<{ set: Set; tournament: string } | null>(null);
@@ -44,26 +44,24 @@ export function Report() {
   }, []);
 
   const openSet = (set: Set) => {
-    setNotice('');
     setOpened({ set, tournament });
     setSearchParams({ set: String(set.id) });
   };
 
   const call = async (set: Set) => {
-    setNotice('');
     try {
       await startSet(set);
     } catch (err) {
-      setNotice(`${set.player1.name} vs ${set.player2.name} not started: ${errorMessage(err)}`);
+      notify('error', `${set.player1.name} vs ${set.player2.name} not called: ${errorMessage(err)}`);
     }
   };
 
   const start = async (event: StartableEvent) => {
-    setNotice('');
     try {
       await startBracket(event);
+      notify('ok', `Started ${event.title}. Its sets show up once start.gg has made them, usually within a minute.`);
     } catch (err) {
-      setNotice(`${event.title} not started: ${errorMessage(err)}`);
+      notify('error', `${event.title} not started: ${errorMessage(err)}`);
     }
   };
 
@@ -96,7 +94,6 @@ export function Report() {
 
   const missing = setId && sets ? 'That set is no longer open. If it was already reported, turn on Show completed to find it.' : '';
   const dismissNotice = () => {
-    setNotice('');
     if (missing) setSearchParams({}, { replace: true });
   };
   return (
@@ -105,7 +102,7 @@ export function Report() {
         {...status}
         busy={busy}
         sets={sets}
-        notice={notice || missing}
+        notice={missing}
         onDismissNotice={dismissNotice}
         includeCompleted={includeCompleted}
         onIncludeCompletedChange={setIncludeCompleted}

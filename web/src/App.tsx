@@ -7,6 +7,7 @@ import { Report } from './components/report/Report';
 import { Stream } from './components/stream/Stream';
 import { Login } from './components/Login';
 import { NavBar } from './components/NavBar';
+import { NotificationHub } from './components/common/NotificationHub';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
             <Route path="/results" element={<Results />} />
             <Route path="/login" element={<Login />} />
           </Routes>
+          <NotificationHub />
         </>
       } />
     </Routes>

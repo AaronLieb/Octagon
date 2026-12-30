@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Conflicts, { EXPIRIES } from './Conflicts';
+import { latestNotice } from '../utils/notifications';
 
 const originalFetch = global.fetch;
 const attendees = [
@@ -133,7 +134,7 @@ test('says what failed', async () => {
   pick('Alice');
   pick('Bob');
   await click(addForm().getByRole('button', { name: 'Add conflict' }));
-  expect(screen.getByText(/Conflict not saved: disk full/)).toBeInTheDocument();
+  expect(latestNotice()?.text).toMatch(/Conflict not saved: disk full/);
   // What was entered is kept, to try again.
   expect(addForm().getByRole('button', { name: 'Remove Alice' })).toBeInTheDocument();
 });

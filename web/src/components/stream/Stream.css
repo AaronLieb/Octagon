@@ -744,7 +744,8 @@ button.game-card.chosen {
   display: flex;
   flex-direction: column;
   /* Under the navigation and the page's header, with a margin below. */
-  height: calc(100vh - 150px);
+  /* Ends above the notification bell in the bottom right (56px). */
+  height: calc(100vh - 150px - 56px);
   min-height: 480px;
   border: 1px solid var(--border-color);
   border-radius: 14px;

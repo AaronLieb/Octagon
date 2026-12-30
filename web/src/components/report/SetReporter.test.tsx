@@ -2,6 +2,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { SetReporter } from './SetReporter';
 import { Set, Stream } from '../../types';
+import { latestNotice } from '../../utils/notifications';
 
 const set: Set = {
   id: 100,
@@ -101,11 +102,12 @@ test('shows why reporting failed and allows another try', async () => {
   key('j');
   key('j');
   key('Enter');
-  expect(await screen.findByText(/start.gg is down/)).toBeInTheDocument();
+  await waitFor(() => expect(latestNotice()).toMatchObject({ tone: 'error', text: expect.stringMatching(/not reported: start.gg is down/) }));
   expect(onReported).not.toHaveBeenCalled();
 
   key('Enter');
   await waitFor(() => expect(onReported).toHaveBeenCalled());
+  expect(latestNotice()).toMatchObject({ tone: 'ok', text: expect.stringMatching(/^Reported .* 2 - 0 /) });
 });
 
 test('Backspace undoes the last game', async () => {
@@ -332,7 +334,7 @@ describe('stream sets', () => {
     assignStream.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'start.gg is down' }) });
     renderReporter({}, [satellite]);
     fireEvent.click(screen.getByRole('button', { name: 'satellitesmash' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't change the stream: start.gg is down");
+    await waitFor(() => expect(latestNotice()?.text).toMatch(/Couldn't change .*'s stream: start.gg is down/));
     expect(screen.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   });
 

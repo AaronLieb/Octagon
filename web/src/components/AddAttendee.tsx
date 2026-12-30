@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
 import './AddAttendee.css';
+import { notify } from '../utils/notifications';
 
 export const MAIN = 'ultimate-singles';
 export const REDEMPTION = 'redemption-bracket';
@@ -69,8 +70,6 @@ interface Props {
 export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
   const [chosen, setChosen] = useState('');
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState('');
-  const [error, setError] = useState('');
   // Players added here, until the search catches up.
   const [justAdded, setJustAdded] = useState<Record<string, boolean>>({});
 
@@ -81,16 +80,14 @@ export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
   const add = async (player: { playerId?: string; prefix?: string; gamerTag: string }): Promise<boolean> => {
     if (!event) return false;
     setAdding(true);
-    setError('');
-    setAdded('');
     try {
       const res = await post<AddResponse>('/api/attendees', { tournament, event: event.slug, ...player });
-      setAdded(`Added ${res.gamerTag} to ${res.event}`);
+      notify('ok', `Added ${res.gamerTag} to ${res.event}`);
       if (player.playerId) setJustAdded(a => ({ ...a, [player.playerId!]: true }));
       onAdded();
       return true;
     } catch (err) {
-      setError(`${player.gamerTag.trim()} not added: ${errorMessage(err)}`);
+      notify('error', `${player.gamerTag.trim()} not added: ${errorMessage(err)}`);
       return false;
     } finally {
       setAdding(false);
@@ -128,8 +125,6 @@ export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
         <p className="add-attendee-note">Every event has started, so no one can join.</p>
       )}
 
-      {added && <p className="add-attendee-done" role="status">{added}</p>}
-      {error && <ErrorMessage message={error} />}
     </section>
   );
 }
