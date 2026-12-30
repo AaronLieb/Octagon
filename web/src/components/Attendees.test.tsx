@@ -227,12 +227,12 @@ describe('side brackets', () => {
     await renderPage();
   });
 
-  test("adds a player from their menu, and names the side brackets they're in", async () => {
-    expect(within(row('Bob')).getByText(spacies.name)).toBeInTheDocument();
-    expect(within(row('Alice')).queryByText(spacies.name)).not.toBeInTheDocument();
+  test('adds a player from their menu, without a tag in their row', async () => {
+    // Only the menu says who is in a side bracket.
+    expect(within(row('Bob')).queryByText(spacies.name)).not.toBeInTheDocument();
     await click(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket/));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: spacies.slug, in: true });
-    expect(within(row('Alice')).getByText(spacies.name)).toBeInTheDocument();
+    expect(await item('Alice', /Take out of 6pm - Dubois Spacies Side Bracket/)).toBeInTheDocument();
     // Redemption isn't touched.
     expect(screen.getByRole('switch', { name: 'Alice in Redemption Bracket' })).toHaveAttribute('aria-checked', 'false');
   });
@@ -242,7 +242,7 @@ describe('side brackets', () => {
     await click(await item('Bob', /Take out of 6pm - Dubois Spacies Side Bracket/));
     expect(confirm).toHaveBeenLastCalledWith('Take Bob out of 6pm - Dubois Spacies Side Bracket?');
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p2', event: spacies.slug, in: false });
-    expect(within(row('Bob')).queryByText(spacies.name)).not.toBeInTheDocument();
+    expect(await item('Bob', /Add to 6pm - Dubois Spacies Side Bracket/)).toBeInTheDocument();
     confirm.mockRestore();
   });
 

@@ -211,15 +211,7 @@ const Attendees: React.FC = () => {
               {
                 key: 'gamerTag',
                 label: 'Gamer Tag',
-                render: (a) => {
-                  const side = sideBrackets.filter(e => inEvent(a, e.slug));
-                  return (
-                    <>
-                      {a.gamerTag}
-                      {side.map(e => <span key={e.slug} className="tag side-bracket" title={`In ${e.name}`}>{e.name}</span>)}
-                    </>
-                  );
-                }
+                render: (a) => a.gamerTag
               },
               {
                 key: 'name',
