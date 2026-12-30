@@ -27,31 +27,29 @@ type publishRequest struct {
 }
 
 type seedResult struct {
-	Name   string  `json:"name"`
-	Rating float64 `json:"rating"`
-	Seed   int     `json:"seed"`
-	ID     string  `json:"id"`
-	// RatingSeed is their seed by rating alone, before conflicts moved them.
+	Name       string    `json:"name"`
+	Rating     float64   `json:"rating"`
+	Seed       int       `json:"seed"`
+	ID         string    `json:"id"`
 	RatingSeed int       `json:"ratingSeed,omitempty"`
 	Unrated    bool      `json:"unrated,omitempty"`
 	Bias       *seedBias `json:"bias,omitempty"`
 }
 
-// seedBias is a TO's bias on a player's seed, in placement groups, already in Rating.
+// seedBias is in placement groups, already applied to Rating.
 type seedBias struct {
 	SPR        float64    `json:"spr"`
 	Reason     string     `json:"reason"`
 	Expiration *time.Time `json:"expiration,omitempty"`
 }
 
-// unresolvedConflict is a conflict, or set request, that the seeding goes against.
 type unresolvedConflict struct {
 	Players  []seedPlayer `json:"players"`
 	Priority int          `json:"priority"`
 	Reason   string       `json:"reason"`
 	Request  bool         `json:"request"`
 	Round    string       `json:"round,omitempty"` // the only round it applies to
-	Meets    []string     `json:"meets"`           // the rounds the players meet in
+	Meets    []string     `json:"meets"`
 }
 
 type seedPlayer struct {
@@ -97,8 +95,7 @@ func runSeeding(c *gin.Context) {
 	})
 }
 
-// unresolvedResponse describes unresolved conflicts for the page. names gives
-// player names by ID, for conflicts saved without them.
+// unresolvedResponse names players by ID from names, for conflicts saved without them.
 func unresolvedResponse(list []conflicts.Unresolved, names map[string]string) []unresolvedConflict {
 	unresolved := make([]unresolvedConflict, 0, len(list))
 	for _, u := range list {
@@ -121,18 +118,16 @@ func unresolvedResponse(list []conflicts.Unresolved, names map[string]string) []
 	return unresolved
 }
 
-// checkRequest is a seeding, strongest first, to check for conflicts.
+// checkRequest is a seeding, strongest first.
 type checkRequest struct {
 	Tournament string       `json:"tournament"`
 	Redemption bool         `json:"redemption"`
 	Players    []seedPlayer `json:"players"`
 }
 
-// matchupsTTL is how long the recent matchups are kept for checking a seeding
-// by hand, which may be checked after every change.
+// matchupsTTL keeps recent matchups across a TO's hand edits, each of which is checked.
 const matchupsTTL = time.Minute
 
-// checkHandler checks seedings changed by hand.
 type checkHandler struct {
 	matchups *memo[[]conflicts.Conflict]
 	pools    *memo[int]
@@ -142,8 +137,6 @@ func newCheckHandler() *checkHandler {
 	return &checkHandler{matchups: newMemo[[]conflicts.Conflict](matchupsTTL), pools: newMemo[int](matchupsTTL)}
 }
 
-// check returns the conflicts a seeding goes against. Saved conflicts are read
-// each time; recent matchups come from start.gg, so they are kept a minute.
 func (h *checkHandler) check(c *gin.Context) {
 	var req checkRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -23,7 +23,6 @@ func setup(t *testing.T) {
 	stubFetch(t, 0, errors.New("unexpected fetch"))
 }
 
-// stubFetch replaces the ratings database and returns a count of requests to it.
 func stubFetch(t *testing.T, rating float64, err error) *int {
 	t.Helper()
 	calls := 0
@@ -71,7 +70,7 @@ func TestGetFetchesOncePerDay(t *testing.T) {
 	}
 }
 
-// Regression: ratings were reused for up to 90 days.
+// Ratings must be refetched once older than maxAge.
 func TestGetRefreshesStaleRatings(t *testing.T) {
 	setup(t)
 	updateCache(1, 5, time.Now().Add(-maxAge-time.Minute))

@@ -21,8 +21,7 @@ type result struct {
 	score  string
 }
 
-// fourPlayers is the bracket with the given sets finished, by ID. Players are
-// in a set once the set they come from is finished, as on start.gg.
+// fourPlayers is the bracket with the given sets finished, by ID; a player is in a set once the set they come from is finished.
 func fourPlayers(done map[string]result) []Set {
 	type link struct {
 		from   string

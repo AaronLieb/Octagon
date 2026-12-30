@@ -12,7 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// serve sends requests to one router, which keeps its state between them.
 func serve(t *testing.T, r http.Handler, method, path, body string, wantStatus int, out any) {
 	t.Helper()
 	w := httptest.NewRecorder()
@@ -42,7 +41,7 @@ func TestWatchers(t *testing.T) {
 		t.Error("swapped before anyone said so")
 	}
 
-	// A TO swaps the players: the watcher hears it with its next status.
+	// The watcher hears a swap with its next status.
 	serve(t, r, "POST", "/swap", `{"setId":100,"swapped":true}`, http.StatusOK, nil)
 	if s, ok := w.status(5); !ok || !s.Swapped || !w.sides(5, 100) {
 		t.Errorf("status after swap = %+v, %v", s, ok)
@@ -52,13 +51,11 @@ func TestWatchers(t *testing.T) {
 		t.Error("the watcher wasn't told about the swap")
 	}
 
-	// The next set starts unswapped.
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":101}`, http.StatusOK, &answer)
 	if answer.Swapped || w.sides(5, 101) {
 		t.Error("a new set came swapped")
 	}
 
-	// A watcher that has stopped is no longer shown.
 	now = now.Add(watcherStale)
 	if _, ok := w.status(5); ok {
 		t.Error("a stale watcher is shown")
@@ -104,7 +101,6 @@ func TestWatcherPlay(t *testing.T) {
 	r.POST("/watchers", w.post)
 	r.POST("/play", w.play)
 
-	// No watcher running: nothing to play it.
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
 
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9,`+
@@ -136,7 +132,6 @@ func TestWatcherPlay(t *testing.T) {
 		t.Errorf("play sent again: %v", answer.Play)
 	}
 
-	// A watcher that has stopped plays nothing.
 	now = now.Add(watcherStale)
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusConflict, nil)
 }
@@ -152,7 +147,7 @@ func TestWatcherClear(t *testing.T) {
 	r.POST("/play", w.play)
 	withClips := `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1},{"id":2,"game":1}]}`
 
-	serve(t, r, "POST", "/clear", `{"streamId":5,"setId":100}`, http.StatusConflict, nil) // no watcher
+	serve(t, r, "POST", "/clear", `{"streamId":5,"setId":100}`, http.StatusConflict, nil)
 	serve(t, r, "POST", "/watchers", withClips, http.StatusOK, nil)
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
 
@@ -161,8 +156,7 @@ func TestWatcherClear(t *testing.T) {
 	if s, _ := w.status(5); len(s.Clips) != 0 {
 		t.Errorf("clips shown after clearing: %+v", s.Clips)
 	}
-	// The watcher's next status, sent before it heard, still has them: it's
-	// told, and they stay gone.
+	// A status sent before the watcher heard still has them.
 	var answer watcherAnswer
 	serve(t, r, "POST", "/watchers", withClips, http.StatusOK, &answer)
 	if answer.Clear != 100 || len(answer.Play) != 0 {
@@ -178,9 +172,6 @@ func TestWatcherClear(t *testing.T) {
 	}
 }
 
-// The watcher's sides come from the characters on screen and what each player
-// has played: worked out until the set's first game counts, then kept unless a
-// TO swaps them. When the characters can't tell, the stream page asks a TO.
 func TestWatcherSidesFromCharacters(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HOME", t.TempDir())
@@ -210,7 +201,6 @@ func TestWatcherSidesFromCharacters(t *testing.T) {
 	if answer, _ := post(`{"streamId":5,"setId":100,"swapped":true,"characters":["Fox","Marth"],"games":[2]}`); !answer.Swapped {
 		t.Error("the sides moved after game 1")
 	}
-	// A TO's word stands.
 	serve(t, r, "POST", "/swap", `{"setId":100,"swapped":false}`, http.StatusOK, nil)
 	if answer, _ := post(`{"streamId":5,"setId":100,"swapped":true,"characters":["Marth","Fox"],"games":[]}`); answer.Swapped {
 		t.Error("the characters overrode a TO")
@@ -224,7 +214,6 @@ func TestWatcherSidesFromCharacters(t *testing.T) {
 	if _, s := post(`{"streamId":5,"setId":200,"playing":true,"characters":["Marth","Fox"],"games":[]}`); !s.CheckSides {
 		t.Error("a TO wasn't asked to check the sides")
 	}
-	// The TO says they're right.
 	serve(t, r, "POST", "/swap", `{"setId":200,"swapped":false}`, http.StatusOK, nil)
 	if s, _ := w.status(5); s.CheckSides {
 		t.Error("still asking once a TO said")
@@ -233,7 +222,6 @@ func TestWatcherSidesFromCharacters(t *testing.T) {
 		t.Errorf("after the TO said: %+v", s)
 	}
 
-	// A set whose players aren't known is left as the watcher has it.
 	if answer, s := post(`{"streamId":5,"setId":300,"playing":true,"characters":["Marth","Fox"],"games":[]}`); answer.Swapped || s.CheckSides {
 		t.Errorf("unknown players: answer %+v, status %+v", answer, s)
 	}

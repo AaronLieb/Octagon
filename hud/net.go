@@ -13,9 +13,7 @@ import (
 	"slices"
 )
 
-// net is a reader: 3x3 convolutions, each followed by ReLU and 2x2 max
-// pooling, then a hidden layer with ReLU and one output layer per question.
-// It is the network in tools/hud/model.py, with batch norm folded in.
+// net is the network in tools/hud/model.py, with batch norm folded in.
 type net struct {
 	Kind          string
 	Width, Height int
@@ -92,8 +90,7 @@ func floats(s string) ([]float32, error) {
 	return out, nil
 }
 
-// forward runs the network on an image of Height x Width, channels first
-// (RGB, 0..1), and returns each head's scores.
+// forward takes RGB in 0..1, channels first, and returns each head's scores.
 func (n *net) forward(x []float32) [][]float32 {
 	c, h, w := 3, n.Height, n.Width
 	for _, l := range n.Convs {
@@ -112,7 +109,6 @@ func (n *net) forward(x []float32) [][]float32 {
 	return out
 }
 
-// convReLU is a 3x3 convolution with zero padding of 1, then ReLU.
 func convReLU(x []float32, c, h, w int, l layer) []float32 {
 	out := make([]float32, l.Out*h*w)
 	for o := 0; o < l.Out; o++ {
@@ -149,7 +145,6 @@ func convReLU(x []float32, c, h, w int, l layer) []float32 {
 	return out
 }
 
-// maxPool is 2x2 max pooling with stride 2, dropping an odd last row or column.
 func maxPool(x []float32, c, h, w int) ([]float32, int, int) {
 	oh, ow := h/2, w/2
 	out := make([]float32, c*oh*ow)
@@ -182,8 +177,7 @@ func linear(x []float32, l layer) []float32 {
 	return out
 }
 
-// argmax returns the best class and how sure the network is of it (softmax).
-// softmax is the scores as probabilities.
+// argmax returns the best class and its softmax probability.
 func softmax(scores []float32) []float64 {
 	top := slices.Max(scores)
 	out := make([]float64, len(scores))

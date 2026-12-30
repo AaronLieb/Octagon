@@ -105,7 +105,6 @@ func TestCreateBracket(t *testing.T) {
 			t.Errorf("CreateBracket(%d): expected %d losers rounds, got %d", test.numPlayers, test.numLosersRounds, len(bracket.LosersRounds))
 		}
 
-		// Verify no invalid player numbers
 		for _, set := range bracket.Sets {
 			if set.Player1 > test.numPlayers || set.Player2 > test.numPlayers {
 				t.Errorf("CreateBracket(%d): invalid player numbers %d vs %d",
@@ -125,7 +124,6 @@ func TestCarryDown(t *testing.T) {
 		t.Errorf("Expected length %d, got %d", len(lr), len(result))
 	}
 
-	// Basic structure test - should have proper length
 	if len(result) == 0 {
 		t.Error("carryDown returned empty result")
 	}
@@ -134,7 +132,6 @@ func TestCarryDown(t *testing.T) {
 func TestBracketStructure(t *testing.T) {
 	bracket := CreateBracket(8)
 
-	// Test that bracket has proper structure
 	if bracket.Sets == nil {
 		t.Error("Bracket.Sets is nil")
 	}
@@ -147,7 +144,6 @@ func TestBracketStructure(t *testing.T) {
 		t.Error("Bracket.LosersRounds is nil")
 	}
 
-	// Test that all sets have valid player assignments
 	for i, set := range bracket.Sets {
 		if set.Player1 <= 0 || set.Player2 <= 0 {
 			t.Errorf("Set %d has invalid player numbers: %d vs %d",

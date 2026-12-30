@@ -81,8 +81,7 @@ func SaveProgress(ctx context.Context, set Set, gameResults []GameResult) error 
 	return nil
 }
 
-// FetchSavedGames returns the games saved on a set so far, in order, such as
-// by SaveProgress. Games with no winner are left out.
+// FetchSavedGames returns the games saved on a set so far, in order, without those with no winner.
 func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
 	resp, err := startgg.GetSetGames(ctx, set.ID)
 	if err != nil {
@@ -123,9 +122,8 @@ func FetchSavedGames(ctx context.Context, set Set) ([]GameResult, error) {
 	return results, nil
 }
 
-// StreamQueues returns the sets queued on each of a tournament's streams, by
-// stream ID, in the order start.gg will play them: the order they were put on
-// the stream. Sets stay in it, in their place, once they're started.
+// StreamQueues returns each stream's queued sets, by stream ID, in the order they
+// were put on it; sets keep their place once started.
 func StreamQueues(ctx context.Context, tournamentSlug string) (map[int][]int, error) {
 	resp, err := startgg.GetStreamQueue(ctx, tournamentSlug)
 	if err != nil {
@@ -146,9 +144,8 @@ func StreamQueues(ctx context.Context, tournamentSlug string) (map[int][]int, er
 	return queues, nil
 }
 
-// StreamOrder returns the unfinished sets on a stream in the order they're
-// played: one in progress first, then called ones, then the rest in queue
-// order (start.gg's, from StreamQueues), and last any missing from it.
+// StreamOrder returns a stream's unfinished sets in playing order: in progress,
+// then called, then StreamQueues' order, then any missing from it.
 func StreamOrder(sets []Set, streamID int, queue []int) []Set {
 	var out []Set
 	for _, s := range sets {

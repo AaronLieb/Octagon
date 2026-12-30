@@ -19,7 +19,6 @@ export const SESSION_REFRESH_MS = 60_000;
 /** How often the standings are read, for the names next to each prize. */
 export const RESULTS_REFRESH_MS = 30_000;
 
-// The usual payments get buttons. The rest are in a menu beside them.
 const PAYMENTS: { value: Payment; label: string }[] = [
   { value: '10', label: '$10' },
   { value: '15', label: '$15' },
@@ -29,7 +28,7 @@ const OTHER_PAYMENTS: { value: Payment; label: string }[] = [
   { value: 'unpaid', label: 'Unpaid' },
 ];
 
-/** Which attendees the table shows. Not here yet: not checked in. */
+/** 'absent' is not checked in. */
 type View = 'everyone' | 'absent' | 'redemption';
 
 /** How long a removed player stays hidden while start.gg's list catches up. */
@@ -70,7 +69,6 @@ const Attendees: React.FC = () => {
     .filter(a => !(Date.now() - (removed[a.id] ?? -Infinity) < REMOVED_MS))
     .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
   const redemption = value.events?.find(e => e.slug === REDEMPTION);
-  // Side brackets: every event but singles and redemption.
   const sideBrackets = (value.events ?? []).filter(e => e.slug !== MAIN && e.slug !== REDEMPTION);
   const views: [View, string, Attendee[]][] = [
     ['everyone', 'Everyone', attendees],
@@ -80,7 +78,6 @@ const Attendees: React.FC = () => {
   // Redemption may not exist in another tournament.
   const [shownView, , shown] = views.find(([v]) => v === view) ?? views[0];
 
-  // Save one field of an attendee, and report whether it worked.
   const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
     const { playerId } = attendee;
     try {
@@ -107,7 +104,6 @@ const Attendees: React.FC = () => {
     setSaving(({ [playerId]: _, ...rest }) => rest);
   };
 
-  // Add a player to an event on start.gg, like redemption or a side bracket, or take them out.
   const setEvent = async (attendee: Attendee, event: TournamentEvent, inEvent: boolean) => {
     const { id, gamerTag } = attendee;
     if (!inEvent && !window.confirm(`Take ${gamerTag} out of ${event.name}?`)) return;
@@ -136,11 +132,9 @@ const Attendees: React.FC = () => {
     }
   };
 
-  // Whether a player is in an event, or going in or out of it now.
   const inEvent = (a: Attendee, slug: string) =>
     moving[a.id]?.event === slug ? moving[a.id].in : a.events.some(e => e.slug === slug);
 
-  // The ⋯ menu's items for the side brackets: add to each, or take out.
   const sideItems = (a: Attendee): MoreMenuItem[] => sideBrackets.map(e => {
     const isIn = inEvent(a, e.slug);
     return {
@@ -151,7 +145,6 @@ const Attendees: React.FC = () => {
     };
   });
 
-  // Remove a player from the tournament on start.gg. Reports whether it worked.
   const remove = async (attendee: Attendee): Promise<boolean> => {
     const { id, gamerTag } = attendee;
     try {
@@ -302,7 +295,6 @@ const Attendees: React.FC = () => {
   );
 };
 
-/** A player's ⋯ menu: the side brackets' items, then removing them from the tournament, after asking on the page. */
 function RemoveAttendee({ attendee, onRemove, items }: { attendee: Attendee; onRemove: (a: Attendee) => Promise<boolean>; items: MoreMenuItem[] }) {
   const [confirming, setConfirming] = useState(false);
   const [removing, setRemoving] = useState(false);

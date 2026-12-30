@@ -26,7 +26,6 @@ interface Seeding {
 /** How long after the last change by keyboard a seeding is checked. */
 export const CHECK_DELAY_MS = 300;
 
-/** Moves a seed from one place to another, renumbering them all. */
 export function moveSeed(seeds: SeedResult[], from: number, to: number) {
   const out = [...seeds];
   const [moving] = out.splice(from, 1);
@@ -44,7 +43,6 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** What a conflict is, like "p2" for a conflict or "r1" for a set request. */
 const priorityLabel = (u: UnresolvedConflict) => (u.request ? `r${-u.priority}` : `p${u.priority}`);
 
-/** Where its players meet, for the TO. */
 function whereTheyMeet(u: UnresolvedConflict) {
   const [first] = u.meets;
   if (u.request) {
@@ -125,7 +123,6 @@ const Seeds: React.FC = () => {
     }
   };
 
-  /** Checks a seeding changed by hand for conflicts. */
   const check = async (seeds: SeedResult[]) => {
     window.clearTimeout(checkTimer.current);
     const seq = ++checkSeq.current;
@@ -143,7 +140,6 @@ const Seeds: React.FC = () => {
     }
   };
 
-  /** Moves a player by keyboard, and checks the new order once the keys stop. */
   const moveByKey = (from: number, to: number) => {
     if (!seeding || to < 0 || to >= seeding.seeds.length || from === to) return;
     const seeds = moveSeed(seeding.seeds, from, to);
@@ -207,7 +203,6 @@ const Seeds: React.FC = () => {
   const isPublished = !!seeding?.published && seeding.published.order === order(seeds);
   const edited = !!seeding && order(seeding.seeds) !== order(seeding.generated.seeds);
   const unresolved = seeding?.unresolved ?? [];
-  // The unresolved conflicts each player is in, by player ID.
   const conflictsOf = new Map<string, UnresolvedConflict[]>();
   for (const u of unresolved) {
     for (const p of u.players) conflictsOf.set(p.id, [...(conflictsOf.get(p.id) ?? []), u]);

@@ -25,7 +25,6 @@ func TestGetTournament(t *testing.T) {
 	if _, offset := got.StartAt.Zone(); offset != -8*3600 {
 		t.Errorf("startAt offset = %d, want Seattle's", offset)
 	}
-	// Every page asks when it loads; start.gg is asked once.
 	router := New()
 	for range 2 {
 		w := httptest.NewRecorder()

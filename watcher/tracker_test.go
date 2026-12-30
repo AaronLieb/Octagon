@@ -39,8 +39,7 @@ func with(f frame, seconds float64) frame {
 	return f
 }
 
-// kinds lists the events' kinds, leaving out spikes unless asked: the
-// made-up games here jump many percent at once.
+// kinds leaves out spikes unless asked: made-up games jump many percent at once.
 func kinds(events []Event, spikes bool) []EventKind {
 	var out []EventKind
 	for _, e := range events {
@@ -58,8 +57,8 @@ func TestTracker(t *testing.T) {
 		name   string
 		frames []frame
 		want   []EventKind
-		spikes bool          // compare spikes too
-		timer  time.Duration // the game clock
+		spikes bool
+		timer  time.Duration
 		check  func(t *testing.T, events []Event)
 	}{
 		{
@@ -106,8 +105,6 @@ func TestTracker(t *testing.T) {
 			},
 		},
 		{
-			// SS203 1:33:02: Captain Falcon's stocks read 1 for a second
-			// at a steady 38%.
 			name: "a stock icon misread while the percent stays shown isn't a stock lost",
 			frames: []frame{
 				start, long, {3, 38, 3, 20, 3}, {1.2, 38, 2, 20, 3}, {3, 38, 3, 20, 3},
@@ -266,8 +263,6 @@ func TestTracker(t *testing.T) {
 	}
 }
 
-// wonOnTime checks the last event is a game won on time by side, with
-// stocks left, against the loser's loserStocks.
 func wonOnTime(side, stocks, loserStocks int) func(*testing.T, []Event) {
 	return func(t *testing.T, events []Event) {
 		t.Helper()
@@ -290,7 +285,6 @@ func equal(a, b []EventKind) bool {
 	return true
 }
 
-// vs is the VS screen naming two fighters, then the game starting.
 func vs(tr *Tracker, at time.Time, left, right string, frames int) []Event {
 	var events []Event
 	off := hud.Side{Percent: -1, Stocks: -1, PercentSure: 1, StocksSure: 1}
@@ -392,14 +386,11 @@ func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
 	long := frame{80, 5, 3, 5, 3}
 	events := run([]frame{
 		start, long,
-		// Hits 3 s apart from 5%, as a player launched comes back and is
-		// hit again, then the KO: the percent goes, and the icon with it at
-		// the respawn.
+		// Hits 3 s apart, as a launched player comes back and is hit again.
 		{3, 5, 3, 30, 3}, {3, 5, 3, 62, 3}, {1, 5, 3, 90, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
-		// Hit to 30%, then they hit back: the string that takes the stock
-		// starts from 30%.
+		// They hit back at 30%: the string starts there.
 		{1, 5, 3, 30, 2}, {1, 20, 3, 30, 2}, {1, 20, 3, 70, 2}, {6, 20, 3, -1, 2}, {3, 20, 3, 0, 1},
-		// Hit to 50%, then 9 s later the KO, alone: no string before it.
+		// A KO 9 s after the last hit comes alone.
 		{1, 20, 3, 50, 1}, {9, 20, 3, 50, 1}, {6, 20, 3, -1, 1}, {3, 20, 3, 0, 0},
 	}, 0)
 	var lost []Event
@@ -420,14 +411,12 @@ func TestTrackerFollowsTheStringBeforeAStock(t *testing.T) {
 		if !s.On || s.From != want.from || s.To != want.to || took < want.took-500*time.Millisecond || took > want.took+500*time.Millisecond {
 			t.Errorf("stock %d: string %+v (%s), want %d%% to %d%% in about %s", i+1, s, took, want.from, want.to, want.took)
 		}
-		// The KO was when the percent went, 6 s before the respawn.
 		if gap := lost[i].At.Sub(s.KO); gap < 5*time.Second || gap > 7*time.Second {
 			t.Errorf("stock %d: KO %s before the stock was counted, want about 6 s: when the percent went", i+1, gap)
 		}
 	}
 }
 
-// Misreads seen on Scrims Showdown 203 that gave replays a KO at 1% to 5%.
 func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 	start := frame{2, 0, 3, 0, 3}
 	long := frame{80, 5, 3, 5, 3}
@@ -438,7 +427,6 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 		first    int // the first stock's KO percent, if checked
 	}{
 		{
-			// 1:01: Greninja's 121% and up read as "1", sure, for 6 s.
 			name: "a percent over 100 read as its first digit",
 			frames: []frame{
 				{1, 5, 3, 100, 3}, {1, 5, 3, 121, 3}, {4, 5, 3, 1, 3}, {1, 5, 3, 5, 3}, {1, 5, 3, 15, 3}, {1, 5, 3, 149, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
@@ -447,7 +435,6 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 			from: 0, to: 90, first: 149,
 		},
 		{
-			// 18:55: a respawn read "2", then "0".
 			name: "a respawn read as 2, then 0",
 			frames: []frame{
 				{1, 5, 3, 115, 3}, {1, 5, 3, -1, 3}, {1, 5, 3, 2, 2}, {2, 5, 3, 0, 2},
@@ -456,7 +443,6 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 			from: 0, to: 80,
 		},
 		{
-			// 40:24: an 18% read as "1" with no KO.
 			name: "a low percent read lower, with no KO",
 			frames: []frame{
 				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
@@ -465,7 +451,7 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 			from: 0, to: 60,
 		},
 		{
-			// 14:17: Palutena's 69.0% read as 690 for 6 s (9 here, longer than a string's gaps), after a second unread.
+			// 9 s of 690: longer than a string's gaps.
 			name: "a percent read with its decimal as a digit",
 			frames: []frame{
 				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
@@ -474,7 +460,6 @@ func TestTrackerStringsIgnoreMisreads(t *testing.T) {
 			from: 69, to: 80, // 690 is 69.0
 		},
 		{
-			// 36:02: a fresh stock's first percent read as 182.
 			name: "a wrong first read, which later reads correct",
 			frames: []frame{
 				{1, 5, 3, 100, 3}, {6, 5, 3, -1, 3}, {3, 5, 3, 0, 2},
@@ -536,9 +521,8 @@ func TestMisplacedAs(t *testing.T) {
 	}
 }
 
-// SS203 3:47: after Palutena's last KO at 101%, Greninja's 123% stayed up
-// for 4 s over a busy background, its digits read unsurely: the game is still
-// won, not called a quit.
+// The winner's percent can stay up after the last KO with its digits unsure:
+// the game is still won, not a quit.
 func TestTrackerLastKOWithTheWinnersDigitsUnsure(t *testing.T) {
 	tr := Tracker{Timer: 7 * time.Minute}
 	at := time.Date(2026, 12, 22, 20, 0, 0, 0, time.UTC)

@@ -7,14 +7,10 @@ import (
 	"github.com/agnivade/levenshtein"
 )
 
-// shown are the names Ultimate shows for its fighters on the VS screen, with
-// their start.gg IDs. Some costumes have names of their own: the Koopalings
-// are Bowser Jr., Alex, Zombie and Enderman are Steve, Alph is Olimar, and
-// Hero's are named for each Dragon Quest hero. ROY is both Bowser Jr.'s
-// costume and Fire Emblem's fighter: it's taken to be Fire Emblem's, as
-// players at The Octagon don't play the Koopaling. Mii fighters show the
-// Mii's own name, four digits at The Octagon (IsMii), so they aren't here:
-// FromScreen takes them to be Mii Brawlers.
+// shown are the names Ultimate shows on the VS screen, by start.gg ID. Some
+// costumes have names of their own (the Koopalings are Bowser Jr., Alph is
+// Olimar). ROY is taken to be Fire Emblem's, as nobody at The Octagon plays the
+// Koopaling. Miis show their own names, so they aren't here (IsMii).
 var shown = map[string]int{
 	"MARIO": 1302, "DONKEY KONG": 1280, "LINK": 1296, "SAMUS": 1328, "DARK SAMUS": 1408,
 	"YOSHI": 1338, "KIRBY": 1295, "FOX": 1286, "PIKACHU": 1319, "LUIGI": 1301, "NESS": 1313,
@@ -39,12 +35,10 @@ var shown = map[string]int{
 	"SEPHIROTH": 1777, "PYRA": 1795, "MYTHRA": 1795, "KAZUYA": 1846, "SORA": 1897,
 }
 
-// miiBrawler is Mii Brawler's start.gg ID.
 const miiBrawler = 1311
 
-// IsMii reports whether a name read off the VS screen is a Mii fighter's:
-// at The Octagon they are named for their special moves, four digits from 1
-// to 4, like 1332. Which kind of Mii it is isn't in the name.
+// IsMii reports whether a VS-screen name is a Mii's: at The Octagon they are
+// named for their specials, four digits from 1 to 4, like 1332.
 func IsMii(text string) bool {
 	t := strings.TrimSpace(text)
 	if len(t) != 4 {
@@ -58,7 +52,6 @@ func IsMii(text string) bool {
 	return true
 }
 
-// Shown lists the names Ultimate shows for its fighters on the VS screen.
 func Shown() []string {
 	out := make([]string, 0, len(shown))
 	for name := range shown {
@@ -67,7 +60,6 @@ func Shown() []string {
 	return out
 }
 
-// lettersOf is a name's letters and digits, upper case, without accents.
 func lettersOf(s string) string {
 	var b strings.Builder
 	for _, r := range strings.ToUpper(s) {
@@ -81,13 +73,10 @@ func lettersOf(s string) string {
 	return b.String()
 }
 
-// FromScreen returns the start.gg ID of the fighter whose name Ultimate shows
-// as text, read off the screen. A misread letter is allowed in a name of 5
-// letters or more, as long as no other name is as close, and the text isn't
-// a word of a longer name: FALCON is half of CAPTAIN FALCON, not Falco.
-//
-// A Mii's name (IsMii) doesn't say which kind it is: it's taken to be a Mii
-// Brawler, the one played at The Octagon.
+// FromScreen returns the start.gg ID of a fighter name read off the VS screen.
+// A misread letter is allowed in names of 5 letters or more if no other name is
+// as close and the text isn't a word of a longer name (FALCON is not Falco).
+// A Mii is taken to be a Mii Brawler, the only one played at The Octagon.
 func FromScreen(text string) (int, bool) {
 	if IsMii(text) {
 		return miiBrawler, true

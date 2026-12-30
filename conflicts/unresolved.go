@@ -16,10 +16,8 @@ type Unresolved struct {
 	Meets []brackets.Round
 }
 
-// ListUnresolved returns the conflicts and set requests that a seeding goes
-// against, with where their players would meet. A conflict of more than two
-// names only the players who meet, not everyone in it, who may not even be
-// entered.
+// ListUnresolved returns the conflicts and set requests a seeding goes against, with where
+// their players meet. A conflict of more than two names only those who meet: the rest may not be entered.
 func ListUnresolved(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []Unresolved {
 	roundMap := buildRoundMap(bracket)
 	var out []Unresolved

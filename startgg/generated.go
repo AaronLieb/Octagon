@@ -3673,10 +3673,8 @@ query GetReportableSets ($slug: String, $page: Int) {
 `
 
 // Every set in the event. Never filter them here: start.gg answers filtered
-// queries from data that can be half a minute old, so a set that just became
-// ready (like a grand finals reset) was left out.
-// 60 a page: start.gg counts about 10 objects a set here against its limit of
-// 1000 a request, and a page of 100 was refused (1002 on Octagon #100).
+// queries from data that can be half a minute old.
+// 60 a page: about 10 objects a set, against start.gg's limit of 1000 a request.
 func GetReportableSets(
 	ctx_ context.Context,
 	slug string,

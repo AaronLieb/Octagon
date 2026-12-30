@@ -29,7 +29,7 @@ func TestResults(t *testing.T) {
 	if !got.Started || got.Finished || len(got.Standings) != 2 {
 		t.Fatalf("got %+v", got)
 	}
-	bo := got.Standings[0] // both are guaranteed 3rd, and Bo is seeded higher
+	bo := got.Standings[0]
 	if bo.Name != "Bo" || bo.Seed != 1 || bo.Status != "losers" || bo.Losses != 1 || len(bo.LostTo) != 1 ||
 		bo.LostTo[0] != (resultLoss{Opponent: "Ann", Round: "Winners Round 1", Score: "1-3"}) {
 		t.Errorf("Bo = %+v", bo)

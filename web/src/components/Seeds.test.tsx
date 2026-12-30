@@ -50,7 +50,6 @@ test('seeds the chosen event', async () => {
   await click(screen.getByRole('button', { name: 'Generate seeds' }));
   const [, init] = (global.fetch as Mock).mock.calls.find(([url]) => String(url).endsWith('/api/seed'))!;
   expect(JSON.parse(init.body)).toMatchObject({ redemption: true });
-  // Switching events drops a seeding made for another.
   await click(screen.getByRole('button', { name: 'Ultimate Singles' }));
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
@@ -74,7 +73,6 @@ test('marks unresolved conflicts, biases and missing ratings', async () => {
   expect(row('Alice')).toHaveTextContent('meets Dan');
   expect(row('Cat')).toHaveTextContent('wants Bob');
   expect(row('Cat')).toHaveTextContent('+1 SPR Bias');
-  // The reason is only on the conflicts page.
   expect(row('Cat')).not.toHaveTextContent('sandbagging');
   expect(within(row('Cat')).getByText(/SPR Bias/).getAttribute('title')).not.toContain('sandbagging');
   expect(within(row('Cat')).getByTitle(/^Seeded 1 placement group better than their rating/)).toBeInTheDocument();

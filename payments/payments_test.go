@@ -98,7 +98,7 @@ func TestSetNotes(t *testing.T) {
 	}
 }
 
-// Records used to be a bare payment, and must not be lost.
+// Records saved as a bare payment, before notes, must still load.
 func TestReadsTheOldFormat(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if err := config.WriteJSON(file, map[string]map[string]string{slug: {"1": "15", "2": "unpaid"}}); err != nil {

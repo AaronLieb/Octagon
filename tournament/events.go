@@ -14,9 +14,7 @@ type Event struct {
 	Name string // like "Ultimate Singles"
 }
 
-// SideEvents are a tournament's side brackets: every event other than its
-// singles and redemption brackets, like a bracket of one character's players,
-// in start.gg's order.
+// SideEvents are a tournament's events other than singles and redemption, in start.gg's order.
 func SideEvents(ctx context.Context, tournamentSlug string) ([]Event, error) {
 	resp, err := startgg.GetTournamentEvents(ctx, path.Base(tournamentSlug))
 	if err != nil {

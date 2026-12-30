@@ -12,8 +12,8 @@ import (
 // Dir is the folder, in the config directory, that downloaded Octagons are saved in.
 const Dir = "awards"
 
-// version is the format of the saved files. Octagons saved in an older one are
-// downloaded again. 2 added set times.
+// version is the format of the saved files: Octagons saved in an older one are
+// downloaded again.
 const version = 2
 
 // Tournament is one Octagon's singles and redemption brackets.
@@ -45,14 +45,13 @@ const (
 
 // Set is a set as start.gg reported it.
 type Set struct {
-	ID        string `json:"id"`
-	Round     int    `json:"round"`
-	RoundText string `json:"roundText"`
-	State     int    `json:"state"`
-	Winner    string `json:"winner"` // the winning entrant's ID
-	Score     string `json:"score"`  // like "Alice 3 - Bob 2", or "DQ"
-	BestOf    int    `json:"bestOf"` // start.gg's totalGames, which is 5 for every set
-	// StartedAt and CompletedAt are when the set was started and reported, if known.
+	ID          string    `json:"id"`
+	Round       int       `json:"round"`
+	RoundText   string    `json:"roundText"`
+	State       int       `json:"state"`
+	Winner      string    `json:"winner"`
+	Score       string    `json:"score"` // like "Alice 3 - Bob 2", or "DQ"
+	BestOf      int       `json:"bestOf"`
 	StartedAt   time.Time `json:"startedAt,omitzero"`
 	CompletedAt time.Time `json:"completedAt,omitzero"`
 	Entrants    []Entrant `json:"entrants"`
@@ -68,9 +67,8 @@ type Entrant struct {
 
 // Game is a game of a set.
 type Game struct {
-	Order  int    `json:"order"`
-	Winner string `json:"winner"` // the winning entrant's ID
-	// Characters maps entrant IDs to the character they played.
+	Order      int            `json:"order"`
+	Winner     string         `json:"winner"`
 	Characters map[string]int `json:"characters"`
 }
 
@@ -78,9 +76,8 @@ func fileName(number int) string {
 	return fmt.Sprintf("%s/octagon-%d.json", Dir, number)
 }
 
-// Load reads a downloaded Octagon. It reports false if it hasn't been
-// downloaded, or was saved without brackets or in an older format, so that it
-// is downloaded again.
+// Load reports false for an Octagon not downloaded, or saved without brackets
+// or in an older format, so that it is downloaded again.
 func Load(number int) (Tournament, bool, error) {
 	var t Tournament
 	if err := config.ReadJSON(fileName(number), &t); err != nil {

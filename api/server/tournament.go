@@ -11,16 +11,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// tournamentTTL is how long a tournament's name and date are reused: every
-// page asks for them when it loads, and they rarely change.
 const tournamentTTL = 10 * time.Minute
 
-// tournamentInfo names a tournament, for the selector at the top of each page.
 type tournamentInfo struct {
 	Name     string     `json:"name"`
-	Slug     string     `json:"slug"` // without "tournament/", as in its address
+	Slug     string     `json:"slug"` // without "tournament/"
 	StartAt  *time.Time `json:"startAt,omitempty"`
-	Timezone string     `json:"timezone,omitempty"` // the tournament's, like America/Los_Angeles
+	Timezone string     `json:"timezone,omitempty"` // like America/Los_Angeles
 }
 
 type tournamentHandler struct {
@@ -31,7 +28,6 @@ func newTournamentHandler() *tournamentHandler {
 	return &tournamentHandler{info: newMemo[*tournamentInfo](tournamentTTL)}
 }
 
-// get answers GET /api/tournament?tournament=<slug>.
 func (h *tournamentHandler) get(c *gin.Context) {
 	short := tournamentParam(c)
 	info, err := h.info.get(c.Request.Context(), short, func(ctx context.Context) (*tournamentInfo, error) {

@@ -11,40 +11,36 @@ import (
 //go:embed models/percent.json models/stocks.json models/names.json
 var models embed.FS
 
-// blank is a digit head's class for no digit, as in tools/hud/model.py.
+// blank is the no-digit class, as in tools/hud/model.py.
 const blank = 10
 
 // Side is what the HUD shows of one player.
 type Side struct {
-	// Percent is the whole number of the damage percent, or -1 when none is
-	// shown (between games, or while the player is off screen after a KO).
+	// Percent is the whole percent, -1 when none is shown.
 	Percent int
-	// Stocks is the number of stock icons, or -1 when none are shown.
+	// Stocks is -1 when none are shown.
 	Stocks int
-	// PercentSure and StocksSure are how sure the reader is, 0..1: the
-	// least sure of the network's answers that went into each.
+	// PercentSure and StocksSure are the least sure of their heads, 0..1.
 	PercentSure, StocksSure float64
-	// ShownSure is how sure the reader is that a percent is shown, or isn't,
-	// whatever its digits: a clear percent over a busy background can be
-	// up for sure, its digits not (SS203 3:48, Greninja's 123%).
+	// ShownSure is how sure the reader is that a percent is shown or not,
+	// whatever its digits: a percent over a busy background can be up for
+	// sure, its digits not.
 	ShownSure float64
-	// Name is the fighter's name as the VS screen before a game shows it,
-	// such as CAPTAIN FALCON, or "" when it isn't up. NameSure is how sure
-	// the reader is of every letter.
+	// Name is as the VS screen shows it, like CAPTAIN FALCON, "" when it
+	// isn't up.
 	Name     string
 	NameSure float64
-	// Guesses are the likeliest percents, best first, while one is shown:
-	// what else the reader may have seen, for a read that can't be right.
+	// Guesses are the likeliest percents, best first, while one is shown.
 	Guesses []Guess
 }
 
-// Guess is a percent the reader may have seen, and how likely it is, 0..1.
+// Guess is a percent the reader may have seen, with P in 0..1.
 type Guess struct {
 	Percent int
 	P       float64
 }
 
-// Reading is the HUD of one frame: the left player, then the right.
+// Reading is one frame's HUD, left then right.
 type Reading [2]Side
 
 // Reader reads the HUD. It is safe for use by one goroutine at a time.
@@ -81,8 +77,7 @@ func NewReader() (*Reader, error) {
 	return &Reader{percent: percent, stocks: stocks, names: names}, nil
 }
 
-// Read reads both players' percent, stocks and name from a frame of the game feed,
-// of any size with Ultimate's 16:9 picture filling it.
+// Read reads a frame of any size that the 16:9 game picture fills.
 func (r *Reader) Read(img image.Image) Reading {
 	var out Reading
 	for p := range out {
@@ -100,7 +95,7 @@ func (r *Reader) Read(img image.Image) Reading {
 	return out
 }
 
-// percentOf decodes the percent heads: shown, hundreds, tens, ones.
+// percentOf decodes the heads: shown, hundreds, tens, ones.
 func percentOf(heads [][]float32) (int, float64) {
 	shown, sure := argmax(heads[0])
 	if shown == 0 {
@@ -119,14 +114,10 @@ func percentOf(heads [][]float32) (int, float64) {
 }
 
 const (
-	// maxGuesses is how many guesses a read keeps, and minGuess the least
-	// likely it keeps.
 	maxGuesses = 5
 	minGuess   = 0.01
 )
 
-// guesses are the likeliest percents the heads read, as whole numbers:
-// no blank among digits.
 func guesses(heads [][]float32) []Guess {
 	var digits [3][]float64
 	for i, head := range heads[1:4] {
@@ -158,7 +149,6 @@ func guesses(heads [][]float32) []Guess {
 	return out[:min(len(out), maxGuesses)]
 }
 
-// stocksOf decodes the stock heads: shown, then how many.
 func stocksOf(heads [][]float32) (int, float64) {
 	shown, sure := argmax(heads[0])
 	if shown == 0 {

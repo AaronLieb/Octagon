@@ -35,7 +35,6 @@ export interface Box {
   h: number;
 }
 
-/** One side of the bracket, winners or losers, with everything placed. */
 export interface Section {
   side: Side;
   width: number;
@@ -144,9 +143,7 @@ export function layoutBracket(all: BracketSet[], sourceOf: (seedId: string) => s
         const top = spread ? HEAD + Math.max(0, (height - bandH) / 2) : y + (boxed ? PAD_TOP : 0);
         // A later phase's first sets sit between the pool sets that feed them,
         // and the rest, whose pool sets start.gg doesn't say, spread evenly.
-        // Then any two in a column that would overlap are pushed apart: on
-        // #200's losers side, two of the Top 16's LR2 sets were fed and two
-        // spread, and they overlapped.
+        // Then any two in a column that would overlap are pushed apart.
         const wanted = new Map<string, number>();
         const unfed = new Set<string>();
         if (spread) {

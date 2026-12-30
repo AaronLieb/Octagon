@@ -51,7 +51,6 @@ test('shows each player’s place, seed, SPR, record and who they lost to', asyn
   // Players still in: the worst they can finish, and SPR only once it's above their seed.
   expect(cells('Ann')).toEqual(['3rd', 'AnnWinners side', '4', '≥ +1', '2–0', '']);
   expect(cells('Bo')).toEqual(['4th', 'BoLosers sideAnn', '1', '—', '1–1', 'Ann']);
-  // The round is on hover; losses are also under the name, for phones.
   expect(within(row('Bo')).getAllByTitle('Winners Semi-Final').map(el => el.textContent)).toEqual(['Ann', 'Ann']);
   expect(cells('Cy')).toEqual(['5th', 'CyAnnBo (DQ)', '2', '−2', '0–1', 'AnnBo (DQ)']);
 });

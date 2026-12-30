@@ -104,8 +104,6 @@ func TestLimiterGivesUpPastMaxWait(t *testing.T) {
 	}
 }
 
-// start.gg's 429 holds every request for a while, then the refused one is
-// sent again.
 func TestLimitedSendsARefusedRequestAgain(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

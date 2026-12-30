@@ -68,7 +68,6 @@ func run(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
-// loginWithWindow shows the login window until start.gg accepts its cookies.
 func loginWithWindow(ctx context.Context) (startggprod.Session, error) {
 	program, err := buildWindow(ctx)
 	if err != nil {
@@ -77,8 +76,8 @@ func loginWithWindow(ctx context.Context) (startggprod.Session, error) {
 	return watchWindow(ctx, program, startggprod.Verify)
 }
 
-// watchWindow runs the login window program and checks each set of cookies it
-// prints with verify. It closes the window once some work.
+// watchWindow runs the login window and checks each set of cookies it prints
+// with verify, closing it once some work.
 func watchWindow(ctx context.Context, program string, verify func(context.Context, startggprod.Session) (string, error)) (startggprod.Session, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	window := exec.CommandContext(ctx, program)
@@ -92,7 +91,7 @@ func watchWindow(ctx context.Context, program string, verify func(context.Contex
 		cancel()
 		return startggprod.Session{}, fmt.Errorf("failed to open the login window: %w", err)
 	}
-	// Regression: waiting before cancelling left the window open after logging in.
+	// Cancel without waiting, or the window stays open after logging in.
 	defer func() {
 		cancel()
 		_ = window.Wait()
@@ -106,7 +105,7 @@ func watchWindow(ctx context.Context, program string, verify func(context.Contex
 		if err := json.Unmarshal(lines.Bytes(), &session); err != nil {
 			continue
 		}
-		// Cookies change several times while logging in. These may not be the last.
+		// Cookies change several times while logging in: these may not be the last.
 		if _, err := verify(ctx, session); err == nil {
 			return session, nil
 		} else if !errors.Is(err, startggprod.ErrNotLoggedIn) {
@@ -116,8 +115,7 @@ func watchWindow(ctx context.Context, program string, verify func(context.Contex
 	return startggprod.Session{}, errors.New("the login window was closed before logging in")
 }
 
-// buildWindow compiles the login window, or reuses an earlier build of the same
-// source, and returns the path of the program.
+// buildWindow compiles the login window, reusing an earlier build of the same source.
 func buildWindow(ctx context.Context) (string, error) {
 	if runtime.GOOS != "darwin" {
 		return "", errors.New("octagon login needs a Mac. Log in on one with --server to log in the website")

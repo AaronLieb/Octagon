@@ -34,7 +34,6 @@ const STATUS_TAGS: Partial<Record<ResultStanding['status'], string>> = {
   losers: 'Losers side',
 };
 
-/** Who a player lost to, marking DQs. */
 function Losses({ standing }: { standing: ResultStanding }) {
   return (
     <>

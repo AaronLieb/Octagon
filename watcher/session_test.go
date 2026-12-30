@@ -26,7 +26,7 @@ type fakeOctagon struct {
 	clear    int   // a set whose clips a TO deleted, sent with the next status only
 
 	saves    []save
-	last     []Game // the games last saved
+	last     []Game
 	statuses []Status
 }
 

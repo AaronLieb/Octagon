@@ -88,7 +88,6 @@ test('shows everyone, the players not here yet, or the redemption bracket', asyn
   await click(view(/Redemption 2/));
   expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
   expect(screen.queryByText('Alice')).not.toBeInTheDocument();
-  // The money is for the whole tournament.
   expect(breakdown()).toHaveTextContent('0 of 3 checked in');
 
   // Not here yet: not checked in. Checking someone in takes them off the list.
@@ -135,7 +134,6 @@ test('checks people in, changes how they paid, and undoes it', async () => {
   expect(server[1].payment).toBe('');
   expect(within(other('Bob')).getByRole('option', { name: 'More' })).toBeInTheDocument();
 
-  // A button replaces a choice from the menu, and the other way around.
   await choose('Alice', 'free');
   expect(payment('Alice', '$15')).toHaveAttribute('aria-pressed', 'false');
   await click(payment('Alice', '$10'));
@@ -245,7 +243,6 @@ describe('side brackets', () => {
     await click(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket/));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: spacies.slug, in: true });
     expect(await item('Alice', /Take out of 6pm - Dubois Spacies Side Bracket/)).toBeInTheDocument();
-    // Redemption isn't touched.
     expect(screen.getByRole('switch', { name: 'Alice in Redemption Bracket' })).not.toBeChecked();
   });
 
@@ -396,7 +393,6 @@ describe('removing a player from the tournament', () => {
     server = stale;
     await tick(REFRESH_MS);
     expect(screen.queryByText('Alice')).not.toBeInTheDocument();
-    // If start.gg still lists them long after, they show again.
     await tick(REMOVED_MS);
     expect(screen.getByText('Alice')).toBeInTheDocument();
   });

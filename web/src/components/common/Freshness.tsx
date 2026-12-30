@@ -13,9 +13,7 @@ export function ago(at: Date, now: number): string {
 }
 
 interface Props {
-  /** When the data was last loaded. */
   updatedAt: Date | null;
-  /** Why the last refresh failed, if it did. */
   error?: string;
   staleMs?: number;
 }

@@ -8,8 +8,7 @@ import (
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
-// Regression: --event only changed where the seeding was published, so another
-// event was seeded with the ultimate-singles entrants.
+// --event must choose the entrants seeded, not only where seeding is published.
 func TestSeedReadsEntrantsFromTheChosenEvent(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	db, err := cache.OpenInMemory()

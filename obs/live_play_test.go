@@ -27,7 +27,7 @@ func TestLivePlayClips(t *testing.T) {
 	}
 	start := time.Now()
 	done := make(chan struct{})
-	go func() { // what's on program, as it goes
+	go func() {
 		for {
 			select {
 			case <-done:

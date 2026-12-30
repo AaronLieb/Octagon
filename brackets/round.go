@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// Round represents a specific round in a double elimination bracket.
-// Winners rounds are "WR1", "WR2", etc. Losers rounds are "LR1", "LR2", etc.
+// Round is a round of a double-elimination bracket, like "WR1" or "LR2".
 type Round struct {
 	Losers bool
 	Number int
@@ -38,7 +37,6 @@ func ParseRound(s string) (Round, error) {
 	return Round{Losers: losers, Number: n}, nil
 }
 
-// String returns the round as "WR2" or "LR1" format.
 func (r Round) String() string {
 	if r.Losers {
 		return fmt.Sprintf("LR%d", r.Number)
@@ -46,8 +44,7 @@ func (r Round) String() string {
 	return fmt.Sprintf("WR%d", r.Number)
 }
 
-// FromStartGG converts a start.gg round integer to a Round.
-// start.gg uses positive numbers for winners and negative for losers.
+// FromStartGG converts start.gg's round number, negative in losers, to a Round.
 func RoundFromStartGG(round int) Round {
 	if round < 0 {
 		return Round{Losers: true, Number: -round}

@@ -9,7 +9,6 @@ const centre = (section: Section, id: string) => {
   return placed[0].y + SET_H / 2;
 };
 const column = (section: Section, id: string) => section.sets.find(p => p.set.id === id)!.x;
-/** The lines that start at a box's right edge. */
 const outOf = (section: Section, box: Section['boxes'][number]) =>
   section.lines.filter(l => l.x === box.x + box.w && l.y > box.y && l.y < box.y + box.h);
 
@@ -18,10 +17,8 @@ test('one bracket: winners and losers, each set between the sets that feed it, n
   expect(winners.side).toBe('winners');
   expect(losers.side).toBe('losers');
   expect(winners.boxes).toEqual([]);
-  // Grand finals reset isn't drawn until it is played.
   expect(winners.headers.map(h => h.label)).toEqual(['WR1', 'WF', 'GF']);
   expect(centre(winners, 'wf')).toBe((centre(winners, 'w1') + centre(winners, 'w2')) / 2);
-  // Losers: a set fed from winners only starts a line of its own.
   expect(centre(losers, 'lf')).toBe(centre(losers, 'l1'));
   expect(losers.lines.length).toBe(3);
 });
@@ -36,7 +33,6 @@ test('rounds go left to right in the order they are played', () => {
 
 test('grand finals reset is drawn once it is played, once, beside grand finals', () => {
   const [winners] = layoutBracket(reset);
-  // The reset takes both players from grand finals, so it is drawn once.
   expect(centre(winners, 'gfr')).toBe(centre(winners, 'gf'));
   expect(column(winners, 'gfr')).toBeGreaterThan(column(winners, 'gf'));
   // Not when the player from winners won grand finals, unless it was started anyway.
@@ -51,7 +47,6 @@ test('pools: a named box each, in the same columns, and the top bracket joined t
   expect(winners.boxes.map(b => b.label)).toEqual(['Pool 1', 'Pool 2']);
   const [one, two] = winners.boxes;
   expect(column(winners, 'p1a')).toBe(column(winners, 'p2a'));
-  // Each pool's sets are inside its box.
   for (const [box, ids] of [[one, ['p1a', 'p1b']], [two, ['p2a', 'p2b']]] as const) {
     for (const id of ids) {
       const set = winners.sets.find(p => p.set.id === id)!;
@@ -59,12 +54,10 @@ test('pools: a named box each, in the same columns, and the top bracket joined t
       expect(set.y + SET_H).toBeLessThan(box.y + box.h);
     }
   }
-  // The top bracket is to the right of the boxes, each set beside its pool.
   expect(column(winners, 't1')).toBeGreaterThan(one.x + one.w);
   expect(centre(winners, 't1')).toBeLessThan(two.y);
   expect(centre(winners, 't2')).toBeGreaterThan(two.y);
   expect(centre(winners, 'tf')).toBeCloseTo((centre(winners, 't1') + centre(winners, 't2')) / 2, -1);
-  // A line from each pool's box.
   expect(outOf(winners, one)).toHaveLength(1);
   expect(outOf(winners, two)).toHaveLength(1);
 });
@@ -113,9 +106,8 @@ test("a top bracket's losers sets sit between the pool sets their players leave 
   expect(losers.lines.filter(l => l.x === column(losers, 'l1') + 176)).toHaveLength(2);
 });
 
-// Regression: #200's Top 16 losers side starts with four LR2 sets, two fed
-// from the pools and two that start.gg doesn't say the pools of. The two kinds
-// were placed apart from each other, and overlapped, LR3 with them.
+// A Top 16 losers side whose LR2 sets are two fed from the pools and two that
+// start.gg doesn't say the pools of.
 test("never puts a later phase's first sets on top of each other (#200)", () => {
   const sets = octagon200 as unknown as Parameters<typeof predictor>[0];
   const predicted = predictor(sets);
@@ -130,9 +122,6 @@ test("never puts a later phase's first sets on top of each other (#200)", () => 
   }
 });
 
-// #200: each of the Top 16's first losers sets takes the winner of one pool
-// losers set, as start.gg says (fromSet), and sits level with it, joined by a
-// line straight across. Guessed, half were joined to two pool sets, half to none.
 test("joins each of a Top 16's first losers sets to the one pool set it takes from (#200)", () => {
   const sets = octagon200 as unknown as Parameters<typeof predictor>[0];
   const predicted = predictor(sets);
@@ -144,7 +133,6 @@ test("joins each of a Top 16's first losers sets to the one pool set it takes fr
     expect(pool).toHaveLength(1);
     const cy = centre(losers, set.id);
     expect(cy).toBe(centre(losers, pool[0]!));
-    // One line in, flat.
     const into = losers.lines.filter(l => l.h === 1 && l.x + l.w === x && l.y === Math.round(cy));
     expect(into).toHaveLength(1);
     expect(losers.lines.filter(l => l.w === 1 && l.y + l.h > cy - SET_H / 2 && l.y < cy + SET_H / 2 && l.x < x && l.x > x - 40)

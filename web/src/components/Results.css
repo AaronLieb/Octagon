@@ -72,7 +72,6 @@
   font-weight: 600;
 }
 
-/* Still in: the place can still get better. */
 .results-table tr.status-winners td.place,
 .results-table tr.status-losers td.place {
   color: var(--text-secondary);

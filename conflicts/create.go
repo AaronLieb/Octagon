@@ -4,8 +4,6 @@ import (
 	"github.com/AaronLieb/octagon/startgg"
 )
 
-// stateInProgress and stateCompleted are start.gg's states for a set being
-// played and a finished one.
 const (
 	stateInProgress = 2
 	stateCompleted  = 3

@@ -11,7 +11,6 @@ import { notify } from '../../utils/notifications';
 
 interface SetReporterProps {
   set: Set;
-  /** The tournament's streams, to put the set on one. */
   streams?: Stream[];
   /** The set was reported or changed on start.gg since it was opened. */
   noLongerOpen?: boolean;
@@ -24,10 +23,8 @@ interface SetReporterProps {
 }
 
 const MAX_GAMES = 5;
-/** Remembers whether the TO wants the keyboard shortcuts shown. */
 const SHORTCUTS_KEY = 'showShortcuts';
 
-/** Whether a score finishes a best-of-3 (2-0, 2-1) or best-of-5 (3-0, 3-1, 3-2). */
 /** Why the games aren't a finished best-of-3 or best-of-5, or '' if they are. */
 export function scoreProblem(games: { winner: 1 | 2 }[]) {
   const p1Wins = games.filter(g => g.winner === 1).length;
@@ -78,14 +75,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     }
   };
   const [games, setGames] = useState<GameResult[]>([]);
-  // The stream the set is on. Its score can be saved as it goes, to show on stream.
   const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
   // The games last saved to start.gg, to show whether the stream is up to date.
   const [saved, setSaved] = useState<GameResult[]>([]);
   // A disqualified player loses the set whatever the games say.
   const [dq, setDQ] = useState<1 | 2 | null>(null);
-  // The characters for games that haven't been entered, by name. They start as
-  // the ones each player was last seen using.
+  // Characters for games not entered yet: each player's last seen, to begin with.
   const [defaults, setDefaults] = useState({ p1Char: set.p1Char || '', p2Char: set.p2Char || '' });
   const [selectingChar, setSelectingChar] = useState<{ player: 1 | 2; gameIndex: number } | null>(null);
   const [error, setError] = useState('');
@@ -148,7 +143,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         const last = savedGames[savedGames.length - 1];
         setDefaults(d => ({ p1Char: last.p1Char || d.p1Char, p2Char: last.p2Char || d.p2Char }));
       },
-      () => {}, // Starting from 0 - 0 is what happened before saving progress existed.
+      () => {}, // if they can't be loaded, start from 0 - 0
     );
     return () => { active = false; };
   }, [set.id, set.entrant1, set.entrant2, set.state]);
@@ -165,7 +160,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     }
   };
 
-  /** Save the score so far on start.gg, so it shows on stream, without finishing the set. */
   const saveProgress = async () => {
     if (!stream || dq || submittingRef.current) return;
     submittingRef.current = true;
@@ -189,7 +183,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     setError('');
   };
 
-  /** Gives a game already entered to the other player, if the set allows it. */
   const changeWinner = (i: number, winner: 1 | 2) => {
     const changed = withWinner(games, i, winner);
     if (!changed || games[i].winner === winner || dq || submittingRef.current) return;
@@ -205,7 +198,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   };
 
   const selectChar = (player: 1 | 2, gameIndex: number) => {
-    // Not for a game that can't be played.
     if (gameIndex >= games.length && setDecided(games)) return;
     if (!dq && !submittingRef.current) setSelectingChar({ player, gameIndex });
   };
@@ -221,7 +213,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const playerName = (player: 1 | 2) => (player === 1 ? set.player1.name : set.player2.name);
 
   const p1Wins = games.filter(g => g.winner === 1).length;
-  // Whether the score here has changed since it was last saved for the stream.
   const unsaved = !sameGames(games, saved);
   const p2Wins = games.length - p1Wins;
   const problem = scoreProblem(games);
@@ -270,7 +261,6 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     const game = games[i];
     const char = (game || defaults)[charField(player)];
     const name = playerName(player);
-    // Once the set is decided, the games left can't be played.
     const closed = !game && setDecided(games);
     const status = game ? (game.winner === player ? 'win' : 'loss') : closed ? 'closed' : defaults.p1Char || defaults.p2Char ? 'pending' : '';
     // A loss gives that game to this player instead; an empty cell or a win enters the next game for them.

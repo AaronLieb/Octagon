@@ -50,7 +50,6 @@ test('keeps a group of players apart', async () => {
   pick('Alice');
   pick('Bob');
   pick('Cat');
-  // Players are listed alphabetically, and only once.
   expect(within(addForm().getByRole('combobox', { name: 'Players' })).getAllByRole('option')).toHaveLength(1);
   await click(addForm().getByRole('button', { name: 'P3' }));
   fireEvent.change(addForm().getByLabelText('Round'), { target: { value: 'LR1' } });
@@ -62,7 +61,6 @@ test('keeps a group of players apart', async () => {
     players: [{ id: '11', name: 'Alice' }, { id: '22', name: 'Bob' }, { id: '33', name: 'Cat' }],
     priority: 3, reason: 'crew', round: 'LR1', expiration: new Date(Date.UTC(2999, 0, 8)).toISOString(),
   });
-  // The form empties for the next one.
   expect(addForm().queryByRole('button', { name: 'Remove Alice' })).not.toBeInTheDocument();
   (Date.now as Mock).mockRestore();
 });

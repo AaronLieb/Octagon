@@ -29,8 +29,7 @@ type Fake struct {
 	calls    []Call
 }
 
-// Install makes a Fake the shared start.gg client until the test ends. Because
-// the client is shared, tests that use it must not run in parallel.
+// Install makes a Fake the shared start.gg client until the test ends: tests using it must not run in parallel.
 func Install(t testing.TB, handlers map[string]Handler) *Fake {
 	t.Helper()
 	f := &Fake{handlers: handlers}
@@ -56,8 +55,7 @@ func Error(err error) Handler {
 	return func(map[string]any) (string, error) { return "", err }
 }
 
-// Pages returns a Handler that answers page 1 with the first document, page 2
-// with the second, and so on.
+// Pages returns a Handler that answers page n with the nth document.
 func Pages(pages ...string) Handler {
 	return func(vars map[string]any) (string, error) {
 		page, _ := vars["page"].(float64)

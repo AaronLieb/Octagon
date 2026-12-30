@@ -19,19 +19,14 @@ import (
 )
 
 const (
-	// maxKnown is how many past Octagon players a search shows.
 	maxKnown = 10
-	// searchSize is how many players start.gg is asked for. It ranks by name
-	// alone, so asking for more finds more nearby players to put first.
+	// searchSize is over maxFound because start.gg ranks by name alone: more finds nearby players to put first.
 	searchSize = 100
-	// maxFound is how many other start.gg players a search shows.
-	maxFound = 25
-	// minSearch is the shortest search sent to start.gg.
-	minSearch = 1
+	maxFound   = 25
+	minSearch  = 1 // there is a player called 1
 )
 
-// Regions, in the order a search shows them: players who have been to an
-// Octagon first, then those who live nearest.
+// Regions, in the order a search shows them.
 const (
 	regionOctagon    = "octagon"
 	regionWashington = "washington"
@@ -42,21 +37,18 @@ const (
 
 var regionOrder = []string{regionOctagon, regionWashington, regionOregon, regionVancouver, regionOther}
 
-// foundPlayer is a player a search found, to add to the tournament.
 type foundPlayer struct {
-	PlayerID string   `json:"playerId"`
-	Prefix   string   `json:"prefix,omitempty"`
-	GamerTag string   `json:"gamerTag"`
-	Aliases  []string `json:"aliases,omitempty"` // other tags they entered an Octagon under
-	Octagons int      `json:"octagons"`          // how many they have entered
-	Image    string   `json:"image,omitempty"`   // profile picture
-	Location string   `json:"location,omitempty"`
-	Region   string   `json:"region"`
-	// Registered says they are already in the tournament.
-	Registered bool `json:"registered"`
+	PlayerID   string   `json:"playerId"`
+	Prefix     string   `json:"prefix,omitempty"`
+	GamerTag   string   `json:"gamerTag"`
+	Aliases    []string `json:"aliases,omitempty"`
+	Octagons   int      `json:"octagons"`
+	Image      string   `json:"image,omitempty"`
+	Location   string   `json:"location,omitempty"`
+	Region     string   `json:"region"`
+	Registered bool     `json:"registered"`
 }
 
-// region places a start.gg location in one of the regions.
 func region(loc startggprod.FoundPlayerUserLocationAddress) string {
 	state := strings.ToLower(strings.TrimSpace(loc.State))
 	country := strings.ToLower(strings.TrimSpace(loc.Country))
@@ -72,7 +64,6 @@ func region(loc startggprod.FoundPlayerUserLocationAddress) string {
 	return regionOther
 }
 
-// locationText is a location as people write it, like "Seattle, WA".
 func locationText(loc startggprod.FoundPlayerUserLocationAddress) string {
 	var parts []string
 	for _, p := range []string{loc.City, loc.State} {
@@ -86,7 +77,6 @@ func locationText(loc startggprod.FoundPlayerUserLocationAddress) string {
 	return strings.Join(parts, ", ")
 }
 
-// fromStartgg fills in what start.gg says about a player.
 func (f *foundPlayer) fromStartgg(p startggprod.FoundPlayer) {
 	f.Prefix = p.Prefix
 	if p.GamerTag != "" {
@@ -105,8 +95,6 @@ func (f *foundPlayer) fromStartgg(p startggprod.FoundPlayer) {
 	}
 }
 
-// searchPlayers finds players to add to a tournament: ones who have been to an
-// Octagon, then everyone on start.gg, nearest first.
 func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 	text := strings.TrimSpace(c.Query("q"))
 	if len([]rune(text)) < minSearch {
@@ -168,8 +156,7 @@ func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 	}
 	wg.Wait()
 
-	// Without start.gg, show the players saved here, which can't be added until
-	// the login is fixed anyway.
+	// Without the login, past Octagon players still show; none can be added until it's fixed.
 	login := errors.Is(findErr, startggprod.ErrNotLoggedIn) || errors.Is(readErr, startggprod.ErrNotLoggedIn)
 	if err := cmp.Or(findErr, readErr); err != nil && !login {
 		log.Error("start.gg player search failed", "search", text, "err", err)
@@ -212,15 +199,14 @@ func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 }
 
 type addRequest struct {
-	Tournament string `json:"tournament"` // short slug, like the other requests' parameter
-	// PlayerID is a start.gg player's ID, or empty for a player without an account.
+	Tournament string `json:"tournament"`
+	// PlayerID is empty for a player without a start.gg account.
 	PlayerID string `json:"playerId"`
 	Prefix   string `json:"prefix"`
 	GamerTag string `json:"gamerTag"`
-	Event    string `json:"event"` // like "ultimate-singles"
+	Event    string `json:"event"`
 }
 
-// add registers a player for the tournament and one of its events on start.gg.
 func (h *attendeesHandler) add(c *gin.Context) {
 	var req addRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -242,7 +228,6 @@ func (h *attendeesHandler) add(c *gin.Context) {
 		return
 	}
 
-	// Check against the registrations as they are now, not as last shown.
 	short := cmp.Or(req.Tournament, defaultTournament)
 	h.registrations.clear()
 	reg, err := h.fetch(c.Request.Context(), short)
@@ -278,7 +263,7 @@ func (h *attendeesHandler) add(c *gin.Context) {
 		return
 	}
 
-	// Finish even if the TO closes the page: a half-finished add would confuse.
+	// Finish even if the TO closes the page.
 	ctx := context.WithoutCancel(c.Request.Context())
 	participantID, err := startggprod.Register(ctx, tournamentID, eventID, startggprod.NewPlayer{
 		PlayerID: playerID, Prefix: req.Prefix, GamerTag: req.GamerTag,

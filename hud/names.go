@@ -9,11 +9,9 @@ import (
 	"strings"
 )
 
-// The VS screen before a game names each fighter at the top, in white
-// letters on a black banner. As in tools/hud/names.py: change both together.
+// The VS screen names each fighter at the top, white on a black banner. As in
+// tools/hud/names.py: change both together.
 var (
-	// nameBox is where the left player's name is in a 1920x1080 frame; the
-	// right one's is nameOffset further right.
 	nameBox    = image.Rect(120, 20, 900, 140)
 	nameOffset = 970
 )
@@ -30,9 +28,7 @@ const (
 	maxWidth   = 480
 )
 
-// lineNet reads a line of letters: 3x3 convolutions with ReLU and max
-// pooling, then a letter, or none, for each column (CTC). It is
-// tools/hud/names_model.py's network, with batch norm folded in.
+// lineNet is tools/hud/names_model.py's CTC network, with batch norm folded in.
 type lineNet struct {
 	Alphabet string   `json:"alphabet"`
 	Convs    []layer  `json:"convs"`
@@ -68,8 +64,7 @@ func loadLineNet(data []byte) (*lineNet, error) {
 	return &n, nil
 }
 
-// read reads a line, lineHeight high and channels first, and returns its
-// letters and how sure the network is: of the least sure letter, 0 for none.
+// read returns a line's letters and the least sure letter's probability.
 func (n *lineNet) read(x []float32, w int) (string, float64) {
 	c, h := 1, lineHeight
 	for i, l := range n.Convs {
@@ -101,7 +96,6 @@ func (n *lineNet) read(x []float32, w int) (string, float64) {
 	return out.String(), sure
 }
 
-// pool is max pooling by ph x pw with the same stride, dropping what's left over.
 func pool(x []float32, c, h, w, ph, pw int) ([]float32, int, int) {
 	oh, ow := h/ph, w/pw
 	out := make([]float32, c*oh*ow)
@@ -122,10 +116,9 @@ func pool(x []float32, c, h, w, ph, pw int) ([]float32, int, int) {
 	return out, oh, ow
 }
 
-// span is rows or columns [lo, hi).
+// span is [lo, hi).
 type span struct{ lo, hi int }
 
-// spans are the runs of true in flags, joining runs at most gap apart.
 func spans(flags []bool, gap int) []span {
 	var out []span
 	for i, f := range flags {
@@ -141,7 +134,7 @@ func spans(flags []bool, gap int) []span {
 	return out
 }
 
-// gray is a box of an image: each pixel's min(R, G, B), and max(R, G, B).
+// gray holds each pixel's min(R, G, B) and max(R, G, B).
 type gray struct {
 	w, h     int
 	min, max []float32
@@ -149,7 +142,7 @@ type gray struct {
 
 func grayOf(img image.Image, r image.Rectangle) gray {
 	g := gray{w: r.Dx(), h: r.Dy(), min: make([]float32, r.Dx()*r.Dy()), max: make([]float32, r.Dx()*r.Dy())}
-	if rgba, ok := img.(*image.RGBA); ok { // as screenshots and video frames are: faster
+	if rgba, ok := img.(*image.RGBA); ok { // fast path for screenshots and video frames
 		for y := 0; y < g.h; y++ {
 			for x := 0; x < g.w; x++ {
 				p := rgba.Pix[rgba.PixOffset(r.Min.X+x, r.Min.Y+y):]
@@ -169,9 +162,7 @@ func grayOf(img image.Image, r image.Rectangle) gray {
 	return g
 }
 
-// nameLines finds the lines of a side's name, as its whiteness in boxes of
-// g, or none if it doesn't look like the VS screen. frameHeight is the
-// image's.
+// nameLines returns none if g doesn't look like the VS screen.
 func nameLines(g gray, frameHeight int) []image.Rectangle {
 	letter := func(x, y int) bool { return g.min[y*g.w+x] >= white }
 	rowFlags := make([]bool, g.h)
@@ -194,7 +185,7 @@ func nameLines(g gray, frameHeight int) []image.Rectangle {
 	case len(rows) == 1 && float64(rows[0].hi-rows[0].lo) >= oneLine*float64(frameHeight):
 	case len(rows) == 2 && float64(rows[0].hi-rows[0].lo) < oneLine*float64(frameHeight) && float64(rows[1].hi-rows[1].lo) < oneLine*float64(frameHeight):
 	default:
-		// Long names take two lines of smaller letters: one small line alone is half a name.
+		// Long names take two smaller lines: one small line alone is half a name.
 		return nil
 	}
 	var out []image.Rectangle
@@ -249,7 +240,6 @@ func nameLines(g gray, frameHeight int) []image.Rectangle {
 	return out
 }
 
-// lineInput scales a line of g to the reader's input: lineHeight high, 0..1.
 func lineInput(g gray, r image.Rectangle) ([]float32, int) {
 	w := max(lineHeight/2, min(maxWidth, roundHalfEven(float64(float64(r.Dx())*lineHeight/float64(r.Dy())))))
 	xs, ys := areaWeights(r.Dx(), w), areaWeights(r.Dy(), lineHeight)
@@ -268,8 +258,6 @@ func lineInput(g gray, r image.Rectangle) ([]float32, int) {
 	return out, w
 }
 
-// name reads one side's name off the VS screen: its lines joined by spaces,
-// and how sure the reader is, or "" if there is none.
 func (r *Reader) name(img image.Image, side int) (string, float64) {
 	b := nameBox.Add(image.Pt(nameOffset*side, 0))
 	g := grayOf(img, box(b, 0, img.Bounds()))

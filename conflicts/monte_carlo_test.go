@@ -15,7 +15,6 @@ func TestRandomizeSeeds(t *testing.T) {
 		{ID: 5, Name: "Player5"},
 	}
 
-	// Test that top 2 seeds are preserved
 	for range 10 {
 		randomized := randomizeSeeds(players, 2)
 
@@ -26,7 +25,6 @@ func TestRandomizeSeeds(t *testing.T) {
 			t.Error("Expected second seed to remain unchanged")
 		}
 
-		// Should have same length
 		if len(randomized) != len(players) {
 			t.Error("Expected same number of players after randomization")
 		}
@@ -45,14 +43,12 @@ func TestResolveConflictsNoConflicts(t *testing.T) {
 		},
 	}
 
-	// No conflicts - should return original players
 	result := ResolveConflicts(bracket, []Conflict{}, players)
 
 	if len(result) != len(players) {
 		t.Error("Expected same number of players")
 	}
 
-	// Should be identical (no optimization needed)
 	for i, player := range result {
 		if player.ID != players[i].ID {
 			t.Error("Expected no changes when no conflicts exist")

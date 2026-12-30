@@ -1,4 +1,4 @@
-// Package characters provides character name to ID mapping and fuzzy matching for Super Smash Bros Ultimate.
+// Package characters maps SSBU character names to start.gg IDs, with fuzzy matching.
 package characters
 
 import (
@@ -147,7 +147,6 @@ func GetCharacterID(name string) (int, bool) {
 	return 0, false
 }
 
-// Name returns the name of the character with a start.gg ID.
 func Name(id int) (string, bool) {
 	for _, char := range Characters {
 		if char.ID == id {

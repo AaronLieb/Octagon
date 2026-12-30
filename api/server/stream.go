@@ -11,8 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// tournamentStreams returns a tournament's streams. They're only offered on the
-// report page, so failing to get them doesn't fail the request.
+// tournamentStreams logs failures instead of failing the request: streams are optional.
 func (h *setsHandler) tournamentStreams(ctx context.Context, tournamentSlug string) []tournament.Stream {
 	streams, err := h.streams.get(ctx, tournamentSlug, func(ctx context.Context) ([]tournament.Stream, error) {
 		return tournament.Streams(ctx, tournamentSlug)
@@ -23,8 +22,7 @@ func (h *setsHandler) tournamentStreams(ctx context.Context, tournamentSlug stri
 	return streams
 }
 
-// currentSet refetches a set the client picked, answering for it if the set is
-// gone or its players have changed since.
+// currentSet refetches a set the client picked, and responds with an error if it's gone or its players changed.
 func (h *setsHandler) currentSet(c *gin.Context, setID, entrant1, entrant2 int) (tournament.Set, bool) {
 	set, err := tournament.FetchSet(c.Request.Context(), setID)
 	if errors.Is(err, tournament.ErrSetNotFound) {
@@ -49,7 +47,6 @@ type assignStreamRequest struct {
 	StreamID int `json:"streamId"` // 0 takes the set off stream
 }
 
-// assignStream puts a set on one of the tournament's streams, or takes it off.
 func (h *setsHandler) assignStream(c *gin.Context) {
 	var req assignStreamRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -72,7 +69,6 @@ func (h *setsHandler) assignStream(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Stream changed"})
 }
 
-// savedGames returns the games saved on a set so far, to carry on reporting it.
 func (h *setsHandler) savedGames(c *gin.Context) {
 	setID, err := strconv.Atoi(c.Param("id"))
 	if err != nil {

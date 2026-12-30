@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-/** The time now, in milliseconds, updated every second, for clocks that run. */
 export function useNow(everyMs = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

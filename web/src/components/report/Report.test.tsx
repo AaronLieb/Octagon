@@ -29,7 +29,6 @@ let hidden = false;
 
 const renderReport = (url = '/report') =>
   render(<MemoryRouter initialEntries={[url]}><Report /></MemoryRouter>);
-/** The sets listed, in order: ready to call, then in progress, then completed. */
 const options = () => Array.from(document.querySelectorAll('.set-card-main')).map(e => e.getAttribute('aria-label')!.replace(/^Report /, ''));
 const column = (name: RegExp) => screen.getByRole('region', { name });
 const count = (name: RegExp) => within(column(name)).getByRole('heading').querySelector('.count')!.textContent;
@@ -155,7 +154,6 @@ test('searching highlights the first match, Enter opens it and Escape clears', a
   expect(await screen.findByRole('button', { name: '← Back' })).toBeInTheDocument();
 });
 
-// Regression: reloading /report?set=1 showed the list.
 test('opens the set in the URL', async () => {
   renderReport('/report?set=1');
   await tick(0);
@@ -281,7 +279,6 @@ describe('calling sets', () => {
     const call = await screen.findByRole('button', { name: 'Call Carol vs Dan' });
     await act(async () => { fireEvent.click(call); });
     expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
-    // Called now, so it isn't offered again, and the set stays open to report.
     expect(screen.queryByRole('button', { name: 'Call Carol vs Dan' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '← Back' })).toBeInTheDocument();
   });
@@ -466,14 +463,12 @@ describe('pools', () => {
     fireEvent.click(chip(/Pool 2/));
     expect(options()).toEqual(['Gus vs Hal', 'Ida vs Jo']);
 
-    // Still chosen after a reload of the page.
     unmount();
     renderReport();
     await tick(0);
     expect(chip(/Pool 2/)).toHaveAttribute('aria-pressed', 'true');
     expect(options()).toEqual(['Gus vs Hal', 'Ida vs Jo']);
 
-    // Once only the Top 16 is left, there's nothing to choose, and it's all shown.
     getSets.mockResolvedValue(ok({ sets: [makeSet(6, 'Kim', 'Lu', { pool: 'Top 16' })] }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await tick(0);
@@ -675,7 +670,6 @@ describe('bracket view', () => {
     expect(screen.getByRole('heading', { name: 'Losers' })).toBeInTheDocument();
   });
 
-  // #194's side bracket: single elimination, so all winners, under a tab of its own.
   test('draws a side bracket, and opens its sets named for it', async () => {
     const side = {
       event: '6pm-dubois-spacies-side-bracket',
@@ -692,7 +686,6 @@ describe('bracket view', () => {
     }));
     renderReport();
     await screen.findByRole('heading', { name: 'Bracket' });
-    // The list names its bracket.
     expect(within(column(/Ready to call/)).getByTitle(side.title)).toBeInTheDocument();
     fireEvent.click(within(screen.getByRole('group', { name: 'Event' })).getByRole('button', { name: side.title }));
     expect(screen.queryByRole('heading', { name: 'Winners' })).not.toBeInTheDocument();
@@ -714,7 +707,6 @@ describe('bracket view', () => {
     const card = (id: string) => document.querySelector(`[data-set="${id}"]`)!;
     const queued = within(card('w2') as HTMLElement).getByTitle("On neturtle's stream queue, not called yet");
     expect(queued).toHaveClass('queued');
-    // Its Call button covers the card's right side, so the marker moves left.
     expect(card('w2').querySelector('.bk-card')).toHaveClass('has-call');
     fireEvent.click(within(screen.getByRole('group', { name: 'Event' })).getByRole('button', { name: 'Redemption Bracket' }));
     expect(within(card('r1') as HTMLElement).getByText('LIVE')).not.toHaveClass('queued');
@@ -764,14 +756,12 @@ describe('bracket view', () => {
     const card = (id: string) => document.querySelector(`[data-set="${id}"] .bk-card`);
     expect(card('l1')).toHaveClass('found');
     expect(card('w1')).not.toHaveClass('found');
-    // Every one of their sets stands out, and nobody else's.
     expect(card('l1')).toHaveClass('theirs');
     expect(card('w1')).toHaveClass('theirs');
     expect(card('w2')).not.toHaveClass('theirs');
     fireEvent.keyDown(search, { key: 'Enter' });
     expect(card('w1')).toHaveClass('found');
     expect(card('l1')).not.toHaveClass('found');
-    // Nothing is written under the search.
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
@@ -784,8 +774,6 @@ describe('bracket view', () => {
     expect(screen.getByRole('searchbox', { name: 'Find a player in the bracket' })).toHaveFocus();
   });
 
-  // Regression: the search switched back to the player's event, so the other
-  // event couldn't be chosen while it had a player in it.
   test('an event can be chosen while a search finds a player in another', async () => {
     renderReport();
     await screen.findByRole('heading', { name: 'Bracket' });

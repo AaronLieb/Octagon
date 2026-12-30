@@ -16,24 +16,21 @@ import (
 	"github.com/andreykaipov/goobs/api/typedefs"
 )
 
-// The replay scene SetupReplays makes, and what is in it.
+// The replay scene SetupReplays makes, and its sources.
 const (
 	ReplayScene  = "Replays"
-	ReplayMedia  = "Replay"     // plays the clips, full screen
-	ReplayMediaB = "Replay 2"   // and the next, loaded while the last plays
-	ReplayTag    = "Replay Tag" // the REPLAY plate, bottom right
+	ReplayMedia  = "Replay"
+	ReplayMediaB = "Replay 2" // cues the next clip while the last plays
+	ReplayTag    = "Replay Tag"
 	// Stinger is the transition into and out of replays. OBS's WebSocket
 	// can't make transitions, so a TO adds it once by hand.
 	Stinger = "Replay Stinger"
 )
 
-// The stinger switches scenes 450 ms in, while it covers the screen: as
-// tools/obs/replay_assets.py.
+// stingerPointMS must match tools/obs/replay_assets.py.
 const stingerPointMS = 450
 
-// unused are sources an older setup made, which it removes: a caption under
-// REPLAY (the plate alone says it's a replay), and a sound as replays started
-// (the stinger has its swoosh, both ways).
+// unused are sources an older setup made, which it removes.
 var unused = []string{"Replay Caption", "Replay Sound"}
 
 //go:embed assets/replay-tag.png assets/stinger.webm
@@ -41,19 +38,17 @@ var assets embed.FS
 
 // Setup is what SetupReplays did, and what is left to do by hand.
 type Setup struct {
-	Made         []string // what it added to OBS
-	Removed      []string // what it took out, as no longer used
-	Assets       string   // where the tag and stinger were written
+	Made         []string
+	Removed      []string
+	Assets       string // where the tag and stinger were written
 	StingerFile  string
-	StingerReady bool // the stinger transition exists and plays StingerFile
+	StingerReady bool
 	ReplayBuffer string
 }
 
-// SetupReplays makes the replay scene: a media source for the clips, full
-// screen, and the REPLAY plate over it, the clip as it was
-// recorded. It writes the plate and the stinger to dir, turns on the replay
-// buffer, and points the stinger transition at its file if a TO has added
-// it. It can be run again: it adds only what is missing.
+// SetupReplays makes the replay scene, writes its assets to dir, turns on the
+// replay buffer and points the stinger at its file if a TO has added it. It
+// adds only what is missing, so it can be run again.
 func SetupReplays(dir string) (Setup, error) {
 	out := Setup{Assets: dir}
 	c, err := Client()
@@ -82,14 +77,13 @@ func SetupReplays(dir string) (Setup, error) {
 		out.Made = append(out.Made, "scene "+ReplayScene)
 	}
 
-	// Bottom to top: the clips, the plate.
 	media := map[string]any{
 		"is_local_file": true, "local_file": "", "looping": false,
 		"restart_on_activate": false, "close_when_inactive": false, "hw_decode": true,
 	}
 	full := transform(0, 0)
 	full.BoundsType, full.BoundsWidth, full.BoundsHeight = "OBS_BOUNDS_SCALE_INNER", 1920, 1080
-	full.BoundsAlignment = 0 // in the middle of the screen
+	full.BoundsAlignment = 0 // OBS's 0 is the middle, not a corner
 	sources := []struct {
 		name, kind string
 		settings   map[string]any
@@ -119,7 +113,7 @@ func SetupReplays(dir string) (Setup, error) {
 		out.Removed = append(out.Removed, name)
 	}
 
-	// A scene made before the second player has it on top: put it with the first.
+	// Older scenes have the second player on top.
 	if id, err := itemID(ReplayScene, ReplayMediaB); err == nil {
 		_, err := c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().WithSceneName(ReplayScene).WithSceneItemId(id).WithSceneItemIndex(1))
 		warnIf(err, "Couldn't put the second replay player with the first", "source", ReplayMediaB)
@@ -133,7 +127,7 @@ func SetupReplays(dir string) (Setup, error) {
 	return out, err
 }
 
-// HasScene says whether OBS has a scene.
+// HasScene reports whether OBS has a scene.
 func HasScene(name string) (bool, error) {
 	c, err := Client()
 	if err != nil {
@@ -146,8 +140,7 @@ func HasScene(name string) (bool, error) {
 	return slices.ContainsFunc(list.Scenes, func(s *typedefs.Scene) bool { return s.SceneName == name }), nil
 }
 
-// alignTopLeft is OBS_ALIGN_TOP | OBS_ALIGN_LEFT: positions are of the top
-// left corner. OBS's 0 is the middle.
+// alignTopLeft is OBS_ALIGN_TOP | OBS_ALIGN_LEFT; OBS's 0 is the middle.
 const alignTopLeft = 5
 
 func transform(x, y float64) *typedefs.SceneItemTransform {
@@ -155,8 +148,8 @@ func transform(x, y float64) *typedefs.SceneItemTransform {
 		BoundsType: "OBS_BOUNDS_NONE", BoundsWidth: 1, BoundsHeight: 1, BoundsAlignment: alignTopLeft}
 }
 
-// addSource puts a source in a scene, making it if there's no source of that
-// name, and places it, even if it was there. It reports whether it added it.
+// addSource places a source in a scene, making it if needed, and reports
+// whether it added it.
 func addSource(scene, name, kind string, settings map[string]any, at *typedefs.SceneItemTransform) (bool, error) {
 	c, _ := Client()
 	items, err := c.SceneItems.GetSceneItemList(sceneitems.NewGetSceneItemListParams().WithSceneName(scene))
@@ -203,8 +196,7 @@ func addSource(scene, name, kind string, settings map[string]any, at *typedefs.S
 	return made, nil
 }
 
-// replayBufferOn turns on and starts the replay buffer, which clips are
-// saved from, and says how long it keeps.
+// replayBufferOn starts the replay buffer and says how long it keeps.
 func replayBufferOn() (string, error) {
 	c, _ := Client()
 	param := func(cat, name string) string {
@@ -233,9 +225,8 @@ func replayBufferOn() (string, error) {
 	return fmt.Sprintf("on, keeping the last %s s", param(cat, "RecRBTime")), nil
 }
 
-// pointStinger sets the stinger transition to play file, if it exists. OBS
-// only changes the settings of the current transition, so it is made current
-// for a moment.
+// pointStinger makes the stinger current for a moment: OBS only changes the
+// settings of the current transition.
 func pointStinger(file string) (bool, error) {
 	c, _ := Client()
 	list, err := c.Transitions.GetSceneTransitionList()

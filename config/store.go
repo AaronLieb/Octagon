@@ -26,8 +26,8 @@ func ReadJSON(fileName string, v any) error {
 	return nil
 }
 
-// WriteJSON replaces a file in the config directory with v encoded as JSON. It
-// writes a temporary file and renames it, so a crash can't leave half a file.
+// WriteJSON replaces a file in the config directory with v as JSON, through a
+// temporary file and a rename, so a crash can't leave half a file.
 func WriteJSON(fileName string, v any) error {
 	return writeJSON(fileName, v, 0o644)
 }

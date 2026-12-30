@@ -11,13 +11,10 @@ import (
 	"time"
 )
 
-// RESTURL is where start.gg's website sends its older, non-GraphQL requests.
-// Tests change it.
+// RESTURL is start.gg's website REST API; tests change it.
 var RESTURL = "https://www.start.gg/api/-/rest/"
 
-// StartPhaseGroup starts a bracket (a phase group, or pool) without calling any
-// of its sets, as the "Start bracket" button on start.gg does. It never
-// publishes the bracket.
+// StartPhaseGroup starts a phase group without calling a set, as start.gg's "Start bracket" button does.
 func StartPhaseGroup(ctx context.Context, phaseGroupID int) error {
 	if _, err := currentUser(ctx); err != nil {
 		return err
@@ -27,7 +24,7 @@ func StartPhaseGroup(ctx context.Context, phaseGroupID int) error {
 		return err
 	}
 	id := strconv.Itoa(phaseGroupID)
-	// Only the pool: the site adds "publishBrackets" when the TO ticks it.
+	// Never add "publishBrackets", which the site sends when the TO ticks it.
 	body, err := json.Marshal(map[string]any{"phaseGroupId": phaseGroupID})
 	if err != nil {
 		return err
@@ -37,7 +34,7 @@ func StartPhaseGroup(ctx context.Context, phaseGroupID int) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("X-Web-Source", "api-proxy-xhr") // what the site sends with these requests
+	req.Header.Set("X-Web-Source", "api-proxy-xhr")
 
 	client := &http.Client{Transport: &sessionTransport{session: session, wrapped: http.DefaultTransport}, Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
@@ -52,7 +49,6 @@ func StartPhaseGroup(ctx context.Context, phaseGroupID int) error {
 	return explain(ctx, fmt.Errorf("start.gg refused to start the bracket (%s): %s", resp.Status, restError(msg)))
 }
 
-// restError picks start.gg's explanation out of an error response.
 func restError(body []byte) string {
 	var parsed struct {
 		Message any `json:"message"`

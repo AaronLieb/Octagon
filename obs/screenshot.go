@@ -11,8 +11,8 @@ import (
 	"github.com/andreykaipov/goobs/api/requests/sources"
 )
 
-// Screenshot takes a picture of what a source shows, scaled to width with its
-// shape kept, as a JPEG: much cheaper for OBS to make than a PNG.
+// Screenshot takes a JPEG of a source scaled to width: much cheaper for OBS
+// to make than a PNG.
 func Screenshot(source string, width int) (image.Image, error) {
 	c, err := Client()
 	if err != nil {
@@ -29,7 +29,6 @@ func Screenshot(source string, width int) (image.Image, error) {
 	return decodeDataURL(resp.ImageData)
 }
 
-// decodeDataURL decodes an image sent as data:image/...;base64,...
 func decodeDataURL(s string) (image.Image, error) {
 	_, data, ok := strings.Cut(s, ",")
 	if !ok {

@@ -14,27 +14,20 @@ import (
 )
 
 const (
-	// clipDelay is how long after a stock is lost or a cool moment the replay
-	// buffer is saved, so the clip shows the blast too. Another moment within
-	// it pushes the save back, so one clip covers both.
+	// clipDelay lets the clip show the blast; a moment within it pushes the
+	// save back, so one clip covers both.
 	clipDelay = 3 * time.Second
-	// koLead and spikeLead are how much of a clip plays before its moment:
-	// before the KO, and before the rise began.
 	koLead    = 6 * time.Second
 	spikeLead = 2 * time.Second
-	// stringLead is how much of a KO's clip plays before its string's
-	// first hit, and longestClip the most a clip plays: the replay buffer
-	// keeps more.
+	// longestClip must stay under what OBS's replay buffer keeps.
 	stringLead  = time.Second
 	longestClip = 20 * time.Second
-	// statusEvery is how often the watcher tells the stream page what it sees.
 	statusEvery = 2 * time.Second
-	// retryEvery is how often a report start.gg refused for a passing reason is retried.
-	retryEvery = 10 * time.Second
+	retryEvery  = 10 * time.Second
 )
 
-// toWin is how many games win a set: every set is taken to be a best of 5.
-// One played as a best of 3 is finished by a TO, from the stream page.
+// toWin takes every set to be a best of 5: start.gg's bestOf isn't set by
+// TOs, and a TO finishes a best of 3 from the stream page.
 const toWin = 3
 
 // Set is a set on the watcher's stream.
@@ -46,72 +39,54 @@ type Set struct {
 
 // Game is a game of a set.
 type Game struct {
-	// Winner is 1 or 2, for entrant 1 or 2.
+	// Winner is 1 or 2.
 	Winner int
-	// Stocks are the stocks entrant 1 and 2 had left, 0 for the loser; both 0
-	// if unknown.
+	// Stocks are the stocks each entrant had left; both 0 if unknown.
 	Stocks [2]int
-	// P1Char and P2Char are the entrants' characters, by start.gg name, ""
-	// if unknown: the ones saved on start.gg for games saved before, kept
-	// when they are saved again, and the ones the VS screen named for games
-	// the watcher saw.
+	// P1Char and P2Char are start.gg character names, "" if unknown.
 	P1Char, P2Char string
 }
 
 // Settings are what a TO has said about the set on stream.
 type Settings struct {
-	// Swapped means entrant 1 is on the right of the screen.
+	// Swapped means entrant 1 is on the right.
 	Swapped bool
-	// Replayed is a game the watcher wasn't sure of that a TO said was
-	// replayed, so didn't count: 0 for none.
+	// Replayed is an unsure game a TO said was replayed, 0 for none.
 	Replayed int
-	// Play are clips a TO picked to play on stream, by ID.
-	Play []int
-	// Clear is a set whose clips a TO deleted, 0 for none.
+	Play     []int
+	// Clear is a set whose clips to delete, 0 for none.
 	Clear int
 }
 
-// ErrReported means start.gg already has the set as finished, such as when a
-// TO reported it by hand.
+// ErrReported means start.gg already has the set as finished.
 var ErrReported = errors.New("the set has already been reported")
 
 // Octagon is the Octagon API the watcher reports through.
 type Octagon interface {
-	// OnStream returns the set being played on the stream, or next to be, if any.
 	OnStream(ctx context.Context) (Set, bool, error)
-	// Progress returns the games saved on a set so far.
 	Progress(ctx context.Context, set Set) ([]Game, error)
-	// Save saves a set's games so far, or with final reports the set.
+	// Save saves a set's games so far, or with final reports it.
 	Save(ctx context.Context, set Set, games []Game, final bool) error
-	// Status tells the stream page what the watcher sees, and returns what a
-	// TO has said about the set.
 	Status(ctx context.Context, s Status) (Settings, error)
 }
 
 // Clipper saves and plays clips of the stream.
 type Clipper interface {
-	// Save saves the last seconds of the stream and returns the file.
 	Save() (string, error)
-	// Play plays clips on stream, one after another.
 	Play(clips []Clip) error
-	// Delete deletes a saved clip.
 	Delete(file string) error
 }
 
 // Clip is a saved moment of a set.
 type Clip struct {
-	// ID tells it from the watcher's other clips, for a TO to pick.
 	ID int
-	// Game is the game of the set it's from, counted from 1.
-	Game int
-	File string
-	// Caption says what it shows, like "GAME 2 · CLUNE TAKES A STOCK".
+	// Game counts from 1.
+	Game    int
+	File    string
 	Caption string
-	// Last is how much of the end of the file shows the moment: a replay
-	// buffer keeps more.
+	// Last is how much of the end of the file to play.
 	Last time.Duration
-	// From is when the moment began: clips play in this order, whatever
-	// order they were saved in.
+	// From orders clips, which can be saved out of order.
 	From time.Time
 	Moment
 }
@@ -120,19 +95,15 @@ type Clip struct {
 type Moment struct {
 	// Kind is "stock", "game" (the game's last stock) or "combo".
 	Kind string
-	// Side is the side of the screen of the player who did it: 0 left, 1 right.
+	// Side of who did it: 0 left, 1 right.
 	Side int
-	// Dealt is the damage of the string, or combo, that led to it: -1 if
-	// unknown. KOPercent is the percent a stock was taken at, -1 if unknown
-	// or a combo.
+	// Dealt is the damage of the string that led to it, KOPercent the
+	// percent of a KO: -1 if unknown or (KOPercent) a combo.
 	Dealt, KOPercent int
-	// KOEstimated is whether the KO's percent, and so Dealt, was estimated:
-	// no read was sure of it.
+	// KOEstimated means no read was sure of KOPercent, so of Dealt.
 	KOEstimated bool
-	// Took is how long the string took, first hit to last.
-	Took time.Duration
-	// In is how far into the game it happened.
-	In time.Duration
+	Took        time.Duration
+	In          time.Duration
 }
 
 // Status is what the watcher sees, for the stream page.
@@ -142,61 +113,44 @@ type Status struct {
 	Swapped  bool   `json:"swapped"`
 	Playing  bool   `json:"playing"`
 	Stocks   [2]int `json:"stocks"`
-	// Characters are the fighters in the game, left then right, by start.gg
-	// name: "" if unknown.
+	// Characters are left then right, "" if unknown.
 	Characters [2]string `json:"characters"`
-	// Percents are each side's percent, left then right: -1 if not shown.
-	Percents [2]int `json:"percents"`
-	// Started is when the game being played started.
-	Started *time.Time `json:"started,omitempty"`
-	Games   []int      `json:"games"`
-	// Lengths are how long each game took, in seconds: 0 for games the
-	// watcher didn't see, such as ones saved before it took on the set.
+	// Percents are left then right, -1 if not shown.
+	Percents [2]int     `json:"percents"`
+	Started  *time.Time `json:"started,omitempty"`
+	Games    []int      `json:"games"`
+	// Lengths are in seconds, 0 for games the watcher didn't see.
 	Lengths []int  `json:"lengths"`
 	Problem string `json:"problem,omitempty"`
-	// Unsure is the game whose end the watcher couldn't make out, 0 for
-	// none. Once a TO reports it, or says it was replayed, it carries on.
-	Unsure int `json:"unsure,omitempty"`
-	// Retrying is set while start.gg refuses the score for a passing reason.
+	// Unsure is the game the watcher waits on a TO for, 0 for none.
+	Unsure   int       `json:"unsure,omitempty"`
 	Retrying *Retrying `json:"retrying,omitempty"`
-	// Clips are the last set's saved clips, in the order they happened, for
-	// a TO to play on stream. They stay until the watcher takes on the next
-	// set, at its first game.
-	Clips []ClipInfo `json:"clips"`
-	// ClipsOf is the set the clips are of, 0 for none.
-	ClipsOf int `json:"clipsOf,omitempty"`
-	// Replaying is set while replays play on stream.
-	Replaying bool `json:"replaying,omitempty"`
+	// Clips stay until the watcher takes on the next set, at its first game.
+	Clips     []ClipInfo `json:"clips"`
+	ClipsOf   int        `json:"clipsOf,omitempty"`
+	Replaying bool       `json:"replaying,omitempty"`
 }
 
 // ClipInfo is a saved clip, as the stream page shows it.
 type ClipInfo struct {
-	ID      int    `json:"id"`
-	Game    int    `json:"game"`
-	Caption string `json:"caption"`
-	// Seconds is how long it plays.
-	Seconds int `json:"seconds"`
-	// At is when its moment began.
-	At time.Time `json:"at"`
-	// Kind is "stock", "game" or "combo".
-	Kind string `json:"kind"`
-	// Entrant is who did it, 1 or 2, as the sides are now.
+	ID      int       `json:"id"`
+	Game    int       `json:"game"`
+	Caption string    `json:"caption"`
+	Seconds int       `json:"seconds"`
+	At      time.Time `json:"at"`
+	Kind    string    `json:"kind"`
+	// Entrant is 1 or 2, as the sides are now.
 	Entrant int `json:"entrant"`
-	// Dealt is the damage of the string that led to it, -1 if unknown;
-	// KOPercent the percent a stock was taken at, -1 if unknown.
-	Dealt     int `json:"dealt"`
-	KOPercent int `json:"koPercent"`
-	// KOEstimated is whether they were estimated: no read was sure of them.
+	// Dealt and KOPercent are -1 if unknown.
+	Dealt       int  `json:"dealt"`
+	KOPercent   int  `json:"koPercent"`
 	KOEstimated bool `json:"koEstimated,omitempty"`
-	// StringMs is how long the string took, first hit to last.
-	StringMs int `json:"stringMs"`
-	// InGame is how many seconds into its game it happened.
-	InGame int `json:"inGame"`
+	StringMs    int  `json:"stringMs"`
+	InGame      int  `json:"inGame"`
 }
 
 // Retrying is a save the watcher keeps trying.
 type Retrying struct {
-	// Since is when the first try failed.
 	Since time.Time `json:"since"`
 	Tries int       `json:"tries"`
 	Error string    `json:"error"`
@@ -210,50 +164,48 @@ type Session struct {
 	clipper  Clipper // nil for no clips
 	streamID int
 
-	set     *Set // the set being reported, nil for none
+	set     *Set
 	games   []Game
-	sides   []int    // the side of the screen each game's winner played on, -1 if it was saved before
-	left    [][2]int // the stocks each side had left at the end of each game, as the watcher saw
-	chars   [][2]int // each game's fighters on each side, 0 if unknown
-	lengths []int    // how long each game took in seconds, 0 if not seen
-	swapped bool     // entrant 1 is on the right
+	sides   []int // each game's winner's side, -1 if saved before the watcher took on the set
+	left    [][2]int
+	chars   [][2]int // 0 if unknown
+	lengths []int    // seconds, 0 if not seen
+	swapped bool
 	problem string
-	unsure  int  // the game the watcher couldn't make out, 0 for none
-	done    bool // the set has been reported
-	pending bool // a save start.gg failed, to retry
+	unsure  int // 0 for none
+	done    bool
+	pending bool
 	retry   Retrying
 
 	playing  bool
-	started  time.Time // when the game being played started
+	started  time.Time
 	stocks   [2]int
 	percents [2]int
-	fighters [2]int // the game's fighters on each side, 0 if unknown
+	fighters [2]int // 0 if unknown
 
 	mu      sync.Mutex // guards clips, which are saved in the background
 	clips   []Clip
 	clipDue time.Time
-	next    moment         // what the clip due shows
-	saving  sync.WaitGroup // clips being saved
-	clipID  int            // the last clip's ID: IDs aren't reused, even for another set
-	clipsOf int            // the set the clips are of
+	next    moment
+	saving  sync.WaitGroup
+	clipID  int // never reused, even for another set
+	clipsOf int
 
-	replay    sync.Mutex // held while replays play, so one waits for another
+	replay    sync.Mutex // held while replays play
 	replaying bool       // guarded by mu
 
 	lastStatus, lastTry time.Time
 }
 
-// NewSession reports what is played on a stream through api, saving and
-// playing clips with clipper if it isn't nil.
+// NewSession reports a stream's sets through api; clipper may be nil.
 func NewSession(api Octagon, clipper Clipper, streamID int) *Session {
 	return &Session{api: api, clipper: clipper, streamID: streamID, autoPlay: autoPlay}
 }
 
-// Seen takes each side's percent in the game being played, left then right,
-// for the stream page.
+// Seen takes each side's percent, left then right, for the stream page.
 func (s *Session) Seen(percents [2]int) { s.percents = percents }
 
-// Handle acts on what happened in the game.
+// Handle acts on the game's events.
 func (s *Session) Handle(ctx context.Context, events []Event) {
 	for _, e := range events {
 		switch e.Kind {
@@ -268,7 +220,6 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 		case GameWon, Unclear:
 			s.playing = false
 			if e.ButtonCheck && s.set != nil && len(s.games) == 0 && s.problem == "" {
-				// Players checking their controllers before game 1.
 				log.Info("Button check: not a game of the set", "set", s.set.ID)
 				s.dropClips()
 				continue
@@ -287,8 +238,6 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 	}
 }
 
-// adopt takes on the set on stream when a game starts, unless it is the one
-// already being reported.
 func (s *Session) adopt(ctx context.Context) {
 	set, ok, err := s.api.OnStream(ctx)
 	if err != nil {
@@ -323,7 +272,6 @@ func (s *Session) adopt(ctx context.Context) {
 	log.Info("Watching set", "set", set.ID, "left", set.Player1, "right", set.Player2, "games", s.winners())
 }
 
-// take starts from games saved on start.gg, which the watcher didn't see.
 func (s *Session) take(games []Game) {
 	s.games = games
 	s.sides, s.left, s.chars, s.lengths = make([]int, len(games)), make([][2]int, len(games)), make([][2]int, len(games)), make([]int, len(games))
@@ -333,8 +281,7 @@ func (s *Session) take(games []Game) {
 	s.problem, s.unsure = "", 0
 }
 
-// catchUp takes on games a TO saved on the set since the watcher last did,
-// as when they reported a game it wasn't sure of: start.gg has the score.
+// catchUp takes on games a TO saved since, as after an unsure game.
 func (s *Session) catchUp(ctx context.Context) {
 	if s.pending {
 		return // the watcher's own score isn't saved yet
@@ -351,7 +298,6 @@ func (s *Session) catchUp(ctx context.Context) {
 	s.take(games)
 }
 
-// sameWinners reports whether two lists of games have the same winners.
 func sameWinners(a, b []Game) bool {
 	if len(a) != len(b) {
 		return false
@@ -364,8 +310,6 @@ func sameWinners(a, b []Game) bool {
 	return true
 }
 
-// won records a game's winner and saves it, or reports the set once someone
-// has won it.
 func (s *Session) won(ctx context.Context, e Event) {
 	if s.set == nil || s.done || s.problem != "" {
 		return
@@ -384,7 +328,6 @@ func (s *Session) won(ctx context.Context, e Event) {
 	s.save(ctx, e.At)
 }
 
-// entrant is 1 or 2, the entrant playing on a side of the screen.
 func (s *Session) entrant(side int) int {
 	if (side == 0) != s.swapped {
 		return 1
@@ -392,7 +335,7 @@ func (s *Session) entrant(side int) int {
 	return 2
 }
 
-// watched is game i, which the watcher saw, as the sides now are.
+// watched is game i as the sides now are.
 func (s *Session) watched(i int) Game {
 	g := Game{Winner: s.entrant(s.sides[i])}
 	for side, n := range s.left[i] {
@@ -409,7 +352,6 @@ func (s *Session) watched(i int) Game {
 	return g
 }
 
-// winners are the winners of the set's games, 1 or 2.
 func (s *Session) winners() []int { return winners(s.games) }
 
 func winners(games []Game) []int {
@@ -420,7 +362,6 @@ func winners(games []Game) []int {
 	return out
 }
 
-// over reports whether someone has won the set.
 func (s *Session) over() bool {
 	var wins [3]int
 	for _, g := range s.games {
@@ -455,8 +396,7 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 	}
 }
 
-// moment is what a clip shows: the most important moment in it gives its
-// caption, and it starts before the first.
+// moment is what a clip shows: its biggest moment gives the caption.
 type moment struct {
 	game    int
 	caption string
@@ -465,14 +405,12 @@ type moment struct {
 	Moment
 }
 
-// knockOut is the moment a stock was taken.
 func (s *Session) knockOut(e Event) moment {
 	name, game := s.nameOn(1-e.Side), len(s.games)+1
 	from, at := e.At.Add(-koLead), e.At
 	m := Moment{Kind: "stock", Side: 1 - e.Side, Dealt: -1, KOPercent: -1}
 	if str := e.String; str.On {
-		// The KO was when the percent vanished: the stock is counted at the
-		// respawn. Show the whole string.
+		// The stock is counted at the respawn, after the KO.
 		at = str.KO
 		from = earliest(from, str.Start.Add(-stringLead))
 		m.Dealt, m.KOPercent, m.Took, m.KOEstimated = str.Dealt(), str.To, str.Last.Sub(str.Start), str.Estimated
@@ -485,7 +423,7 @@ func (s *Session) knockOut(e Event) moment {
 	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, from, m}
 }
 
-// combo is the moment a player's percent rose quickly: the other player's.
+// combo credits a spike in one side's percent to the other side.
 func (s *Session) combo(e Event) moment {
 	game := len(s.games) + 1
 	m := Moment{Kind: "combo", Side: 1 - e.Side, Dealt: e.To - e.From, KOPercent: -1, Took: spikeWithin, In: s.inGame(e.At)}
@@ -493,7 +431,6 @@ func (s *Session) combo(e Event) moment {
 		1, e.At.Add(-spikeWithin - spikeLead), m}
 }
 
-// inGame is how far into the game being played a time is.
 func (s *Session) inGame(at time.Time) time.Duration {
 	if s.started.IsZero() || at.Before(s.started) {
 		return 0
@@ -515,8 +452,6 @@ func latest(a, b time.Time) time.Time {
 	return a
 }
 
-// nameOn is the name of the player on a side of the screen, short enough for
-// a caption.
 func (s *Session) nameOn(side int) string {
 	name := ""
 	if s.set != nil {
@@ -534,8 +469,6 @@ func (s *Session) nameOn(side int) string {
 	return strings.ToUpper(name)
 }
 
-// clipSoon saves a clip shortly after a moment worth replaying. A moment
-// soon after another joins its clip.
 func (s *Session) clipSoon(at time.Time, m moment) {
 	if s.clipper == nil || s.set == nil || s.done {
 		return
@@ -543,7 +476,6 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.clipDue.IsZero() && at.After(s.clipDue) {
-		// The last clip is overdue, as no tick has saved it: save it now.
 		overdue := s.next
 		s.saving.Add(1)
 		go func() {
@@ -556,8 +488,6 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 		s.next = m
 	} else {
 		if m.rank >= s.next.rank {
-			// The bigger moment says what the clip is: a combo that ends
-			// in a stock is the stock's string.
 			s.next.caption, s.next.rank, s.next.Moment = m.caption, m.rank, m.Moment
 		}
 		if m.from.Before(s.next.from) {
@@ -567,13 +497,10 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 	s.clipDue = at.Add(clipDelay)
 }
 
-// autoPlay is whether new sessions play a set's clips on stream once it is
-// reported. Off for now: it was buggy at a live event. Clips are still saved,
-// for a TO to play one.
+// autoPlay is off: playing clips by itself was buggy live, so a TO picks them.
 const autoPlay = false
 
-// playClips plays the set's clips on stream, in the background, once any
-// that are due have been saved. Without autoPlay it only saves them.
+// playClips saves any clip due and, with autoPlay, plays the set's clips.
 func (s *Session) playClips() {
 	if s.clipper == nil {
 		return
@@ -590,12 +517,10 @@ func (s *Session) playClips() {
 		if !s.autoPlay {
 			return
 		}
-		// They stay, for a TO to play again until the next set.
 		s.play(s.savedClips())
 	}()
 }
 
-// savedClips are the set's clips saved so far, in the order they happened.
 func (s *Session) savedClips() []Clip {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -604,7 +529,6 @@ func (s *Session) savedClips() []Clip {
 	return clips
 }
 
-// play plays clips on stream, after any playing.
 func (s *Session) play(clips []Clip) {
 	if len(clips) == 0 {
 		return
@@ -624,8 +548,7 @@ func (s *Session) play(clips []Clip) {
 	}
 }
 
-// clear deletes a set's clips, as a TO asked: their files too. Clips of a
-// moment still to be saved are saved as usual.
+// clear deletes a set's clips and files; a clip still due is saved as usual.
 func (s *Session) clear(setID int) {
 	if setID == 0 || s.clipper == nil {
 		return
@@ -646,7 +569,6 @@ func (s *Session) clear(setID int) {
 	log.Info("A TO deleted the set's replays", "set", setID, "clips", len(clips))
 }
 
-// pick plays the clips a TO picked, in the background.
 func (s *Session) pick(ids []int) {
 	if s.clipper == nil || len(ids) == 0 {
 		return
@@ -667,15 +589,13 @@ func (s *Session) pick(ids []int) {
 	go s.play(clips)
 }
 
-// dropClips forgets the clips saved so far, and any due.
 func (s *Session) dropClips() {
 	s.mu.Lock()
 	s.clips, s.clipDue = nil, time.Time{}
 	s.mu.Unlock()
 }
 
-// saveClip saves the replay buffer as a clip of the set, showing m. The
-// file ends about when it's saved, at, and keeps at most longestClip.
+// saveClip saves the replay buffer, which ends about at.
 func (s *Session) saveClip(m moment, at time.Time) {
 	m.from = latest(m.from, at.Add(-longestClip))
 	file, err := s.clipper.Save()
@@ -689,9 +609,7 @@ func (s *Session) saveClip(m moment, at time.Time) {
 	s.mu.Unlock()
 }
 
-// Tick does what is due at a time: saving a clip, retrying a save, telling
-// the stream page what the watcher sees, and between games looking for the
-// set on stream.
+// Tick saves due clips, retries saves and sends the status.
 func (s *Session) Tick(ctx context.Context, now time.Time) {
 	s.mu.Lock()
 	due, next := !s.clipDue.IsZero() && !now.Before(s.clipDue), s.next
@@ -703,8 +621,7 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 		s.saving.Add(1)
 		go func() {
 			defer s.saving.Done()
-			// The buffer ends now, which can be long after the moment: the
-			// game's last stock is counted only once the HUD has gone.
+			// Can be long after the moment: a last stock counts once the HUD goes.
 			s.saveClip(next, now)
 		}()
 	}
@@ -719,8 +636,6 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 	}
 }
 
-// status tells the stream page what the watcher sees, and picks up a TO's
-// swap of the players' sides.
 func (s *Session) status(ctx context.Context, now time.Time) {
 	st := Status{
 		StreamID: s.streamID, Swapped: s.swapped, Playing: s.playing, Stocks: s.stocks, Percents: [2]int{-1, -1},

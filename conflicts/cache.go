@@ -5,7 +5,6 @@ import (
 	"github.com/AaronLieb/octagon/startgg"
 )
 
-// conflictCache holds pre-computed data for faster conflict resolution
 type conflictCache struct {
 	playerIndexMap map[startgg.ID]int
 	conflictSets   []*brackets.Set
@@ -20,13 +19,11 @@ func newConflictCache(players []brackets.Player, bracket *brackets.Bracket) *con
 		setRoundMap:    buildRoundMap(bracket),
 	}
 
-	// Pre-compute player index lookups
 	for i, player := range players {
 		cache.playerIndexMap[player.ID] = i
 		cache.stringCache[player.ID] = startgg.ToString(player.ID)
 	}
 
-	// Pre-filter sets that could have conflicts
 	for _, set := range bracket.Sets {
 		if set != nil {
 			cache.conflictSets = append(cache.conflictSets, set)
@@ -44,9 +41,7 @@ func (c *conflictCache) idString(id any) string {
 	return startgg.ToString(id)
 }
 
-// buildRoundMap creates a set-to-round mapping from a bracket.
-// Round numbers are 1-indexed to match brackets.ParseRound, Round.String,
-// and brackets.RoundFromStartGG — so the first winners round is WR1, not WR0.
+// buildRoundMap maps each set to its round, 1-indexed as brackets.ParseRound and Round.String are.
 func buildRoundMap(bracket *brackets.Bracket) map[*brackets.Set]brackets.Round {
 	roundMap := make(map[*brackets.Set]brackets.Round)
 	for i, sets := range bracket.WinnersRounds {

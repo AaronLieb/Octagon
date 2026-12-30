@@ -15,7 +15,7 @@ const (
 	longestSet  = 60 * time.Minute
 )
 
-// setLength is how long a set took, and whether that can be believed.
+// setLength reports false when the set's times can't be believed.
 func setLength(s Set) (time.Duration, bool) {
 	if s.StartedAt.IsZero() || s.CompletedAt.IsZero() {
 		return 0, false
@@ -27,23 +27,15 @@ func setLength(s Set) (time.Duration, bool) {
 // Options are the rules for the awards.
 type Options struct {
 	// MinAttended is how many Octagons a player needs for every award but attendance.
-	MinAttended int
-	// MinBo5Sets is how many best-of-5 sets a player needs for the game 5 award.
-	MinBo5Sets int
-	// MinCharacterSets is how many sets a character must be played in to count.
+	MinAttended      int
+	MinBo5Sets       int
 	MinCharacterSets int
 	// MaxRivalWinRate is the most sets either player of a rivalry may have won.
 	MaxRivalWinRate float64
-	// MinDeciders is how many deciding games a player needs for the clutch award.
-	MinDeciders int
-	// MinTimedSets is how many timed best-of-5 sets a player needs for the
-	// longest sets award.
-	MinTimedSets int
-	// MinComebackSets is how many sets a player needs to have been behind in
-	// for the comeback award.
+	MinDeciders     int
+	MinTimedSets    int
 	MinComebackSets int
-	// MinImprovedAttended is how many Octagons a player needs for most improved,
-	// and ImprovedWindow how many of their first and last are compared.
+	// ImprovedWindow is how many of a player's first and last Octagons are compared.
 	MinImprovedAttended, ImprovedWindow int
 	// Resolve maps a player's alternate account to their main one.
 	Resolve func(playerID string) string
@@ -57,27 +49,20 @@ var DefaultOptions = Options{
 
 // Player is what a player did over the Octagons.
 type Player struct {
-	ID  string
-	Tag string // the latest one they used
-	// Attended is how many Octagons they played a set at.
-	Attended int
-	// Bo5Sets and Game5s are their best-of-5 sets, and how many went to game 5.
+	ID              string
+	Tag             string
+	Attended        int
 	Bo5Sets, Game5s int
-	// CharacterSets is how many sets they played each character in, by character ID.
-	CharacterSets map[int]int
-	// Behind is the sets they were one game from losing at the start: they lost
-	// game 1 of a best-of-3, or games 1 and 2 of a best-of-5. Comebacks are the
-	// ones they won anyway.
+	CharacterSets   map[int]int
+	// Behind counts sets they were one game from losing at the start; Comebacks,
+	// the ones of those they won.
 	Comebacks, Behind int
-	// DecidersWon of Deciders: the last possible game of a set, like game 5 of a best-of-5.
+	// Deciders are the last possible games of their sets, like game 5 of a best-of-5.
 	Deciders, DecidersWon int
-	// TimedBo5s are their best-of-5 sets with believable times, which took
-	// Bo5Time in all.
-	TimedBo5s int
-	Bo5Time   time.Duration
-	// Nights are the Octagons they played at, oldest first.
-	Nights []Night
-	// BestLosersRun is the most losers bracket sets they won in one bracket.
+	// TimedBo5s are best-of-5 sets with believable times, which took Bo5Time in all.
+	TimedBo5s     int
+	Bo5Time       time.Duration
+	Nights        []Night
 	BestLosersRun LosersRun
 }
 
@@ -121,7 +106,7 @@ type Rivalry struct {
 	Players [2]*Player
 	Sets    int
 	Games   int
-	Wins    [2]int // sets won by each
+	Wins    [2]int
 }
 
 // Stats is everything the awards are worked out from.
@@ -174,15 +159,14 @@ func (st *Stats) player(e Entrant) *Player {
 	return p
 }
 
-// addSet counts a set. nights collects how players did at its Octagon, and
-// losers the losers bracket sets they won in its bracket.
+// addSet counts a set; nights and losers collect per-player results for its bracket.
 func (st *Stats) addSet(s Set, nights map[string]*Night, losers map[string]int) {
 	if s.State != 3 || len(s.Entrants) != 2 || s.Entrants[0].PlayerID == "" || s.Entrants[1].PlayerID == "" {
 		return
 	}
 	a, b, ok := scores(s)
 	if !ok {
-		return // a DQ, or a score that can't be read
+		return
 	}
 	players := [2]*Player{st.player(s.Entrants[0]), st.player(s.Entrants[1])}
 	if players[0] == players[1] {
@@ -254,8 +238,7 @@ func (st *Stats) addSet(s Set, nights map[string]*Night, losers map[string]int) 
 	}
 }
 
-// scores returns the games each entrant won, in entrant order where it's
-// known. It reports false for a DQ.
+// scores reports false for a DQ.
 func scores(s Set) (a, b int, ok bool) {
 	if strings.Contains(strings.ToUpper(s.Score), "DQ") {
 		return 0, 0, false
@@ -276,8 +259,8 @@ func scores(s Set) (a, b int, ok bool) {
 	return parseScore(s.Score)
 }
 
-// parseScore reads a score like "Alice 3 - TS | Bob 2". Tags may contain
-// " - " and numbers, so it finds the one split where both sides end in a number.
+// parseScore reads "Alice 3 - TS | Bob 2". Tags may contain " - " and numbers,
+// so it finds the one split where both sides end in a number.
 func parseScore(score string) (a, b int, ok bool) {
 	found := false
 	for i := 0; ; {
@@ -311,8 +294,8 @@ func lastNumber(s string) (int, bool) {
 	return n, err == nil
 }
 
-// bestOf is 3 or 5, from the games the winner needed, or 0 if the score
-// doesn't say. start.gg's totalGames can't be used: it is 5 for every set.
+// bestOf is 3, 5, or 0 if the score doesn't say. start.gg's totalGames is 5
+// for every set, so it can't be used.
 func bestOf(a, b int) int {
 	switch max(a, b) {
 	case 3:

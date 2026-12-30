@@ -5,9 +5,8 @@ import (
 	"image/color"
 )
 
-// input turns a box of an image into a network's input: RGB in 0..1,
-// channels first, w x h, scaled down by averaging each output pixel's area of
-// the box, as OpenCV's INTER_AREA does. Boxes are never smaller than inputs.
+// input scales a box down to a network's input like OpenCV's INTER_AREA, as
+// the model was trained on: RGB in 0..1, channels first.
 func input(img image.Image, r image.Rectangle, w, h int) []float32 {
 	sw, sh := r.Dx(), r.Dy()
 	src := make([]float32, 3*sw*sh)
@@ -44,8 +43,6 @@ type weight struct {
 	w float64
 }
 
-// areaWeights gives, for each of n output pixels, the source pixels it covers
-// out of m and how much of each, summing to 1.
 func areaWeights(m, n int) [][]weight {
 	scale := float64(m) / float64(n)
 	out := make([][]weight, n)

@@ -1,5 +1,9 @@
 // Package watcher follows Super Smash Bros. Ultimate games on a stream from
 // what the HUD shows (package hud), and reports their results to start.gg.
+//
+// Accuracy comes first: a wrong report is worse than none, so anything the
+// rules can't call is Unclear and left to a TO. Don't loosen a rule without
+// running `octagon stream test` over a whole VOD.
 package watcher
 
 import (
@@ -10,128 +14,93 @@ import (
 	"github.com/AaronLieb/octagon/hud"
 )
 
-// Tunables. Frames come a few times a second.
 const (
-	// window is how far back reads are smoothed over.
-	window = time.Second
-	// sure is how sure the reader must be of a read for it to count.
-	sure = 0.9
-	// startAfter is how long both players must be shown at 0% for a game to start.
+	window     = time.Second
+	sure       = 0.9
 	startAfter = time.Second
-	// goneAfter is how long the HUD must be away for a game to be over.
-	goneAfter = 3 * time.Second
-	// lastKO is how much sooner than the winner's the loser's percent must
-	// vanish for the game to have ended on a KO. At GAME! the winner's stays
-	// up for a few seconds; at a timeout, both go together.
+	goneAfter  = 3 * time.Second
+	// lastKO: at GAME! the winner's percent stays up a few seconds after the
+	// loser's; at a timeout both go together.
 	lastKO = time.Second
-	// minGame is shorter than any real game. Shorter ones are players
-	// resetting a game, by taking their own stocks.
+	// minGame: shorter games are players resetting by taking their own stocks.
 	minGame = 75 * time.Second
-	// buttonCheck is how short a game must be to be a button check: players
-	// trying their controllers before a set, then taking their own stocks
-	// at 0%.
+	// buttonCheck: players try their controllers before a set, then take
+	// their own stocks at 0%.
 	buttonCheck = 90 * time.Second
-	// spikeRise and spikeWithin define a cool moment: a player's percent rising
-	// by spikeRise within spikeWithin.
 	spikeRise   = 40
 	spikeWithin = 2 * time.Second
-	// maxRise is more than any real rise within spikeWithin: a bigger one is a misread.
-	maxRise = 150
-	// stringGap ends a string of hits: the damage before a stock was taken
-	// counts from when the player last went this long without being hit,
-	// last hit back, or respawned. A player launched at high percent takes
-	// seconds to come back, and is hit again as they do (SS203 0:57 to 1:12:
-	// 100% to 166%, 6.5 s of it recovering from a launch at 133%).
+	maxRise     = 150
+	// stringGap is long because a player launched at high percent takes
+	// seconds to come back, and is edgeguarded as they do.
 	stringGap = 8 * time.Second
-	// A rise of more than maxHit, plus maxRate a second since the last read
-	// taken, is a misread: the reader has read 18.2% as 182.
-	maxHit  = 70
-	maxRate = 30
-	// koWithin is the most a stock is counted after its KO, when its
-	// percent was last read hidden.
+	// A rise of more than maxHit plus maxRate a second is a misread, such as
+	// 18.2% read as 182.
+	maxHit   = 70
+	maxRate  = 30
 	koWithin = 8 * time.Second
-	// clockDelay is how long after a game starts (when the watcher sees both
-	// players at 0% for startAfter) its clock starts: after 3, 2, 1, GO!
-	// Measured at 2 to 2.5 s on eight games of Scrims Showdown 203.
+	// clockDelay is from when the watcher sees a game start to GO!, measured
+	// on a VOD.
 	clockDelay = 2300 * time.Millisecond
-	// clockSlack is how far the clock's end may be from where clockDelay puts it.
 	clockSlack = 1500 * time.Millisecond
-	// afterTime is how long after the clock runs out the HUD can still be up,
-	// for TIME! and the start of sudden death. Ending later, the game was
-	// paused, so the clock's end isn't known.
-	afterTime = 10 * time.Second
-	// suddenDeath is the percent both players are at in sudden death.
+	// afterTime covers TIME! and the start of sudden death; a HUD up longer
+	// means the game was paused, so the clock's end isn't known.
+	afterTime   = 10 * time.Second
 	suddenDeath = 300
-	// The VS screen names the fighters for about 2 s, ending 3 to 5 s before
-	// the game starts. They count if read namesSeen times within namesFor.
+	// The VS screen names the fighters for about 2 s, 3 to 5 s before a game.
 	namesFor  = 20 * time.Second
 	namesSeen = 3
-	// nameSure is how sure of each letter a name's read must be. The match
-	// to a fighter's name and the vote over frames make up for a low bar:
-	// over the VOD, no frame passing it named the wrong fighter.
+	// nameSure is low because matching to a fighter's name and the vote over
+	// frames make up for it.
 	nameSure = 0.5
 )
 
-// EventKind says what happened.
+// EventKind says what an Event is.
 type EventKind int
 
 const (
-	// GameStarted: both players are in, at 0%, with Stocks each, playing
-	// Characters if the VS screen named them.
+	// GameStarted has Stocks each and Characters if the VS screen named them.
 	GameStarted EventKind = iota
-	// StockLost: Side lost a stock and has Stocks left.
+	// StockLost: Side has Stocks left.
 	StockLost
-	// Spike: Side's percent rose quickly, From to To. A cool moment.
+	// Spike: Side's percent rose quickly, From to To.
 	Spike
-	// GameWon: Side won the game, with Stocks left. OnTime means it was won
-	// when the clock ran out, and the loser had LoserStocks left.
+	// GameWon: Side won with Stocks left.
 	GameWon
-	// Unclear: a game ended in a way the watcher can't call, such as a
-	// timeout, a quit or a disconnect. Reason says what was seen.
+	// Unclear: a game ended in a way the watcher can't call; Reason says why.
 	Unclear
 )
 
-// Event is something that happened in a game. Side is 0 for the player on
-// the left of the HUD, 1 for the right.
+// Event is something that happened in a game. Side is 0 left, 1 right.
 type Event struct {
-	Kind     EventKind
-	At       time.Time
-	Side     int
-	Stocks   int
-	From, To int
-	Reason   string
-	// OnTime and LoserStocks are for a GameWon when the clock ran out.
+	Kind        EventKind
+	At          time.Time
+	Side        int
+	Stocks      int
+	From, To    int
+	Reason      string
 	OnTime      bool
 	LoserStocks int
-	// Characters are the fighters of a GameStarted, left then right: their
-	// start.gg IDs, 0 if unknown.
+	// Characters are start.gg IDs, left then right, 0 if unknown.
 	Characters [2]int
-	// String is the damage Side took in the string that ended in a
-	// StockLost: unknown (On false) when no percent was read.
+	// String led to a StockLost; On is false when no percent was read.
 	String String
-	// ButtonCheck marks the end (GameWon or Unclear) of a game under
-	// buttonCheck long in which more than half of the stocks lost were lost
-	// at 0%. Before a set's first game, it was players checking their
-	// controllers, not a game of the set.
+	// ButtonCheck marks a game that ended under buttonCheck long with more
+	// than half its stocks lost at 0%: before game 1, not a game of the set.
 	ButtonCheck bool
 }
 
-// String is a run of hits on a player, none more than stringGap after the
-// last, and none of theirs back between: what led up to a stock being taken.
+// String is a run of hits on a player that led to a stock: none more than
+// stringGap after the last, and none of theirs back between.
 type String struct {
-	On bool
-	// From is the percent before its first hit, To after its last.
+	On       bool
 	From, To int
-	// Start is when its first hit landed, Last its last shown. KO is when
-	// the percent vanished, at the hit that took the stock: its damage never
-	// shows.
+	// KO is when the percent vanished: the KO hit's damage never shows.
 	Start, Last, KO time.Time
-	// Estimated is whether To, the KO's percent, was only estimated: no
-	// read was sure of it.
+	// Estimated means no read was sure of To.
 	Estimated bool
 }
 
-// Dealt is the damage the string dealt before the hit that took the stock.
+// Dealt is the damage before the hit that took the stock.
 func (s String) Dealt() int { return s.To - s.From }
 
 type read struct {
@@ -139,40 +108,37 @@ type read struct {
 	hud.Reading
 }
 
-// Tracker turns HUD reads into game events. The zero value is ready to use,
-// and leaves every timeout for a TO.
+// Tracker turns HUD reads into game events. Its zero value leaves every
+// timeout Unclear.
 type Tracker struct {
-	// Timer is the game clock of the ruleset, such as 7 minutes. When it runs
-	// out, the player with more stocks wins, or with as many, the one at the
-	// lower percent: sudden death doesn't count. 0 leaves timeouts Unclear.
+	// Timer is the ruleset's game clock. When it runs out, more stocks wins,
+	// then the lower percent; sudden death doesn't count.
 	Timer time.Duration
 
 	reads    []read
 	playing  bool
-	stocks   [2]int       // stocks left in the game being played
-	lastSeen time.Time    // when the HUD was last shown
-	shownAt  [2]time.Time // when each player's percent and stocks were last both shown
-	started  time.Time    // when the game started
-	since    time.Time    // when both players were first seen at 0% before a game
-	percents [2][]sample  // recent sure percents, for spikes
-	spiked   [2]time.Time // when each player's last spike was
-	last     snapshot     // the last time both players were read in full
-	sudden   bool         // the game went to sudden death
-	peak     [2]int       // each player's highest percent since they last lost a stock
-	lost     int          // stocks lost in the game
-	atZero   int          // of them, lost without taking damage
-	names    []names      // the fighters the VS screen named, since the last game
-	decoders [2]decoder   // each player's percents through this stock
-	hidden   [2]time.Time // when each player's percent last began to read hidden, as at a KO
+	stocks   [2]int
+	lastSeen time.Time
+	shownAt  [2]time.Time // when percent and stocks were last both shown
+	started  time.Time
+	since    time.Time // when both were first seen at 0% before a game
+	percents [2][]sample
+	spiked   [2]time.Time
+	last     snapshot // the last time both players were read in full
+	sudden   bool
+	peak     [2]int // since the last stock lost
+	lost     int
+	atZero   int // stocks lost without taking damage
+	names    []names
+	decoders [2]decoder
+	hidden   [2]time.Time // when the percent last began to read hidden, as at a KO
 }
 
-// names are the fighters named on the VS screen in a frame.
 type names struct {
 	at  time.Time
 	ids [2]int
 }
 
-// snapshot is both players' stocks and percents at a moment.
 type snapshot struct {
 	at       time.Time
 	stocks   [2]int
@@ -184,8 +150,8 @@ type sample struct {
 	n  int
 }
 
-// Add takes the HUD read from a frame shown at a time, and returns what
-// happened. Frames must come in order.
+// Add takes a frame's HUD read and returns what happened. Frames must come
+// in order.
 func (t *Tracker) Add(at time.Time, r hud.Reading) []Event {
 	t.reads = append(t.reads, read{at, r})
 	for len(t.reads) > 0 && at.Sub(t.reads[0].at) > window {
@@ -198,8 +164,7 @@ func (t *Tracker) Add(at time.Time, r hud.Reading) []Event {
 	return t.wait(at)
 }
 
-// wait looks for the start of a game: both players shown at 0% with the
-// same number of stocks, for startAfter.
+// wait looks for a clean start: both at 0% with equal stocks, for startAfter.
 func (t *Tracker) wait(at time.Time) []Event {
 	p0, ok0 := t.percent(0)
 	p1, ok1 := t.percent(1)
@@ -228,15 +193,15 @@ func (t *Tracker) wait(at time.Time) []Event {
 	return []Event{{Kind: GameStarted, At: at, Stocks: s0, Characters: chars}}
 }
 
-// named notes the fighters the VS screen names, if it is up: both sides
-// must read as fighters or Miis, so that other screens with names don't count.
+// named requires both sides to read as fighters or Miis, so that other
+// screens with names, like character select, don't count.
 func (t *Tracker) named(at time.Time, r hud.Reading) {
 	var ids [2]int
 	for side := range ids {
 		if r[side].NameSure < nameSure {
 			return
 		}
-		id, ok := characters.FromScreen(r[side].Name) // a Mii is taken to be a Brawler
+		id, ok := characters.FromScreen(r[side].Name)
 		if !ok {
 			return
 		}
@@ -245,9 +210,8 @@ func (t *Tracker) named(at time.Time, r hud.Reading) {
 	t.names = append(t.names, names{at, ids})
 }
 
-// fighters are the fighters the VS screen named before a game: on each
-// side, the one read most in the namesFor before it, if read at least
-// namesSeen times and twice as often as any other.
+// fighters needs a fighter read namesSeen times and twice as often as any
+// other.
 func (t *Tracker) fighters(at time.Time) [2]int {
 	var out [2]int
 	for side := range out {
@@ -278,7 +242,7 @@ func (t *Tracker) play(at time.Time) []Event {
 	p0, ok0 := t.percent(0)
 	p1, ok1 := t.percent(1)
 	if t.Timer > 0 && ok0 && ok1 && p0 >= suddenDeath && p1 >= suddenDeath && !t.sudden && t.atClockEnd(at) {
-		// The clock ran out on tied stocks. What follows doesn't count.
+		// Sudden death: what follows doesn't count.
 		t.sudden = true
 		t.stocks = t.last.stocks
 	}
@@ -300,9 +264,7 @@ func (t *Tracker) play(at time.Time) []Event {
 		if !t.sudden {
 			t.decode(at, side)
 		}
-		// A player is still in while both their percent and their stocks
-		// show, whether or not the percent's digits read surely: at a last
-		// KO either can go first.
+		// At a last KO either the percent or the stocks can go first.
 		if t.percentShown(side) {
 			shown = true
 			if _, ok := t.stockCount(side); ok {
@@ -331,33 +293,28 @@ func (t *Tracker) play(at time.Time) []Event {
 		return events
 	}
 
-	// The HUD has gone: the game is over.
 	t.playing = false
 	t.reads = nil
 	result := t.result(at)
 	if loser := 1 - result.Side; result.Kind == GameWon && !result.OnTime && t.stocks[loser] > 0 {
-		// The last KO, which no read of the stocks showed.
+		// No read of the stocks showed the last KO.
 		t.lose(loser)
 		events = append(events, Event{Kind: StockLost, At: t.shownAt[loser], Side: loser, Stocks: 0, String: t.knockedOutBy(t.shownAt[loser], loser)})
 	} else if loser, losers := t.knockedOut(); result.Kind == Unclear && losers == 1 && t.stocks[loser] > 0 {
-		// A game too short to call still ended on a KO, for a button check.
+		// Counted so a button check can be recognized.
 		t.lose(loser)
 	}
 	result.ButtonCheck = at.Sub(t.started) < buttonCheck && t.lost > 0 && 2*t.atZero > t.lost
 	return append(events, result)
 }
 
-// decode gives a player's decoder this frame's read of their percent, and
-// notes when it begins to read hidden: at a KO it is hidden for under a
-// second.
 func (t *Tracker) decode(at time.Time, side int) {
 	r := t.reads[len(t.reads)-1].Reading[side]
 	if r.Percent < 0 {
 		if r.PercentSure < sure {
 			return
 		}
-		// The first frame surely hidden: one before may be hidden, unsurely
-		// (SS203 2:08:43).
+		// The frame before may be hidden, unsurely.
 		if prev := t.reads; len(prev) < 2 || !surelyHidden(prev[len(prev)-2].Reading[side]) {
 			d := &t.decoders[side]
 			d.hidden(at)
@@ -376,10 +333,9 @@ func (t *Tracker) decode(at time.Time, side int) {
 	t.decoders[side].add(at, guesses)
 }
 
-// respawned says whether a player can have just lost a stock: their stock
-// icon goes as they respawn at 0%, so their percent reads 0 or hidden, or
-// vanished at a KO within koWithin. A stock icon misread for a second
-// while a percent stays shown isn't a stock lost (SS203 1:33:02, at 38%).
+// respawned says whether a player can have just lost a stock. The stock icon
+// goes at the respawn, not the KO, and is sometimes misread for a second
+// while the percent stays shown.
 func (t *Tracker) respawned(at time.Time, side int) bool {
 	if p, ok := t.percent(side); !ok || p == 0 {
 		return true
@@ -387,19 +343,15 @@ func (t *Tracker) respawned(at time.Time, side int) bool {
 	return !t.hidden[side].IsZero() && at.Sub(t.hidden[side]) <= koWithin
 }
 
-// surelyHidden says whether a read surely shows no percent.
 func surelyHidden(s hud.Side) bool { return s.Percent < 0 && s.PercentSure >= sure }
 
-// knockedOutBy is the string that ended in a player's stock being taken,
-// counted at a time when its icon goes at the respawn. The next starts from
-// there.
 func (t *Tracker) knockedOutBy(at time.Time, side int) String {
 	d := &t.decoders[side]
 	ko := t.hidden[side]
-	answered := t.decoders[1-side].rises() // the player's hits back
+	answered := t.decoders[1-side].rises()
 	s, estimated := d.end(ko, answered)
 	if at.Sub(ko) > koWithin || ko.Before(s.Last) {
-		ko = time.Time{} // not seen to vanish
+		ko = time.Time{}
 		s, estimated = d.end(ko, answered)
 	}
 	s = s.endedAt(ko)
@@ -408,9 +360,8 @@ func (t *Tracker) knockedOutBy(at time.Time, side int) String {
 	return s
 }
 
-// endedAt ends a string with the KO at a time, when the percent vanished:
-// zero if it wasn't seen to. A KO more than stringGap after the last hit
-// came alone.
+// endedAt takes a zero ko if the percent wasn't seen to vanish. A KO over
+// stringGap after the last hit came alone.
 func (s String) endedAt(ko time.Time) String {
 	if !s.On {
 		return s
@@ -425,7 +376,6 @@ func (s String) endedAt(ko time.Time) String {
 	return s
 }
 
-// lose counts a stock a player lost, and whether they had taken damage.
 func (t *Tracker) lose(side int) {
 	t.lost++
 	if t.peak[side] == 0 {
@@ -434,14 +384,8 @@ func (t *Tracker) lose(side int) {
 	t.peak[side] = 0
 }
 
-// result says who won a game that has just ended, if it ended on a last KO.
-// The loser has had their stocks read as 0, or was on their last stock and
-// their percent or stocks vanished at least lastKO before the winner's. The winner
-// must have stocks left.
 func (t *Tracker) result(at time.Time) Event {
 	loser, losers := t.knockedOut()
-	// The HUD was still up when the clock ran out, and both players' panels
-	// went together, as at TIME!
 	together := t.shownAt[0].Sub(t.shownAt[1]).Abs() < lastKO
 	timedOut := t.Timer > 0 && t.atClockEnd(t.lastSeen)
 	switch {
@@ -450,8 +394,7 @@ func (t *Tracker) result(at time.Time) Event {
 	case t.sudden:
 		return t.onTime(at)
 	case losers == 0 && timedOut && together:
-		// Both players were read in full until the end: nobody was knocked
-		// out without their stock icon having gone yet.
+		// Otherwise a KO whose stock icon hadn't gone yet could be missed.
 		if t.last.at.Before(t.lastSeen.Add(-window)) {
 			return Event{Kind: Unclear, At: at, Reason: "the clock ran out, but the stocks and percents at the end couldn't be read"}
 		}
@@ -469,10 +412,9 @@ func (t *Tracker) result(at time.Time) Event {
 	return Event{Kind: GameWon, At: at, Side: winner, Stocks: t.stocks[winner]}
 }
 
-// knockedOut is who lost the game on a last KO, and how many players look
-// like they did. The loser has had their stocks read as 0, or was on their
-// last stock and their percent or stocks vanished at least lastKO before the
-// winner's, who has stocks left.
+// knockedOut is who lost on a last KO, and how many look like they did: their
+// stocks read 0, or on their last stock their panel vanished lastKO before
+// the winner's.
 func (t *Tracker) knockedOut() (loser, losers int) {
 	for side := range 2 {
 		other := 1 - side
@@ -488,15 +430,11 @@ func (t *Tracker) knockedOut() (loser, losers int) {
 	return loser, losers
 }
 
-// atClockEnd reports whether a time is when the game's clock ran out, if it
-// wasn't paused, or the few seconds after.
 func (t *Tracker) atClockEnd(at time.Time) bool {
 	end := t.started.Add(clockDelay + t.Timer)
 	return !at.Before(end.Add(-clockSlack)) && !at.After(end.Add(afterTime))
 }
 
-// onTime says who won when the clock ran out: who had more stocks, or with
-// as many, the lower percent.
 func (t *Tracker) onTime(at time.Time) Event {
 	s, p := t.last.stocks, t.last.percents
 	winner := 0
@@ -511,14 +449,11 @@ func (t *Tracker) onTime(at time.Time) Event {
 		Reason: fmt.Sprintf("on time: %d stocks at %d%% to %d at %d%%", s[winner], p[winner], s[loser], p[loser])}
 }
 
-// spike reports a cool moment when a player's percent has risen by
-// spikeRise within spikeWithin, at most once per spikeWithin.
 func (t *Tracker) spike(at time.Time, side, p int) []Event {
 	s := append(t.percents[side], sample{at, p})
 	for len(s) > 0 && at.Sub(s[0].at) > spikeWithin {
 		s = s[1:]
 	}
-	// A KO takes the percent back to 0: only rises since the last drop count.
 	for i := len(s) - 1; i > 0; i-- {
 		if s[i].n < s[i-1].n {
 			s = s[i:]
@@ -527,7 +462,7 @@ func (t *Tracker) spike(at time.Time, side, p int) []Event {
 	}
 	t.percents[side] = s
 	if rise := p - s[0].n; rise > maxRise {
-		t.percents[side] = s[:len(s)-1] // a misread: forget it
+		t.percents[side] = s[:len(s)-1] // a misread
 	} else if rise >= spikeRise && at.Sub(t.spiked[side]) > spikeWithin {
 		t.spiked[side] = at
 		return []Event{{Kind: Spike, At: at, Side: side, From: s[0].n, To: p}}
@@ -535,8 +470,7 @@ func (t *Tracker) spike(at time.Time, side, p int) []Event {
 	return nil
 }
 
-// Percents are each side's percent in the game being played, left then
-// right: -1 while it isn't shown, as after a KO, and between games.
+// Percents are left then right, -1 while not shown.
 func (t *Tracker) Percents() [2]int {
 	out := [2]int{-1, -1}
 	if !t.playing {
@@ -550,8 +484,7 @@ func (t *Tracker) Percents() [2]int {
 	return out
 }
 
-// percent is a player's percent over the window: the value most sure reads
-// agree on, if more than half of all reads do. A hidden percent is not ok.
+// percent is what most sure reads in the window agree on, if over half do.
 func (t *Tracker) percent(side int) (int, bool) {
 	return t.vote(func(r hud.Reading) (int, bool) {
 		s := r[side]
@@ -559,8 +492,8 @@ func (t *Tracker) percent(side int) (int, bool) {
 	})
 }
 
-// percentShown says whether a player's percent is up over the window, its
-// digits read surely or not: most reads surely see one.
+// percentShown is whether a percent is up, however sure its digits are: a
+// clear percent over a busy background is up for sure, its digits not.
 func (t *Tracker) percentShown(side int) bool {
 	up, ok := t.vote(func(r hud.Reading) (int, bool) {
 		s := r[side]
@@ -572,8 +505,6 @@ func (t *Tracker) percentShown(side int) bool {
 	return ok && up == 1
 }
 
-// stockCount is a player's stocks over the window, as percent is. While the
-// stocks are hidden it is not ok.
 func (t *Tracker) stockCount(side int) (int, bool) {
 	return t.vote(func(r hud.Reading) (int, bool) {
 		s := r[side]

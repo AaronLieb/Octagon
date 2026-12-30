@@ -15,14 +15,13 @@ func TestNewConflictCache(t *testing.T) {
 	bracket := &brackets.Bracket{
 		Sets: []*brackets.Set{
 			{Player1: 1, Player2: 2},
-			nil, // Should be filtered out
+			nil,
 			{Player1: 2, Player2: 1},
 		},
 	}
 
 	cache := newConflictCache(players, bracket)
 
-	// Test player index map
 	if cache.playerIndexMap[int64(123)] != 0 {
 		t.Error("Expected player 123 at index 0")
 	}
@@ -30,12 +29,10 @@ func TestNewConflictCache(t *testing.T) {
 		t.Error("Expected player 456 at index 1")
 	}
 
-	// Test string cache
 	if cache.stringCache[int64(123)] != "123" {
 		t.Error("Expected string cache for player 123")
 	}
 
-	// Test conflict sets (should filter out nil)
 	if len(cache.conflictSets) != 2 {
 		t.Errorf("Expected 2 conflict sets, got %d", len(cache.conflictSets))
 	}
@@ -61,14 +58,12 @@ func TestCheckCached(t *testing.T) {
 		},
 	}
 
-	// Test matching
 	if !conflict.checkCached(int64(123), int64(456), cache) {
 		t.Error("Expected cached conflict check to match")
 	}
 
-	// Test fallback for uncached ID
-	conflict.Players[0].ID = int64(999) // Not in cache
-	// This should work because checkCached falls back to ToString for uncached IDs
+	conflict.Players[0].ID = int64(999)
+	// checkCached falls back to ToString for uncached IDs.
 	if conflict.checkCached(int64(999), int64(456), cache) {
 		t.Error("Expected no match when one player is not in bracket")
 	}

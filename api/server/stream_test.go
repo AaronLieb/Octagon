@@ -15,7 +15,7 @@ func TestSaveProgress(t *testing.T) {
 	}{
 		{"games so far", `[{"winner":1,"p1Char":"Mario","p2Char":"Fox"}]`, `[map[entrant1Score:0 entrant2Score:0 gameNum:1 selections:[map[characterId:1302 entrantId:11] map[characterId:1286 entrantId:22]] stageId:<nil> winnerId:11]]`},
 		{"with stocks left", `[{"winner":2,"p2Stocks":2}]`, `[map[entrant1Score:0 entrant2Score:2 gameNum:1 selections:<nil> stageId:<nil> winnerId:22]]`},
-		// After undoing every game: start.gg ignores no games, so send one with no winner.
+		// start.gg ignores an empty game list, so 0 - 0 is one game with no winner.
 		{"back to 0 - 0", `[]`, `[map[entrant1Score:0 entrant2Score:0 gameNum:1 selections:<nil> stageId:<nil> winnerId:<nil>]]`},
 	}
 	for _, tt := range tests {

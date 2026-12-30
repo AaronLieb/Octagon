@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-// printConflicts displays conflict information
 func printConflicts(conflicts []Conflict) {
 	for _, con := range conflicts {
 		label := fmt.Sprintf("p%d", con.Priority)
@@ -23,9 +22,7 @@ func printConflicts(conflicts []Conflict) {
 	}
 }
 
-// printUnresolved prints unresolved conflicts and unfulfilled set requests
-// in a single pass, routing each to the formatter appropriate for its kind
-// so nothing is listed twice.
+// printUnresolved prints unresolved conflicts and set requests, each once.
 func printUnresolved(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) {
 	unresolved := ListUnresolved(bracket, conflicts, players)
 	if len(unresolved) == 0 {
@@ -45,15 +42,9 @@ func printUnresolved(bracket *brackets.Bracket, conflicts []Conflict, players []
 	printSetRequests(bracket, setRequests, players)
 }
 
-// printSetRequests displays a set of unfulfilled set requests along with
-// the round in which each requested pair is currently scheduled to meet
-// (or "—" if they are not scheduled to meet at all). The caller is
-// expected to pass only unresolved requests — this function doesn't
-// re-check fulfillment.
+// printSetRequests prints unfulfilled set requests with the round each pair meets in now, or "—".
 func printSetRequests(bracket *brackets.Bracket, requests []Conflict, players []brackets.Player) {
-	// Filter defensively so the header count matches what's actually
-	// printed — callers may hand us a raw conflict list or slip a
-	// malformed entry in.
+	// Callers may pass conflicts that aren't requests; the header counts only those printed.
 	printable := make([]Conflict, 0, len(requests))
 	for _, c := range requests {
 		if c.isRequest() && len(c.Players) >= 2 {
@@ -66,8 +57,7 @@ func printSetRequests(bracket *brackets.Bracket, requests []Conflict, players []
 
 	roundMap := buildRoundMap(bracket)
 
-	// Build an id→name index from the current player list so we can display
-	// names even when the stored conflict doesn't have them populated.
+	// Stored conflicts may lack names, so they come from the players.
 	nameByID := make(map[any]string, len(players))
 	for _, p := range players {
 		nameByID[p.ID] = p.Name
@@ -92,9 +82,7 @@ func printSetRequests(bracket *brackets.Bracket, requests []Conflict, players []
 			requestedRound = con.Round.String()
 		}
 
-		// Find the round in which this pair currently meets (if any),
-		// regardless of whether it matches the requested round — that
-		// difference is the most useful diagnostic for the TO.
+		// Where they meet now, whatever round was requested: the most useful thing for the TO.
 		currentRound := "—"
 		for _, s := range bracket.Sets {
 			if s == nil {
@@ -118,7 +106,6 @@ func printSetRequests(bracket *brackets.Bracket, requests []Conflict, players []
 	}
 }
 
-// printSeeds displays seed changes between original and final seeding
 func printSeeds(before, after []brackets.Player) {
 	log.Printf("%-5s %-6s %25s %6s %-7s", "Seed", "Rating", "Name", "Change", "ID")
 	log.Print("---------------------------------------------------------")

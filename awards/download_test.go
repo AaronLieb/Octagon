@@ -27,7 +27,6 @@ func tournamentJSON(fullSlug string, state int, events ...string) string {
 	return named("Octagon", fullSlug, "", state, events...)
 }
 
-// named is a tournament with a name and short slug, which may be empty.
 func named(name, fullSlug, shortSlug string, state int, events ...string) string {
 	short := "null"
 	if shortSlug != "" {

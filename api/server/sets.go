@@ -20,26 +20,16 @@ import (
 )
 
 const (
-	// setsTTL is shorter than the report page's refresh interval, so each refresh
-	// gets new data, but several open pages don't multiply the start.gg requests.
+	// setsTTL is under the report page's refresh interval, so open pages share start.gg requests.
 	setsTTL = 5 * time.Second
-	// slugTTL bounds how long the page shows last week's tournament after the
-	// "octagon" slug moves to the next one.
-	slugTTL = time.Minute
-	// streamsTTL is how long a change to the tournament's streams on start.gg
-	// takes to show; they're set up before the tournament.
+	// slugTTL bounds how long last week's tournament shows after "octagon" moves on.
+	slugTTL    = time.Minute
 	streamsTTL = time.Minute
-	// streamTTL is how long the stream page takes to show a change to a
-	// stream's queue or its set's score made elsewhere than through this API.
-	// Changes made through it clear them.
+	// streamTTL only delays changes made outside this API: changes through it clear the memos.
 	streamTTL = 15 * time.Second
-	// maxStocks is the most stocks a player can have left in a game.
 	maxStocks = 99
-	// seedsTTL is how long the bracket view takes to show a change of seeds,
-	// and of who goes to a Top 16 once the pools are done.
-	seedsTTL = time.Minute
-	// staleSeedsAge is how often seeds that don't fit the bracket, as after a
-	// Top 16 starts, are read again.
+	seedsTTL  = time.Minute
+	// staleSeedsAge is how often seeds that don't fit the bracket are read again.
 	staleSeedsAge = 10 * time.Second
 )
 
@@ -54,20 +44,14 @@ type setResponse struct {
 	P1Char       string `json:"p1Char,omitempty"`
 	P2Char       string `json:"p2Char,omitempty"`
 	IsRedemption bool   `json:"isRedemption"`
-	// Event is the event the set is in, like "redemption-bracket".
-	Event string `json:"event,omitempty"`
-	// SideBracket names the side bracket the set is in: empty in singles and
-	// redemption.
+	Event        string `json:"event,omitempty"`
+	// SideBracket is empty in singles and redemption.
 	SideBracket string `json:"sideBracket,omitempty"`
-	// Pool is the pool or phase the set is in, like "Pool 1", when the bracket
-	// has more than one.
-	Pool string `json:"pool,omitempty"`
-	// When the set was started, in RFC 3339; missing until it is.
-	StartedAt *time.Time `json:"startedAt,omitempty"`
-	// Players already in a later set, waiting on this one.
-	Waiting []string `json:"waiting,omitempty"`
-	// The stream the set is on, if any.
-	Stream *tournament.Stream `json:"stream,omitempty"`
+	// Pool is empty when the bracket has one pool.
+	Pool      string             `json:"pool,omitempty"`
+	StartedAt *time.Time         `json:"startedAt,omitempty"`
+	Waiting   []string           `json:"waiting,omitempty"`
+	Stream    *tournament.Stream `json:"stream,omitempty"`
 }
 
 type player struct {
@@ -79,12 +63,11 @@ type gameResult struct {
 	Winner int    `json:"winner"`
 	P1Char string `json:"p1Char"`
 	P2Char string `json:"p2Char"`
-	// The stocks each player had left, 0 for the loser; both missing if unknown.
+	// Stocks left, 0 for the loser; both missing if unknown.
 	P1Stocks int `json:"p1Stocks,omitempty"`
 	P2Stocks int `json:"p2Stocks,omitempty"`
 }
 
-// gameResults are games as the API sends them.
 func gameResults(games []tournament.GameResult) []gameResult {
 	out := make([]gameResult, len(games))
 	for i, g := range games {
@@ -93,32 +76,29 @@ func gameResults(games []tournament.GameResult) []gameResult {
 	return out
 }
 
-// reportSetRequest carries the entrants the client saw, because game winners are
-// given as player 1 or 2.
+// reportSetRequest carries the entrants the client saw, because winners are given as 1 or 2.
 type reportSetRequest struct {
 	SetID    int          `json:"setId"`
 	Entrant1 int          `json:"entrant1"`
 	Entrant2 int          `json:"entrant2"`
-	Replace  bool         `json:"replace"`  // overwrite the result of a completed set
-	DQ       int          `json:"dq"`       // disqualified player, 1 or 2; Games is then ignored
-	Progress bool         `json:"progress"` // save the games so far, without finishing the set
+	Replace  bool         `json:"replace"`
+	DQ       int          `json:"dq"` // 1 or 2; Games is then ignored
+	Progress bool         `json:"progress"`
 	Games    []gameResult `json:"games"`
 }
 
-// setsHandler serves the report page.
 type setsHandler struct {
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
 	streams *memo[[]tournament.Stream]
-	queues  *memo[map[int][]int]           // stream queues, by stream
-	games   *memo[[]tournament.GameResult] // games saved on the set on stream, by set
+	queues  *memo[map[int][]int]
+	games   *memo[[]tournament.GameResult]
 	seeds   *memo[tournament.Seeds]
-	side    *memo[[]tournament.Event] // each tournament's side brackets
+	side    *memo[[]tournament.Event]
 	session *sessionHandler
 }
 
-// sideTTL is how long a tournament's side brackets are kept: a TO can add one
-// during the night.
+// sideTTL is short because a TO can add a side bracket during the night.
 const sideTTL = time.Minute
 
 func newSetsHandler(session *sessionHandler) *setsHandler {
@@ -134,37 +114,32 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 	}
 }
 
-// eventRef names one of a tournament's events for the report page.
 type eventRef struct {
-	Event string `json:"event"` // like "redemption-bracket"
+	Event string `json:"event"`
 	Title string `json:"title"`
-	// Phase is the phase to start, like "Top 16" once the pools are over; empty
-	// for the bracket itself.
+	// Phase is empty for the bracket itself.
 	Phase string `json:"phase,omitempty"`
 }
 
-// tournamentSets are the sets of both of a tournament's events.
 type tournamentSets struct {
 	sets      []tournament.Set
-	building  []string   // events start.gg is still making the sets of
-	startable []eventRef // events whose bracket can be started
+	building  []string // events start.gg is still making the sets of
+	startable []eventRef
 	brackets  []eventBracket
 	warning   string
-	// fetchedAt is when the oldest of the events' sets were fetched: long ago
-	// if start.gg failed or was slow, and they're the last it gave.
+	// fetchedAt is the oldest event's fetch time: old when start.gg failed and stale sets were served.
 	fetchedAt time.Time
 }
 
-// eventBracket is every set of one event, for the bracket view.
 type eventBracket struct {
-	Event string             `json:"event"` // like "redemption-bracket"
+	Event string             `json:"event"`
 	Title string             `json:"title"`
 	Sets  []bracketSetResult `json:"sets"`
 }
 
 type bracketSetResult struct {
 	ID string `json:"id"` // like "preview_1_2" until its phase starts
-	// SetID is the set to report, once it has both players.
+	// SetID is 0 until the set has both players.
 	SetID     int                `json:"setId,omitempty"`
 	Round     int                `json:"round"` // negative in losers
 	RoundText string             `json:"roundText"`
@@ -182,11 +157,10 @@ type bracketSlot struct {
 	Player   *player `json:"player,omitempty"`
 	Entrant  int     `json:"entrant,omitempty"`
 	Seed     int     `json:"seed,omitempty"`
-	From     string  `json:"from,omitempty"`     // the set whose winner or loser plays here
-	SeedID   string  `json:"seedId,omitempty"`   // for a Top 16's slot: the seed whose player plays here
-	FromPool string  `json:"fromPool,omitempty"` // like "Pool 1", for a Top 16's slot
-	// FromSet is the pool set whose winner, or loser if FromLoser, plays in a
-	// Top 16's slot, as start.gg has it.
+	From     string  `json:"from,omitempty"`
+	SeedID   string  `json:"seedId,omitempty"`   // Top 16 slots only
+	FromPool string  `json:"fromPool,omitempty"` // Top 16 slots only
+	// FromSet is the pool set whose winner, or loser if FromLoser, plays here, as start.gg has it.
 	FromSet   string `json:"fromSet,omitempty"`
 	FromLoser bool   `json:"fromLoser,omitempty"`
 }
@@ -219,9 +193,7 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 	return out
 }
 
-// events are a tournament's events whose sets the report page shows: singles,
-// redemption, then its side brackets. If the side brackets can't be listed,
-// they're left out with a warning.
+// events are singles, redemption, then the side brackets, which are left out with a warning if they can't be listed.
 func (h *setsHandler) events(ctx context.Context, tournamentSlug string) ([]tournament.Event, string) {
 	events := []tournament.Event{
 		{Slug: startgg.EventUltimateSingles, Name: "Ultimate Singles"},
@@ -237,16 +209,11 @@ func (h *setsHandler) events(ctx context.Context, tournamentSlug string) ([]tour
 	return append(events, side...), ""
 }
 
-// isSide says whether an event is a side bracket, not singles or redemption.
 func isSide(event string) bool {
 	return event != startgg.EventUltimateSingles && event != startgg.EventRedemptionBracket
 }
 
-// fetch returns the sets from a tournament's events. If only some fail, the
-// others' sets are returned with a warning to show the TO.
-//
-// With withBrackets, it returns their brackets too, with seeds where start.gg
-// has them: a bracket without seeds is still worth showing.
+// fetch returns the sets of a tournament's events, with a warning if only some fail.
 func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeCompleted, withBrackets bool) (tournamentSets, error) {
 	var out tournamentSets
 	list, warning := h.events(ctx, tournamentSlug)
@@ -264,8 +231,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			// start.gg is asked for every set either way, so pages with and
-			// without completed sets share one answer.
+			// Completed sets are always fetched, so pages with and without them share one answer.
 			slug := startgg.EventSlug(tournamentSlug, event.name)
 			results[i], fetched[i], errs[i] = h.sets.getAt(ctx, slug, func(ctx context.Context) (tournament.EventSets, error) {
 				return tournament.FetchEventSets(ctx, slug, true)
@@ -273,7 +239,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			if withBrackets && errs[i] == nil && len(results[i].Bracket) > 0 {
 				fetch := func(ctx context.Context) (tournament.Seeds, error) { return tournament.FetchSeeds(ctx, slug) }
 				seeds, err := h.seeds.get(ctx, slug, fetch)
-				// Read before a Top 16 started, they name its bye sets by their old IDs.
+				// Seeds read before a Top 16 started name its bye sets by their old IDs.
 				if err == nil && seeds.Stale(results[i].Bracket) && h.seeds.forget(slug, staleSeedsAge) {
 					seeds, err = h.seeds.get(ctx, slug, fetch)
 				}
@@ -325,20 +291,18 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	if failed == len(events) {
 		return tournamentSets{}, errors.Join(errs...)
 	}
-	tournament.SortForCalling(out.sets) // both events together
+	tournament.SortForCalling(out.sets)
 	return out, nil
 }
 
-// changed forgets what was fetched about sets, after a change to one.
+// changed must be called after anything that changes a set.
 func (h *setsHandler) changed() {
 	h.sets.clear()
 	h.queues.clear()
 	h.games.clear()
 }
 
-// newSetResponse is a set as the web pages show it.
 func newSetResponse(set tournament.Set) setResponse {
-	// Missing from the cache just means no character to suggest.
 	p1Char, _ := cache.GetPlayerCharacter(set.Player1.ID)
 	p2Char, _ := cache.GetPlayerCharacter(set.Player2.ID)
 	r := setResponse{
@@ -366,7 +330,6 @@ func newSetResponse(set tournament.Set) setResponse {
 	return r
 }
 
-// list returns the sets that can be reported on.
 func (h *setsHandler) list(c *gin.Context) {
 	short := tournamentParam(c)
 	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {
@@ -409,12 +372,8 @@ func (h *setsHandler) list(c *gin.Context) {
 	c.JSON(http.StatusOK, body)
 }
 
-// staleAfter is how old sets can be before a page is told they're old: more
-// than a refresh or two.
 const staleAfter = 15 * time.Second
 
-// addFreshness tells a page when start.gg is holding requests, so changes
-// are queued, and when its sets were fetched if they're old.
 func addFreshness(body gin.H, fetchedAt time.Time) {
 	if startgg.Busy() {
 		body["busy"] = true
@@ -424,8 +383,7 @@ func addFreshness(body gin.H, fetchedAt time.Time) {
 	}
 }
 
-// report submits a set's result. It checks the set's current state first, because
-// the page it came from may be out of date.
+// report refetches the set first, because the page it came from may be out of date.
 func (h *setsHandler) report(c *gin.Context) {
 	var req reportSetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -435,7 +393,6 @@ func (h *setsHandler) report(c *gin.Context) {
 
 	games := make([]tournament.GameResult, len(req.Games))
 	for i, game := range req.Games {
-		// GetCharacterID returns 0, meaning "not reported", for an empty name.
 		p1CharID, _ := characters.GetCharacterID(game.P1Char)
 		p2CharID, _ := characters.GetCharacterID(game.P2Char)
 		games[i] = tournament.GameResult{
@@ -497,8 +454,7 @@ func (h *setsHandler) report(c *gin.Context) {
 		return
 	}
 
-	// Finish reporting even if the browser disconnects, so that a completed set
-	// can't be left reset with no result.
+	// Finish even if the browser disconnects, so a set isn't left reset with no result.
 	ctx := context.WithoutCancel(c.Request.Context())
 	switch {
 	case req.Progress:
@@ -526,8 +482,6 @@ func (h *setsHandler) report(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
 }
 
-// rememberCharacters caches the last character each player used, so that it can
-// be suggested next time. Failing to is not worth failing the request over.
 func rememberCharacters(set tournament.Set, games []tournament.GameResult) {
 	remember := func(playerID int, character string) {
 		if character == "" {
@@ -543,9 +497,7 @@ func rememberCharacters(set tournament.Set, games []tournament.GameResult) {
 	}
 }
 
-// recordPlayed adds a reported set's characters to what its players have
-// played, which the stream watcher tells their sides by. Only the final
-// report counts: a set counts once.
+// recordPlayed must only be called on the final report, so a set counts once.
 func recordPlayed(set tournament.Set, games []tournament.GameResult) {
 	var record []played.Game
 	for _, g := range games {
@@ -559,14 +511,12 @@ func recordPlayed(set tournament.Set, games []tournament.GameResult) {
 	}
 }
 
-// startSetRequest carries the entrants the client saw, like reportSetRequest.
 type startSetRequest struct {
 	SetID    int `json:"setId"`
 	Entrant1 int `json:"entrant1"`
 	Entrant2 int `json:"entrant2"`
 }
 
-// start marks a set as in progress, once its players have been called to play it.
 func (h *setsHandler) start(c *gin.Context) {
 	var req startSetRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -607,13 +557,11 @@ func (h *setsHandler) start(c *gin.Context) {
 }
 
 type startBracketRequest struct {
-	Tournament string `json:"tournament"` // short or full slug, as for GET /api/sets
-	Event      string `json:"event"`      // like "redemption-bracket"
-	Phase      string `json:"phase"`      // the phase to start, if not the first: see tournament.StartBracket
+	Tournament string `json:"tournament"`
+	Event      string `json:"event"`
+	Phase      string `json:"phase"` // empty for the first: see tournament.StartBracket
 }
 
-// startBracket starts an event's bracket on start.gg, so that its first sets are
-// ready to call without calling one first.
 func (h *setsHandler) startBracket(c *gin.Context) {
 	var req startBracketRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

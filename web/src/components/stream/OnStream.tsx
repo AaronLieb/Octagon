@@ -7,7 +7,6 @@ import { clock, useNow } from './time';
 
 interface Props {
   set: Set | null;
-  /** The games saved on the set so far. */
   games: GameResult[];
   /** Entrant 1 plays on the right of the screen. */
   swapped: boolean;
@@ -125,7 +124,6 @@ function caption(games: GameResult[], watcher: WatcherStatus | null) {
   return '';
 }
 
-/** A player's name, and their stocks and percent in the game being played. */
 function Side({ side, name, live }: { side: 'left' | 'right'; name: string; live: WatcherStatus | null }) {
   const i = side === 'left' ? 0 : 1;
   const character = live?.characters?.[i] ?? '';
@@ -158,7 +156,6 @@ interface GameCardProps {
   onReport?: (game: number) => void;
 }
 
-/** A game of the set: who won it and with what, the one being played, or one to come. */
 function GameCard({ n, set, games, watcher, now, chosen, onReport }: GameCardProps) {
   const game = games[n - 1];
   const next = n === games.length + 1 && !setDecided(games);

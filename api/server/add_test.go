@@ -12,8 +12,7 @@ import (
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
-// octagon is Octagon #193 with Alice registered, and its main bracket started
-// or not.
+// octagon is a tournament with Alice registered.
 func octagon(mainStarted bool) string {
 	state := "CREATED"
 	if mainStarted {
@@ -79,7 +78,6 @@ func TestSearchPlayers(t *testing.T) {
 		t.Errorf("GetPlayers calls = %v, want one for player 7", calls)
 	}
 
-	// Nothing to search.
 	request(t, "GET", "/api/players/search?q=+", "", http.StatusOK, &resp)
 	if len(resp.Players) != 0 || len(prod.Calls("SearchPlayers")) != 1 {
 		t.Errorf("an empty search found %v", resp.Players)
@@ -121,7 +119,7 @@ func TestAddAttendee(t *testing.T) {
 		body        string
 		want        int
 		wantBody    string
-		// wantPlayer is the player sent to start.gg, or empty if nothing is.
+		// wantPlayer is empty if nothing is sent to start.gg.
 		wantPlayer string
 		wantEvent  float64
 	}{
@@ -174,7 +172,6 @@ func TestAddAttendee(t *testing.T) {
 			if calls[0].Vars["tournamentId"] != float64(900) {
 				t.Errorf("sent tournament %v, want 900", calls[0].Vars["tournamentId"])
 			}
-			// The new attendee shows without waiting for the list to expire.
 			before := len(dev.Calls("GetParticipants"))
 			request(t, "GET", "/api/attendees", "", http.StatusOK, nil)
 			if len(dev.Calls("GetParticipants")) != before+1 {

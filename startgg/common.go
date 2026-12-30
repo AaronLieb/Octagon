@@ -6,17 +6,14 @@ import (
 )
 
 const (
-	// Event names
 	EventUltimateSingles   = "ultimate-singles"
 	EventRedemptionBracket = "redemption-bracket"
 
-	// URL format strings
 	EventSlugFormat           = "%s/event/%s"
 	TournamentEventSlugFormat = "tournament/%s/event/%s"
 )
 
-// GetTournamentSlug resolves a short slug like "octagon" to the full slug of the
-// tournament it currently points at, like "tournament/octagon-136".
+// GetTournamentSlug resolves a short slug like "octagon" to the full one it points at now.
 func GetTournamentSlug(ctx context.Context, tournamentShortSlug string) (string, error) {
 	tournamentResp, err := GetTournament(ctx, tournamentShortSlug)
 	if err != nil {
@@ -31,7 +28,7 @@ func GetTournamentSlug(ctx context.Context, tournamentShortSlug string) (string,
 	return tournamentSlug, nil
 }
 
-// EventName returns the event a command or request should act on.
+// EventName returns singles' or redemption's event name.
 func EventName(redemption bool) string {
 	if redemption {
 		return EventRedemptionBracket

@@ -13,8 +13,7 @@ import (
 
 var octagonName = regexp.MustCompile(`^Octagon #(\d+)\b`)
 
-// Number is the number of an Octagon from its name, like "Octagon #193", or
-// false if the tournament isn't an Octagon.
+// Number is the number in a name like "Octagon #193", or false.
 func Number(tournamentName string) (int, bool) {
 	m := octagonName.FindStringSubmatch(tournamentName)
 	if m == nil {
@@ -24,7 +23,6 @@ func Number(tournamentName string) (int, bool) {
 	return n, err == nil
 }
 
-// Entries are the players registered for a tournament.
 func Entries(participants []startgg.Participant) []Entry {
 	entries := make([]Entry, 0, len(participants))
 	for _, p := range participants {
@@ -37,7 +35,6 @@ func Entries(participants []startgg.Participant) []Entry {
 	return entries
 }
 
-// RecordTournament records the players of a tournament if it is an Octagon.
 func RecordTournament(info startgg.TournamentInfo, participants []startgg.Participant) error {
 	n, ok := Number(info.Name)
 	if !ok {
@@ -46,15 +43,13 @@ func RecordTournament(info startgg.TournamentInfo, participants []startgg.Partic
 	return Record(n, Entries(participants))
 }
 
-// recreations is how many times an Octagon may have been recreated on start.gg,
-// as octagon-N-1, octagon-N-2...
+// recreations is how many recreated slugs (octagon-N-1, -2...) are tried.
 const recreations = 3
 
-// pause keeps to start.gg's rate limit between Octagons.
 var pause = time.Second
 
-// Sync records the players of Octagons from to through to, read from start.gg.
-// Octagons it can't find are skipped. It reports how many it recorded.
+// Sync records the players of Octagons from through to, skipping ones it can't
+// find, and reports how many it recorded.
 func Sync(ctx context.Context, from, to int) (int, error) {
 	recorded := 0
 	for n := from; n <= to; n++ {
@@ -82,8 +77,8 @@ func Sync(ctx context.Context, from, to int) (int, error) {
 	return recorded, nil
 }
 
-// octagon reads the registrations of Octagon number n. A recreated Octagon has
-// a slug like octagon-N-1, and may leave an empty placeholder at octagon-N.
+// octagon reads Octagon n's registrations. A recreated one is at octagon-N-1,
+// maybe with an empty placeholder left at octagon-N.
 func octagon(ctx context.Context, n int) (startgg.TournamentInfo, []startgg.Participant, error) {
 	for i := 0; i <= recreations; i++ {
 		slug := fmt.Sprintf("octagon-%d", n)
@@ -101,7 +96,6 @@ func octagon(ctx context.Context, n int) (startgg.TournamentInfo, []startgg.Part
 	return startgg.TournamentInfo{}, nil, nil
 }
 
-// Latest is the number of the current Octagon on start.gg.
 func Latest(ctx context.Context) (int, error) {
 	info, _, err := startgg.AllParticipants(ctx, "octagon")
 	if err != nil {

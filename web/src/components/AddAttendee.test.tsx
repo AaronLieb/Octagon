@@ -102,7 +102,6 @@ test('adds a player to the main bracket, or to redemption if chosen', async () =
   expect(JSON.parse(add.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', playerId: '7', gamerTag: 'Bobby' });
   expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Added Bobby to Ultimate Singles' });
   expect(onAdded).toHaveBeenCalled();
-  // Shown as registered until the search is run again.
   expect(screen.queryByRole('button', { name: 'Add Bobby' })).not.toBeInTheDocument();
 
   await click(eventButton(/Redemption Bracket/));
@@ -123,7 +122,6 @@ test('adds a player without a start.gg account, by the tag typed', async () => {
   renderAdd();
   await type(' New Guy ');
   const guest = screen.getByRole('button', { name: 'Add New Guy without a start.gg account' });
-  // Offered last, after everyone start.gg found.
   const rows = within(screen.getByRole('list', { name: 'Players found' })).getAllByRole('listitem');
   expect(rows[rows.length - 1]).toContainElement(guest);
   await click(guest);

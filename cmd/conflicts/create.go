@@ -55,7 +55,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	player2Name := args[1]
 	reason := cmd.String("reason")
 
-	// Validate priority
 	priority := cmd.Int("priority")
 
 	label := "conflict"
@@ -63,7 +62,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		label = "set request"
 	}
 
-	// Parse round if provided
 	var round *brackets.Round
 	if roundStr := cmd.String("round"); roundStr != "" {
 		r, err := brackets.ParseRound(roundStr)
@@ -73,7 +71,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		round = &r
 	}
 
-	// Parse expiration if provided
 	var expiration *time.Time
 	if expiresStr := cmd.String("expires"); expiresStr != "" {
 		duration, err := cliutil.ParseDuration(expiresStr)
@@ -84,7 +81,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		expiration = &exp
 	}
 
-	// Find player IDs
 	player1, err := players.Find(player1Name)
 	if err != nil {
 		return fmt.Errorf("could not find player '%s': %w", player1Name, err)
@@ -95,7 +91,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		return fmt.Errorf("could not find player '%s': %w", player2Name, err)
 	}
 
-	// Confirm players
 	fmt.Printf("Create %s between:\n", label)
 	fmt.Printf("  Player 1: %s (ID: %s)\n", player1.Tag, player1.ID)
 	fmt.Printf("  Player 2: %s (ID: %s)\n", player2.Tag, player2.ID)
@@ -116,7 +111,6 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 		return nil
 	}
 
-	// Create and save conflict
 	newConflict := conflicts.Conflict{
 		Priority:   int(priority),
 		Reason:     reason,

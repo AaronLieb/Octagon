@@ -18,7 +18,6 @@ type biasBody struct {
 	Expiration *string `json:"expiration"`
 }
 
-// getBiases lists the rating biases that haven't expired, newest first.
 func getBiases(c *gin.Context) {
 	out := []biasBody{}
 	for _, b := range slices.Backward(config.ActiveBiases()) {
@@ -32,7 +31,6 @@ func getBiases(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"biases": out})
 }
 
-// addBias saves a player's rating bias, replacing any they had.
 func addBias(c *gin.Context) {
 	var req biasBody
 	if err := c.ShouldBindJSON(&req); err != nil {

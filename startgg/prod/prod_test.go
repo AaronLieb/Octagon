@@ -20,8 +20,7 @@ import (
 
 var session = startggprod.Session{Cookie: "gg_session=abc; other=1", UserAgent: "Safari"}
 
-// fakeSite answers currentUser like start.gg, as user, or as nobody if user is
-// empty, and records the headers of the last request.
+// fakeSite answers currentUser as user, or as nobody if empty, and records the last request's headers.
 func fakeSite(t *testing.T, user string) *http.Header {
 	t.Helper()
 	var last http.Header
@@ -99,7 +98,6 @@ const registration = `{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":
 	"eventsInfo":[{"eventId":1,"paid":true},{"eventId":3,"paid":false}],
 	"tournament":{"events":[{"id":1,"slug":"tournament/t/event/ultimate-singles"},{"id":2,"slug":"tournament/t/event/redemption-bracket"},{"id":3,"slug":"tournament/t/event/doubles"}]}}}`
 
-// echo answers the change with the events it asked for.
 func echo(vars map[string]any) (string, error) {
 	events := []string{}
 	for _, id := range vars["eventIds"].([]any) {
@@ -159,8 +157,7 @@ var (
 
 func TestSetEventRefuses(t *testing.T) {
 	only := strings.Replace(registration, `"events":[{"id":3},{"id":1}]`, `"events":[{"id":1}]`, 1)
-	// What start.gg answers an account that isn't an admin: no paid status.
-	// Regression: start.gg lists the events to anyone, but only admins see "paid".
+	// start.gg lists the events to anyone, but only admins see "paid".
 	notAdmin := strings.Replace(registration, `"eventsInfo":[{"eventId":1,"paid":true},{"eventId":3,"paid":false}]`, `"eventsInfo":[{"eventId":1,"paid":null},{"eventId":3,"paid":null}]`, 1)
 	wrongReply := func(map[string]any) (string, error) {
 		return `{"updateParticipantRegistration":{"id":7,"events":[{"id":1}]}}`, nil
@@ -176,7 +173,7 @@ func TestSetEventRefuses(t *testing.T) {
 		reads        int
 		changes      int
 	}{
-		// Regression: start.gg answers the read even when logged out.
+		// start.gg answers the read even when logged out.
 		{name: "logged out", event: "redemption-bracket", user: loggedOut, registration: registration, want: startggprod.ErrNotLoggedIn},
 		{name: "not an admin", event: "redemption-bracket", user: loggedIn, registration: notAdmin, want: startggprod.ErrNotAdmin, reads: 1},
 		{name: "player not found", event: "redemption-bracket", user: loggedIn, registration: `{"participant":null}`, wantText: "refresh the attendees", reads: 1},
@@ -262,7 +259,6 @@ func TestStartPhaseGroup(t *testing.T) {
 	if r.method != "POST" || r.path != "/api/-/rest/phase_group/3568147/start" || r.cookie != "gg_session=abc" || r.source != "api-proxy-xhr" {
 		t.Errorf("sent %+v", r)
 	}
-	// It must never publish the bracket.
 	if len(r.body) != 1 || r.body["phaseGroupId"] != float64(3568147) {
 		t.Errorf("body %v, want only the pool", r.body)
 	}
@@ -293,7 +289,6 @@ func TestRemoveParticipant(t *testing.T) {
 	}{
 		{name: "removes", registration: registration, user: loggedIn, want: true, deletes: 1},
 		{name: "already gone", registration: `{"participant":null}`, user: loggedIn},
-		// Regression: start.gg answers the read even when logged out.
 		{name: "logged out", registration: registration, user: loggedOut, wantErr: startggprod.ErrNotLoggedIn},
 		{name: "not an admin", registration: notAdmin, user: loggedIn, wantErr: startggprod.ErrNotAdmin},
 		{name: "refused", registration: registration, user: loggedIn, deleteErr: errors.New("Participant has played sets"), wantText: "Participant has played sets", deletes: 1},
@@ -350,7 +345,6 @@ const passes = `{"tournament":{"registrationOptions":[
 func TestRegister(t *testing.T) {
 	defer startggprod.SetConfirmWaits([]time.Duration{0, 0, 0})()
 	const sent = `{"events":[{"eventId":31,"paid":true}],"passTypeId":70,"player":{"gamerTag":"New"},"venueFeePaid":true}`
-	// participant is how the website lists a participant.
 	participant := func(id, playerID int, tag string, event int) string {
 		return fmt.Sprintf(`{"id":%d,"gamerTag":%q,"player":{"id":%d},"events":[{"id":%d}]}`, id, tag, playerID, event)
 	}
@@ -359,7 +353,7 @@ func TestRegister(t *testing.T) {
 		player   startggprod.NewPlayer
 		user     string
 		register startggtest.Handler
-		// found is who the website lists from the given look on, counting from 1.
+		// found is who the website lists from the nth look on, counting from 1.
 		found     []string
 		shownFrom int
 		wantID    int

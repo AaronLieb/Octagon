@@ -23,7 +23,6 @@ import (
 
 type handlers = map[string]startggtest.Handler
 
-// setup isolates the config directory and cache and installs a fake start.gg.
 func setup(t *testing.T, h handlers) *startggtest.Fake {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -39,13 +38,12 @@ func setup(t *testing.T, h handlers) *startggtest.Fake {
 	if _, ok := h["GetTournament"]; !ok {
 		h["GetTournament"] = startggtest.JSON(`{"tournament":{"slug":"tournament/octagon-136"}}`)
 	}
-	if _, ok := h["GetTournamentEvents"]; !ok { // no side brackets
+	if _, ok := h["GetTournamentEvents"]; !ok {
 		h["GetTournamentEvents"] = startggtest.JSON(`{"tournament":{"events":[{"slug":"tournament/octagon-136/event/ultimate-singles","name":"Ultimate Singles"},{"slug":"tournament/octagon-136/event/redemption-bracket","name":"Redemption Bracket"}]}}`)
 	}
 	return startggtest.Install(t, h)
 }
 
-// request sends a request and decodes the JSON response into out, if given.
 func request(t *testing.T, method, path, body string, wantStatus int, out any) string {
 	t.Helper()
 	w := httptest.NewRecorder()
@@ -106,9 +104,7 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 	}
 }
 
-// Several open report pages must not multiply the requests to start.gg.
-// Regression: for a minute after a bracket starts, start.gg has no sets for it,
-// and the report page looked broken.
+// For a minute after a bracket starts, start.gg has no sets for it.
 func TestGetSetsSaysWhenStartGGIsBuildingTheBracket(t *testing.T) {
 	building := `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
 	notStarted := `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[]}}}`
@@ -178,14 +174,11 @@ func TestStartBracket(t *testing.T) {
 	}
 }
 
-// withSide is a tournament with a side bracket, as #194 had.
 const withSide = `{"tournament":{"events":[` +
 	`{"slug":"tournament/octagon-136/event/spacies-side-bracket","name":"Spacies Side Bracket"},` +
 	`{"slug":"tournament/octagon-136/event/ultimate-singles","name":"Ultimate Singles"},` +
 	`{"slug":"tournament/octagon-136/event/redemption-bracket","name":"Redemption Bracket"}]}}`
 
-// A side bracket's sets are listed with the others, named for it, and so is
-// its bracket; it can be started like the others.
 func TestGetSetsSideBrackets(t *testing.T) {
 	preview := strings.Replace(setNode(5, 1), `"id":5,`, `"id":"preview_5",`, 1)
 	fake := setup(t, handlers{
@@ -215,7 +208,6 @@ func TestGetSetsSideBrackets(t *testing.T) {
 	if !strings.Contains(got, `{"event":"spacies-side-bracket","title":"Spacies Side Bracket","sets":[`) {
 		t.Errorf("no side bracket: %s", got)
 	}
-	// The tournament's events are read once a minute, not each refresh.
 	before := len(fake.Calls("GetTournamentEvents"))
 	router := New()
 	for range 2 {
@@ -226,8 +218,6 @@ func TestGetSetsSideBrackets(t *testing.T) {
 	}
 }
 
-// Without its list of events, the report page still shows singles and
-// redemption, and says the side brackets are missing.
 func TestGetSetsWithoutTheSideBrackets(t *testing.T) {
 	setup(t, handlers{
 		"GetTournamentEvents": startggtest.Error(errors.New("boom")),
@@ -252,8 +242,6 @@ func TestGetSetsSaysWhichBracketsCanStart(t *testing.T) {
 	}
 }
 
-// After the pools, the report page offers to start the Top 16, and says which
-// pool each set is in.
 func TestGetSetsPools(t *testing.T) {
 	inPool := func(set, phase, pool string) string {
 		return strings.Replace(set, `"slots"`, fmt.Sprintf(`"phaseGroup":{"displayIdentifier":%q,"phase":{"name":%q}},"slots"`, pool, phase), 1)
@@ -272,8 +260,6 @@ func TestGetSetsPools(t *testing.T) {
 	}
 }
 
-// The bracket view asks for every set, with seeds; the lists don't, so that
-// they cost no seeds request.
 func TestGetSetsBracket(t *testing.T) {
 	fake := setup(t, handlers{
 		"GetReportableSets": startggtest.JSON(sets(setNode(100, 3), strings.Replace(strings.Replace(setNode(101, 1), `"id":101,`, `"id":"preview_5",`, 1), `{"entrant":{"id":22`, `{"prereqType":"seed","prereqId":"501","entrant":{"id":22`, 1))),
@@ -288,7 +274,6 @@ func TestGetSetsBracket(t *testing.T) {
 			t.Errorf("missing %s in %s", want, got)
 		}
 	}
-	// The lists still leave out completed sets.
 	if strings.Contains(got, `{"id":100,`) {
 		t.Errorf("completed set listed: %s", got)
 	}
@@ -321,8 +306,7 @@ func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	}
 	expect("three page loads", 1, 2)
 
-	// Regression: two TOs, one showing completed sets, doubled the requests.
-	// start.gg is asked for every set either way.
+	// Pages with and without completed sets share one answer.
 	if got := send("GET", "/api/sets?includeCompleted=true", ""); !strings.Contains(got, `"id":101`) {
 		t.Errorf("with completed sets: %s", got)
 	}
@@ -331,7 +315,6 @@ func TestGetSetsSharesStartGGRequests(t *testing.T) {
 	}
 	expect("with and without completed sets", 1, 2)
 
-	// Reporting must not leave the old list in use.
 	send("POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":1},{"winner":1}]}`)
 	send("GET", "/api/sets", "")
 	expect("after a report", 1, 4)
@@ -356,7 +339,6 @@ func TestGetSetsOneEventFailing(t *testing.T) {
 	}
 }
 
-// Regression: a start.gg outage used to look like an empty bracket.
 func TestGetSetsBothEventsFailing(t *testing.T) {
 	setup(t, handlers{"GetReportableSets": startggtest.Error(errors.New("boom"))})
 	request(t, "GET", "/api/sets", "", http.StatusInternalServerError, nil)
@@ -391,9 +373,6 @@ func TestReportSet(t *testing.T) {
 	}
 }
 
-// A reported set's characters count towards what its players have played,
-// which the stream watcher tells their sides by; saving progress doesn't, as
-// a set counts once.
 func TestReportSetRecordsCharactersPlayed(t *testing.T) {
 	setup(t, handlers{
 		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
@@ -440,7 +419,6 @@ func TestReportSetRejects(t *testing.T) {
 		{"malformed JSON", open, `{`, http.StatusBadRequest},
 		{"unfinished set", open, `{"setId":100,"entrant1":11,"entrant2":22,"games":[{"winner":1}]}`, http.StatusBadRequest},
 		{"unknown set", `{"set":null}`, `{"setId":999,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusNotFound},
-		// Regression: an out-of-date page silently replaced a result someone else reported.
 		{"already reported", completed, `{"setId":100,"entrant1":11,"entrant2":22,` + games + `}`, http.StatusConflict},
 		{"DQ of an already reported set", completed, `{"setId":100,"entrant1":11,"entrant2":22,"dq":1}`, http.StatusConflict},
 		{"DQ of nobody", open, `{"setId":100,"entrant1":11,"entrant2":22,"dq":3}`, http.StatusBadRequest},
@@ -490,7 +468,6 @@ func TestStartSet(t *testing.T) {
 	}
 }
 
-// A started set must show as started on the next refresh, not 5 seconds later.
 func TestStartSetRefreshesSets(t *testing.T) {
 	fake := setup(t, handlers{
 		"GetReportableSets": startggtest.JSON(sets(setNode(100, 1))),
@@ -537,7 +514,6 @@ func TestConflictsRoundTrip(t *testing.T) {
 	if len(body.Conflicts) != 2 {
 		t.Fatalf("got %+v, want 2 conflicts", body.Conflicts)
 	}
-	// Newest first.
 	req, crew := body.Conflicts[0], body.Conflicts[1]
 	if len(req.Players) != 2 || req.Players[0].Name != "C" || req.Priority != -1 || req.Round != nil || req.Expiration != "" {
 		t.Errorf("first = %+v, want the newest: C must play D", req)
@@ -569,7 +545,7 @@ func TestConflictsReject(t *testing.T) {
 	for _, body := range []string{
 		`{` + two + `,"priority":1,"round":"finals"}`,
 		`{` + two + `,"priority":1,"expiration":"tomorrow"}`,
-		// Regression: a time with no offset was read as UTC and expired hours early.
+		// A time with no offset would be read as UTC.
 		`{` + two + `,"priority":1,"expiration":"2999-01-02T15:04"}`,
 		`{"players":[{"id":"1","name":"A"}],"priority":1}`,
 		`{"players":[{"id":"1","name":"A"},{"id":"1","name":"A"}],"priority":1}`,
@@ -627,7 +603,7 @@ func TestAttendeesAndPayments(t *testing.T) {
 	}
 	expectRecord := func(payment, notes string) {
 		t.Helper()
-		// Regression: large IDs used to come back as "2.3456789e+07".
+		// Large IDs must not come back as "2.3456789e+07".
 		want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567",` +
 			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `"}],` +
 			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"},{"name":"Redemption Bracket","slug":"redemption-bracket"}],` +
@@ -714,7 +690,7 @@ func TestSetEvent(t *testing.T) {
 	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusOK); got != `{"changed":true}` {
 		t.Errorf("got %s", got)
 	}
-	list() // the change must show without waiting for the attendees to expire
+	list()
 	if n := len(dev.Calls("GetParticipants")); n != 2 {
 		t.Errorf("read attendees %d times, want 2", n)
 	}

@@ -1,4 +1,4 @@
-// Package tournament provides tournament set management, fetching, and reporting functionality.
+// Package tournament fetches, starts, calls and reports sets on start.gg.
 package tournament
 
 import (
@@ -44,19 +44,15 @@ type Set struct {
 	Entrant2     int
 	State        int // one of the State constants
 	IsRedemption bool
-	// Event is the event the set is in, like "redemption-bracket": the last
-	// part of its slug.
+	// Event is the last part of the event's slug, like "redemption-bracket".
 	Event string
-	// SideBracket names the side bracket the set is in, like "Spacies Side
-	// Bracket": empty in singles and redemption.
+	// SideBracket names the side bracket the set is in: empty in singles and redemption.
 	SideBracket string
-	// Pool is the pool or phase the set is in, like "Pool 1" or "Top 16", when
-	// the bracket has more than one; otherwise empty.
+	// Pool is the pool or phase the set is in, like "Pool 1" or "Top 16"; empty for one bracket.
 	Pool      string
 	StartedAt time.Time // zero until the set is started
-	Stream    Stream    // the stream it's on, if any
-	// Waiting names the players already in a later set who are waiting on
-	// this one's result.
+	Stream    Stream
+	// Waiting names the players already in a later set, waiting on this one.
 	Waiting []string
 
 	round int // start.gg's round number: negative in losers
@@ -84,14 +80,12 @@ type EventSets struct {
 	Sets []Set
 	// Building means the event has started, but start.gg is still making its sets.
 	Building bool
-	// Startable means the event hasn't started, but its bracket is laid out,
-	// with enough players: see MinRedemptionEntrants. It also means the next
-	// phase, like a Top 16 after pools, has its players and hasn't started:
-	// then StartablePhase names it.
+	// Startable means the event's bracket is laid out with enough players (see
+	// MinRedemptionEntrants) but not started, or that the next phase, named by
+	// StartablePhase, has its players and hasn't started.
 	Startable      bool
 	StartablePhase string
-	// Bracket is every set of the event, for drawing its bracket.
-	Bracket []BracketSet
+	Bracket        []BracketSet
 }
 
 // MinRedemptionEntrants is how many players a redemption bracket needs before
@@ -105,8 +99,7 @@ func FetchReportableSets(ctx context.Context, eventSlug string, includeCompleted
 	return sets.Sets, err
 }
 
-// FetchEventSets is FetchReportableSets, also saying whether start.gg is still
-// building the bracket.
+// FetchEventSets is FetchReportableSets, also saying whether start.gg is still making the sets.
 func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool) (EventSets, error) {
 	states := []int{StateNotStarted, StateInProgress, StateReady, StateCalled, StateQueued}
 	if includeCompleted {
@@ -139,8 +132,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 	}
 	SortForCalling(sets)
 
-	// Once the pools are over, the next phase's sets have players, but they
-	// aren't sets yet (their IDs are like "preview_1") until it is started.
+	// Once the pools are over, the next phase's sets have players but keep preview IDs until it starts.
 	next := ""
 	if state == startgg.ActivityStateActive {
 		for _, node := range nodes {
@@ -156,8 +148,8 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		Sets: sets,
 		// start.gg takes up to a minute to make the sets of a started bracket.
 		Building: state == startgg.ActivityStateActive && len(nodes) == 0,
-		// start.gg lays out some brackets before anyone is in them, so it takes
-		// a set with two players for there to be anything to call once started.
+		// start.gg lays out some brackets before anyone is in them, so a set with two
+		// players is needed for there to be anything to call once started.
 		Startable: state == startgg.ActivityStateCreated && slices.ContainsFunc(nodes, hasTwoPlayers) &&
 			(!isRedemption || entrants >= MinRedemptionEntrants) || next != "",
 		StartablePhase: next,
@@ -165,9 +157,8 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 	}, nil
 }
 
-// poolLabels returns the label of a set's pool: "Pool 1" for a phase split
-// into pools, the phase's name (like "Top 16") for one that isn't, and nothing
-// for an event that is one bracket.
+// poolLabels labels a set "Pool 1" in a phase split into pools, by its phase's
+// name ("Top 16") otherwise, and not at all in an event of one bracket.
 func poolLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) string {
 	groups := map[string]map[string]bool{} // phase → its pools
 	count := 0
@@ -193,19 +184,14 @@ func poolLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) strin
 	}
 }
 
-// hasTwoPlayers reports whether both of a set's players are known.
 func hasTwoPlayers(node startgg.ReportableSet) bool {
 	return len(node.Slots) == 2 && len(node.Slots[0].Entrant.Participants) > 0 && len(node.Slots[1].Entrant.Participants) > 0
 }
 
-// StartBracket starts an event's bracket on start.gg without calling any set, so
-// that its first sets are ready to call. It needs the start.gg login (see
-// startggprod), and doesn't publish the bracket.
-//
-// With phase empty, it starts the first phase, the bracket or its pools, if the
-// event hasn't started. Otherwise it starts the phase of that name, like the
-// Top 16 after pools, once the event has started. Naming it means a click on
-// an old page that still offers to start the bracket can't start the next phase.
+// StartBracket starts an event's bracket without calling a set or publishing it,
+// through startggprod's login. With phase empty it starts the first phase only if the
+// event hasn't started, so a late click on an old page can't start the Top 16;
+// otherwise it starts the named phase.
 func StartBracket(ctx context.Context, eventSlug, phase string) error {
 	resp, err := startgg.GetEventPhaseGroups(ctx, eventSlug)
 	if err != nil {
@@ -300,7 +286,6 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 	}, true
 }
 
-// parseStream reads the stream a set is on: the zero Stream if none.
 func parseStream(s startgg.ReportableSetStreamStreams) Stream {
 	id, err := strconv.Atoi(startgg.ToString(s.Id))
 	if err != nil || id == 0 {
@@ -309,7 +294,7 @@ func parseStream(s startgg.ReportableSetStreamStreams) Stream {
 	return Stream{ID: id, Name: s.StreamName}
 }
 
-// unixTime reads one of start.gg's timestamps, which are seconds since 1970.
+// unixTime reads a start.gg timestamp, in seconds.
 func unixTime(ts any) time.Time {
 	if seconds, ok := ts.(float64); ok && seconds > 0 {
 		return time.Unix(int64(seconds), 0)

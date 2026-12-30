@@ -18,7 +18,6 @@ interface BracketProps {
   onStartSet: (set: Set) => void;
 }
 
-/** Whether an event is a side bracket: anything but singles and redemption. */
 export const isSideBracket = (event: string) => event !== 'ultimate-singles' && event !== 'redemption-bracket';
 
 /** The set to report for a set in the bracket, if it has both players. */
@@ -43,7 +42,6 @@ export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set)
   };
 }
 
-/** The whole bracket of one event, under the report page's lists. */
 export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProps) {
   const calling = useContext(CallingContext);
   const [chosen, setChosen] = useState(() => sessionStorage.getItem(EVENT_KEY) ?? '');
@@ -103,13 +101,12 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   const target = found.length ? found[step % found.length] : undefined;
   const listed = useMemo(() => new Map((sets ?? []).map(s => [s.id, s])), [sets]);
 
-  // Bring the set found into view, and flash it.
   const targetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!target) return;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     targetRef.current?.scrollIntoView?.({ behavior: reduce ? 'auto' : 'smooth', block: 'center', inline: 'center' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another set is found or flashed
   }, [target?.id, flash]);
 
   if (!bracket) return null;

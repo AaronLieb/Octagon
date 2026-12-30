@@ -52,8 +52,7 @@ func TestReportWithCharacters(t *testing.T) {
 	}
 }
 
-// Regression: backing out to pick a different set kept the first set's
-// characters, which were then reported for the wrong players.
+// Backing out to pick another set must not carry the first set's characters over.
 func TestCharactersDoNotCarryOverToAnotherSet(t *testing.T) {
 	m := press(NewModel(context.Background(), testSets), "enter", "J", "Mario", "enter", "j", "esc", "down", "enter", "j")
 	if m.selectedSet.ID != 200 {

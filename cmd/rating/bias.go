@@ -57,7 +57,6 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 	sprStr := strings.TrimPrefix(args[1], "+")
 	reason := strings.Join(args[2:], " ")
 
-	// Try to find player by name, fall back to ID
 	playerID, err := resolvePlayerInput(playerInput)
 	if err != nil {
 		return fmt.Errorf("could not resolve player '%s': %w", playerInput, err)
@@ -102,13 +101,11 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 }
 
 func resolvePlayerInput(input string) (string, error) {
-	// Try to find player by name first
 	player, err := players.Find(input)
 	if err == nil {
 		return player.ID, nil
 	}
 
-	// Fall back to treating input as ID
 	if _, err := strconv.Atoi(input); err == nil {
 		return input, nil
 	}

@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// resultsResponse is how everyone in an event is doing.
 type resultsResponse struct {
 	Started   bool             `json:"started"`
 	Finished  bool             `json:"finished"`
@@ -21,8 +20,7 @@ type resultStanding struct {
 	Name   string         `json:"name"`
 	Seed   int            `json:"seed,omitempty"`
 	Status results.Status `json:"status"`
-	// Placement is final once they're out or have won; until then it is the
-	// worst they can finish. 0 before the bracket starts.
+	// Placement is the worst they can finish until they're out or have won; 0 before the bracket starts.
 	Placement int          `json:"placement,omitempty"`
 	SPR       int          `json:"spr"`
 	SPRFinal  bool         `json:"sprFinal"`
@@ -38,7 +36,6 @@ type resultLoss struct {
 	DQ       bool   `json:"dq,omitempty"`
 }
 
-// resultsHandler serves the results page.
 type resultsHandler struct {
 	slugs  *memo[string]
 	events *memo[results.Event]
@@ -48,7 +45,6 @@ func newResultsHandler() *resultsHandler {
 	return &resultsHandler{slugs: newMemo[string](slugTTL), events: newMemo[results.Event](setsTTL)}
 }
 
-// get returns the standings of one of a tournament's events.
 func (h *resultsHandler) get(c *gin.Context) {
 	short := tournamentParam(c)
 	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {

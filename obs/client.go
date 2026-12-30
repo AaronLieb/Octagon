@@ -11,8 +11,7 @@ import (
 	"github.com/andreykaipov/goobs"
 )
 
-// DefaultAddr is where OBS's WebSocket server listens unless OBS_WS_ADDR says
-// otherwise.
+// DefaultAddr is OBS's WebSocket address unless OBS_WS_ADDR is set.
 const DefaultAddr = "localhost:4455"
 
 var (
@@ -25,7 +24,7 @@ var (
 var ErrNoOBS = errors.New("can't reach OBS: is it open, with Tools → WebSocket Server Settings → Enable WebSocket server ticked? Set OBS_WS_ADDR and OBS_WS_PASS in octagonrc to its port and password")
 
 // Client returns the OBS client, connecting on first use with OBS_WS_ADDR
-// (default localhost:4455) and OBS_WS_PASS.
+// and OBS_WS_PASS.
 func Client() (*goobs.Client, error) {
 	once.Do(func() {
 		addr := os.Getenv("OBS_WS_ADDR")

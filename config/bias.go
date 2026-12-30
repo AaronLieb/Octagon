@@ -16,7 +16,6 @@ const BiasFile = "bias.json"
 // MaxBiasSPR is the most a bias can move a player, either way.
 const MaxBiasSPR = 5
 
-// CheckBiasSPR says what's wrong with a bias, if anything, for the TO.
 func CheckBiasSPR(spr float64) error {
 	if spr == 0 || math.IsNaN(spr) || math.Abs(spr) > MaxBiasSPR {
 		return fmt.Errorf("a bias must be between -%d and +%d placement groups, and not 0", MaxBiasSPR, MaxBiasSPR)
@@ -24,12 +23,11 @@ func CheckBiasSPR(spr float64) error {
 	return nil
 }
 
-// Bias moves a player when seeding, by SPR groups of placements: +1 seeds them as
-// if they'll do one group better than their rating says (9th → 7th), -1 one
-// worse, and fractions part of the way. See seeding.
+// Bias moves a player when seeding, in SPR placement groups: +1 seeds them as if
+// they'll do one group better than their rating says (9th to 7th).
 type Bias struct {
 	PlayerID string `json:"playerId"`
-	// Name is their gamer tag when the bias was saved, for showing it.
+	// Name is their tag when the bias was saved.
 	Name       string     `json:"name,omitempty"`
 	SPR        float64    `json:"spr"`
 	Reason     string     `json:"reason"`
@@ -46,8 +44,7 @@ func GetBiases() []Bias {
 }
 
 // SaveBias adds a bias, replacing the player's last one, and drops expired ones.
-// It fails without writing if the existing file can't be read, so that a typo in
-// it doesn't erase every bias.
+// It writes nothing if the file can't be read, so a typo in it can't erase every bias.
 func SaveBias(newBias Bias) error {
 	biases, err := readBiasFile()
 	if err != nil {
@@ -60,7 +57,6 @@ func SaveBias(newBias Bias) error {
 // ErrNoBias is returned by DeleteBias when the player has no bias.
 var ErrNoBias = errors.New("no bias for that player")
 
-// DeleteBias removes a player's bias.
 func DeleteBias(playerID string) error {
 	biases, err := readBiasFile()
 	if err != nil {

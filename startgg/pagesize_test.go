@@ -7,9 +7,7 @@ import (
 	"testing"
 )
 
-// Regression: the report page's query asked for 100 sets a page, which start.gg
-// refuses once a bracket has that many (it counted 1002 objects on Octagon
-// #100, where the limit is 1000). Each limit here was measured on #100.
+// start.gg refuses a request over 1000 objects. Each size was measured on Octagon #100, the biggest.
 func TestSetPageSizes(t *testing.T) {
 	src, err := os.ReadFile("genqlient.graphql")
 	if err != nil {

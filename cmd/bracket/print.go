@@ -40,7 +40,6 @@ func printBracket(ctx context.Context, cmd *cli.Command) error {
 
 	b := brackets.CreateBracket(8)
 	printRounds(b.WinnersRounds)
-	// printRounds(b.LosersRounds)
 	return nil
 }
 
@@ -89,13 +88,11 @@ func printRounds(rounds [][]*brackets.Set) {
 			k := spacing/2 - 1
 			Xoffset := NameLength * y
 			Yoffset := k + i*spacing
-			// probably need to use string builder
 			p1Name := fmt.Sprintf("%2d┐", set.Player1)
 			p2Name := fmt.Sprintf("%2d┘", set.Player2)
 			log.Debug("name", "len", len(p1Name))
 			p1Line := fmt.Sprintf("%s%s", p1Name, strings.Repeat("─", NameLength-len(p1Name)))
 			p2Line := fmt.Sprintf("%s%s", p2Name, strings.Repeat("─", NameLength-len(p1Name)))
-			// Why is this 35???
 			log.Debug("line", "len", len(p1Line))
 			log.Debug(Xoffset)
 			for j := range NameLength {
