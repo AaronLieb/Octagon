@@ -38,7 +38,7 @@ func (h *tournamentHandler) get(c *gin.Context) {
 		return
 	}
 	if info == nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "start.gg has no tournament called " + short + ": check the slug in its address"})
+		notFound(c, "start.gg has no tournament called "+short+": check the slug in its address")
 		return
 	}
 	c.JSON(http.StatusOK, info)

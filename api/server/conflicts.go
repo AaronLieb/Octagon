@@ -18,7 +18,7 @@ type conflictPlayer struct {
 }
 
 type conflictRequest struct {
-	Players []conflictPlayer `json:"players"`
+	Players []conflictPlayer `json:"players" binding:"required"`
 	Reason  string           `json:"reason"`
 	// Priority is 1 to 3 to keep the players apart, or -1 to -3 to make two of them play.
 	Priority   int     `json:"priority"`
@@ -34,6 +34,10 @@ type conflictResponse struct {
 	Expiration string           `json:"expiration"`
 	Created    string           `json:"created"`
 	Round      *string          `json:"round"`
+}
+
+type conflictsResponse struct {
+	Conflicts []conflictResponse `json:"conflicts"`
 }
 
 func getConflicts(c *gin.Context) {
@@ -58,13 +62,12 @@ func getConflicts(c *gin.Context) {
 		responses = append(responses, resp)
 	}
 
-	c.JSON(http.StatusOK, gin.H{"conflicts": responses})
+	c.JSON(http.StatusOK, conflictsResponse{Conflicts: responses})
 }
 
 func addConflict(c *gin.Context) {
 	var req conflictRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -113,13 +116,13 @@ func addConflict(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Conflict added successfully"})
+	acknowledge(c, "Conflict added successfully")
 }
 
 func deleteConflict(c *gin.Context) {
 	err := conflicts.DeleteConflict(c.Param("id"))
 	if errors.Is(err, conflicts.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "That conflict no longer exists: refresh the list"})
+		notFound(c, "That conflict no longer exists: refresh the list")
 		return
 	}
 	if err != nil {
@@ -127,5 +130,5 @@ func deleteConflict(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Conflict deleted successfully"})
+	acknowledge(c, "Conflict deleted successfully")
 }

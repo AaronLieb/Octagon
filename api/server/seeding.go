@@ -43,6 +43,17 @@ type seedBias struct {
 	Expiration *time.Time `json:"expiration,omitempty"`
 }
 
+type seedResponse struct {
+	Tournament string               `json:"tournament"`
+	Event      string               `json:"event"`
+	Seeds      []seedResult         `json:"seeds"`
+	Unresolved []unresolvedConflict `json:"unresolved"`
+}
+
+type checkResponse struct {
+	Unresolved []unresolvedConflict `json:"unresolved"`
+}
+
 type unresolvedConflict struct {
 	Players  []seedPlayer `json:"players"`
 	Priority int          `json:"priority"`
@@ -59,8 +70,7 @@ type seedPlayer struct {
 
 func runSeeding(c *gin.Context) {
 	var req seedRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -87,11 +97,11 @@ func runSeeding(c *gin.Context) {
 		}
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"tournament": tournamentSlug,
-		"event":      event,
-		"seeds":      seeds,
-		"unresolved": unresolvedResponse(result.Unresolved, names),
+	c.JSON(http.StatusOK, seedResponse{
+		Tournament: tournamentSlug,
+		Event:      event,
+		Seeds:      seeds,
+		Unresolved: unresolvedResponse(result.Unresolved, names),
 	})
 }
 
@@ -99,7 +109,7 @@ func runSeeding(c *gin.Context) {
 func unresolvedResponse(list []conflicts.Unresolved, names map[string]string) []unresolvedConflict {
 	unresolved := make([]unresolvedConflict, 0, len(list))
 	for _, u := range list {
-		out := unresolvedConflict{Priority: u.Priority, Reason: u.Reason, Request: u.Priority < 0, Meets: []string{}}
+		out := unresolvedConflict{Players: []seedPlayer{}, Priority: u.Priority, Reason: u.Reason, Request: u.Priority < 0, Meets: []string{}}
 		for _, p := range u.Players {
 			id := startgg.ToString(p.ID)
 			name := cmp.Or(p.Name, names[id], id)
@@ -139,8 +149,7 @@ func newCheckHandler() *checkHandler {
 
 func (h *checkHandler) check(c *gin.Context) {
 	var req checkRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	tournamentSlug, ok := resolveTournament(c, req.Tournament)
@@ -167,13 +176,12 @@ func (h *checkHandler) check(c *gin.Context) {
 		return seeding.Pools(ctx, eventSlug), nil
 	})
 	cons := append(slices.Clone(recent), conflicts.GetConflicts(nil)...)
-	c.JSON(http.StatusOK, gin.H{"unresolved": unresolvedResponse(seeding.Check(players, cons, pools), names)})
+	c.JSON(http.StatusOK, checkResponse{Unresolved: unresolvedResponse(seeding.Check(players, cons, pools), names)})
 }
 
 func publishSeeding(c *gin.Context) {
 	var req publishRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if len(req.Players) == 0 {
@@ -198,5 +206,5 @@ func publishSeeding(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "Seeding published successfully"})
+	acknowledge(c, "Seeding published successfully")
 }

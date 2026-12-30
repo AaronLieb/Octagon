@@ -5,12 +5,26 @@ package server
 import (
 	"errors"
 	"net/http"
+	"reflect"
+	"strings"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/startgg"
+	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/charmbracelet/log"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
 )
+
+func init() {
+	if v, isValidator := binding.Validator.Engine().(*validator.Validate); isValidator {
+		v.RegisterTagNameFunc(func(f reflect.StructField) string {
+			return strings.Split(f.Tag.Get("json"), ",")[0]
+		})
+	}
+}
 
 const defaultTournament = "octagon"
 
@@ -84,7 +98,50 @@ func tournamentParam(c *gin.Context) string {
 }
 
 func badRequest(c *gin.Context, message string) {
-	c.JSON(http.StatusBadRequest, gin.H{"error": message})
+	c.JSON(http.StatusBadRequest, wire.Error{Error: message, Code: wire.CodeBadRequest})
+}
+
+func notFound(c *gin.Context, message string) {
+	c.JSON(http.StatusNotFound, wire.Error{Error: message, Code: wire.CodeNotFound})
+}
+
+func conflict(c *gin.Context, message string) {
+	c.JSON(http.StatusConflict, wire.Error{Error: message})
+}
+
+func alreadyReported(c *gin.Context, message string) {
+	c.JSON(http.StatusConflict, wire.Error{Error: message, Code: wire.CodeAlreadyReported})
+}
+
+func acknowledge(c *gin.Context, message string) {
+	c.JSON(http.StatusOK, wire.Message{Message: message})
+}
+
+// bindJSON answers a request it can't read, or that misses a required field, with a 400.
+func bindJSON(c *gin.Context, req any) bool {
+	err := c.ShouldBindJSON(req)
+	if err == nil {
+		return true
+	}
+	if missing, isValidation := errors.AsType[validator.ValidationErrors](err); isValidation && len(missing) > 0 {
+		badRequest(c, "the request has no "+missing[0].Field()+": reload the page and try again")
+	} else {
+		badRequest(c, err.Error())
+	}
+	return false
+}
+
+// startggProdError answers a failure of the start.gg website API.
+func startggProdError(c *gin.Context, session *sessionHandler, action string, err error) {
+	switch {
+	case errors.Is(err, startggprod.ErrNotLoggedIn):
+		session.expired()
+		c.JSON(http.StatusForbidden, wire.Error{Error: loginMessage, Code: wire.CodeNotLoggedIn})
+	case errors.Is(err, startggprod.ErrNotAdmin):
+		c.JSON(http.StatusForbidden, wire.Error{Error: err.Error()})
+	default:
+		serverError(c, action, err)
+	}
 }
 
 // urgentChanges puts non-GET requests' start.gg calls ahead of page refreshes in the rate-limit queue.
@@ -100,10 +157,10 @@ func urgentChanges(c *gin.Context) {
 func serverError(c *gin.Context, action string, err error) {
 	log.Error("request failed", "path", c.FullPath(), "action", action, "err", err)
 	if errors.Is(err, startgg.ErrBusy) {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": startgg.ErrBusy.Error(), "busy": true})
+		c.JSON(http.StatusServiceUnavailable, wire.Error{Error: startgg.ErrBusy.Error(), Code: wire.CodeBusy, Busy: true})
 		return
 	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	c.JSON(http.StatusInternalServerError, wire.Error{Error: err.Error()})
 }
 
 // resolveTournament responds and returns false if it fails.

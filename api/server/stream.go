@@ -6,27 +6,32 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/tournament"
 	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
 )
 
 // tournamentStreams logs failures instead of failing the request: streams are optional.
-func (h *setsHandler) tournamentStreams(ctx context.Context, tournamentSlug string) []tournament.Stream {
+func (h *setsHandler) tournamentStreams(ctx context.Context, tournamentSlug string) []wire.Stream {
 	streams, err := h.streams.get(ctx, tournamentSlug, func(ctx context.Context) ([]tournament.Stream, error) {
 		return tournament.Streams(ctx, tournamentSlug)
 	})
 	if err != nil {
 		log.Warn("Couldn't load the tournament's streams", "tournament", tournamentSlug, "err", err)
 	}
-	return streams
+	out := make([]wire.Stream, len(streams))
+	for i, s := range streams {
+		out[i] = wire.Stream(s)
+	}
+	return out
 }
 
 // currentSet refetches a set the client picked, and responds with an error if it's gone or its players changed.
 func (h *setsHandler) currentSet(c *gin.Context, setID, entrant1, entrant2 int) (tournament.Set, bool) {
 	set, err := tournament.FetchSet(c.Request.Context(), setID)
 	if errors.Is(err, tournament.ErrSetNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "this set no longer exists or is missing a player. Go back and pick it again"})
+		notFound(c, "this set no longer exists or is missing a player. Go back and pick it again")
 		return set, false
 	}
 	if err != nil {
@@ -34,23 +39,22 @@ func (h *setsHandler) currentSet(c *gin.Context, setID, entrant1, entrant2 int) 
 		return set, false
 	}
 	if set.Entrant1 != entrant1 || set.Entrant2 != entrant2 {
-		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Reload the page and pick it again"})
+		conflict(c, "the players in this set have changed. Reload the page and pick it again")
 		return set, false
 	}
 	return set, true
 }
 
 type assignStreamRequest struct {
-	SetID    int `json:"setId"`
-	Entrant1 int `json:"entrant1"`
-	Entrant2 int `json:"entrant2"`
+	SetID    int `json:"setId" binding:"required"`
+	Entrant1 int `json:"entrant1" binding:"required"`
+	Entrant2 int `json:"entrant2" binding:"required"`
 	StreamID int `json:"streamId"` // 0 takes the set off stream
 }
 
 func (h *setsHandler) assignStream(c *gin.Context) {
 	var req assignStreamRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.StreamID < 0 {
@@ -66,7 +70,7 @@ func (h *setsHandler) assignStream(c *gin.Context) {
 		serverError(c, "assign stream", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Stream changed"})
+	acknowledge(c, "Stream changed")
 }
 
 func (h *setsHandler) savedGames(c *gin.Context) {
@@ -86,5 +90,5 @@ func (h *setsHandler) savedGames(c *gin.Context) {
 		serverError(c, "fetch games", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"games": gameResults(games)})
+	c.JSON(http.StatusOK, wire.GamesResponse{Games: gameResults(games)})
 }

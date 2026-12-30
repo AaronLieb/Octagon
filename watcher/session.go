@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/charmbracelet/log"
 )
@@ -48,15 +49,7 @@ type Game struct {
 }
 
 // Settings are what a TO has said about the set on stream.
-type Settings struct {
-	// Swapped means entrant 1 is on the right.
-	Swapped bool
-	// Replayed is an unsure game a TO said was replayed, 0 for none.
-	Replayed int
-	Play     []int
-	// Clear is a set whose clips to delete, 0 for none.
-	Clear int
-}
+type Settings = wire.WatcherAnswer
 
 // ErrReported means start.gg already has the set as finished.
 var ErrReported = errors.New("the set has already been reported")
@@ -93,8 +86,7 @@ type Clip struct {
 
 // Moment is what a clip shows, for the stream page's timeline.
 type Moment struct {
-	// Kind is "stock", "game" (the game's last stock) or "combo".
-	Kind string
+	Kind wire.ClipKind
 	// Side of who did it: 0 left, 1 right.
 	Side int
 	// Dealt is the damage of the string that led to it, KOPercent the
@@ -107,54 +99,13 @@ type Moment struct {
 }
 
 // Status is what the watcher sees, for the stream page.
-type Status struct {
-	StreamID int    `json:"streamId"`
-	SetID    int    `json:"setId"`
-	Swapped  bool   `json:"swapped"`
-	Playing  bool   `json:"playing"`
-	Stocks   [2]int `json:"stocks"`
-	// Characters are left then right, "" if unknown.
-	Characters [2]string `json:"characters"`
-	// Percents are left then right, -1 if not shown.
-	Percents [2]int     `json:"percents"`
-	Started  *time.Time `json:"started,omitempty"`
-	Games    []int      `json:"games"`
-	// Lengths are in seconds, 0 for games the watcher didn't see.
-	Lengths []int  `json:"lengths"`
-	Problem string `json:"problem,omitempty"`
-	// Unsure is the game the watcher waits on a TO for, 0 for none.
-	Unsure   int       `json:"unsure,omitempty"`
-	Retrying *Retrying `json:"retrying,omitempty"`
-	// Clips stay until the watcher takes on the next set, at its first game.
-	Clips     []ClipInfo `json:"clips"`
-	ClipsOf   int        `json:"clipsOf,omitempty"`
-	Replaying bool       `json:"replaying,omitempty"`
-}
+type Status = wire.WatcherStatus
 
 // ClipInfo is a saved clip, as the stream page shows it.
-type ClipInfo struct {
-	ID      int       `json:"id"`
-	Game    int       `json:"game"`
-	Caption string    `json:"caption"`
-	Seconds int       `json:"seconds"`
-	At      time.Time `json:"at"`
-	Kind    string    `json:"kind"`
-	// Entrant is 1 or 2, as the sides are now.
-	Entrant int `json:"entrant"`
-	// Dealt and KOPercent are -1 if unknown.
-	Dealt       int  `json:"dealt"`
-	KOPercent   int  `json:"koPercent"`
-	KOEstimated bool `json:"koEstimated,omitempty"`
-	StringMs    int  `json:"stringMs"`
-	InGame      int  `json:"inGame"`
-}
+type ClipInfo = wire.Clip
 
 // Retrying is a save the watcher keeps trying.
-type Retrying struct {
-	Since time.Time `json:"since"`
-	Tries int       `json:"tries"`
-	Error string    `json:"error"`
-}
+type Retrying = wire.Retrying
 
 // Session reports the sets played on one stream from the events of its games.
 type Session struct {
@@ -408,7 +359,7 @@ type moment struct {
 func (s *Session) knockOut(e Event) moment {
 	name, game := s.nameOn(1-e.Side), len(s.games)+1
 	from, at := e.At.Add(-koLead), e.At
-	m := Moment{Kind: "stock", Side: 1 - e.Side, Dealt: -1, KOPercent: -1}
+	m := Moment{Kind: wire.ClipStock, Side: 1 - e.Side, Dealt: -1, KOPercent: -1}
 	if str := e.String; str.On {
 		// The stock is counted at the respawn, after the KO.
 		at = str.KO
@@ -417,7 +368,7 @@ func (s *Session) knockOut(e Event) moment {
 	}
 	m.In = s.inGame(at)
 	if e.Stocks == 0 {
-		m.Kind = "game"
+		m.Kind = wire.ClipGame
 		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, from, m}
 	}
 	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, from, m}
@@ -426,7 +377,7 @@ func (s *Session) knockOut(e Event) moment {
 // combo credits a spike in one side's percent to the other side.
 func (s *Session) combo(e Event) moment {
 	game := len(s.games) + 1
-	m := Moment{Kind: "combo", Side: 1 - e.Side, Dealt: e.To - e.From, KOPercent: -1, Took: spikeWithin, In: s.inGame(e.At)}
+	m := Moment{Kind: wire.ClipCombo, Side: 1 - e.Side, Dealt: e.To - e.From, KOPercent: -1, Took: spikeWithin, In: s.inGame(e.At)}
 	return moment{game, fmt.Sprintf("GAME %d · %s · %d%% COMBO", game, s.nameOn(1-e.Side), e.To-e.From),
 		1, e.At.Add(-spikeWithin - spikeLead), m}
 }

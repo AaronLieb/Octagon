@@ -12,13 +12,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/AaronLieb/octagon/api/wire"
 )
 
 // Stream is one of the tournament's streams on start.gg.
-type Stream struct {
-	ID   int    `json:"id"`
-	Name string `json:"name"`
-}
+type Stream = wire.Stream
 
 // Client reports through the Octagon API (api/), never straight to start.gg.
 type Client struct {
@@ -44,25 +43,8 @@ func NewClient(base, tournament string) (*Client, error) {
 // SetStream says which stream's sets to report.
 func (c *Client) SetStream(id int) { c.streamID = id }
 
-type apiSet struct {
-	ID       int `json:"id"`
-	Entrant1 int `json:"entrant1"`
-	Entrant2 int `json:"entrant2"`
-	Player1  struct {
-		Name string `json:"name"`
-	} `json:"player1"`
-	Player2 struct {
-		Name string `json:"name"`
-	} `json:"player2"`
-}
-
-type streamAnswer struct {
-	Streams []Stream `json:"streams"`
-	Current *apiSet  `json:"current"`
-}
-
-func (c *Client) stream(ctx context.Context) (streamAnswer, error) {
-	var out streamAnswer
+func (c *Client) stream(ctx context.Context) (wire.StreamResponse, error) {
+	var out wire.StreamResponse
 	path := "/api/stream?tournament=" + url.QueryEscape(c.tournament)
 	if c.streamID != 0 {
 		path += "&stream=" + strconv.Itoa(c.streamID)
@@ -87,19 +69,9 @@ func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
 	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name}, true, nil
 }
 
-type apiGame struct {
-	Winner   int    `json:"winner"`
-	P1Char   string `json:"p1Char"`
-	P2Char   string `json:"p2Char"`
-	P1Stocks int    `json:"p1Stocks,omitempty"`
-	P2Stocks int    `json:"p2Stocks,omitempty"`
-}
-
 // Progress returns the games saved on a set.
 func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
-	var out struct {
-		Games []apiGame `json:"games"`
-	}
+	var out wire.GamesResponse
 	path := fmt.Sprintf("/api/sets/%d/games?entrant1=%d&entrant2=%d", set.ID, set.Entrant1, set.Entrant2)
 	if err := c.do(ctx, "GET", path, nil, &out); err != nil {
 		return nil, err
@@ -113,13 +85,12 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 
 // Save saves a set's games so far, or with final reports it.
 func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) error {
-	out := make([]apiGame, len(games))
+	body := wire.ReportSetRequest{SetID: set.ID, Entrant1: set.Entrant1, Entrant2: set.Entrant2, Progress: !final, Games: make([]wire.Game, len(games))}
 	for i, g := range games {
-		out[i] = apiGame{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
+		body.Games[i] = wire.Game{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
 	}
-	body := map[string]any{"setId": set.ID, "entrant1": set.Entrant1, "entrant2": set.Entrant2, "progress": !final, "games": out}
 	err := c.do(ctx, "POST", "/api/sets/report", body, nil)
-	if e, ok := errors.AsType[*apiError](err); ok && e.status == http.StatusConflict && strings.Contains(e.message, "already been reported") {
+	if e, ok := errors.AsType[*apiError](err); ok && e.reported() {
 		return ErrReported
 	}
 	return err
@@ -127,19 +98,20 @@ func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) er
 
 // Status sends what the watcher sees and returns what a TO has said.
 func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
-	var out struct {
-		Swapped  bool  `json:"swapped"`
-		Replayed int   `json:"replayed"`
-		Play     []int `json:"play"`
-		Clear    int   `json:"clear"`
-	}
+	var out Settings
 	err := c.do(ctx, "POST", "/api/stream/watchers", s, &out)
-	return Settings{Swapped: out.Swapped, Replayed: out.Replayed, Play: out.Play, Clear: out.Clear}, err
+	return out, err
 }
 
 type apiError struct {
 	status  int
 	message string
+	code    wire.ErrorCode
+}
+
+// reported matches the message too, as an older API sends no code.
+func (e *apiError) reported() bool {
+	return e.code == wire.CodeAlreadyReported || e.status == http.StatusConflict && strings.Contains(e.message, "already been reported")
 }
 
 func (e *apiError) Error() string {
@@ -173,17 +145,15 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode == http.StatusUnauthorized {
-		return &apiError{resp.StatusCode, "the login in OCTAGON_API was refused"}
+		return &apiError{status: resp.StatusCode, message: "the login in OCTAGON_API was refused"}
 	}
 	if resp.StatusCode >= 300 {
-		var e struct {
-			Error string `json:"error"`
-		}
+		var e wire.Error
 		_ = json.Unmarshal(data, &e)
 		if e.Error == "" {
 			e.Error = http.StatusText(resp.StatusCode)
 		}
-		return &apiError{resp.StatusCode, e.Error}
+		return &apiError{status: resp.StatusCode, message: e.Error, code: e.Code}
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {

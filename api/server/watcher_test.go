@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/played"
 	"github.com/gin-gonic/gin"
 )
@@ -35,7 +36,7 @@ func TestWatchers(t *testing.T) {
 	r.POST("/watchers", w.post)
 	r.POST("/swap", w.swap)
 
-	var answer watcherAnswer
+	var answer wire.WatcherAnswer
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"playing":true,"stocks":[3,2],"games":[1]}`, http.StatusOK, &answer)
 	if answer.Swapped {
 		t.Error("swapped before anyone said so")
@@ -73,7 +74,7 @@ func TestWatcherReplayed(t *testing.T) {
 	r.POST("/replayed", w.replay)
 
 	unsure := `{"streamId":5,"setId":100,"games":[1],"unsure":2,"problem":"Game 2: a quit."}`
-	var answer watcherAnswer
+	var answer wire.WatcherAnswer
 	serve(t, r, "POST", "/watchers", unsure, http.StatusOK, &answer)
 	if s, _ := w.status(5); s.Unsure != 2 || answer.Replayed != 0 {
 		t.Fatalf("status = %+v, answer = %+v; want game 2 unsure, not replayed", s, answer)
@@ -105,7 +106,7 @@ func TestWatcherPlay(t *testing.T) {
 
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100,"clipsOf":100,"clips":[{"id":1,"game":1,"caption":"GAME 1 · BOB TAKES A STOCK","seconds":9,`+
 		`"kind":"stock","entrant":2,"dealt":64,"koPercent":118,"koEstimated":true,"stringMs":4200,"inGame":135}]}`, http.StatusOK, nil)
-	want := clipInfo{ID: 1, Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Seconds: 9, Kind: "stock", Entrant: 2, Dealt: 64, KOPercent: 118, KOEstimated: true, StringMs: 4200, InGame: 135}
+	want := wire.Clip{ID: 1, Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Seconds: 9, Kind: "stock", Entrant: 2, Dealt: 64, KOPercent: 118, KOEstimated: true, StringMs: 4200, InGame: 135}
 	if s, _ := w.status(5); len(s.Clips) != 1 || s.Clips[0] != want {
 		t.Errorf("clips shown = %+v", s.Clips)
 	}
@@ -116,12 +117,12 @@ func TestWatcherPlay(t *testing.T) {
 	// Picked twice before the watcher hears: it plays once.
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
 	serve(t, r, "POST", "/play", `{"streamId":5,"setId":100,"clip":1}`, http.StatusOK, nil)
-	var answer watcherAnswer
+	var answer wire.WatcherAnswer
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
 	if len(answer.Play) != 1 || answer.Play[0] != 1 {
 		t.Errorf("play sent = %v, want [1]", answer.Play)
 	}
-	answer = watcherAnswer{}
+	answer = wire.WatcherAnswer{}
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
 
 	// Between games the watcher may lose the set on stream: its clips can
@@ -157,7 +158,7 @@ func TestWatcherClear(t *testing.T) {
 		t.Errorf("clips shown after clearing: %+v", s.Clips)
 	}
 	// A status sent before the watcher heard still has them.
-	var answer watcherAnswer
+	var answer wire.WatcherAnswer
 	serve(t, r, "POST", "/watchers", withClips, http.StatusOK, &answer)
 	if answer.Clear != 100 || len(answer.Play) != 0 {
 		t.Errorf("answer = %+v, want clear 100 and no play", answer)
@@ -165,7 +166,7 @@ func TestWatcherClear(t *testing.T) {
 	if s, _ := w.status(5); len(s.Clips) != 0 {
 		t.Errorf("clips back after the watcher's status: %+v", s.Clips)
 	}
-	answer = watcherAnswer{}
+	answer = wire.WatcherAnswer{}
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
 	if answer.Clear != 0 {
 		t.Errorf("clear sent again: %+v", answer)
@@ -184,9 +185,9 @@ func TestWatcherSidesFromCharacters(t *testing.T) {
 	r := gin.New()
 	r.POST("/watchers", w.post)
 	r.POST("/swap", w.swap)
-	post := func(body string) (watcherAnswer, watcherStatus) {
+	post := func(body string) (wire.WatcherAnswer, wire.WatcherStatus) {
 		t.Helper()
-		var answer watcherAnswer
+		var answer wire.WatcherAnswer
 		serve(t, r, "POST", "/watchers", body, http.StatusOK, &answer)
 		s, _ := w.status(5)
 		return answer, s

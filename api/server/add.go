@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/players"
 	"github.com/AaronLieb/octagon/startgg"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
@@ -26,30 +27,45 @@ const (
 	minSearch  = 1 // there is a player called 1
 )
 
-// Regions, in the order a search shows them.
+// searchRegion is where a found player is from, in the order a search shows them.
+type searchRegion string
+
 const (
-	regionOctagon    = "octagon"
-	regionWashington = "washington"
-	regionOregon     = "oregon"
-	regionVancouver  = "vancouver"
-	regionOther      = "other"
+	regionOctagon    searchRegion = "octagon"
+	regionWashington searchRegion = "washington"
+	regionOregon     searchRegion = "oregon"
+	regionVancouver  searchRegion = "vancouver"
+	regionOther      searchRegion = "other"
 )
 
-var regionOrder = []string{regionOctagon, regionWashington, regionOregon, regionVancouver, regionOther}
+var regionOrder = []searchRegion{regionOctagon, regionWashington, regionOregon, regionVancouver, regionOther}
 
-type foundPlayer struct {
-	PlayerID   string   `json:"playerId"`
-	Prefix     string   `json:"prefix,omitempty"`
-	GamerTag   string   `json:"gamerTag"`
-	Aliases    []string `json:"aliases,omitempty"`
-	Octagons   int      `json:"octagons"`
-	Image      string   `json:"image,omitempty"`
-	Location   string   `json:"location,omitempty"`
-	Region     string   `json:"region"`
-	Registered bool     `json:"registered"`
+type searchResponse struct {
+	Players []foundPlayer `json:"players"`
+	// Error says why only some players are shown.
+	Error string         `json:"error,omitempty"`
+	Code  wire.ErrorCode `json:"code,omitempty"`
 }
 
-func region(loc startggprod.FoundPlayerUserLocationAddress) string {
+type addResponse struct {
+	ParticipantID string `json:"participantId"`
+	GamerTag      string `json:"gamerTag"`
+	Event         string `json:"event"`
+}
+
+type foundPlayer struct {
+	PlayerID   string       `json:"playerId"`
+	Prefix     string       `json:"prefix,omitempty"`
+	GamerTag   string       `json:"gamerTag"`
+	Aliases    []string     `json:"aliases,omitempty"`
+	Octagons   int          `json:"octagons"`
+	Image      string       `json:"image,omitempty"`
+	Location   string       `json:"location,omitempty"`
+	Region     searchRegion `json:"region"`
+	Registered bool         `json:"registered"`
+}
+
+func region(loc startggprod.FoundPlayerUserLocationAddress) searchRegion {
 	state := strings.ToLower(strings.TrimSpace(loc.State))
 	country := strings.ToLower(strings.TrimSpace(loc.Country))
 	us := country == "" || country == "united states" || country == "us" || country == "usa"
@@ -98,7 +114,7 @@ func (f *foundPlayer) fromStartgg(p startggprod.FoundPlayer) {
 func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 	text := strings.TrimSpace(c.Query("q"))
 	if len([]rune(text)) < minSearch {
-		c.JSON(http.StatusOK, gin.H{"players": []foundPlayer{}})
+		c.JSON(http.StatusOK, searchResponse{Players: []foundPlayer{}})
 		return
 	}
 	ctx := c.Request.Context()
@@ -188,12 +204,11 @@ func (h *attendeesHandler) searchPlayers(c *gin.Context) {
 	})
 	results = append(results, others[:min(len(others), maxFound)]...)
 
-	resp := gin.H{"players": results}
+	resp := searchResponse{Players: results}
 	if login {
-		resp["login"] = true
-		resp["error"] = loginMessage
+		resp.Error, resp.Code = loginMessage, wire.CodeNotLoggedIn
 	} else if findErr != nil {
-		resp["error"] = "start.gg's search failed, so only players who have been to an Octagon are shown"
+		resp.Error = "start.gg's search failed, so only players who have been to an Octagon are shown"
 	}
 	c.JSON(http.StatusOK, resp)
 }
@@ -209,8 +224,7 @@ type addRequest struct {
 
 func (h *attendeesHandler) add(c *gin.Context) {
 	var req addRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	req.GamerTag = strings.TrimSpace(req.GamerTag)
@@ -242,17 +256,17 @@ func (h *attendeesHandler) add(c *gin.Context) {
 	}
 	event := reg.tournament.Events[i]
 	if event.Started {
-		c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("%s has already started, so no one can join it", event.Name)})
+		conflict(c, fmt.Sprintf("%s has already started, so no one can join it", event.Name))
 		return
 	}
 	for _, p := range reg.participants {
 		same := playerID != 0 && startgg.ToString(p.Player.Id) == req.PlayerID
 		if playerID == 0 && strings.EqualFold(p.GamerTag, req.GamerTag) {
-			c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("someone named %s is already registered: if it's someone else, give them a different tag", p.GamerTag)})
+			conflict(c, fmt.Sprintf("someone named %s is already registered: if it's someone else, give them a different tag", p.GamerTag))
 			return
 		}
 		if same {
-			c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("%s is already registered", p.GamerTag)})
+			conflict(c, fmt.Sprintf("%s is already registered", p.GamerTag))
 			return
 		}
 	}
@@ -270,15 +284,9 @@ func (h *attendeesHandler) add(c *gin.Context) {
 	})
 	// Even on an error, start.gg may have added them.
 	h.registrations.clear()
-	switch {
-	case errors.Is(err, startggprod.ErrNotLoggedIn):
-		h.session.expired()
-		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
-	case errors.Is(err, startggprod.ErrNotAdmin):
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-	case err != nil:
-		serverError(c, "add attendee", err)
-	default:
-		c.JSON(http.StatusOK, gin.H{"participantId": strconv.Itoa(participantID), "gamerTag": req.GamerTag, "event": event.Name})
+	if err != nil {
+		startggProdError(c, h.session, "add attendee", err)
+		return
 	}
+	c.JSON(http.StatusOK, addResponse{ParticipantID: strconv.Itoa(participantID), GamerTag: req.GamerTag, Event: event.Name})
 }

@@ -93,3 +93,31 @@ func TestClient(t *testing.T) {
 		t.Error("a refused login wasn't an error")
 	}
 }
+
+func TestSaveReported(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		status     int
+		want       error
+	}{
+		{"by code", `{"error":"start.gg has it finished","code":"already_reported"}`, http.StatusConflict, ErrReported},
+		{"by message from an older API", `{"error":"this set has already been reported"}`, http.StatusConflict, ErrReported},
+		{"another conflict", `{"error":"the players in this set have changed"}`, http.StatusConflict, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.status)
+				w.Write([]byte(tc.body))
+			}))
+			defer srv.Close()
+			c, err := NewClient(srv.URL, "octagon")
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = c.Save(context.Background(), Set{ID: 3, Entrant1: 1, Entrant2: 2}, nil, true)
+			if got := errors.Is(err, ErrReported); got != (tc.want != nil) || err == nil {
+				t.Errorf("Save = %v, want ErrReported: %v", err, tc.want != nil)
+			}
+		})
+	}
+}

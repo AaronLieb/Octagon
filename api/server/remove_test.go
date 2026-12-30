@@ -19,7 +19,7 @@ func TestRemoveAttendee(t *testing.T) {
 	}{
 		{"removes", `{"currentUser":{"id":5}}`, strings.Replace(alice, "%s", "true", 1), http.StatusOK, `{"removed":true}`, 1},
 		{"already gone", `{"currentUser":{"id":5}}`, `{"participant":null}`, http.StatusOK, `{"removed":false}`, 0},
-		{"logged out", `{"currentUser":null}`, strings.Replace(alice, "%s", "true", 1), http.StatusForbidden, `"login":true`, 0},
+		{"logged out", `{"currentUser":null}`, strings.Replace(alice, "%s", "true", 1), http.StatusForbidden, `"code":"not_logged_in"`, 0},
 		{"not an admin", `{"currentUser":{"id":5}}`, strings.Replace(alice, "%s", "null", 1), http.StatusForbidden, "admin", 0},
 	}
 	for _, tt := range tests {

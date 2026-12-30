@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/tournament"
 
 	"github.com/AaronLieb/octagon/startgg/startggtest"
@@ -46,7 +47,7 @@ func streamFake(t *testing.T, h handlers) *startggtest.Fake {
 	return setup(t, all)
 }
 
-func ids(sets []setResponse) string {
+func ids(sets []wire.Set) string {
 	var out []string
 	for _, s := range sets {
 		out = append(out, fmt.Sprint(s.ID))
@@ -58,7 +59,7 @@ func TestStreamPage(t *testing.T) {
 	fake := streamFake(t, nil)
 	r := New()
 
-	var got streamResponse
+	var got wire.StreamResponse
 	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
 	if got.StreamID != 5 || got.Current == nil || got.Current.ID != 1 || got.Watcher != nil {
 		t.Fatalf("stream %d, current %+v, watcher %+v; want set 1, in progress on 5, and no watcher", got.StreamID, got.Current, got.Watcher)

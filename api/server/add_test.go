@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/players"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
@@ -52,8 +53,8 @@ func TestSearchPlayers(t *testing.T) {
 	})
 
 	var resp struct {
-		Players []foundPlayer `json:"players"`
-		Login   bool          `json:"login"`
+		Players []foundPlayer  `json:"players"`
+		Code    wire.ErrorCode `json:"code"`
 	}
 	request(t, "GET", "/api/players/search?q=bob", "", http.StatusOK, &resp)
 	var got []string
@@ -100,11 +101,11 @@ func TestSearchPlayersLoggedOut(t *testing.T) {
 		"GetPlayers":    startggtest.Error(startggprod.ErrNotLoggedIn),
 	})
 	var resp struct {
-		Players []foundPlayer `json:"players"`
-		Login   bool          `json:"login"`
+		Players []foundPlayer  `json:"players"`
+		Code    wire.ErrorCode `json:"code"`
 	}
 	request(t, "GET", "/api/players/search?q=ali", "", http.StatusOK, &resp)
-	if !resp.Login || len(resp.Players) != 2 {
+	if resp.Code != wire.CodeNotLoggedIn || len(resp.Players) != 2 {
 		t.Fatalf("got %+v, want both saved players and a login prompt", resp)
 	}
 	if !resp.Players[0].Registered || resp.Players[1].Registered {
@@ -187,7 +188,7 @@ func TestAddAttendeeLoggedOut(t *testing.T) {
 		"GetCurrentUser": startggtest.JSON(`{"currentUser":null}`),
 	})
 	got := request(t, "POST", "/api/attendees", `{"gamerTag":"New","event":"ultimate-singles"}`, http.StatusForbidden, nil)
-	if !strings.Contains(got, `"login":true`) || len(prod.Calls("RegisterPlayer")) != 0 {
+	if !strings.Contains(got, `"code":"not_logged_in"`) || len(prod.Calls("RegisterPlayer")) != 0 {
 		t.Errorf("got %s, want a login prompt and nothing registered", got)
 	}
 }

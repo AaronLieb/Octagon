@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/played"
 	"github.com/charmbracelet/log"
@@ -15,69 +16,18 @@ import (
 
 const watcherStale = 30 * time.Second
 
-// watcherStatus is what `octagon stream watch` says it sees.
-type watcherStatus struct {
-	StreamID int `json:"streamId"`
-	SetID    int `json:"setId"`
-	// Swapped means entrant 1 plays on the right of the screen.
-	Swapped bool `json:"swapped"`
-	// Stocks, Characters and Percents are left side first.
-	Playing    bool      `json:"playing"`
-	Stocks     [2]int    `json:"stocks"`
-	Characters [2]string `json:"characters"` // start.gg names, "" if unknown
-	// Percents are -1 if not shown.
-	Percents [2]int     `json:"percents"`
-	Started  *time.Time `json:"started,omitempty"`
-	// Games are the winners so far, 1 or 2.
-	Games []int `json:"games"`
-	// Lengths are in seconds, 0 if the game wasn't seen.
-	Lengths []int  `json:"lengths"`
-	Problem string `json:"problem,omitempty"`
-	// Unsure is the game whose end the watcher couldn't make out, 0 for none.
-	Unsure   int       `json:"unsure,omitempty"`
-	Retrying *retrying `json:"retrying,omitempty"`
-	// Clips are the last set's, in the order they happened, kept until the watcher takes on the next set.
-	Clips     []clipInfo `json:"clips"`
-	ClipsOf   int        `json:"clipsOf,omitempty"`
-	Replaying bool       `json:"replaying,omitempty"`
-	// CheckSides is set when the characters don't tell the sides and no TO has said.
-	CheckSides bool      `json:"checkSides,omitempty"`
-	At         time.Time `json:"at"`
-}
-
-type clipInfo struct {
-	ID      int       `json:"id"`
-	Game    int       `json:"game"`
-	Caption string    `json:"caption"`
-	Seconds int       `json:"seconds"`
-	At      time.Time `json:"at"`
-	// Kind is "stock", "game" or "combo": empty from an older watcher, which sends none of what follows.
-	Kind    string `json:"kind,omitempty"`
-	Entrant int    `json:"entrant,omitempty"`
-	// Dealt and KOPercent are -1 if unknown.
-	Dealt       int  `json:"dealt"`
-	KOPercent   int  `json:"koPercent"`
-	KOEstimated bool `json:"koEstimated,omitempty"`
-	StringMs    int  `json:"stringMs"`
-	InGame      int  `json:"inGame"` // seconds
-}
-
-type retrying struct {
-	Since time.Time `json:"since"`
-	Tries int       `json:"tries"`
-	Error string    `json:"error"`
-}
+const noWatcher = "No stream watcher is running on this stream: start octagon stream watch on the stream PC."
 
 // watchers is kept in memory only, so a restart loses swaps and replay answers.
 type watchers struct {
 	mu       sync.Mutex
-	statuses map[int]watcherStatus // by stream
-	swapped  map[int]bool          // by set
-	replayed map[int]int           // by set
-	picked   map[int][]int         // by stream, until the watcher hears
-	cleared  map[int]int           // by stream, until the watcher hears
-	players  map[int][2]int        // by set
-	guessed  map[int]sides         // by set
+	statuses map[int]wire.WatcherStatus // by stream
+	swapped  map[int]bool               // by set
+	replayed map[int]int                // by set
+	picked   map[int][]int              // by stream, until the watcher hears
+	cleared  map[int]int                // by stream, until the watcher hears
+	players  map[int][2]int             // by set
+	guessed  map[int]sides              // by set
 	now      func() time.Time
 }
 
@@ -87,7 +37,7 @@ type sides struct {
 
 func newWatchers() *watchers {
 	return &watchers{
-		statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{},
+		statuses: map[int]wire.WatcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{},
 		players: map[int][2]int{}, guessed: map[int]sides{}, now: time.Now,
 	}
 }
@@ -99,7 +49,7 @@ func (w *watchers) onStream(setID int, players [2]int) {
 }
 
 // guess is only worked out until the set's first game counts: after that the sides stay unless a TO swaps them.
-func (w *watchers) guess(s watcherStatus) (sides, bool) {
+func (w *watchers) guess(s wire.WatcherStatus) (sides, bool) {
 	if g, ok := w.guessed[s.SetID]; ok && len(s.Games) > 0 {
 		return g, true
 	}
@@ -125,19 +75,9 @@ func (w *watchers) guess(s watcherStatus) (sides, bool) {
 	return g, true
 }
 
-type watcherAnswer struct {
-	Swapped bool `json:"swapped"`
-	// Replayed is a game a TO said was replayed, so didn't count: 0 for none.
-	Replayed int `json:"replayed,omitempty"`
-	// Play and Clear are each sent once.
-	Play  []int `json:"play,omitempty"`
-	Clear int   `json:"clear,omitempty"`
-}
-
 func (w *watchers) post(c *gin.Context) {
-	var s watcherStatus
-	if err := c.ShouldBindJSON(&s); err != nil {
-		badRequest(c, err.Error())
+	var s wire.WatcherStatus
+	if !bindJSON(c, &s) {
 		return
 	}
 	if s.StreamID <= 0 {
@@ -167,7 +107,7 @@ func (w *watchers) post(c *gin.Context) {
 	w.statuses[s.StreamID] = s
 	play := w.picked[s.StreamID]
 	delete(w.picked, s.StreamID)
-	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear})
+	c.JSON(http.StatusOK, wire.WatcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear})
 }
 
 func (w *watchers) active() int {
@@ -182,7 +122,7 @@ func (w *watchers) active() int {
 	return n
 }
 
-func (w *watchers) status(streamID int) (watcherStatus, bool) {
+func (w *watchers) status(streamID int) (wire.WatcherStatus, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s, ok := w.statuses[streamID]
@@ -200,6 +140,22 @@ func (w *watchers) sides(streamID, setID int) bool {
 	return s.SetID == setID && s.Swapped
 }
 
+type swapResponse struct {
+	Swapped bool `json:"swapped"`
+}
+
+type replayedResponse struct {
+	Replayed int `json:"replayed"`
+}
+
+type playResponse struct {
+	Clip int `json:"clip"`
+}
+
+type clearResponse struct {
+	Cleared int `json:"cleared"`
+}
+
 type swapRequest struct {
 	SetID   int  `json:"setId"`
 	Swapped bool `json:"swapped"`
@@ -207,8 +163,7 @@ type swapRequest struct {
 
 func (w *watchers) swap(c *gin.Context) {
 	var req swapRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.SetID <= 0 {
@@ -225,7 +180,7 @@ func (w *watchers) swap(c *gin.Context) {
 		}
 	}
 	log.Info("Sides swapped", "set", req.SetID, "swapped", req.Swapped)
-	c.JSON(http.StatusOK, gin.H{"swapped": req.Swapped})
+	c.JSON(http.StatusOK, swapResponse{Swapped: req.Swapped})
 }
 
 type replayedRequest struct {
@@ -235,8 +190,7 @@ type replayedRequest struct {
 
 func (w *watchers) replay(c *gin.Context) {
 	var req replayedRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.SetID <= 0 || req.Game <= 0 {
@@ -253,7 +207,7 @@ func (w *watchers) replay(c *gin.Context) {
 		}
 	}
 	log.Info("Game replayed", "set", req.SetID, "game", req.Game)
-	c.JSON(http.StatusOK, gin.H{"replayed": req.Game})
+	c.JSON(http.StatusOK, replayedResponse{Replayed: req.Game})
 }
 
 type playRequest struct {
@@ -264,26 +218,25 @@ type playRequest struct {
 
 func (w *watchers) play(c *gin.Context) {
 	var req playRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s, ok := w.statuses[req.StreamID]
 	if !ok || w.now().Sub(s.At) >= watcherStale {
-		c.JSON(http.StatusConflict, gin.H{"error": "No stream watcher is running on this stream: start octagon stream watch on the stream PC."})
+		conflict(c, noWatcher)
 		return
 	}
-	if s.ClipsOf != req.SetID || !slices.ContainsFunc(s.Clips, func(clip clipInfo) bool { return clip.ID == req.Clip }) {
-		c.JSON(http.StatusConflict, gin.H{"error": "The watcher no longer has that clip: it keeps the last set's until the next set starts."})
+	if s.ClipsOf != req.SetID || !slices.ContainsFunc(s.Clips, func(clip wire.Clip) bool { return clip.ID == req.Clip }) {
+		conflict(c, "The watcher no longer has that clip: it keeps the last set's until the next set starts.")
 		return
 	}
 	if !slices.Contains(w.picked[req.StreamID], req.Clip) {
 		w.picked[req.StreamID] = append(w.picked[req.StreamID], req.Clip)
 	}
 	log.Info("Replay picked", "stream", req.StreamID, "clip", req.Clip)
-	c.JSON(http.StatusOK, gin.H{"clip": req.Clip})
+	c.JSON(http.StatusOK, playResponse{Clip: req.Clip})
 }
 
 type clearRequest struct {
@@ -293,8 +246,7 @@ type clearRequest struct {
 
 func (w *watchers) clear(c *gin.Context) {
 	var req clearRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.SetID <= 0 {
@@ -305,7 +257,7 @@ func (w *watchers) clear(c *gin.Context) {
 	defer w.mu.Unlock()
 	s, ok := w.statuses[req.StreamID]
 	if !ok || w.now().Sub(s.At) >= watcherStale {
-		c.JSON(http.StatusConflict, gin.H{"error": "No stream watcher is running on this stream: start octagon stream watch on the stream PC."})
+		conflict(c, noWatcher)
 		return
 	}
 	if s.ClipsOf == req.SetID {
@@ -315,5 +267,5 @@ func (w *watchers) clear(c *gin.Context) {
 	}
 	w.cleared[req.StreamID] = req.SetID
 	log.Info("Replays cleared", "stream", req.StreamID, "set", req.SetID)
-	c.JSON(http.StatusOK, gin.H{"cleared": req.SetID})
+	c.JSON(http.StatusOK, clearResponse{Cleared: req.SetID})
 }

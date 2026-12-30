@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/conflicts"
@@ -80,7 +81,7 @@ func perEvent(main, redemption startggtest.Handler) startggtest.Handler {
 }
 
 type setsBody struct {
-	Sets    []setResponse
+	Sets    []wire.Set
 	Warning string
 }
 
@@ -95,7 +96,7 @@ func TestGetSetsCombinesBothEvents(t *testing.T) {
 	if len(body.Sets) != 2 {
 		t.Fatalf("got %d sets, want 2", len(body.Sets))
 	}
-	want := setResponse{ID: 100, Player1: player{"Alice", 1}, Player2: player{"Bob", 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario", Event: "ultimate-singles"}
+	want := wire.Set{ID: 100, Player1: wire.Player{Name: "Alice", ID: 1}, Player2: wire.Player{Name: "Bob", ID: 2}, Round: "WR1", State: 2, Entrant1: 11, Entrant2: 22, P1Char: "Mario", Event: "ultimate-singles"}
 	if !reflect.DeepEqual(body.Sets[0], want) {
 		t.Errorf("got %+v, want %+v", body.Sets[0], want)
 	}
@@ -703,7 +704,7 @@ func TestSetEvent(t *testing.T) {
 		"GetParticipantRegistration": startggtest.Error(errors.New("401")),
 		"GetCurrentUser":             startggtest.JSON(`{"currentUser":null}`),
 	})
-	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "octagon login") || !strings.Contains(got, `"login":true`) {
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "octagon login") || !strings.Contains(got, `"code":"not_logged_in"`) {
 		t.Errorf("logged out: %s", got)
 	}
 
@@ -711,7 +712,7 @@ func TestSetEvent(t *testing.T) {
 		"GetCurrentUser":             startggtest.JSON(`{"currentUser":{"id":5}}`),
 		"GetParticipantRegistration": startggtest.JSON(`{"participant":{"id":7,"gamerTag":"Alice","events":[{"id":1}],"eventsInfo":[{"eventId":1,"paid":null}],"tournament":{"events":[{"id":2,"slug":"t/event/redemption-bracket"}]}}}`),
 	})
-	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "admin") || strings.Contains(got, `"login"`) {
+	if got := send(`{"participantId":"7","event":"redemption-bracket","in":true}`, http.StatusForbidden); !strings.Contains(got, "admin") || strings.Contains(got, `"code"`) {
 		t.Errorf("not an admin: %s", got)
 	}
 }

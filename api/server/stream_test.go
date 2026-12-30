@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
@@ -91,7 +92,7 @@ func TestSavedGames(t *testing.T) {
 				{"entrant":{"id":22},"character":{"id":1286}}]}]}}`),
 	})
 	var body struct {
-		Games []gameResult `json:"games"`
+		Games []wire.Game `json:"games"`
 	}
 	request(t, "GET", "/api/sets/100/games?entrant1=11&entrant2=22", "", http.StatusOK, &body)
 	if got := fmt.Sprint(body.Games); got != "[{2 Mario Fox 0 0} {1   3 0}]" {

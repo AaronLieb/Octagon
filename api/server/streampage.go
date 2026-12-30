@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/AaronLieb/octagon/tournament"
 	"github.com/charmbracelet/log"
@@ -33,31 +34,7 @@ func newStreamHandler(sets *setsHandler, watchers *watchers) *streamHandler {
 type seenSet struct {
 	set     *tournament.Set
 	swapped bool
-	ended   *endedSet
-}
-
-type endedSet struct {
-	Set     setResponse  `json:"set"`
-	Games   []gameResult `json:"games"`
-	Swapped bool         `json:"swapped"`
-	Until   time.Time    `json:"until"`
-}
-
-type streamResponse struct {
-	Streams []tournament.Stream `json:"streams"`
-	// StreamID is 0 if the tournament has none.
-	StreamID int `json:"streamId"`
-	// Current is the set the watcher reports: in progress, or next.
-	Current *setResponse `json:"current"`
-	Games   []gameResult `json:"games"`
-	// Swapped means Current's entrant 1 plays on the right of the screen.
-	Swapped bool          `json:"swapped"`
-	Queue   []setResponse `json:"queue"`
-	Sets    []setResponse `json:"sets"`
-	// Ended is shown for streamBreak before Current.
-	Ended   *endedSet      `json:"ended,omitempty"`
-	Watcher *watcherStatus `json:"watcher"`
-	Warning string         `json:"warning,omitempty"`
+	ended   *wire.EndedSet
 }
 
 // get serves ?stream= by ID, or the tournament's first stream if missing.
@@ -77,10 +54,7 @@ func (h *streamHandler) get(c *gin.Context) {
 		return
 	}
 
-	out := streamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []gameResult{}, Queue: []setResponse{}, Sets: []setResponse{}, Warning: result.warning}
-	if out.Streams == nil {
-		out.Streams = []tournament.Stream{}
-	}
+	out := wire.StreamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []wire.Game{}, Queue: []wire.Set{}, Sets: []wire.Set{}, Warning: result.warning}
 	want, _ := strconv.Atoi(c.Query("stream"))
 	for _, s := range out.Streams {
 		if s.ID == want || out.StreamID == 0 {
@@ -136,7 +110,7 @@ func (h *streamHandler) get(c *gin.Context) {
 	c.JSON(http.StatusOK, out)
 }
 
-func (h *streamHandler) ended(ctx context.Context, streamID int, current *tournament.Set, swapped bool, unfinished []tournament.Set) *endedSet {
+func (h *streamHandler) ended(ctx context.Context, streamID int, current *tournament.Set, swapped bool, unfinished []tournament.Set) *wire.EndedSet {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
@@ -152,7 +126,7 @@ func (h *streamHandler) ended(ctx context.Context, streamID int, current *tourna
 		if err != nil {
 			log.Warn("failed to fetch the games of the set that ended on stream", "set", last.ID, "err", err)
 		}
-		seen.ended = &endedSet{Set: newSetResponse(*last), Games: gameResults(games), Swapped: seen.swapped, Until: now.Add(streamBreak)}
+		seen.ended = &wire.EndedSet{Set: newSetResponse(*last), Games: gameResults(games), Swapped: seen.swapped, Until: now.Add(streamBreak)}
 		seen.ended.Set.State = tournament.StateCompleted
 	}
 	seen.set, seen.swapped = current, swapped
@@ -161,16 +135,20 @@ func (h *streamHandler) ended(ctx context.Context, streamID int, current *tourna
 }
 
 type finishRequest struct {
-	SetID    int `json:"setId"`
-	Entrant1 int `json:"entrant1"`
-	Entrant2 int `json:"entrant2"`
+	SetID    int `json:"setId" binding:"required"`
+	Entrant1 int `json:"entrant1" binding:"required"`
+	Entrant2 int `json:"entrant2" binding:"required"`
+}
+
+type finishResponse struct {
+	Message string      `json:"message"`
+	Games   []wire.Game `json:"games"`
 }
 
 // finish reports a set with its saved games, for a best of 3 the watcher took for a best of 5.
 func (h *streamHandler) finish(c *gin.Context) {
 	var req finishRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	set, ok := h.sets.currentSet(c, req.SetID, req.Entrant1, req.Entrant2)
@@ -179,7 +157,7 @@ func (h *streamHandler) finish(c *gin.Context) {
 	}
 	if set.State == tournament.StateCompleted {
 		h.sets.changed()
-		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported"})
+		alreadyReported(c, "this set has already been reported")
 		return
 	}
 	ctx := context.WithoutCancel(c.Request.Context())
@@ -197,7 +175,7 @@ func (h *streamHandler) finish(c *gin.Context) {
 				p2++
 			}
 		}
-		c.JSON(http.StatusConflict, gin.H{"error": fmt.Sprintf("start.gg has the set at %d - %d, which can't finish it: someone needs 2 or 3 wins. Report it from the report page", p1, p2)})
+		conflict(c, fmt.Sprintf("start.gg has the set at %d - %d, which can't finish it: someone needs 2 or 3 wins. Report it from the report page", p1, p2))
 		return
 	}
 	err = tournament.ReportSet(ctx, set, games)
@@ -207,5 +185,5 @@ func (h *streamHandler) finish(c *gin.Context) {
 		return
 	}
 	log.Info("Set finished from the stream page", "set", set.ID, "games", len(games))
-	c.JSON(http.StatusOK, gin.H{"message": "Set reported", "games": gameResults(games)})
+	c.JSON(http.StatusOK, finishResponse{Message: "Set reported", Games: gameResults(games)})
 }

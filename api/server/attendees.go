@@ -30,6 +30,17 @@ type attendee struct {
 
 type event = startgg.EventInfo
 
+type attendeesResponse struct {
+	Attendees  []attendee `json:"attendees"`
+	Events     []event    `json:"events" ts:"nullable"`
+	Slug       string     `json:"slug"`
+	Tournament string     `json:"tournament"`
+}
+
+type charactersResponse struct {
+	Characters []characters.Character `json:"characters"`
+}
+
 type registrations struct {
 	tournament   startgg.TournamentInfo
 	participants []startgg.Participant
@@ -92,11 +103,11 @@ func (h *attendeesHandler) list(c *gin.Context) {
 	}
 
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{
-		"tournament": reg.tournament.Name,
-		"slug":       reg.tournament.Slug,
-		"events":     reg.tournament.Events,
-		"attendees":  attendees,
+	c.JSON(http.StatusOK, attendeesResponse{
+		Tournament: reg.tournament.Name,
+		Slug:       reg.tournament.Slug,
+		Events:     reg.tournament.Events,
+		Attendees:  attendees,
 	})
 }
 
@@ -108,15 +119,14 @@ type paymentRequest struct {
 
 func setPayment(c *gin.Context) {
 	var req paymentRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if err := payments.Set(req.Tournament, req.PlayerID, req.Payment); err != nil {
 		serverError(c, "save payment", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Payment saved"})
+	acknowledge(c, "Payment saved")
 }
 
 type notesRequest struct {
@@ -129,18 +139,17 @@ type notesRequest struct {
 // check-in that another TO makes meanwhile.
 func setNotes(c *gin.Context) {
 	var req notesRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if err := payments.SetNotes(req.Tournament, req.PlayerID, req.Notes); err != nil {
 		serverError(c, "save notes", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Notes saved"})
+	acknowledge(c, "Notes saved")
 }
 
 func getCharacters(c *gin.Context) {
 	c.Header("Cache-Control", "public, max-age=3600")
-	c.JSON(http.StatusOK, gin.H{"characters": characters.Characters})
+	c.JSON(http.StatusOK, charactersResponse{Characters: characters.Characters})
 }

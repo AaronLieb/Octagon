@@ -9,11 +9,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/played"
 	"github.com/AaronLieb/octagon/startgg"
-	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/tournament"
 	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
@@ -33,58 +33,12 @@ const (
 	staleSeedsAge = 10 * time.Second
 )
 
-type setResponse struct {
-	ID           int    `json:"id"`
-	Player1      player `json:"player1"`
-	Player2      player `json:"player2"`
-	Round        string `json:"round"`
-	State        int    `json:"state"`
-	Entrant1     int    `json:"entrant1"`
-	Entrant2     int    `json:"entrant2"`
-	P1Char       string `json:"p1Char,omitempty"`
-	P2Char       string `json:"p2Char,omitempty"`
-	IsRedemption bool   `json:"isRedemption"`
-	Event        string `json:"event,omitempty"`
-	// SideBracket is empty in singles and redemption.
-	SideBracket string `json:"sideBracket,omitempty"`
-	// Pool is empty when the bracket has one pool.
-	Pool      string             `json:"pool,omitempty"`
-	StartedAt *time.Time         `json:"startedAt,omitempty"`
-	Waiting   []string           `json:"waiting,omitempty"`
-	Stream    *tournament.Stream `json:"stream,omitempty"`
-}
-
-type player struct {
-	Name string `json:"name"`
-	ID   int    `json:"id"`
-}
-
-type gameResult struct {
-	Winner int    `json:"winner"`
-	P1Char string `json:"p1Char"`
-	P2Char string `json:"p2Char"`
-	// Stocks left, 0 for the loser; both missing if unknown.
-	P1Stocks int `json:"p1Stocks,omitempty"`
-	P2Stocks int `json:"p2Stocks,omitempty"`
-}
-
-func gameResults(games []tournament.GameResult) []gameResult {
-	out := make([]gameResult, len(games))
+func gameResults(games []tournament.GameResult) []wire.Game {
+	out := make([]wire.Game, len(games))
 	for i, g := range games {
-		out[i] = gameResult{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.P1Stocks, P2Stocks: g.P2Stocks}
+		out[i] = wire.Game{Winner: g.Winner, P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.P1Stocks, P2Stocks: g.P2Stocks}
 	}
 	return out
-}
-
-// reportSetRequest carries the entrants the client saw, because winners are given as 1 or 2.
-type reportSetRequest struct {
-	SetID    int          `json:"setId"`
-	Entrant1 int          `json:"entrant1"`
-	Entrant2 int          `json:"entrant2"`
-	Replace  bool         `json:"replace"`
-	DQ       int          `json:"dq"` // 1 or 2; Games is then ignored
-	Progress bool         `json:"progress"`
-	Games    []gameResult `json:"games"`
 }
 
 type setsHandler struct {
@@ -114,6 +68,21 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 	}
 }
 
+type setsResponse struct {
+	Sets    []wire.Set    `json:"sets"`
+	Streams []wire.Stream `json:"streams,omitempty"`
+	// Warning says which events' sets are missing.
+	Warning string `json:"warning,omitempty"`
+	// Building are the events start.gg is still making the sets of.
+	Building  []string       `json:"building,omitempty"`
+	Startable []eventRef     `json:"startable,omitempty"`
+	Brackets  []eventBracket `json:"brackets,omitempty"`
+	// Busy means start.gg's request limit is holding requests.
+	Busy bool `json:"busy,omitempty"`
+	// FetchedAt is when the sets were fetched, only once that was a while ago.
+	FetchedAt *time.Time `json:"fetchedAt,omitempty"`
+}
+
 type eventRef struct {
 	Event string `json:"event"`
 	Title string `json:"title"`
@@ -140,26 +109,26 @@ type eventBracket struct {
 type bracketSetResult struct {
 	ID string `json:"id"` // like "preview_1_2" until its phase starts
 	// SetID is 0 until the set has both players.
-	SetID     int                `json:"setId,omitempty"`
-	Round     int                `json:"round"` // negative in losers
-	RoundText string             `json:"roundText"`
-	Phase     string             `json:"phase"`
-	Pool      string             `json:"pool,omitempty"`
-	State     int                `json:"state"`
-	Winner    int                `json:"winner,omitempty"`
-	Scores    []string           `json:"scores,omitempty"`
-	StartedAt *time.Time         `json:"startedAt,omitempty"`
-	Stream    *tournament.Stream `json:"stream,omitempty"`
-	Slots     [2]bracketSlot     `json:"slots"`
+	SetID     int            `json:"setId,omitempty"`
+	Round     int            `json:"round"` // negative in losers
+	RoundText string         `json:"roundText"`
+	Phase     string         `json:"phase"`
+	Pool      string         `json:"pool,omitempty"`
+	State     int            `json:"state"`
+	Winner    int            `json:"winner,omitempty"`
+	Scores    []string       `json:"scores,omitempty"`
+	StartedAt *time.Time     `json:"startedAt,omitempty"`
+	Stream    *wire.Stream   `json:"stream,omitempty"`
+	Slots     [2]bracketSlot `json:"slots"`
 }
 
 type bracketSlot struct {
-	Player   *player `json:"player,omitempty"`
-	Entrant  int     `json:"entrant,omitempty"`
-	Seed     int     `json:"seed,omitempty"`
-	From     string  `json:"from,omitempty"`
-	SeedID   string  `json:"seedId,omitempty"`   // Top 16 slots only
-	FromPool string  `json:"fromPool,omitempty"` // Top 16 slots only
+	Player   *wire.Player `json:"player,omitempty"`
+	Entrant  int          `json:"entrant,omitempty"`
+	Seed     int          `json:"seed,omitempty"`
+	From     string       `json:"from,omitempty"`
+	SeedID   string       `json:"seedId,omitempty"`   // Top 16 slots only
+	FromPool string       `json:"fromPool,omitempty"` // Top 16 slots only
 	// FromSet is the pool set whose winner, or loser if FromLoser, plays here, as start.gg has it.
 	FromSet   string `json:"fromSet,omitempty"`
 	FromLoser bool   `json:"fromLoser,omitempty"`
@@ -178,14 +147,12 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 		if !set.StartedAt.IsZero() {
 			r.StartedAt = &set.StartedAt
 		}
-		if set.Stream.ID != 0 {
-			r.Stream = &set.Stream
-		}
+		r.Stream = streamOf(set.Stream)
 		for j, slot := range set.Slots {
 			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, SeedID: slot.SeedID, FromPool: slot.FromPool,
 				FromSet: slot.FromSet, FromLoser: slot.FromLoser}
 			if slot.Player.ID != 0 {
-				r.Slots[j].Player = &player{Name: slot.Player.Name, ID: slot.Player.ID}
+				r.Slots[j].Player = &wire.Player{Name: slot.Player.Name, ID: slot.Player.ID}
 			}
 		}
 		out[i] = r
@@ -302,13 +269,13 @@ func (h *setsHandler) changed() {
 	h.games.clear()
 }
 
-func newSetResponse(set tournament.Set) setResponse {
+func newSetResponse(set tournament.Set) wire.Set {
 	p1Char, _ := cache.GetPlayerCharacter(set.Player1.ID)
 	p2Char, _ := cache.GetPlayerCharacter(set.Player2.ID)
-	r := setResponse{
+	r := wire.Set{
 		ID:           set.ID,
-		Player1:      player{Name: set.Player1.Name, ID: set.Player1.ID},
-		Player2:      player{Name: set.Player2.Name, ID: set.Player2.ID},
+		Player1:      wire.Player{Name: set.Player1.Name, ID: set.Player1.ID},
+		Player2:      wire.Player{Name: set.Player2.Name, ID: set.Player2.ID},
 		Round:        set.Round,
 		State:        set.State,
 		Entrant1:     set.Entrant1,
@@ -324,10 +291,17 @@ func newSetResponse(set tournament.Set) setResponse {
 	if !set.StartedAt.IsZero() {
 		r.StartedAt = &set.StartedAt
 	}
-	if set.Stream.ID != 0 {
-		r.Stream = &set.Stream
-	}
+	r.Stream = streamOf(set.Stream)
 	return r
+}
+
+// streamOf is nil for a set on no stream.
+func streamOf(s tournament.Stream) *wire.Stream {
+	if s.ID == 0 {
+		return nil
+	}
+	out := wire.Stream(s)
+	return &out
 }
 
 func (h *setsHandler) list(c *gin.Context) {
@@ -346,48 +320,33 @@ func (h *setsHandler) list(c *gin.Context) {
 		return
 	}
 
-	responses := make([]setResponse, len(sets))
+	responses := make([]wire.Set, len(sets))
 	for i, set := range sets {
 		responses[i] = newSetResponse(set)
 	}
 
-	body := gin.H{"sets": responses}
-	if streams := h.tournamentStreams(c.Request.Context(), tournamentSlug); len(streams) > 0 {
-		body["streams"] = streams
+	body := setsResponse{
+		Sets:      responses,
+		Streams:   h.tournamentStreams(c.Request.Context(), tournamentSlug),
+		Warning:   result.warning,
+		Building:  result.building,
+		Startable: result.startable,
+		Brackets:  result.brackets,
+		Busy:      startgg.Busy(),
 	}
-	if result.warning != "" {
-		body["warning"] = result.warning
+	if fetchedAt := result.fetchedAt; !fetchedAt.IsZero() && time.Since(fetchedAt) > staleAfter {
+		body.FetchedAt = &fetchedAt
 	}
-	if len(result.building) > 0 {
-		body["building"] = result.building
-	}
-	if len(result.startable) > 0 {
-		body["startable"] = result.startable
-	}
-	if len(result.brackets) > 0 {
-		body["brackets"] = result.brackets
-	}
-	addFreshness(body, result.fetchedAt)
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, body)
 }
 
 const staleAfter = 15 * time.Second
 
-func addFreshness(body gin.H, fetchedAt time.Time) {
-	if startgg.Busy() {
-		body["busy"] = true
-	}
-	if !fetchedAt.IsZero() && time.Since(fetchedAt) > staleAfter {
-		body["fetchedAt"] = fetchedAt
-	}
-}
-
 // report refetches the set first, because the page it came from may be out of date.
 func (h *setsHandler) report(c *gin.Context) {
-	var req reportSetRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	var req wire.ReportSetRequest
+	if !bindJSON(c, &req) {
 		return
 	}
 
@@ -432,7 +391,7 @@ func (h *setsHandler) report(c *gin.Context) {
 
 	set, err := tournament.FetchSet(c.Request.Context(), req.SetID)
 	if errors.Is(err, tournament.ErrSetNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "this set no longer exists or is missing a player. Go back and pick it again"})
+		notFound(c, "this set no longer exists or is missing a player. Go back and pick it again")
 		return
 	}
 	if err != nil {
@@ -440,17 +399,17 @@ func (h *setsHandler) report(c *gin.Context) {
 		return
 	}
 	if set.Entrant1 != req.Entrant1 || set.Entrant2 != req.Entrant2 {
-		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Reload the page and pick it again"})
+		conflict(c, "the players in this set have changed. Reload the page and pick it again")
 		return
 	}
 	if set.State == tournament.StateCompleted && req.Progress {
 		h.changed()
-		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported, so its score can't be saved as in progress"})
+		alreadyReported(c, "this set has already been reported, so its score can't be saved as in progress")
 		return
 	}
 	if set.State == tournament.StateCompleted && !req.Replace {
 		h.changed()
-		c.JSON(http.StatusConflict, gin.H{"error": `this set has already been reported. To change the result, go back and open it from "Include completed sets"`})
+		alreadyReported(c, `this set has already been reported. To change the result, go back and open it from "Include completed sets"`)
 		return
 	}
 
@@ -476,10 +435,10 @@ func (h *setsHandler) report(c *gin.Context) {
 		recordPlayed(set, games)
 	}
 	if req.Progress {
-		c.JSON(http.StatusOK, gin.H{"message": "Progress saved"})
+		acknowledge(c, "Progress saved")
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Set reported successfully"})
+	acknowledge(c, "Set reported successfully")
 }
 
 func rememberCharacters(set tournament.Set, games []tournament.GameResult) {
@@ -512,21 +471,20 @@ func recordPlayed(set tournament.Set, games []tournament.GameResult) {
 }
 
 type startSetRequest struct {
-	SetID    int `json:"setId"`
-	Entrant1 int `json:"entrant1"`
-	Entrant2 int `json:"entrant2"`
+	SetID    int `json:"setId" binding:"required"`
+	Entrant1 int `json:"entrant1" binding:"required"`
+	Entrant2 int `json:"entrant2" binding:"required"`
 }
 
 func (h *setsHandler) start(c *gin.Context) {
 	var req startSetRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 
 	set, err := tournament.FetchSet(c.Request.Context(), req.SetID)
 	if errors.Is(err, tournament.ErrSetNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "this set no longer exists or is missing a player"})
+		notFound(c, "this set no longer exists or is missing a player")
 		return
 	}
 	if err != nil {
@@ -535,15 +493,15 @@ func (h *setsHandler) start(c *gin.Context) {
 	}
 	switch {
 	case set.Entrant1 != req.Entrant1 || set.Entrant2 != req.Entrant2:
-		c.JSON(http.StatusConflict, gin.H{"error": "the players in this set have changed. Check the list again"})
+		conflict(c, "the players in this set have changed. Check the list again")
 		return
 	case set.State == tournament.StateCompleted:
 		h.changed()
-		c.JSON(http.StatusConflict, gin.H{"error": "this set has already been reported"})
+		alreadyReported(c, "this set has already been reported")
 		return
 	case set.State == tournament.StateInProgress:
 		h.changed()
-		c.JSON(http.StatusOK, gin.H{"message": "Set already started"})
+		acknowledge(c, "Set already started")
 		return
 	}
 
@@ -553,19 +511,18 @@ func (h *setsHandler) start(c *gin.Context) {
 		serverError(c, "start set", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Set started"})
+	acknowledge(c, "Set started")
 }
 
 type startBracketRequest struct {
 	Tournament string `json:"tournament"`
-	Event      string `json:"event"`
+	Event      string `json:"event" binding:"required"`
 	Phase      string `json:"phase"` // empty for the first: see tournament.StartBracket
 }
 
 func (h *setsHandler) startBracket(c *gin.Context) {
 	var req startBracketRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	short := req.Tournament
@@ -587,16 +544,11 @@ func (h *setsHandler) startBracket(c *gin.Context) {
 	err = tournament.StartBracket(context.WithoutCancel(c.Request.Context()), startgg.EventSlug(tournamentSlug, req.Event), req.Phase)
 	h.changed()
 	switch {
-	case errors.Is(err, startggprod.ErrNotLoggedIn):
-		h.session.expired()
-		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
-	case errors.Is(err, startggprod.ErrNotAdmin):
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
 	case errors.Is(err, tournament.ErrAlreadyStarted):
-		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
+		conflict(c, err.Error())
 	case err != nil:
-		serverError(c, "start bracket", err)
+		startggProdError(c, h.session, "start bracket", err)
 	default:
-		c.JSON(http.StatusOK, gin.H{"message": "Bracket started"})
+		acknowledge(c, "Bracket started")
 	}
 }

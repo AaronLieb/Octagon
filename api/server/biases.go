@@ -18,6 +18,10 @@ type biasBody struct {
 	Expiration *string `json:"expiration"`
 }
 
+type biasesResponse struct {
+	Biases []biasBody `json:"biases"`
+}
+
 func getBiases(c *gin.Context) {
 	out := []biasBody{}
 	for _, b := range slices.Backward(config.ActiveBiases()) {
@@ -28,13 +32,12 @@ func getBiases(c *gin.Context) {
 		}
 		out = append(out, body)
 	}
-	c.JSON(http.StatusOK, gin.H{"biases": out})
+	c.JSON(http.StatusOK, biasesResponse{Biases: out})
 }
 
 func addBias(c *gin.Context) {
 	var req biasBody
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	if req.PlayerID == "" {
@@ -59,18 +62,18 @@ func addBias(c *gin.Context) {
 		serverError(c, "save bias", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Bias saved"})
+	acknowledge(c, "Bias saved")
 }
 
 func deleteBias(c *gin.Context) {
 	err := config.DeleteBias(c.Param("playerId"))
 	if errors.Is(err, config.ErrNoBias) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "That bias no longer exists: refresh the list"})
+		notFound(c, "That bias no longer exists: refresh the list")
 		return
 	}
 	if err != nil {
 		serverError(c, "delete bias", err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Bias deleted"})
+	acknowledge(c, "Bias deleted")
 }

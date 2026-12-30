@@ -25,6 +25,19 @@ type sessionStatus struct {
 	SavedAt   time.Time `json:"savedAt,omitzero"`
 }
 
+type sessionRequest struct {
+	Cookie    string `json:"cookie"`
+	UserAgent string `json:"userAgent"`
+}
+
+type eventResponse struct {
+	Changed bool `json:"changed"`
+}
+
+type removeResponse struct {
+	Removed bool `json:"removed"`
+}
+
 type sessionHandler struct {
 	status *memo[sessionStatus]
 }
@@ -71,7 +84,7 @@ func (h *sessionHandler) get(c *gin.Context) {
 }
 
 func (h *sessionHandler) put(c *gin.Context) {
-	var req startggprod.Session
+	var req sessionRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.Cookie == "" {
 		badRequest(c, "send the cookie of a start.gg login")
 		return
@@ -100,15 +113,14 @@ func (h *sessionHandler) delete(c *gin.Context) {
 }
 
 type eventRequest struct {
-	ParticipantID string `json:"participantId"`
-	Event         string `json:"event"`
+	ParticipantID string `json:"participantId" binding:"required"`
+	Event         string `json:"event" binding:"required"`
 	In            bool   `json:"in"`
 }
 
 func (h *attendeesHandler) setEvent(c *gin.Context) {
 	var req eventRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		badRequest(c, err.Error())
+	if !bindJSON(c, &req) {
 		return
 	}
 	id, err := strconv.Atoi(req.ParticipantID)
@@ -121,17 +133,11 @@ func (h *attendeesHandler) setEvent(c *gin.Context) {
 	if changed {
 		h.registrations.clear()
 	}
-	switch {
-	case errors.Is(err, startggprod.ErrNotLoggedIn):
-		h.session.expired()
-		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
-	case errors.Is(err, startggprod.ErrNotAdmin):
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-	case err != nil:
-		serverError(c, "change events", err)
-	default:
-		c.JSON(http.StatusOK, gin.H{"changed": changed})
+	if err != nil {
+		startggProdError(c, h.session, "change events", err)
+		return
 	}
+	c.JSON(http.StatusOK, eventResponse{Changed: changed})
 }
 
 func (h *attendeesHandler) remove(c *gin.Context) {
@@ -144,15 +150,9 @@ func (h *attendeesHandler) remove(c *gin.Context) {
 	if removed {
 		h.registrations.clear()
 	}
-	switch {
-	case errors.Is(err, startggprod.ErrNotLoggedIn):
-		h.session.expired()
-		c.JSON(http.StatusForbidden, gin.H{"error": loginMessage, "login": true})
-	case errors.Is(err, startggprod.ErrNotAdmin):
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
-	case err != nil:
-		serverError(c, "remove participant", err)
-	default:
-		c.JSON(http.StatusOK, gin.H{"removed": removed})
+	if err != nil {
+		startggProdError(c, h.session, "remove participant", err)
+		return
 	}
+	c.JSON(http.StatusOK, removeResponse{Removed: removed})
 }
