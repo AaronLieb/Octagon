@@ -137,3 +137,13 @@ test('says what failed', async () => {
   // What was entered is kept, to try again.
   expect(addForm().getByRole('button', { name: 'Remove Alice' })).toBeInTheDocument();
 });
+
+test('opened again, shows the conflicts it last loaded while it loads the latest', async () => {
+  conflicts = [{ id: 'a', players: [{ id: '3', name: 'P' }, { id: '4', name: 'Q' }], reason: 'crew', priority: 3, expiration: '', created: '', round: null }];
+  const { unmount } = render(<Conflicts />);
+  await settle();
+  unmount();
+  global.fetch = jest.fn(() => new Promise(() => {})) as any; // start.gg slow
+  render(<Conflicts />);
+  expect(screen.getByRole('button', { name: 'Saved (1)' })).toBeInTheDocument();
+});

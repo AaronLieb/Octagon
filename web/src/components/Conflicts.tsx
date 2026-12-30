@@ -6,6 +6,7 @@ import { Attendee, Bias, Conflict } from '../types';
 import { MoreMenu } from './common/MoreMenu';
 import './Conflicts.css';
 import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
+import { lastSeen, remember } from '../utils/lastSeen';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How long a conflict or bias lasts, from now. */
@@ -82,11 +83,16 @@ function Segmented<T extends string | number>({ label, value, options, onChange 
 const emptyConflict = { kind: 'apart' as Kind, players: [] as Player[], strictness: 2, round: '', expiry: 0, reason: '' };
 const emptyBias = { player: '', spr: '1', reason: '', expiry: 0 };
 
+const CONFLICTS = '/api/conflicts';
+const BIASES = '/api/biases';
+
 const Conflicts: React.FC = () => {
   const [tournament] = useTournament();
-  const [conflicts, setConflicts] = useState<Conflict[] | null>(null);
-  const [biases, setBiases] = useState<Bias[] | null>(null);
-  const [attendees, setAttendees] = useState<Attendee[]>([]);
+  // Opened again, the page shows what it last loaded while it loads the latest.
+  const [conflicts, setConflicts] = useState<Conflict[] | null>(() => lastSeen<Conflict[]>(CONFLICTS)?.value ?? null);
+  const [biases, setBiases] = useState<Bias[] | null>(() => lastSeen<Bias[]>(BIASES)?.value ?? null);
+  const attendeesPath = `/api/attendees?tournament=${encodeURIComponent(tournament)}`;
+  const [attendees, setAttendees] = useState<Attendee[]>(() => lastSeen<Attendee[]>(`${attendeesPath} sorted`)?.value ?? []);
   const [error, setError] = useState('');
   const [form, setForm] = useState(emptyConflict);
   const [biasForm, setBiasForm] = useState(emptyBias);
@@ -96,9 +102,11 @@ const Conflicts: React.FC = () => {
   const load = useCallback(async () => {
     try {
       const [c, b] = await Promise.all([
-        api<{ conflicts: Conflict[] }>('/api/conflicts'),
-        api<{ biases: Bias[] }>('/api/biases'),
+        api<{ conflicts: Conflict[] }>(CONFLICTS),
+        api<{ biases: Bias[] }>(BIASES),
       ]);
+      remember(CONFLICTS, c.conflicts ?? []);
+      remember(BIASES, b.biases ?? []);
       setConflicts(c.conflicts ?? []);
       setBiases(b.biases ?? []);
     } catch (err) {
@@ -109,10 +117,15 @@ const Conflicts: React.FC = () => {
   useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
-    api<{ attendees: Attendee[] }>(`/api/attendees?tournament=${encodeURIComponent(tournament)}`)
-      .then(data => setAttendees([...(data.attendees ?? [])].sort((a, b) => a.gamerTag.localeCompare(b.gamerTag))))
-      .catch(() => setAttendees([])); // players can only be chosen from a tournament's attendees
-  }, [tournament]);
+    setAttendees(lastSeen<Attendee[]>(`${attendeesPath} sorted`)?.value ?? []);
+    api<{ attendees: Attendee[] }>(attendeesPath)
+      .then(data => {
+        const sorted = [...(data.attendees ?? [])].sort((a, b) => a.gamerTag.localeCompare(b.gamerTag));
+        remember(`${attendeesPath} sorted`, sorted);
+        setAttendees(sorted);
+      })
+      .catch(() => setAttendees(lastSeen<Attendee[]>(`${attendeesPath} sorted`)?.value ?? [])); // players can only be chosen from a tournament's attendees
+  }, [attendeesPath]);
 
   const change = async (what: string, request: () => Promise<unknown>) => {
     setSaving(true);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from './api';
+import { lastSeen, remember } from './lastSeen';
 
 const TIMEOUT_MS = 15_000;
 
@@ -11,9 +12,15 @@ const TIMEOUT_MS = 15_000;
  * `subject` is what the value describes, e.g. the tournament. When it changes the
  * old value is dropped; when only the path changes it stays until the new one
  * arrives.
+ *
+ * A page opened again starts with what it last loaded from the path, shown as
+ * old as it is, until the latest arrives.
  */
 export function usePolling<T>(path: string, subject: string, intervalMs: number) {
-  const [loaded, setLoaded] = useState<{ subject: string; value: T; at: Date } | null>(null);
+  const [loaded, setLoaded] = useState<{ subject: string; value: T; at: Date } | null>(() => {
+    const last = lastSeen<T>(path);
+    return last ? { subject, ...last } : null;
+  });
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(true);
   const refreshRef = useRef<() => void>(() => {});
@@ -40,7 +47,11 @@ export function usePolling<T>(path: string, subject: string, intervalMs: number)
       window.clearTimeout(timeout);
       if (current !== request) return; // replaced by a newer request, or unmounted
 
-      if (value) setLoaded({ subject, value, at: new Date() });
+      if (value) {
+        const at = new Date();
+        remember(path, value, at);
+        setLoaded({ subject, value, at });
+      }
       setError(failure);
       setRefreshing(false);
       if (!document.hidden) timer = window.setTimeout(load, intervalMs);
@@ -70,8 +81,13 @@ export function usePolling<T>(path: string, subject: string, intervalMs: number)
 
   /** Change the value locally, ahead of the next refresh. */
   const update = useCallback((change: (value: T) => T) => {
-    setLoaded(l => l && { ...l, value: change(l.value) });
-  }, []);
+    setLoaded(l => {
+      if (!l) return l;
+      const value = change(l.value);
+      remember(path, value, l.at);
+      return { ...l, value };
+    });
+  }, [path]);
 
   const shown = loaded?.subject === subject ? loaded : null;
   return { value: shown?.value ?? null, updatedAt: shown?.at ?? null, error, refreshing, refresh, update };

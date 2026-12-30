@@ -189,3 +189,13 @@ test('moveSeed renumbers', () => {
   const seeds = seeding.seeds.map(s => ({ ...s, unrated: s.unrated ?? false }));
   expect(moveSeed(seeds, 3, 0).map(s => `${s.seed} ${s.name}`)).toEqual(['1 Dan', '2 Alice', '3 Cat', '4 Bob']);
 });
+
+test('opened again, still has the seeds generated and the event chosen', async () => {
+  const { unmount } = render(<Seeds />);
+  await click(screen.getByRole('button', { name: 'Redemption Bracket' }));
+  await click(screen.getByRole('button', { name: 'Generate seeds' }));
+  unmount();
+  render(<Seeds />);
+  expect(row('Cat')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Redemption Bracket' })).toHaveAttribute('aria-pressed', 'true');
+});

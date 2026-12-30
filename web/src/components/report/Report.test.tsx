@@ -73,6 +73,17 @@ test('loads the page with one request for sets', async () => {
   expect(getSets).toHaveBeenCalledTimes(1);
 });
 
+test('opened again, shows the sets it last loaded, as old as they are, while it loads the latest', async () => {
+  const { unmount } = renderReport();
+  await tick(0);
+  unmount();
+  getSets.mockReturnValue(new Promise(() => {})); // start.gg slow
+  await tick(20_000);
+  renderReport();
+  expect(options()).toEqual(['Carol vs Dan', 'Alice vs Bob']);
+  expect(document.querySelector('.updated-at')).toHaveTextContent('20s ago');
+});
+
 test('keeps the list up to date while visible', async () => {
   renderReport();
   await tick(0);

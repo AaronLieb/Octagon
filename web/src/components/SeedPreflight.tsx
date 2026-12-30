@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { api, errorMessage } from '../utils/api';
 import { biasMeaning, biasText } from '../utils/bias';
 import './SeedPreflight.css';
+import { lastSeen, remember } from '../utils/lastSeen';
 
 interface Player {
   id: string;
@@ -37,22 +38,27 @@ interface Props {
  * above the seeds once they are generated.
  */
 export function SeedPreflight({ tournament, redemption, refresh }: Props) {
-  const [data, setData] = useState<Preflight>();
+  const path = `/api/seed/preflight?tournament=${encodeURIComponent(tournament)}${redemption ? '&redemption=true' : ''}`;
+  // Opened again, it shows what it last found while it checks again.
+  const [data, setData] = useState<Preflight | undefined>(() => lastSeen<Preflight>(path)?.value);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let current = true;
     setError('');
-    api<Preflight>(`/api/seed/preflight?tournament=${encodeURIComponent(tournament)}${redemption ? '&redemption=true' : ''}`)
-      .then(d => current && setData(d))
+    api<Preflight>(path)
+      .then(d => {
+        remember(path, d);
+        if (current) setData(d);
+      })
       .catch(err => current && setError(errorMessage(err)));
     return () => {
       current = false;
     };
-  }, [tournament, redemption, refresh]);
+  }, [path, refresh]);
 
   // Forget the last event's at once, rather than show it under this one.
-  useEffect(() => setData(undefined), [tournament, redemption]);
+  useEffect(() => setData(lastSeen<Preflight>(path)?.value), [path]);
 
   if (error) return <p className="preflight-error" role="status">Couldn't check the event before seeding: {error}</p>;
   if (!data || typeof data.entered !== 'number') {

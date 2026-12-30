@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
 import { useTournament } from '../utils/tournament';
 import { errorMessage, post } from '../utils/api';
 import { ErrorMessage } from './common/LoadingError';
@@ -6,6 +6,7 @@ import { SeedResult, UnresolvedConflict } from '../types';
 import './Seeds.css';
 import { SeedPreflight } from './SeedPreflight';
 import { biasMeaning, biasText } from '../utils/bias';
+import { lastSeen, remember } from '../utils/lastSeen';
 
 const EVENTS = [
   { redemption: false, name: 'Ultimate Singles' },
@@ -51,10 +52,23 @@ function whereTheyMeet(u: UnresolvedConflict) {
   return first ? `they meet in ${first}` : '';
 }
 
+const REDEMPTION_KEY = 'seeds redemption';
+
 const Seeds: React.FC = () => {
   const [tournament] = useTournament();
-  const [redemption, setRedemption] = useState(false);
-  const [seeding, setSeeding] = useState<Seeding | null>(null);
+  // Opened again, the page has the event and seeds it had, changes by hand too.
+  const [redemption, setRedemptionState] = useState(() => lastSeen<boolean>(REDEMPTION_KEY)?.value ?? false);
+  const setRedemption = (r: boolean) => {
+    remember(REDEMPTION_KEY, r);
+    setRedemptionState(r);
+  };
+  const seedingKey = `seeding ${tournament} ${redemption}`;
+  const [seeding, setSeedingState] = useState<Seeding | null>(() => lastSeen<Seeding | null>(seedingKey)?.value ?? null);
+  const setSeeding = useCallback((next: SetStateAction<Seeding | null>) => setSeedingState(prev => {
+    const value = typeof next === 'function' ? next(prev) : next;
+    remember(seedingKey, value);
+    return value;
+  }), [seedingKey]);
   const [generating, setGenerating] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState('');
@@ -71,12 +85,12 @@ const Seeds: React.FC = () => {
 
   // A seeding is for one tournament and event.
   useEffect(() => {
-    setSeeding(null);
+    setSeedingState(lastSeen<Seeding | null>(seedingKey)?.value ?? null);
     setPublished('');
     setError('');
     checkSeq.current++;
     setChecking(false);
-  }, [tournament, redemption]);
+  }, [seedingKey]);
 
   useEffect(() => () => window.clearTimeout(checkTimer.current), []);
 
