@@ -64,12 +64,14 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 		return
 	}
 	since := at.Sub(d.times[len(d.times)-1]).Seconds()
-	reach := min(topPercent, int(maxHit+maxRate*since))
+	reach := min(topPercent, int(maxHit+float64(maxRate*since)))
 	next := make([]float64, topPercent+1)
 	back := make([]int16, topPercent+1)
 	// A rise from u to v costs hitCost + risePer*(v-u): window holds the
 	// percents below v within reach, by cost[u] - risePer*u, cheapest first.
-	key := func(u int) float64 { return d.cost[u] - risePer*float64(u) }
+	// Each product is rounded on its own (float64(…)): fused into a
+	// multiply-add, as arm64 does, ties between runs fall the other way.
+	key := func(u int) float64 { return d.cost[u] - float64(risePer*float64(u)) }
 	window := make([]int, 0, topPercent+1)
 	for v := range next {
 		best, from := d.cost[v], v
@@ -77,7 +79,7 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 			window = window[1:]
 		}
 		if len(window) > 0 {
-			if c := key(window[0]) + risePer*float64(v) + hitCost; c < best {
+			if c := key(window[0]) + float64(risePer*float64(v)) + hitCost; c < best {
 				best, from = c, window[0]
 			}
 		}
@@ -203,7 +205,7 @@ func emission(guesses []hud.Guess) []float64 {
 	}
 	like := make([]float64, topPercent+1)
 	for i := range like {
-		like[i] = misread + doubt*(1-top)
+		like[i] = misread + float64(doubt*(1-top))
 	}
 	for _, g := range guesses {
 		if g.Percent > topPercent {

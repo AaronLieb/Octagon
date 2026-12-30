@@ -229,6 +229,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - A wrong report is worse than none. A game counts only from a clean start and a clear end; anything else is `Unclear` and a TO decides. `TestRecordingsGolden` (`cmd/stream`) replays SS203's and ULT32's saved reads through the tracker and checks every game, stock and KO percent against `testdata/<vod>.golden.txt`, with accuracy floors in the test.
 - After a meant change to `watcher/`, review the golden diff, then `go test ./cmd/stream -run Golden -update`. Lower a floor only by hand, as a decision for the user.
 - After a change to `hud/`'s networks, save the reads again: `octagon stream test --save-reads cmd/stream/testdata/<vod>.reads.gz media/<vod>.mp4` (about 45 min for SS203), then `-update`. Surenesses are saved exactly: the decoder's runs tie, so rounding changes its output.
+- For the same reason, round each product in `watcher/decode.go` on its own (`float64(a*b)`): arm64 fuses `a*b+c` into one multiply-add, and the golden output would then differ from CI's amd64 and the stream PC's.
 - The watcher reports through the Octagon API (`OCTAGON_API`), never straight to start.gg.
 - Every set is taken to be a best of 5; a TO finishes a best of 3 from the Stream page.
 - The VS screen's ROY is taken to be Fire Emblem's Roy, and a Mii a Mii Brawler (`characters.FromScreen`).

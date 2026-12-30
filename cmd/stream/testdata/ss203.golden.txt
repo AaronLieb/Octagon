@@ -7,8 +7,8 @@
 0:03:55  GAME: right won, 1 stocks left
 0:04:23  game started, 3 stocks each: Palutena vs Greninja
 0:05:42  left lost a stock, 2 left: 72% to 182% in 32.6 s, KO 0 s before
-0:06:54  right lost a stock, 2 left: 144% to 175% in 7.4 s, KO 1 s before
-0:07:58  left lost a stock, 1 left: 180% to 182% in 0.4 s, KO 1 s before
+0:06:54  right lost a stock, 2 left: 144% to 175% in 7.2 s, KO 1 s before
+0:07:58  left lost a stock, 1 left: 180% to 182% in 0.6 s, KO 1 s before
 0:08:11  right lost a stock, 1 left: 81% to 122% in 6.2 s, KO 0 s before
 0:08:49  left lost a stock, 0 left: 124% to 157% in 6.8 s, KO 2 s before
 0:08:54  GAME: right won, 1 stocks left
@@ -28,7 +28,7 @@
 0:20:57  right lost a stock, 0 left: 85% to 115% in 4.4 s, KO 0 s before
 0:21:04  GAME: left won, 1 stocks left
 0:21:39  game started, 3 stocks each: Sheik vs Link
-0:22:35  right lost a stock, 2 left: 101% to 120% in 0.6 s, KO 1 s before
+0:22:35  right lost a stock, 2 left: 101% to 120% in 0.4 s, KO 1 s before
 0:23:36  left lost a stock, 2 left: 112% to 131% in 5.0 s, KO 1 s before
 0:24:01  right lost a stock, 1 left: 75% to 134% in 11.4 s, KO 1 s before
 0:25:09  right lost a stock, 0 left: 114% to 133% in 0.0 s, KO 2 s before
@@ -48,7 +48,7 @@
 0:34:38  GAME: left won, 1 stocks left
 0:35:56  game started, 3 stocks each: R.O.B. vs Captain Falcon
 0:36:44  left lost a stock, 2 left: 59% to 118% in 7.6 s, KO 1 s before
-0:37:10  right lost a stock, 2 left: 89% to 135% in 12.6 s, KO 1 s before
+0:37:10  right lost a stock, 2 left: 89% to 135% in 12.4 s, KO 1 s before
 0:38:12  left lost a stock, 1 left: 160% to 172% in 0.0 s, KO 1 s before
 0:38:22  right lost a stock, 1 left: 72% to 107% (estimated) in 3.6 s, KO 1 s before
 0:39:11  left lost a stock, 0 left: 97% to 129% in 1.4 s, KO -1 s before
@@ -173,7 +173,7 @@
 2:23:48  right lost a stock, 2 left: 189% to 189% in 0.0 s, KO 1 s before
 2:23:52  left lost a stock, 2 left: 133% to 151% in 0.0 s, KO 1 s before
 2:24:10  left lost a stock, 1 left: 18% to 51% in 5.6 s, KO 1 s before
-2:25:02  right lost a stock, 1 left: 124% to 164% in 8.8 s, KO 0 s before
+2:25:02  right lost a stock, 1 left: 124% to 164% in 9.0 s, KO 0 s before
 2:25:10  right took 15% to 58%
 2:25:28  left lost a stock, 0 left: 97% to 123% in 1.0 s, KO -1 s before
 2:25:37  GAME: right won, 1 stocks left
@@ -224,7 +224,7 @@
 2:59:48  left lost a stock, 2 left: 10% to 10% in 0.0 s, KO 1 s before
 3:00:33  left lost a stock, 1 left: 23% to 109% in 25.0 s, KO 1 s before
 3:01:13  right lost a stock, 2 left: 113% to 127% in 0.2 s, KO 1 s before
-3:01:51  left lost a stock, 0 left: 146% to 170% in 4.8 s, KO -1 s before
+3:01:51  left lost a stock, 0 left: 146% to 170% in 5.0 s, KO -1 s before
 3:02:00  GAME: right won, 2 stocks left
 3:02:44  game started, 3 stocks each: Ness vs Pac-Man
 3:03:34  right lost a stock, 2 left: 49% to 131% in 14.8 s, KO 0 s before
@@ -235,7 +235,7 @@
 3:06:53  left lost a stock, 0 left: 143% to 197% in 13.2 s, KO -1 s before
 3:07:02  GAME: right won, 1 stocks left
 3:13:57  game started, 3 stocks each: Toon Link vs Captain Falcon
-3:15:26  left lost a stock, 2 left: 153% to 181% in 6.6 s, KO 0 s before
+3:15:26  left lost a stock, 2 left: 153% to 181% in 6.8 s, KO 0 s before
 3:15:59  left lost a stock, 1 left: 38% to 125% (estimated) in 3.2 s, KO 0 s before
 3:16:09  right lost a stock, 2 left: 183% to 183% in 0.0 s, KO 0 s before
 3:16:27  left lost a stock, 0 left: 22% to 89% in 9.8 s, KO -1 s before
@@ -328,7 +328,7 @@
 4:14:57  right lost a stock, 0 left: 109% to 131% in 0.2 s, KO -5 s before
 4:15:05  GAME: left won, 1 stocks left
 4:15:33  game started, 3 stocks each: Ness vs Pac-Man
-4:17:02  left lost a stock, 2 left: 92% to 133% in 15.0 s, KO 0 s before
+4:17:02  left lost a stock, 2 left: 92% to 133% in 14.8 s, KO 0 s before
 4:17:11  right lost a stock, 2 left: 118% to 157% in 6.0 s, KO 1 s before
 4:17:36  left took 52% to 92%
 4:18:47  right lost a stock, 1 left: 93% to 113% in 0.0 s, KO 1 s before
