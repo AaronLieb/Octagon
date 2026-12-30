@@ -140,6 +140,20 @@ export function TournamentSelector() {
       </button>
       {open && (
         <div ref={menu} id={id} className="tournament-menu" role="dialog" aria-label="Change tournament" onKeyDown={onMenuKey}>
+          {info && (
+            <a
+              className="tournament-link"
+              href={`https://www.start.gg/tournament/${encodeURIComponent(info.slug)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span className="tournament-link-text">
+                <span className="tournament-name">Open on start.gg</span>
+                <span className="tournament-detail">{info.name}</span>
+              </span>
+              <span aria-hidden="true">↗</span>
+            </a>
+          )}
           <form
             onSubmit={e => {
               e.preventDefault();

@@ -61,6 +61,26 @@ test('switches tournament by slug, and offers ones used before', async () => {
   expect(localStorage.getItem('tournament')).toBe('octagon-192');
 });
 
+test("links to the tournament's start.gg page, in a new tab", async () => {
+  render(<TournamentSelector />);
+  await settle();
+  fireEvent.click(button());
+  // This week's Octagon, by its own slug: next week the short one is another tournament.
+  const link = within(screen.getByRole('dialog', { name: 'Change tournament' })).getByRole('link', { name: /Open on start.gg/ });
+  expect(link).toHaveAttribute('href', 'https://www.start.gg/tournament/octagon-193');
+  expect(link).toHaveAttribute('target', '_blank');
+  expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(link).toHaveTextContent('Octagon #193');
+});
+
+test("has no start.gg link for a tournament start.gg doesn't have", async () => {
+  localStorage.setItem('tournament', 'octgon-193');
+  render(<TournamentSelector />);
+  await settle();
+  fireEvent.click(button());
+  expect(screen.queryByRole('link', { name: /Open on start.gg/ })).not.toBeInTheDocument();
+});
+
 test("says when start.gg doesn't have the tournament", async () => {
   localStorage.setItem('tournament', 'octgon-193');
   render(<TournamentSelector />);
