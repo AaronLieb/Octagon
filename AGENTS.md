@@ -23,7 +23,7 @@ Tournament organizers (TOs) use it live, under pressure: a wrong report or a bro
 main.go          CLI entry point (binary: octagon)
 cmd/             CLI subcommands (urfave/cli/v3), registered in cmd/root.go
   report/        set reporting TUI (bubbletea); model.go is the reference state machine
-  stream/        the stream watcher: watch, test (on a recording), setup (OBS scene)
+  stream/        the stream watcher: watch, test (on a recording or saved reads), setup (OBS scene)
   login/         saves start.gg website login cookies (macOS window, swiftc)
   internal/cliutil/  shared prompts and flag parsing
 api/             HTTP API for web/ (main.go); handlers in api/server (gin)
@@ -221,7 +221,9 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 
 ## Stream watcher
 
-- A wrong report is worse than none. A game counts only from a clean start and a clear end; anything else is `Unclear` and a TO decides. Don't loosen the rules in `watcher/` without running `octagon stream test` over a whole VOD.
+- A wrong report is worse than none. A game counts only from a clean start and a clear end; anything else is `Unclear` and a TO decides. `TestRecordingsGolden` (`cmd/stream`) replays SS203's and ULT32's saved reads through the tracker and checks every game, stock and KO percent against `testdata/<vod>.golden.txt`, with accuracy floors in the test.
+- After a meant change to `watcher/`, review the golden diff, then `go test ./cmd/stream -run Golden -update`. Lower a floor only by hand, as a decision for the user.
+- After a change to `hud/`'s networks, save the reads again: `octagon stream test --save-reads cmd/stream/testdata/<vod>.reads.gz media/<vod>.mp4` (about 45 min for SS203), then `-update`. Surenesses are saved exactly: the decoder's runs tie, so rounding changes its output.
 - The watcher reports through the Octagon API (`OCTAGON_API`), never straight to start.gg.
 - Every set is taken to be a best of 5; a TO finishes a best of 3 from the Stream page.
 - The VS screen's ROY is taken to be Fire Emblem's Roy, and a Mii a Mii Brawler (`characters.FromScreen`).

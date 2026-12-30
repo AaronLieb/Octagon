@@ -106,7 +106,7 @@ func WriteRecording(w io.Writer, rec Recording) error {
 	head = binary.LittleEndian.AppendUint64(head, math.Float64bits(rec.FPS))
 	head = binary.AppendUvarint(head, uint64(len(rec.Reads)))
 	for _, c := range cols {
-		head = binary.AppendUvarint(head, uint64(c.Len()))
+		head = binary.AppendUvarint(head, uint64(c.Len())) //nolint:gosec // a length
 	}
 	for _, c := range sures {
 		head = binary.AppendUvarint(head, uint64(len(c)))
@@ -119,7 +119,7 @@ func WriteRecording(w io.Writer, rec Recording) error {
 		for shift := 56; shift >= 0; shift -= 8 {
 			plane := make([]byte, len(c))
 			for i, v := range c {
-				plane[i] = byte(v >> shift)
+				plane[i] = byte(v >> shift) //nolint:gosec // one byte of v, on purpose
 			}
 			body = append(body, plane)
 		}
@@ -200,6 +200,10 @@ func ReadRecording(r io.Reader) (Recording, error) {
 	uvarint := func(c int) int {
 		v, err := binary.ReadUvarint(cols[c])
 		fail(err)
+		if v > math.MaxInt32 {
+			fail(fmt.Errorf("a value of %d is too big for a recording", v))
+			return 0
+		}
 		return int(v)
 	}
 	var next [floatCols]int
