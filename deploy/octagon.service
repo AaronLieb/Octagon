@@ -1,0 +1,18 @@
+# Installed by scripts/deploy.sh to /etc/systemd/system/octagon.service.
+[Unit]
+Description=Octagon admin panel
+After=network.target
+
+[Service]
+Type=simple
+Environment="PORT=6001"
+Environment="GIN_MODE=release"
+ExecStart=/home/ubuntu/Octagon/api.out
+WorkingDirectory=/home/ubuntu/Octagon/
+User=ubuntu
+Group=ubuntu
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

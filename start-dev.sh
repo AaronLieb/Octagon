@@ -8,6 +8,7 @@ cd "$(dirname "$0")" || exit 1
 CONFIG="$HOME/.config/octagon/octagonrc"
 if [ -f "$CONFIG" ]; then
   set -a
+  # shellcheck source=/dev/null
   source "$CONFIG"
   set +a
 fi

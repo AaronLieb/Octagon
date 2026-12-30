@@ -55,3 +55,11 @@ tools/smash_percentage_extractor/preprocessed/
 
 # Agents' worktrees
 .claude/worktrees/
+
+# scripts/deploy.sh keeps the last build to roll back to
+/api.next
+/api.prev
+/api.failed
+/web/build.next
+/web/build.prev
+/web/build.failed

@@ -14,13 +14,17 @@ fast=false
 step() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
 
 step gofmt
-unformatted=$(gofmt -l $(git ls-files '*.go'))
+unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
 if [[ -n "$unformatted" ]]; then
   echo "Not formatted (run gofmt -w):"; echo "$unformatted"; exit 1
 fi
 
 step go vet
 go vet ./...
+
+step shellcheck
+command -v shellcheck >/dev/null || { echo "Install shellcheck (brew install shellcheck)"; exit 1; }
+shellcheck scripts/*.sh start-dev.sh
 
 step tsc
 (cd web && npm run --silent typecheck)
