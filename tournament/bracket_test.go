@@ -104,9 +104,7 @@ func TestSeeds(t *testing.T) {
 	}
 }
 
-// A Top 16's slots name the pool set their player comes from, as start.gg has
-// it: through a seed, or a bye set it doesn't list. #200's, where half of the
-// first losers sets' sources were guessed wrong without it.
+// A Top 16's slots name the pool set their player comes from, through a seed or a bye set start.gg doesn't list.
 func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 	fake := startggtest.Install(t, map[string]startggtest.Handler{
 		"GetEventSeeds": startggtest.JSON(`{"event":{"phases":[{"name":"Pools","phaseOrder":1,"seeds":{"nodes":[]}},{"name":"Top 16","phaseOrder":2,"seeds":{"nodes":[]}}]}}`),
@@ -127,8 +125,7 @@ func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 	got := seeds.Apply([]BracketSet{
 		{Slots: [2]BracketSlot{{SeedID: "43140009"}, {SeedID: "43140099"}}},
 		{Slots: [2]BracketSlot{{From: "preview_3571383_-2_0"}, {From: "preview_3571383_-2_5"}}},
-		// Regression: a first winners set holds seeds too, but the set after it
-		// takes its winner, not a pool set's.
+		// A first winners set holds seeds too, but the set after it takes its winner, not a pool set's.
 		{Slots: [2]BracketSlot{{From: "preview_3571383_2_0"}, {}}},
 	})
 	want := [][2]BracketSlot{
@@ -147,8 +144,7 @@ func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
 	}
 }
 
-// Regression: seeds read before #200's Top 16 started named its bye sets by
-// their preview IDs, so once started its first losers sets had no sources.
+// Seeds read before a Top 16 started name its bye sets by preview IDs, so they are stale once it starts.
 func TestSeedsStale(t *testing.T) {
 	seeds := Seeds{feeds: map[string]feed{"preview_1_-2_0": {set: "p1"}}}
 	pool := BracketSet{ID: "p1", Pool: "Pool 1", Slots: [2]BracketSlot{{From: "pool-bye"}, {}}}
@@ -189,9 +185,8 @@ func TestSeedsOfOnePhaseReadNoMore(t *testing.T) {
 	}
 }
 
-// Regression: a Top 16's losers side starts with sets of a player and a bye,
-// which start.gg doesn't list, and it named the round after them "Losers
-// Round 1". A pool's first losers round, fed by a listed set, keeps its name.
+// A Top 16's losers side starts with unlisted sets of a player and a bye, and start.gg
+// names the round after them "Losers Round 1". A pool's first losers round, fed by a listed set, keeps its name.
 func TestRoundsAfterMissingByes(t *testing.T) {
 	set := func(id string, round int, text, phase string, from ...string) string {
 		return inPool(id, round, text, phase, "1", from...)
@@ -219,9 +214,7 @@ func TestRoundsAfterMissingByes(t *testing.T) {
 	}
 }
 
-// Regression: #191's redemption. Its first-round losers wait for their first
-// losers set through byes start.gg doesn't list, so the first listed losers
-// round was taken for the second, LR2.
+// First-round losers who wait through unlisted byes make the first listed losers round LR1, not LR2.
 func TestFirstLosersRoundAfterByes(t *testing.T) {
 	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
 		inPool("w1", 1, "Winners Round 1", "Bracket", "1"),
@@ -239,8 +232,7 @@ func TestFirstLosersRoundAfterByes(t *testing.T) {
 	}
 }
 
-// Regression: start.gg names a pool's last winners round "Winners
-// Quarter-Final", like the Top 16's first, so the bracket showed WQF twice.
+// start.gg names a pool's last winners round "Winners Quarter-Final", like the Top 16's first.
 func TestPoolRoundsAreNumbered(t *testing.T) {
 	startggtest.Install(t, map[string]startggtest.Handler{"GetReportableSets": startggtest.JSON(setsPage(1,
 		inPool("p1", 1, "Winners Round 1", "Pools", "1"),

@@ -5,11 +5,8 @@ import (
 	"github.com/AaronLieb/octagon/startgg"
 )
 
-// ForPlayers returns the conflicts that matter to a seeding of players. A
-// conflict matters if at least two of its players are entered, and a set
-// request only if all of them are. The rest can't be broken or can't be met
-// whatever the seeding: checking them would only slow the resolver down, and
-// unmet requests would count against every seeding it tries.
+// ForPlayers returns the conflicts with at least two players entered, and the set requests
+// with all of them: unmeetable requests would count against every seeding the resolver tries.
 func ForPlayers(conflicts []Conflict, players []brackets.Player) []Conflict {
 	entered := make(map[string]bool, len(players))
 	for _, p := range players {

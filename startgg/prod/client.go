@@ -1,6 +1,5 @@
-// Package startggprod talks to the API that start.gg's own website uses. Unlike the
-// developer API, it can change registrations, but it needs a TO's login session
-// rather than an API key. See Login and SaveSession.
+// Package startggprod talks to start.gg's website API, which can change registrations
+// but needs a TO's login session instead of an API key.
 package startggprod
 
 import (
@@ -13,11 +12,10 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
-// URL is where start.gg's website sends its GraphQL requests. Tests change it.
+// URL is start.gg's website GraphQL API; tests change it.
 var URL = "https://www.start.gg/api/-/gql"
 
-// clientVersion is the version of start.gg's website these requests imitate. If
-// start.gg starts rejecting it, its pages give the current one as "clientVersion".
+// clientVersion imitates start.gg's website: if refused, its pages give the current "clientVersion".
 const clientVersion = "20"
 
 // ErrNotLoggedIn means there is no saved session, or start.gg no longer accepts it.
@@ -29,12 +27,11 @@ var ErrNotAdmin = errors.New("the logged-in start.gg account isn't an admin of t
 var (
 	mu       sync.Mutex
 	client   graphql.Client
-	override graphql.Client // set by tests
+	override graphql.Client
 )
 
 type clientKey struct{}
 
-// withClient makes requests made with ctx use c.
 func withClient(ctx context.Context, c graphql.Client) context.Context {
 	return context.WithValue(ctx, clientKey{}, c)
 }
@@ -59,8 +56,7 @@ func GetClient(ctx context.Context) (graphql.Client, error) {
 	return client, nil
 }
 
-// SetClient replaces the client and returns a function that restores it. It exists
-// for tests; see startggtest.InstallProd.
+// SetClient replaces the client until restore is called; for tests, through startggtest.InstallProd.
 func SetClient(c graphql.Client) (restore func()) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -73,7 +69,6 @@ func SetClient(c graphql.Client) (restore func()) {
 	}
 }
 
-// forget drops the client, so that the next request uses the saved session again.
 func forget() {
 	mu.Lock()
 	defer mu.Unlock()
@@ -99,7 +94,7 @@ func (t *sessionTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 	if t.session.UserAgent != "" {
 		req.Header.Set("User-Agent", t.session.UserAgent)
 	}
-	// What start.gg's website sends with every request.
+	// start.gg's website sends these with every request.
 	if req.Header.Get("X-Web-Source") == "" {
 		req.Header.Set("X-Web-Source", "gg-web-gql-client")
 	}

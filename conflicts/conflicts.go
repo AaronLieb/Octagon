@@ -1,3 +1,2 @@
-/* Package conflicts provides helper functions for
-* reading, creating, and resolving conflicts for a bracket */
+// Package conflicts reads, creates and resolves seeding conflicts.
 package conflicts

@@ -52,7 +52,6 @@ type BracketSlot struct {
 	FromLoser bool
 }
 
-// bracketSets reads every set of an event, for drawing its bracket.
 func bracketSets(nodes []startgg.ReportableSet, pool func(startgg.ReportableSet) string, round func(startgg.ReportableSet) string) []BracketSet {
 	out := make([]BracketSet, 0, len(nodes))
 	for _, node := range nodes {
@@ -106,10 +105,8 @@ func bracketSets(nodes []startgg.ReportableSet, pool func(startgg.ReportableSet)
 
 var scorePattern = regexp.MustCompile(`^(.+) (-?\d+|DQ|W|L) - (.+) (-?\d+|DQ|W|L)$`)
 
-// parseScores reads each player's score from start.gg's displayScore, like
-// "TS | JDV 3 - Cid 0", which has sponsor prefixes, so isn't shown as it is.
-// It names the players in either order, so they are matched by tag. Without
-// a score, as when a set was reported with only a winner, it returns none.
+// parseScores reads each player's score from displayScore, like "TS | JDV 3 - Cid 0":
+// it has sponsor prefixes and names the players in either order, so they are matched by tag.
 func parseScores(display string, tags [2]string) [2]string {
 	m := scorePattern.FindStringSubmatch(display)
 	if m == nil {
@@ -135,8 +132,7 @@ type feed struct {
 	loser bool
 }
 
-// FetchSeeds reads an event's seeds from start.gg. A phase's first 100 are
-// read, more than an Octagon has ever had.
+// FetchSeeds reads an event's seeds: a phase's first 100, more than an Octagon has had.
 func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 	resp, err := startgg.GetEventSeeds(ctx, eventSlug)
 	if err != nil {
@@ -150,7 +146,6 @@ func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 			first = i
 		}
 	}
-	// A pool's name, by its ID, from the phases split into pools.
 	pools := map[string]string{}
 	for _, phase := range phases {
 		groups := map[string]string{}
@@ -181,8 +176,6 @@ func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 		}
 	}
 	if len(phases) > 1 {
-		// Exactly which set each later slot takes its player from. Without it the
-		// bracket view guesses, by seed.
 		if err := seeds.readFeeds(ctx, eventSlug, phases[first].Name); err != nil {
 			log.Warn("Couldn't read where the pools' players go", "event", eventSlug, "err", err)
 		}
@@ -214,10 +207,8 @@ func (s Seeds) Stale(sets []BracketSet) bool {
 	return false
 }
 
-// readFeeds reads where each set of an earlier phase sends its winner and
-// loser in a later one, like a pool's to a Top 16: into a seed, which a set
-// takes, or a bye set start.gg leaves out of its lists, which a set takes from.
-// On #200, half of the Top 16's first losers sets were guessed wrong without it.
+// readFeeds reads where each set of an earlier phase sends its winner and loser
+// in a later one: into a seed, or a bye set start.gg leaves out of its lists.
 func (s Seeds) readFeeds(ctx context.Context, eventSlug, firstPhase string) error {
 	progressions, err := startgg.AllSetProgressions(ctx, eventSlug)
 	if err != nil {
@@ -291,12 +282,8 @@ func (s Seeds) Apply(sets []BracketSet) []BracketSet {
 
 var losersRound = regexp.MustCompile(`^LR(\d+)$`)
 
-// roundLabels returns a set's round, like "WR1" or "LR2": brackets.RoundLabel,
-// except where start.gg leaves out a bracket's first losers round. A top
-// bracket's losers side starts with sets of a player and a bye, which
-// start.gg doesn't list, and it names the round after them "Losers Round 1".
-// A round is missing before one with a set whose players both come from sets
-// that aren't listed.
+// roundLabels is brackets.RoundLabel, except that it counts a first losers round start.gg
+// leaves out: a top bracket's sets of a player and a bye, before its "Losers Round 1".
 func roundLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) string {
 	listed := map[string]bool{}
 	for _, node := range nodes {
@@ -327,9 +314,8 @@ func roundLabels(nodes []startgg.ReportableSet) func(startgg.ReportableSet) stri
 		}
 	}
 	// Those sets hold players who start in losers, like a Top 16's seeds 9-16,
-	// only if every winners set's loser goes to a listed set. Otherwise they
-	// are first-round losers with a bye, and start.gg's Losers Round 1 is the
-	// first round (#191's redemption).
+	// only if every winners set's loser goes to a listed set. Otherwise they hold
+	// first-round losers with a bye, and start.gg's Losers Round 1 is the first round.
 	taken := map[string]bool{}    // sets whose loser a listed losers set takes
 	advances := map[string]bool{} // winners sets whose winner a winners set takes
 	for _, node := range nodes {

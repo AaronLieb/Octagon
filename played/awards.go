@@ -14,9 +14,8 @@ import (
 
 var savedOctagon = regexp.MustCompile(`^octagon-(\d+)\.json$`)
 
-// Import counts the games of every downloaded Octagon (octagon awards
-// download) not counted yet, and saves the history if any were. It returns
-// how many sets it counted.
+// Import counts the sets of every downloaded Octagon not counted yet, and saves
+// the history if any were. It returns how many sets it counted.
 func Import() (int, error) {
 	entries, err := os.ReadDir(filepath.Join(config.GetConfigPath(), awards.Dir))
 	if os.IsNotExist(err) {

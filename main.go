@@ -1,3 +1,4 @@
+// Command octagon runs The Octagon on start.gg: see README.md.
 package main
 
 import (
@@ -21,8 +22,7 @@ func main() {
 
 	cmd := cmd.Command()
 
-	// The stream watcher doesn't use the cache, and runs for hours alongside
-	// other commands, which couldn't open it while it held it.
+	// The stream watcher runs for hours beside other commands, which couldn't open the cache while it held it.
 	if len(os.Args) < 2 || os.Args[1] != "stream" {
 		db := cache.Open()
 		defer func() {

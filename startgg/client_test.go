@@ -11,7 +11,6 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
-// start.gg answers a bad key with a bare 401; the error should say what to fix.
 func TestBadKey(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer old-key" {

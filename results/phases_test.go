@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// played is a set between two players, finished if winner is set. b may be nil,
-// for a player not known yet.
+// played is a set between two players, finished if winner is set; b is nil if not known yet.
 func played(id string, phase, round int, a, b, winner *Entrant) Set {
 	// Players come from seeds in the first round, and from sets after it.
 	from := "set"
@@ -43,8 +42,7 @@ func pool(prefix string, a, b, c, d *Entrant) []Set {
 	}
 }
 
-// Regression: an Octagon with pools and a top bracket put everyone knocked out
-// late in pools in 3rd, ahead of the top bracket's players.
+// Players knocked out of pools are placed behind every top bracket player.
 func TestComputePhases(t *testing.T) {
 	p := make([]*Entrant, 9)
 	for i := 1; i <= 8; i++ {
@@ -92,9 +90,7 @@ func TestComputePhases(t *testing.T) {
 	}
 }
 
-// Regression: a top bracket took players from the first phase's losers side
-// straight into its own losers side, where one loss knocked them out, and they
-// were shown as still in.
+// A top bracket can start players in its losers side, where one loss knocks them out.
 func TestComputeTopBracketFromLosers(t *testing.T) {
 	a, b, c, d := player(1), player(2), player(3), player(4)
 	seeds := []Seed{{"1", "P1", 1}, {"2", "P2", 2}, {"3", "P3", 3}, {"4", "P4", 4}}
@@ -157,10 +153,8 @@ func TestComputePoolsGoing(t *testing.T) {
 	}
 }
 
-// Regression: on Octagon #200, start.gg's Top 16 takes half its players into
-// its losers side through sets it doesn't list, so only the other half were
-// counted: everyone in pools was 9th, not 17th. And a player sure to go on to
-// the Top 16 can do no worse than its last place.
+// start.gg's Top 16 takes half its players into losers through sets it doesn't list,
+// and a player sure to go on to the Top 16 can do no worse than its last place.
 func TestComputePoolsIntoHiddenSets(t *testing.T) {
 	p := make([]*Entrant, 6)
 	var seeds []Seed

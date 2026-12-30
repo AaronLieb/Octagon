@@ -118,7 +118,6 @@ func TestMemoForgetsOnlyOldValues(t *testing.T) {
 	}
 }
 
-// When start.gg fails, the last good value stands in, even after a clear.
 func TestMemoFallsBackToTheLastValue(t *testing.T) {
 	ctx := context.Background()
 	m := newMemo[int](time.Minute)
@@ -135,7 +134,6 @@ func TestMemoFallsBackToTheLastValue(t *testing.T) {
 	}
 }
 
-// A fetch held up (start.gg's limit) doesn't hold up a page with something to show.
 func TestMemoDoesntWaitLongWithALastValue(t *testing.T) {
 	ctx := context.Background()
 	m := newMemo[int](-time.Second) // always refetches
@@ -152,7 +150,6 @@ func TestMemoDoesntWaitLongWithALastValue(t *testing.T) {
 	}
 }
 
-// start.gg's limit is a 503 the page can explain, not a raw error.
 func TestServerErrorExplainsStartggsLimit(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -163,7 +160,6 @@ func TestServerErrorExplainsStartggsLimit(t *testing.T) {
 	}
 }
 
-// A request reading several memos waits patience in all, not for each.
 func TestMemoPatienceIsShared(t *testing.T) {
 	ctx := context.Background()
 	a, b := newMemo[int](-time.Second), newMemo[int](-time.Second)

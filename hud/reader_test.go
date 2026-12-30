@@ -9,8 +9,7 @@ import (
 	"testing"
 )
 
-// TestMatchesPyTorch runs the crop that tools/hud/export.py saved through
-// the Go resize and network, and compares every score with PyTorch's.
+// The crop and scores come from tools/hud/export.py.
 func TestMatchesPyTorch(t *testing.T) {
 	r, err := NewReader()
 	if err != nil {
@@ -82,8 +81,7 @@ func TestBoxScales(t *testing.T) {
 	}
 }
 
-// TestNamesMatchPyTorch reads the VS screen that tools/hud/names_export.py
-// saved, and compares the names, and how sure of them, with PyTorch's.
+// The VS screen and names come from tools/hud/names_export.py.
 func TestNamesMatchPyTorch(t *testing.T) {
 	r, err := NewReader()
 	if err != nil {
@@ -112,7 +110,6 @@ func TestNamesMatchPyTorch(t *testing.T) {
 	}
 }
 
-// A frame without the VS screen names nobody.
 func TestNamesNeedTheVSScreen(t *testing.T) {
 	r, err := NewReader()
 	if err != nil {

@@ -14,11 +14,9 @@ import (
 
 const file = "payments.json"
 
-// maxNotes is the longest note allowed, in characters.
 const maxNotes = 500
 
-// Payment is how a checked-in player paid. A player with no payment has not been
-// checked in.
+// Payment is how a checked-in player paid; none means not checked in.
 type Payment string
 
 const (
@@ -29,34 +27,30 @@ const (
 	Unpaid  Payment = "unpaid" // checked in, but still owes
 )
 
-// Record is what the TOs have entered about one player.
 type Record struct {
 	Payment Payment `json:"payment,omitempty"`
 	Notes   string  `json:"notes,omitempty"`
 }
 
-// UnmarshalJSON also accepts a bare payment like "15", which is how records were
-// saved before they had notes.
+// UnmarshalJSON also accepts a bare payment like "15", the format before notes.
 func (r *Record) UnmarshalJSON(data []byte) error {
 	if len(data) > 0 && data[0] == '"' {
 		*r = Record{}
 		return json.Unmarshal(data, &r.Payment)
 	}
-	type plain Record // without this method
+	type plain Record
 	return json.Unmarshal(data, (*plain)(r))
 }
 
 // mu keeps concurrent API requests from overwriting each other's changes.
 var mu sync.Mutex
 
-// read returns records by full tournament slug, then by player ID.
 func read() (map[string]map[string]Record, error) {
 	all := map[string]map[string]Record{}
 	err := config.ReadJSON(file, &all)
 	return all, err
 }
 
-// ForTournament returns the records for a tournament by player ID.
 func ForTournament(tournamentSlug string) (map[string]Record, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -67,8 +61,8 @@ func ForTournament(tournamentSlug string) (map[string]Record, error) {
 	return all[tournamentSlug], nil
 }
 
-// Set records a player's payment, or undoes their check-in if it is None. Their
-// notes are kept.
+// Set records a player's payment, or undoes their check-in if it is None, keeping
+// their notes.
 func Set(tournamentSlug, playerID string, payment Payment) error {
 	switch payment {
 	case None, Ten, Fifteen, Free, Unpaid:
@@ -87,8 +81,8 @@ func SetNotes(tournamentSlug, playerID, notes string) error {
 	return update(tournamentSlug, playerID, func(r *Record) { r.Notes = notes })
 }
 
-// update changes one player's record. It needs the full slug, because a short one
-// like "octagon" moves to another tournament every week.
+// update needs the full slug: a short one like "octagon" moves to another
+// tournament every week.
 func update(tournamentSlug, playerID string, change func(*Record)) error {
 	if !strings.HasPrefix(tournamentSlug, "tournament/") {
 		return fmt.Errorf("%q is not a full tournament slug", tournamentSlug)

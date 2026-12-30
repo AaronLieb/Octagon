@@ -1,8 +1,5 @@
-/*
-	Package stream provides commands for the stream watcher, which reads the
-
-game from OBS and reports sets on its own.
-*/
+// Package stream has the commands of the stream watcher, which reads the game
+// from OBS and reports sets on its own.
 package stream
 
 import "github.com/urfave/cli/v3"

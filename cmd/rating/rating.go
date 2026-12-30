@@ -1,4 +1,4 @@
-// Package rating is responsible for fetching and manipulating SchuStats ratings
+// Package rating is the `octagon rating` command: SchuStats ratings and biases.
 package rating
 
 import (

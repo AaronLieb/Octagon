@@ -1,8 +1,6 @@
 // Package played keeps which characters each player has played, weighted
-// towards what they played recently, so that the stream watcher can tell who
-// is playing which character. It lasts in played.json in the config
-// directory, seeded from the downloaded Octagons (awards/) and added to by
-// every set reported.
+// towards recent games, so the stream watcher can tell who is on which side.
+// It is saved in played.json in the config directory.
 package played
 
 import (
@@ -16,28 +14,25 @@ import (
 
 const fileName = "played.json"
 
-// halfLife is how long it takes a game to count half as much: a player's main
-// from a year ago counts a quarter of one played tonight.
+// halfLife is how long it takes a game to count half as much.
 const halfLife = 180 * 24 * time.Hour
 
-// epoch is when weights are measured from. A game's weight is stored as
-// 2^(age since epoch / halfLife), so adding games in any order gives the same
-// weights, and decaying them all is one division.
+// epoch is when weights are measured from: a weight is stored as
+// 2^(age since epoch / halfLife), so games add up in any order.
 var epoch = time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
 
 // History is what everyone has played.
 type History struct {
-	// Players maps a start.gg player ID to the weights of the characters
-	// they've played, by start.gg character ID.
+	// Players maps a start.gg player ID to weights by start.gg character ID.
 	Players map[int]map[int]float64 `json:"players"`
-	// Sets are the sets counted, by start.gg ID, so none counts twice.
+	// Sets are the start.gg IDs of the sets counted, so none counts twice.
 	Sets map[int]bool `json:"sets"`
 }
 
 var (
 	mu     sync.Mutex
 	loaded *History
-	from   string // the config directory loaded was read from
+	from   string
 	now    = time.Now
 )
 
@@ -45,9 +40,7 @@ func weight(at time.Time) float64 {
 	return math.Exp2(float64(at.Sub(epoch)) / float64(halfLife))
 }
 
-// load reads the history once (again if the config directory changes, as in
-// tests). A file that can't be read is an error, never treated as empty, so it
-// isn't saved over.
+// load reads the history once, again if the config directory changes (tests).
 func load() (*History, error) {
 	if loaded != nil && from == config.GetConfigPath() {
 		return loaded, nil
@@ -66,15 +59,12 @@ func load() (*History, error) {
 	return h, nil
 }
 
-// Game is one game of a set: who played which character.
 type Game struct {
-	// Players are the start.gg player IDs, and Characters the start.gg
-	// character each played, 0 if unknown.
+	// Characters are start.gg character IDs, 0 if unknown.
 	Players    [2]int
 	Characters [2]int
 }
 
-// add counts a set's games, unless the set was counted already.
 func (h *History) add(setID int, at time.Time, games []Game) bool {
 	if setID == 0 || h.Sets[setID] || len(games) == 0 {
 		return false
@@ -99,8 +89,7 @@ func (h *History) add(setID int, at time.Time, games []Game) bool {
 	return counted
 }
 
-// Record counts a reported set's games, played at at, and saves the history.
-// A set counts once: reporting it again changes nothing.
+// Record counts a reported set's games and saves the history; a set counts once.
 func Record(setID int, at time.Time, games []Game) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -117,23 +106,20 @@ func Record(setID int, at time.Time, games []Game) error {
 	return nil
 }
 
-// Odds is a player's chance of playing each character, from what they've
-// played: those they've never played share a little, so a pick nobody saw
-// coming doesn't rule them out.
+// Odds is a player's chance of playing each character. Characters they've never
+// played share a little, so a surprise pick doesn't rule them out.
 type Odds struct {
 	weights map[int]float64
 	total   float64
 }
 
-// unseen is how much weight, in games played tonight, is spread over the
-// characters a player hasn't played, and characters how many there are to
-// spread it over.
+// unseen is the weight, in games played tonight, spread over the characters a
+// player hasn't played.
 const (
 	unseen     = 0.5
 	characters = 90
 )
 
-// Of returns a player's odds, as of now.
 func Of(playerID int) (Odds, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -150,7 +136,6 @@ func Of(playerID int) (Odds, error) {
 	return o, nil
 }
 
-// Chance returns how likely the player is to play a character.
 func (o Odds) Chance(character int) float64 {
 	return (o.weights[character] + unseen/characters) / (o.total + unseen)
 }

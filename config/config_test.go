@@ -110,7 +110,7 @@ func TestBiasReplaceAndDelete(t *testing.T) {
 	}
 }
 
-// Regression: a typo in the file used to make the next save erase everything.
+// A file that can't be parsed must not be saved over.
 func TestSaveBiasKeepsInvalidFile(t *testing.T) {
 	path := filepath.Join(useTempConfig(t), BiasFile)
 	write(t, path, `[{"playerId":"1",}]`)

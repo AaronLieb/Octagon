@@ -58,21 +58,20 @@ func TestRoundLabel(t *testing.T) {
 		round int
 		want  string
 	}{
-		// What start.gg sent for The Octagon's redemption bracket.
 		{"Winners Round 1", 1, "WR1"},
 		{"Winners Quarter-Final", 2, "WQF"},
 		{"Winners Semi-Final", 3, "WSF"},
 		{"Winners Final", 4, "WF"},
 		{"Grand Final", 5, "GF"},
-		// Regression: the reset had the same number as grand finals, so was "WR5" too.
+		// The reset has grand finals' number.
 		{"Grand Final Reset", 5, "GFR"},
-		// Regression: start.gg's first losers round is -3, which was shown as "LR3".
+		// start.gg's first losers round can be -3.
 		{"Losers Round 1", -3, "LR1"},
 		{"Losers Round 3", -5, "LR3"},
 		{"Losers Quarter-Final", -6, "LQF"},
 		{"Losers Semi-Final", -7, "LSF"},
 		{"Losers Final", -8, "LF"},
-		// A single elimination side bracket's (#194's Spacies Side Bracket).
+		// A single elimination side bracket's.
 		{"Round 1", 1, "R1"},
 		{"Quarter-Final", 2, "QF"},
 		{"Semi-Final", 3, "SF"},

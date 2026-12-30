@@ -24,8 +24,7 @@ func main() {
 		}
 	}()
 
-	// What everyone has played, for the stream watcher to tell who is on
-	// which side: the Octagons downloaded for the awards not counted yet.
+	// The watcher tells sides by what players have played: import the awards downloads not counted yet.
 	go func() {
 		n, err := played.Import()
 		if err != nil {

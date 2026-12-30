@@ -1,5 +1,4 @@
-/* Package attendees provides commands to view the attendees of a startgg tournament
-* octagon attendees <subcommand> */
+// Package attendees has the commands that list a tournament's attendees.
 package attendees
 
 import (

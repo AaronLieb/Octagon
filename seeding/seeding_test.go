@@ -175,7 +175,6 @@ func TestPublishSeeding(t *testing.T) {
 	}
 }
 
-// Regression: this used to panic.
 func TestPublishSeedingPlayerDroppedOut(t *testing.T) {
 	fake := startggtest.Install(t, map[string]startggtest.Handler{"GetSeedsPaginated": startggtest.JSON(threeSeeds)})
 	err := PublishSeeding(context.Background(), "e", []brackets.Player{{Name: "A", ID: 1}, {Name: "Dropout", ID: 99}})

@@ -36,7 +36,6 @@ type conflictResponse struct {
 	Round      *string          `json:"round"`
 }
 
-// getConflicts lists the saved conflicts, newest first.
 func getConflicts(c *gin.Context) {
 	saved := conflicts.GetConflicts(nil)
 

@@ -110,7 +110,6 @@ func test(ctx context.Context, cmd *cli.Command) error {
 	return nil
 }
 
-// describe says what an event is, for a TO.
 func describe(e watcher.Event) string {
 	side := [2]string{"left", "right"}[e.Side]
 	switch e.Kind {

@@ -29,10 +29,8 @@ func listConflict(ctx context.Context, cmd *cli.Command) error {
 	fmt.Printf("Found %d entries:\n\n", len(cons))
 
 	for i, con := range cons {
-		// Format players
 		players := fmt.Sprintf("%-44s", con.Names())
 
-		// Format expiration
 		expiration := "Never"
 		if con.Expiration != nil {
 			if con.Expiration.Before(time.Now()) {
@@ -42,13 +40,11 @@ func listConflict(ctx context.Context, cmd *cli.Command) error {
 			}
 		}
 
-		// Format type label
 		label := fmt.Sprintf("P%d", con.Priority)
 		if con.Priority < 0 {
 			label = fmt.Sprintf("R%d", -con.Priority)
 		}
 
-		// Format round
 		roundStr := "All"
 		if con.Round != nil {
 			roundStr = con.Round.String()

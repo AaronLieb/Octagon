@@ -14,7 +14,6 @@ const (
 	pikmin = 1310
 )
 
-// isolate gives each test its own config directory and an empty history.
 func isolate(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	loaded = nil

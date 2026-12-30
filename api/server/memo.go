@@ -8,14 +8,8 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-// memo briefly remembers the results of slow calls. Requests for the same key
-// share one call, so any number of open report pages costs start.gg the same.
-// Errors are not remembered.
-//
-// It also keeps each key's last good value, even past a clear: when start.gg
-// fails or is slow (as when it's holding requests over its limit), that is
-// returned instead, for up to maxStale, so that pages keep what they showed
-// rather than losing it to an error.
+// memo shares slow calls between requests for the same key, so open pages don't multiply start.gg requests.
+// Errors aren't remembered. The last good value survives clear and stands in, up to maxStale, when start.gg fails or is slow.
 type memo[T any] struct {
 	ttl     time.Duration
 	mu      sync.Mutex
@@ -25,23 +19,19 @@ type memo[T any] struct {
 
 type patienceKey struct{}
 
-// withPatience makes every memo a request reads share one patience: a page
-// reading three waits for fresh values at most that long, not three times.
+// withPatience makes every memo a request reads share one patience, not one each.
 func withPatience(ctx context.Context) context.Context {
 	return context.WithValue(ctx, patienceKey{}, time.Now().Add(patience))
 }
 
-// memoValue is a value and when it was fetched.
 type memoValue[T any] struct {
 	value T
 	at    time.Time
 }
 
 const (
-	// patience is how long a call waits for a fresh value when it has an
-	// older one to fall back on.
+	// patience is how long a call waits for a fresh value when it has an older one to fall back on.
 	patience = 5 * time.Second
-	// maxStale is the oldest a value can be and still stand in for a fresh one.
 	maxStale = 3 * time.Minute
 )
 
@@ -70,8 +60,7 @@ func (m *memo[T]) get(ctx context.Context, key string, fetch func(context.Contex
 	return value, err
 }
 
-// getAt is get, also returning when the value was fetched: long ago if it is
-// the last good one, standing in for a fresh one that failed or is slow.
+// getAt is get, also returning when the value was fetched.
 func (m *memo[T]) getAt(ctx context.Context, key string, fetch func(context.Context) (T, error)) (T, time.Time, error) {
 	m.mu.Lock()
 	for k, e := range m.entries {
@@ -128,8 +117,7 @@ func (m *memo[T]) getAt(ctx context.Context, key string, fetch func(context.Cont
 	}
 }
 
-// forget forgets key's value if it was fetched at least age ago, and reports
-// whether it did.
+// forget forgets key's value if it is at least age old, and reports whether it did.
 func (m *memo[T]) forget(key string, age time.Duration) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -149,8 +137,7 @@ func (m *memo[T]) forget(key string, age time.Duration) bool {
 	return true
 }
 
-// clear forgets everything, including calls that haven't finished, which may have
-// read data from before whatever prompted the clear.
+// clear forgets calls in flight too, as they may have read data from before the change.
 func (m *memo[T]) clear() {
 	m.mu.Lock()
 	defer m.mu.Unlock()

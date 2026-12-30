@@ -15,22 +15,17 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// preflight is what a TO checks before seeding an event: who is entered and
-// checked in, who has no rating, and the saved conflicts and biases that apply.
 type preflight struct {
-	Entered   int `json:"entered"`
-	CheckedIn int `json:"checkedIn"`
-	// Unrated players are seeded as if rated 0.
-	Unrated []seedPlayer `json:"unrated"`
-	// Absent players are entered but not checked in. Seeding still counts them.
+	Entered   int          `json:"entered"`
+	CheckedIn int          `json:"checkedIn"`
+	Unrated   []seedPlayer `json:"unrated"`
+	// Absent players are entered but not checked in, and still seeded.
 	Absent    []seedPlayer        `json:"absent"`
 	Conflicts []preflightConflict `json:"conflicts"`
 	Biases    []preflightBias     `json:"biases"`
-	// Skipped counts saved conflicts that don't apply tonight.
-	Skipped int `json:"skipped"`
+	Skipped   int                 `json:"skipped"`
 }
 
-// preflightConflict is a saved conflict, or set request, with its players entered tonight.
 type preflightConflict struct {
 	ID       string       `json:"id"`
 	Players  []seedPlayer `json:"players"`
@@ -47,13 +42,10 @@ type preflightBias struct {
 	Reason string  `json:"reason"`
 }
 
-// rating looks up a player's rating, as seeding does. Tests replace it, so
-// that nothing reaches Firebase.
+// rating is replaced in tests, so nothing reaches Firebase.
 var rating = ratings.Get
 
-// getPreflight answers GET /api/seed/preflight?tournament=&redemption=true.
-// Only manual conflicts are listed: recent matchups come from start.gg's sets,
-// which would cost a request for every past bracket.
+// getPreflight lists only saved conflicts: recent matchups would cost a start.gg request per past bracket.
 func getPreflight(c *gin.Context) {
 	ctx := c.Request.Context()
 	tournamentSlug, ok := resolveTournament(c, c.Query("tournament"))
@@ -87,7 +79,6 @@ func getPreflight(c *gin.Context) {
 		} else {
 			out.Absent = append(out.Absent, player)
 		}
-		// From the cache when fresh, as seeding reads them: this warms it.
 		if _, err := rating(ctx, p.Player.Id); err != nil {
 			out.Unrated = append(out.Unrated, player)
 		}
@@ -107,7 +98,7 @@ func getPreflight(c *gin.Context) {
 		pc := preflightConflict{ID: con.Key(), Priority: con.Priority, Reason: con.Reason, Request: con.Priority < 0}
 		for _, p := range con.Players {
 			id := startgg.ToString(p.ID)
-			if name, ok := names[id]; ok { // only those entered tonight, by tonight's tag
+			if name, ok := names[id]; ok {
 				pc.Players = append(pc.Players, seedPlayer{ID: id, Name: name})
 			}
 		}

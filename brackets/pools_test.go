@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// How start.gg split Octagon #100's 74 players into two pools.
+// start.gg's split of a 74-player bracket into two pools.
 func TestPoolOf(t *testing.T) {
 	for _, tt := range []struct{ seed, pool, poolSeed int }{
 		{1, 0, 1}, {2, 1, 1}, {3, 1, 2}, {4, 0, 2}, {5, 0, 3}, {6, 1, 3}, {7, 1, 4}, {8, 0, 4}, {19, 1, 10}, {20, 0, 10},

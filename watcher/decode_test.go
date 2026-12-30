@@ -39,8 +39,6 @@ func TestDecoder(t *testing.T) {
 			from:  0, to: 50,
 		},
 		{
-			// SS203 at 1:01: 121% read as "1", sure, for seconds, then unsure
-			// reads with the truth among their guesses.
 			name: "a misread it's sure of, then the truth among guesses",
 			reads: append(append(append(
 				repeat(30, sureRead(100)),
@@ -51,17 +49,14 @@ func TestDecoder(t *testing.T) {
 				[]hud.Guess{{Percent: 15, P: 0.6}, {Percent: 155, P: 0.3}},
 				[]hud.Guess{{Percent: 166, P: 0.6}, {Percent: 66, P: 0.2}},
 			),
-			from: 100, to: 166, estimated: true, // all one string: 100% at 0:57 to the KO
+			from: 100, to: 166, estimated: true,
 		},
 		{
-			// SS203 at 3:15:59: a single unsure read before the KO.
 			name:  "an unsure read alone",
 			reads: append(repeat(20, sureRead(64)), []hud.Guess{{Percent: 125, P: 0.58}, {Percent: 64, P: 0.1}}),
 			from:  64, to: 64, estimated: false,
 		},
 		{
-			// SS203 at 14:17: 69.0% read as 690 for 6 s, after a stock's
-			// worth of reads.
 			name:  "a decimal read as a digit",
 			reads: append(append(append(repeat(100, sureRead(30)), repeat(20, sureRead(60))...), repeat(45, sureRead(690))...), sureRead(74)),
 			from:  69, to: 74, // 690 is 69.0
@@ -82,7 +77,6 @@ func TestDecoder(t *testing.T) {
 	}
 }
 
-// The reads after the percent goes at a KO are the respawn's.
 func TestDecoderEndsAtTheKO(t *testing.T) {
 	var d decoder
 	at := feed(&d, t0, repeat(20, sureRead(90))...)
@@ -118,13 +112,9 @@ func TestDecoderFlickers(t *testing.T) {
 		want  int           // the KO's percent
 		again bool          // whether the KO is at the second hidden start
 	}{
-		// SS203 8:09: the KO hit flashes the percent hidden for a frame,
-		// then rolls its damage up before it vanishes.
 		{"the KO hit's damage after a flash", [][]hud.Guess{sureRead(120), sureRead(128), sureRead(122)}, 122, true},
 		{"the respawn's percent misread", [][]hud.Guess{sureRead(26)}, 105, false},
-		// 2:30:12: a misread first, unsurely, then the KO hit's damage.
 		{"an unsure misread higher, then a sure read", [][]hud.Guess{{{Percent: 147, P: 0.77}}, sureRead(120), sureRead(120)}, 120, true},
-		// 22:34: the KO's explosion, read unsurely.
 		{"an unsure read higher", [][]hud.Guess{{{Percent: 152, P: 0.78}}}, 105, false},
 		{"the respawn's 0", [][]hud.Guess{sureRead(0), sureRead(0)}, 105, false},
 	}

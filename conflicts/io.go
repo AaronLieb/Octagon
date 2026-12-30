@@ -118,7 +118,6 @@ func writeConflictsFile(fileName string, conflicts []Conflict) error {
 	return config.WriteJSON(fileName, conflicts)
 }
 
-// removeExpiredConflicts filters out expired conflicts
 func removeExpiredConflicts(conflicts []Conflict) []Conflict {
 	now := time.Now()
 	active := []Conflict{}

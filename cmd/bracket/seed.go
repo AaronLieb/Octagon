@@ -52,7 +52,6 @@ func seedCommand() *cli.Command {
 	}
 }
 
-// eventToSeed picks the event from the --event and --redemption flags.
 func eventToSeed(event string, redemption bool) (string, error) {
 	if event == "" {
 		return startgg.EventName(redemption), nil

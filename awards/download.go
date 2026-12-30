@@ -17,32 +17,27 @@ const (
 	ultimate = 1386 // start.gg's videogame ID for Smash Ultimate
 	singles  = 1    // start.gg's event type for one player per entrant
 
-	// setsPerPage keeps a page of sets with games under start.gg's limit of
-	// 1000 objects a query: 25 come to 909.
+	// setsPerPage keeps a page of sets with games under start.gg's 1000 objects a query.
 	setsPerPage = 25
 
 	retries = 3
 
-	// recreations is how many recreated slugs (octagon-154-1, -2...) are tried
-	// when an Octagon's own slug has no tournament.
+	// recreations is how many recreated slugs (octagon-154-1, -2...) are tried.
 	recreations = 3
 )
 
 // Downloader saves Octagons from start.gg, one request at a time.
 type Downloader struct {
-	// Delay is the least time between requests. start.gg allows 80 a minute.
-	Delay time.Duration
-	// RateLimitWait is how long to wait when start.gg says to slow down.
+	// Delay is the least time between requests: start.gg allows 80 a minute.
+	Delay         time.Duration
 	RateLimitWait time.Duration
-	// Refresh downloads Octagons again even if they were saved before.
-	Refresh bool
+	Refresh       bool
 
 	last time.Time
 }
 
-// Download saves Octagons first to last. Octagons saved before are skipped
-// unless Refresh is set, and ones that haven't finished aren't saved, so it can
-// be run again to fetch only the new ones.
+// Download saves Octagons first to last, skipping saved ones unless Refresh is set.
+// Unfinished ones aren't saved, so a rerun fetches only the new ones.
 func (d *Downloader) Download(ctx context.Context, first, last int) error {
 	for n := first; n <= last; n++ {
 		if !d.Refresh {
@@ -69,12 +64,9 @@ func (d *Downloader) Download(ctx context.Context, first, last int) error {
 
 var errSkip = errors.New("skipped")
 
-// find looks an Octagon up by its short slug, like octagon-104. start.gg's
-// lookup prefers a tournament whose full slug is the same, so an empty
-// tournament left behind when an Octagon was recreated can be found instead.
-// Then the recreated slugs (octagon-104-1...) are tried, and the one with the
-// short slug is taken, or else one named for the Octagon with brackets played.
-// It returns an empty tournament if none has brackets.
+// find looks an Octagon up by its short slug, like octagon-104. start.gg prefers a
+// tournament whose full slug matches, which may be an empty one left by recreating
+// the Octagon, so the recreated slugs (octagon-104-1...) are tried too.
 func (d *Downloader) find(ctx context.Context, n int) (startgg.GetTournamentEventsTournament, error) {
 	shortSlug := fmt.Sprintf("octagon-%d", n)
 	var named startgg.GetTournamentEventsTournament
@@ -106,7 +98,6 @@ func (d *Downloader) find(ctx context.Context, n int) (startgg.GetTournamentEven
 	return named, nil
 }
 
-// played says whether any of a tournament's events count for the awards.
 func played(info startgg.GetTournamentEventsTournament) bool {
 	for _, e := range info.Events {
 		if _, ok := eventKind(e.Name, e.Type, e.Videogame.Id, string(e.State)); ok {
@@ -160,9 +151,7 @@ func (d *Downloader) tournament(ctx context.Context, n int) (Tournament, error) 
 	return t, nil
 }
 
-// eventKind says whether an event counts for the awards, and as what: finished
-// Ultimate singles brackets named for singles or redemption. Doubles, side
-// brackets and abandoned brackets don't count.
+// eventKind counts finished Ultimate singles brackets named for singles or redemption.
 func eventKind(name string, eventType int, videogame any, state string) (Kind, bool) {
 	if eventType != singles || startgg.ToString(videogame) != fmt.Sprint(ultimate) || state != "COMPLETED" {
 		return "", false
@@ -237,7 +226,6 @@ func charID(id startgg.ID) (int, error) {
 	return n, err
 }
 
-// call makes one request, spaced from the last, retrying when start.gg says to slow down.
 func (d *Downloader) call(ctx context.Context, request func() error) error {
 	for attempt := 0; ; attempt++ {
 		if wait := time.Until(d.last.Add(d.Delay)); wait > 0 {
@@ -261,8 +249,8 @@ func (d *Downloader) call(ctx context.Context, request func() error) error {
 	}
 }
 
-// retryable says whether a request failed because start.gg was busy: it
-// asked us to slow down, didn't answer in time, or had an error of its own.
+// retryable says whether start.gg was busy: it asked us to slow down, timed out,
+// or failed on its side.
 func retryable(err error) bool {
 	msg := strings.ToLower(err.Error())
 	for _, s := range []string{"429", "rate limit", "timeout", "deadline exceeded", "connection reset", "eof", "502", "503", "504"} {
@@ -282,7 +270,6 @@ func unixTime(ts any) time.Time {
 
 var octagonName = regexp.MustCompile(`^Octagon #(\d+)\b`)
 
-// octagonNumber returns the number in a name like "Octagon #154", or 0.
 func octagonNumber(name string) int {
 	m := octagonName.FindStringSubmatch(name)
 	if m == nil {

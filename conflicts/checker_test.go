@@ -16,22 +16,19 @@ func TestConflictCheck(t *testing.T) {
 		},
 	}
 
-	// Test matching conflict
 	if !conflict.check(int64(123), int64(456)) {
 		t.Error("Expected conflict to match players 123 and 456")
 	}
 
-	// Test reversed order still matches
+	// Reversed order still matches.
 	if !conflict.check(int64(456), int64(123)) {
 		t.Error("Expected conflict to match players in reversed order")
 	}
 
-	// Test non-matching conflict
 	if conflict.check(int64(123), int64(789)) {
 		t.Error("Expected no conflict between players 123 and 789")
 	}
 
-	// Test same player
 	if conflict.check(int64(123), int64(123)) {
 		t.Error("Expected no conflict for same player")
 	}
@@ -302,9 +299,7 @@ func TestListUnresolvedWithRequests(t *testing.T) {
 }
 
 func TestResolveConflictsWithSetRequest(t *testing.T) {
-	// In an 8-player bracket, seed 1 plays seeds 8, 4, 2
-	// P1 (seed 1) and P6 (seed 6) never meet naturally
-	// The optimizer should rearrange seeds so they meet
+	// Seed 1 plays seeds 8, 4 and 2 in an 8-player bracket, never 6.
 	players := []brackets.Player{
 		{ID: int64(1), Name: "P1", Rating: 8},
 		{ID: int64(2), Name: "P2", Rating: 7},
@@ -318,7 +313,6 @@ func TestResolveConflictsWithSetRequest(t *testing.T) {
 
 	bracket := brackets.CreateBracket(8)
 
-	// Verify P1 vs P6 don't meet in default seeding
 	initialRequests := []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(6)}}},
 	}
@@ -331,7 +325,6 @@ func TestResolveConflictsWithSetRequest(t *testing.T) {
 
 	result := ResolveConflicts(bracket, initialRequests, players)
 
-	// Verify the request is fulfilled after resolution
 	_, count := checkConflict(bracket, initialRequests, result)
 	if count != 0 {
 		t.Error("Expected set request to be fulfilled after resolution")

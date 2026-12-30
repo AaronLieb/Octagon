@@ -20,18 +20,17 @@ type Stream struct {
 	Name string `json:"name"`
 }
 
-// Client reports through the Octagon API (api/), as the report page does,
-// and follows the stream page.
+// Client reports through the Octagon API (api/), never straight to start.gg.
 type Client struct {
-	base       *url.URL // without its login, which is in user
+	base       *url.URL // without its login, which is in user: never log it
 	user       *url.Userinfo
 	tournament string
 	streamID   int
 	http       *http.Client
 }
 
-// NewClient talks to the API at base, such as https://user:password@octagon.beer
-// or http://localhost:8080, about a tournament's short slug, like octagon.
+// NewClient talks to the API at base, like https://user:password@octagon.beer,
+// about a tournament's short slug.
 func NewClient(base, tournament string) (*Client, error) {
 	u, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || u.Host == "" {
@@ -57,7 +56,6 @@ type apiSet struct {
 	} `json:"player2"`
 }
 
-// streamAnswer is the API's GET /api/stream.
 type streamAnswer struct {
 	Streams []Stream `json:"streams"`
 	Current *apiSet  `json:"current"`
@@ -79,8 +77,7 @@ func (c *Client) Streams(ctx context.Context) ([]Stream, error) {
 	return a.Streams, err
 }
 
-// OnStream returns the set on the stream: the one in progress, or else the
-// next in its queue, as the stream page shows it.
+// OnStream returns the set in progress on the stream, or else the next.
 func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
 	a, err := c.stream(ctx)
 	if err != nil || a.Current == nil {
@@ -90,7 +87,6 @@ func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
 	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name}, true, nil
 }
 
-// apiGame is a game as the API sends it.
 type apiGame struct {
 	Winner   int    `json:"winner"`
 	P1Char   string `json:"p1Char"`
@@ -115,7 +111,7 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 	return games, nil
 }
 
-// Save saves a set's games so far, or with final reports the set.
+// Save saves a set's games so far, or with final reports it.
 func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) error {
 	out := make([]apiGame, len(games))
 	for i, g := range games {
@@ -129,8 +125,7 @@ func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) er
 	return err
 }
 
-// Status tells the stream page what the watcher sees, and returns what a TO
-// has said about the set.
+// Status sends what the watcher sees and returns what a TO has said.
 func (c *Client) Status(ctx context.Context, s Status) (Settings, error) {
 	var out struct {
 		Swapped  bool  `json:"swapped"`

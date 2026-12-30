@@ -140,7 +140,6 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 	}
 }
 
-// pickStream finds the stream named, or the tournament's only one.
 func pickStream(ctx context.Context, c *watcher.Client, name string) (watcher.Stream, error) {
 	streams, err := c.Streams(ctx)
 	if err != nil {
@@ -162,12 +161,11 @@ func pickStream(ctx context.Context, c *watcher.Client, name string) (watcher.St
 	return watcher.Stream{}, fmt.Errorf("the tournament has no stream called %q: it has %s", name, strings.Join(names, ", "))
 }
 
-// clips saves clips from OBS's replay buffer and plays them on a scene.
 type clips struct{ scene, media string }
 
 func (c clips) Save() (string, error) { return obs.SaveReplay() }
 
-// Delete deletes a clip OBS saved: they're files on this computer.
+// Delete deletes a clip's file, which OBS saved on this computer.
 func (c clips) Delete(file string) error {
 	if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -182,9 +180,8 @@ func (c clips) Play(clips []watcher.Clip) error {
 	return obs.PlayClips(c.scene, c.media, out)
 }
 
-// dryRun says what would be saved instead of saving it, and answers with
-// what it would have saved: otherwise the watcher would take start.gg's
-// games, which it didn't save, for a TO's, and start each game afresh.
+// dryRun answers with what it would have saved: otherwise the watcher would
+// take start.gg's games for a TO's and start each game afresh.
 type dryRun struct {
 	watcher.Octagon
 	saved map[int][]watcher.Game // by set
@@ -215,8 +212,6 @@ func (d *dryRun) Save(_ context.Context, set watcher.Set, games []watcher.Game, 
 	return nil
 }
 
-// apiBase is the Octagon API the watcher reports to: OCTAGON_API, unless
-// local or it isn't set, when it's the one on this computer.
 func apiBase(local bool) string {
 	if base := os.Getenv("OCTAGON_API"); base != "" && !local {
 		return base

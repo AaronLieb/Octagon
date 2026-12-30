@@ -15,8 +15,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// attendeesTTL is how long registrations from start.gg are reused. Payments are
-// always read fresh.
 const attendeesTTL = 15 * time.Second
 
 type attendee struct {
@@ -46,8 +44,7 @@ func newAttendeesHandler(session *sessionHandler) *attendeesHandler {
 	return &attendeesHandler{registrations: newMemo[registrations](attendeesTTL), session: session}
 }
 
-// fetch returns a tournament's registrations, and saves its players' tags for
-// later searches if it is an Octagon.
+// fetch also saves an Octagon's players' tags for later searches.
 func (h *attendeesHandler) fetch(ctx context.Context, short string) (registrations, error) {
 	return h.registrations.get(ctx, short, func(ctx context.Context) (registrations, error) {
 		info, participants, err := startgg.AllParticipants(ctx, short)
@@ -104,7 +101,7 @@ func (h *attendeesHandler) list(c *gin.Context) {
 }
 
 type paymentRequest struct {
-	Tournament string           `json:"tournament"` // the slug returned with the attendees
+	Tournament string           `json:"tournament"` // the "slug" returned with the attendees
 	PlayerID   string           `json:"playerId"`
 	Payment    payments.Payment `json:"payment"`
 }

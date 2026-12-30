@@ -7,7 +7,6 @@ import (
 	"github.com/AaronLieb/octagon/startgg"
 )
 
-// check returns true if p1 and p2 are the players in the conflict
 func (con *Conflict) check(p1, p2 startgg.ID) bool {
 	return con.matches(startgg.ToString(p1), startgg.ToString(p2), startgg.ToString)
 }
@@ -31,7 +30,6 @@ func (con *Conflict) matches(p1, p2 string, toString func(any) string) bool {
 	return false
 }
 
-// isRequest returns true if the conflict is a set request (negative priority)
 func (con *Conflict) isRequest() bool {
 	return con.Priority < 0
 }
@@ -66,7 +64,6 @@ func (c *conflictCache) violations(con *Conflict, players []brackets.Player) int
 	return meetings
 }
 
-// checkConflict returns the conflict sum and count for a bracket
 func checkConflict(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) (float64, int) {
 	return checkConflictCached(newConflictCache(players, bracket), conflicts, players)
 }
@@ -81,7 +78,6 @@ func checkConflictCached(cache *conflictCache, conflicts []Conflict, players []b
 	return score, count
 }
 
-// listUnresolvedConflicts returns conflicts and unfulfilled requests
 func listUnresolvedConflicts(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []Conflict {
 	cache := newConflictCache(players, bracket)
 	var unresolved []Conflict

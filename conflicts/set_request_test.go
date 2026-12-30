@@ -30,8 +30,7 @@ func seedOf(players []brackets.Player, id int64) int {
 	return -1
 }
 
-// playersMeet returns the set where p1 and p2 meet in the bracket, along with
-// the round they meet in. It returns (nil, Round{}, false) if they don't meet.
+// playersMeet returns the set and round where p1 and p2 meet, if they do.
 func playersMeet(bracket *brackets.Bracket, players []brackets.Player, id1, id2 int64) (*brackets.Set, brackets.Round, bool) {
 	s1 := seedOf(players, id1)
 	s2 := seedOf(players, id2)
@@ -50,11 +49,7 @@ func playersMeet(bracket *brackets.Bracket, players []brackets.Player, id1, id2 
 	return nil, brackets.Round{}, false
 }
 
-// TestCachedScorerMatchesReference asserts that the cached scorer produces the
-// same (score, count) as the reference scorer for a variety of inputs. This is
-// the invariant that makes the Monte Carlo algorithm work: the cached score is
-// what the optimizer actually minimizes, and if it disagrees with the reference
-// the optimizer has no reliable signal.
+// The optimizer minimizes the cached score, so it must agree with the reference scorer.
 func TestCachedScorerMatchesReference(t *testing.T) {
 	type scenario struct {
 		name      string
@@ -168,9 +163,6 @@ func TestCachedScorerMatchesReference(t *testing.T) {
 	}
 }
 
-// TestNoPenaltyWithoutRequests is a regression test for a bug where the cached
-// scorer unconditionally added a penalty of 5 at the end, even when there were
-// zero set requests in the conflict list.
 func TestNoPenaltyWithoutRequests(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
@@ -182,8 +174,7 @@ func TestNoPenaltyWithoutRequests(t *testing.T) {
 		t.Errorf("expected (0.0, 0) with no conflicts, got (%.1f, %d)", score, count)
 	}
 
-	// Also with a conflict list that contains a regular (non-request) conflict
-	// that isn't triggered.
+	// A conflict that isn't triggered adds no penalty either.
 	cons := []Conflict{{
 		Priority: 2,
 		Players:  []Player{{ID: int64(1)}, {ID: int64(4)}}, // They don't meet in WR1
@@ -195,8 +186,6 @@ func TestNoPenaltyWithoutRequests(t *testing.T) {
 	}
 }
 
-// TestEachRequestCountedSeparately is a regression test for a bug where the
-// cached scorer collapsed all unfulfilled requests into a single penalty of 5.
 func TestEachRequestCountedSeparately(t *testing.T) {
 	players := makePlayers(16)
 	bracket := brackets.CreateBracket(16)
@@ -210,8 +199,7 @@ func TestEachRequestCountedSeparately(t *testing.T) {
 	cache := newConflictCache(players, bracket)
 	score, count := checkConflictCached(cache, cons, players)
 
-	// None of these pairs meet in the default 16-player seeding, so all 3 should
-	// penalize. Penalties: (2+1) + (2+2) + (2+3) = 12. Count: 3.
+	// None of these pairs meet in default 16-player seeding: (2+1) + (2+2) + (2+3).
 	if count != 3 {
 		t.Errorf("expected 3 unfulfilled requests, got %d", count)
 	}
@@ -220,8 +208,6 @@ func TestEachRequestCountedSeparately(t *testing.T) {
 	}
 }
 
-// TestPenaltyScalesWithPriority is a regression test for a bug where the cached
-// scorer hardcoded the penalty at 5 regardless of the request's priority.
 func TestPenaltyScalesWithPriority(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
@@ -240,8 +226,7 @@ func TestPenaltyScalesWithPriority(t *testing.T) {
 	}
 }
 
-// TestRoundIndexingMatchesParseRound is a regression test for the 0/1 indexing
-// bug. A user typing --round WR1 should match the first winners round.
+// The CLI's 1-indexed WR1 must match the first winners round.
 func TestRoundIndexingMatchesParseRound(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
@@ -251,8 +236,7 @@ func TestRoundIndexingMatchesParseRound(t *testing.T) {
 		t.Fatalf("ParseRound(WR1): %v", err)
 	}
 
-	// P1 vs P8 meet in the first winners round. A request with that round
-	// (as the CLI would parse it) should be fulfilled by the default seeding.
+	// P1 vs P8 meet in WR1.
 	cons := []Conflict{{
 		Priority: -1,
 		Round:    &round,
@@ -271,13 +255,11 @@ func TestRoundIndexingMatchesParseRound(t *testing.T) {
 	}
 }
 
-// TestRoundIndexingLosersRound verifies the 1-indexed round numbering also
-// matches losers-side rounds parsed from the CLI.
 func TestRoundIndexingLosersRound(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// In an 8-player bracket, LR1 has 2 sets. Find a pair that meets there.
+	// An 8-player bracket's LR1 has 2 sets.
 	if len(bracket.LosersRounds) == 0 || len(bracket.LosersRounds[0]) == 0 {
 		t.Skip("no losers round 1 sets in this bracket")
 	}
@@ -302,8 +284,7 @@ func TestRoundIndexingLosersRound(t *testing.T) {
 	}
 }
 
-// resolvesRequest is a helper that runs ResolveConflicts and asserts that
-// every negative-priority request is fulfilled in the returned seeding.
+// resolvesRequest asserts that ResolveConflicts fulfils every set request.
 func resolvesRequest(t *testing.T, size int, requests []Conflict) []brackets.Player {
 	t.Helper()
 	players := makePlayers(size)
@@ -326,8 +307,7 @@ func resolvesRequest(t *testing.T, size int, requests []Conflict) []brackets.Pla
 }
 
 func TestResolveSetRequest_8Players(t *testing.T) {
-	// P1 vs P6 don't meet in default 8-player seeding (WR1: 1v8, 4v5, 2v7, 3v6;
-	// WR2: 1v4, 2v3; WR3: 1v2). MC must rearrange seeds so they meet somewhere.
+	// P1 vs P6 don't meet in default 8-player seeding (WR1: 1v8, 4v5, 2v7, 3v6).
 	resolvesRequest(t, 8, []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(6)}}},
 	})
@@ -348,8 +328,7 @@ func TestResolveSetRequest_32Players(t *testing.T) {
 }
 
 func TestResolveMultipleSetRequests(t *testing.T) {
-	// Three independent requests at 16 players. All pairs involve distinct
-	// low seeds that don't meet in the default seeding.
+	// Three requests between seeds that don't meet by default.
 	resolvesRequest(t, 16, []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(6)}}},
 		{Priority: -3, Players: []Player{{ID: int64(3)}, {ID: int64(10)}}},
@@ -358,9 +337,7 @@ func TestResolveMultipleSetRequests(t *testing.T) {
 }
 
 func TestResolveSetRequestWithRoundWR1(t *testing.T) {
-	// Request P1 vs P6 specifically in WR1 (16-player bracket). WR1 pairs are
-	// high-vs-low seed (1v16, 8v9, etc.), so for P1 vs P6 to play WR1 the MC
-	// must move P6 to seed 16 (or P1's opponent's seed).
+	// WR1 pairs high seeds with low ones, so P6 must move to seed 16.
 	players := makePlayers(16)
 	bracket := brackets.CreateBracket(16)
 
@@ -370,7 +347,6 @@ func TestResolveSetRequestWithRoundWR1(t *testing.T) {
 
 	result := ResolveConflicts(bracket, requests, players)
 
-	// Verify P1 and P6 meet in WR1 specifically.
 	_, round, meet := playersMeet(bracket, result, int64(1), int64(6))
 	if !meet {
 		t.Fatal("P1 and P6 don't meet at all after resolution")
@@ -381,8 +357,7 @@ func TestResolveSetRequestWithRoundWR1(t *testing.T) {
 }
 
 func TestResolveSetRequestAlreadyFulfilled(t *testing.T) {
-	// P1 vs P8 meet in WR1 in default 8-player seeding. A request for them
-	// should be a no-op, and the MC should leave seeding essentially unchanged.
+	// P1 vs P8 already meet in WR1.
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
@@ -392,21 +367,18 @@ func TestResolveSetRequestAlreadyFulfilled(t *testing.T) {
 
 	result := ResolveConflicts(bracket, requests, players)
 
-	// Request must still be fulfilled.
 	_, count := checkConflict(bracket, requests, result)
 	if count != 0 {
 		t.Errorf("already-fulfilled request should remain fulfilled, got count=%d", count)
 	}
 
-	// Top 2 seeds should be unchanged (they're reserved anyway).
+	// Seeds 1 and 2 are reserved.
 	if result[0].ID != int64(1) || result[1].ID != int64(2) {
 		t.Errorf("top seeds should be preserved, got %v %v", result[0].ID, result[1].ID)
 	}
 }
 
 func TestResolveMixedConflictsAndRequests(t *testing.T) {
-	// A conflict (P1 vs P8 shouldn't play WR1) and a request (P1 vs P6 should
-	// play somewhere). The MC must handle both simultaneously.
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
@@ -428,7 +400,6 @@ func TestResolveMixedConflictsAndRequests(t *testing.T) {
 }
 
 func TestResolveConflictsTwoPlayersNoCrash(t *testing.T) {
-	// Regression test: randomizeSeeds used to panic with fewer than 3 players.
 	players := makePlayers(2)
 	bracket := &brackets.Bracket{
 		Sets: []*brackets.Set{{Player1: 1, Player2: 2}},
@@ -437,10 +408,9 @@ func TestResolveConflictsTwoPlayersNoCrash(t *testing.T) {
 		},
 	}
 
-	// Attach the same set pointer so round map works.
 	bracket.Sets = bracket.WinnersRounds[0]
 
-	// Run with a conflict that forces Monte Carlo to execute.
+	// A conflict, so that Monte Carlo runs.
 	cons := []Conflict{{
 		Priority: 3,
 		Players:  []Player{{ID: int64(1)}, {ID: int64(2)}},
@@ -459,12 +429,10 @@ func TestResolveConflictsTwoPlayersNoCrash(t *testing.T) {
 }
 
 func TestResolveConflictsThreePlayersNoCrash(t *testing.T) {
-	// Regression test: randomizeSeeds used to panic with fewer than 3 players.
-	// 3 players should also not panic even though there's nothing to shuffle.
 	players := makePlayers(3)
 	bracket := brackets.CreateBracket(3)
 
-	// Use a conflict that will trigger MC.
+	// A conflict, so that Monte Carlo runs.
 	cons := []Conflict{{
 		Priority: 3,
 		Players:  []Player{{ID: int64(1)}, {ID: int64(3)}},
@@ -480,7 +448,6 @@ func TestResolveConflictsThreePlayersNoCrash(t *testing.T) {
 }
 
 func TestRandomizeSeedsTinyBracket(t *testing.T) {
-	// Unit-level regression for randomizeSeeds itself.
 	for _, n := range []int{0, 1, 2, 3} {
 		players := makePlayers(n)
 		func() {
@@ -497,8 +464,6 @@ func TestRandomizeSeedsTinyBracket(t *testing.T) {
 	}
 }
 
-// TestResolvePreservesTopSeeds verifies the reserved top-2-seeds invariant
-// holds after Monte Carlo for a range of bracket sizes and request patterns.
 func TestResolvePreservesTopSeeds(t *testing.T) {
 	sizes := []int{8, 16, 32}
 	for _, size := range sizes {
@@ -506,7 +471,6 @@ func TestResolvePreservesTopSeeds(t *testing.T) {
 			players := makePlayers(size)
 			bracket := brackets.CreateBracket(size)
 
-			// Request that the lowest seed meets the highest seed (rearrange-heavy).
 			requests := []Conflict{{
 				Priority: -3,
 				Players:  []Player{{ID: int64(3)}, {ID: int64(size - 2)}},
@@ -528,19 +492,15 @@ func TestResolveSetRequest_64Players(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping 64-player MC stress test in short mode")
 	}
-	// 64-player bracket, request a pair that requires significant rearrangement.
 	resolvesRequest(t, 64, []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(30)}}},
 	})
 }
 
 func TestResolveSetRequestLosersRoundSpecific(t *testing.T) {
-	// Request a pair meet in LR2 specifically (16-player bracket).
 	players := makePlayers(16)
 	bracket := brackets.CreateBracket(16)
 
-	// Pick a pair that doesn't meet in LR2 by default. We'll let the MC
-	// move players to make them meet there.
 	requests := []Conflict{
 		{Priority: -3, Round: lr(2), Players: []Player{{ID: int64(3)}, {ID: int64(12)}}},
 	}
@@ -557,9 +517,6 @@ func TestResolveSetRequestLosersRoundSpecific(t *testing.T) {
 	}
 }
 
-// TestResolveSetRequestStability runs the resolver multiple times to catch
-// flakiness from randomized Monte Carlo. A working implementation should
-// fulfill a basic request reliably on every run.
 func TestResolveSetRequestStability(t *testing.T) {
 	const runs = 10
 	for i := 0; i < runs; i++ {
@@ -576,16 +533,12 @@ func TestResolveSetRequestStability(t *testing.T) {
 	}
 }
 
-// TestResolveHighPriorityRequestBeatsLowPriorityConflict verifies that a
-// priority-3 request is honored even when it creates a priority-1 conflict
-// as a side effect. The TO's explicit "force this match" should outweigh a
-// soft "prefer to avoid this other match".
+// A TO's "must play" outweighs a soft "keep apart".
 func TestResolveHighPriorityRequestBeatsLowPriorityConflict(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// Request P1 vs P6 (priority -3, must happen).
-	// Conflict P2 vs P7 (priority 1, prefer to avoid) — which they currently do.
+	// P2 vs P7 meet in WR1 by default.
 	cons := []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(6)}}},
 		{Priority: 1, Players: []Player{{ID: int64(2)}, {ID: int64(7)}}},
@@ -593,7 +546,6 @@ func TestResolveHighPriorityRequestBeatsLowPriorityConflict(t *testing.T) {
 
 	result := ResolveConflicts(bracket, cons, players)
 
-	// The high-priority request must be fulfilled.
 	requestOnly := []Conflict{cons[0]}
 	_, count := checkConflict(bracket, requestOnly, result)
 	if count != 0 {
@@ -601,8 +553,6 @@ func TestResolveHighPriorityRequestBeatsLowPriorityConflict(t *testing.T) {
 	}
 }
 
-// TestResolveMultipleRequestsAtScale combines multiple requests at 32 players
-// to verify the algorithm handles load.
 func TestResolveMultipleRequestsAtScale(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping 32-player multi-request stress test in short mode")
@@ -614,15 +564,11 @@ func TestResolveMultipleRequestsAtScale(t *testing.T) {
 	})
 }
 
-// TestResolveImpossibleRequestDoesNotCrash verifies that if a request cannot
-// be fulfilled (e.g. the same player paired with themselves — the checker
-// ignores it), ResolveConflicts still terminates without panicking.
 func TestResolveImpossibleRequestDoesNotCrash(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// A degenerate request: same player twice. check() requires TWO distinct
-	// players to trigger, so this is always unfulfilled.
+	// check() needs two distinct players, so this request is never fulfilled.
 	cons := []Conflict{{
 		Priority: -3,
 		Players:  []Player{{ID: int64(1)}, {ID: int64(1)}},

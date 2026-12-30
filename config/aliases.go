@@ -9,7 +9,7 @@ const AliasFile = "aliases.json"
 
 var aliasConfig map[string]string
 
-// LoadAliases reads the aliases file. Only the first successful call does anything.
+// LoadAliases reads the aliases file; only the first successful call does anything.
 func LoadAliases() error {
 	if aliasConfig != nil {
 		return nil
@@ -24,8 +24,7 @@ func LoadAliases() error {
 	return nil
 }
 
-// ResolveAlias maps a player's alternate account to their main one. IDs without
-// an alias are returned unchanged.
+// ResolveAlias maps a player's alternate account to their main one.
 func ResolveAlias(userID startgg.ID) startgg.ID {
 	if err := LoadAliases(); err != nil {
 		log.Error("ignoring player aliases", "err", err)

@@ -1,6 +1,5 @@
 // Package server implements the HTTP API used by the web frontend.
-//
-// It does no authentication of its own: whatever exposes it to the internet must.
+// It has no authentication of its own: whatever exposes it to the internet must add it.
 package server
 
 import (
@@ -15,7 +14,7 @@ import (
 
 const defaultTournament = "octagon"
 
-// New returns a router serving every API endpoint.
+// New returns the API's router.
 func New() *gin.Engine {
 	r := gin.Default()
 	// Only Caddy, on this machine, may say who the client is.
@@ -23,7 +22,6 @@ func New() *gin.Engine {
 		panic(err)
 	}
 
-	// Enable CORS for React frontend
 	r.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{"http://localhost:3000", "http://localhost:3001", "http://localhost:8080"},
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
@@ -78,7 +76,6 @@ func New() *gin.Engine {
 	return r
 }
 
-// tournamentParam returns the tournament a request is about.
 func tournamentParam(c *gin.Context) string {
 	if short := c.Query("tournament"); short != "" {
 		return short
@@ -86,15 +83,11 @@ func tournamentParam(c *gin.Context) string {
 	return defaultTournament
 }
 
-// badRequest reports a problem with what the client sent.
 func badRequest(c *gin.Context, message string) {
 	c.JSON(http.StatusBadRequest, gin.H{"error": message})
 }
 
-// urgentChanges sends the start.gg requests of anything that changes
-// something, like calling or reporting a set, ahead of page refreshes when
-// start.gg's limit holds them: a TO is waiting on those. A page's refresh
-// waits for start.gg at most patience in all, if it has older data to show.
+// urgentChanges puts non-GET requests' start.gg calls ahead of page refreshes in the rate-limit queue.
 func urgentChanges(c *gin.Context) {
 	if c.Request.Method != http.MethodGet {
 		c.Request = c.Request.WithContext(startgg.Urgent(c.Request.Context()))
@@ -104,7 +97,6 @@ func urgentChanges(c *gin.Context) {
 	c.Next()
 }
 
-// serverError logs a failure and reports it to the client.
 func serverError(c *gin.Context, action string, err error) {
 	log.Error("request failed", "path", c.FullPath(), "action", action, "err", err)
 	if errors.Is(err, startgg.ErrBusy) {
@@ -114,8 +106,7 @@ func serverError(c *gin.Context, action string, err error) {
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
 
-// resolveTournament returns the full slug for a short one, or for the default
-// tournament if short is empty. If it fails it responds and returns false.
+// resolveTournament responds and returns false if it fails.
 func resolveTournament(c *gin.Context, short string) (string, bool) {
 	if short == "" {
 		short = defaultTournament

@@ -1,4 +1,4 @@
-// Package ratings handles fetching and caching of SchuStats ratings from firebase
+// Package ratings fetches and caches SchuStats ratings from Firebase.
 package ratings
 
 import (
@@ -49,10 +49,9 @@ var fetch = func(ctx context.Context, userID startgg.ID) (float64, error) {
 	return rating, nil
 }
 
-// Get returns a player's rating with any configured bias applied. Ratings are
-// refreshed daily. If that fails, the last known rating is used.
+// Get returns a player's rating, by their main account, without bias. Ratings are
+// refreshed daily; if that fails, the last known one is used.
 func Get(ctx context.Context, userID startgg.ID) (float64, error) {
-	// Resolve alias to real ID
 	userID = config.ResolveAlias(userID)
 
 	cached, found := checkCache(userID)

@@ -22,7 +22,7 @@ type monteCarloResult struct {
 	score   float64
 }
 
-// ResolveConflicts uses Monte Carlo algorithm to find optimal seeding
+// ResolveConflicts reorders players to minimize the conflict score, keeping seeds 1 and 2.
 func ResolveConflicts(bracket *brackets.Bracket, conflicts []Conflict, players []brackets.Player) []brackets.Player {
 	relevant := ForPlayers(conflicts, players)
 	log.Debug("conflicts between entrants", "relevant", len(relevant), "skipped", len(conflicts)-len(relevant))
@@ -43,7 +43,6 @@ func ResolveConflicts(bracket *brackets.Bracket, conflicts []Conflict, players [
 	return best
 }
 
-// runParallelMonteCarlo executes the Monte Carlo algorithm with parallel workers
 func runParallelMonteCarlo(cache *conflictCache, conflicts []Conflict, players []brackets.Player, initialScore float64) ([]brackets.Player, float64) {
 	best := players
 	lowestScore := initialScore
@@ -53,9 +52,6 @@ func runParallelMonteCarlo(cache *conflictCache, conflicts []Conflict, players [
 		attempts := calculateAttempts(v)
 		log.Debug("Running parallel monte carlo", "variance", v, "attempts", attempts, "workers", numWorkers)
 
-		// Pass the best-so-far as the starting point for this iteration, so
-		// progress compounds across variance levels rather than restarting
-		// from the original seeding every time.
 		result := runVarianceIteration(cache, conflicts, players, best, v, attempts, numWorkers, lowestScore)
 		if result.score < lowestScore {
 			log.Debug("Found new best", "variance", v, "score", result.score)
@@ -72,19 +68,12 @@ func runParallelMonteCarlo(cache *conflictCache, conflicts []Conflict, players [
 	return best, lowestScore
 }
 
-// restartInterval controls how often a worker resets its walk back to the
-// original seeding. Restarts inject diversity and help the MC escape local
-// minima when perturbing only from the current best would stagnate.
+// restartInterval is how many attempts without improvement a worker takes before
+// walking from the original seeding again, to escape local minima.
 const restartInterval = 200
 
-// runVarianceIteration runs one iteration of the Monte Carlo algorithm.
-//
-// Within each worker we hill-climb: successive perturbations are applied to
-// the current best rather than always starting from the original seeding.
-// This lets progress compound and is essential for scenarios where the
-// optimal solution requires several coordinated seed moves (e.g. multiple
-// simultaneous set requests). We periodically restart from the original to
-// escape local minima.
+// runVarianceIteration hill-climbs from startBest in parallel: resolving several
+// set requests at once needs several seed moves to build on each other.
 func runVarianceIteration(cache *conflictCache, conflicts []Conflict, original, startBest []brackets.Player, variance, attempts, numWorkers int, currentBest float64) monteCarloResult {
 	resultChan := make(chan monteCarloResult, numWorkers)
 	attemptsPerWorker := attempts / numWorkers
@@ -103,10 +92,6 @@ func runVarianceIteration(cache *conflictCache, conflicts []Conflict, original, 
 			sinceImprovement := 0
 
 			for i := range attemptsPerWorker {
-				// Periodic restart: alternate between walking from the current
-				// best (exploitation) and resetting to the original seeding
-				// (exploration). This prevents a worker from getting permanently
-				// stuck in a local minimum.
 				if i > 0 && sinceImprovement >= restartInterval {
 					walkFrom = original
 					sinceImprovement = 0
@@ -130,7 +115,6 @@ func runVarianceIteration(cache *conflictCache, conflicts []Conflict, original, 
 		}()
 	}
 
-	// Collect results
 	go func() {
 		wg.Wait()
 		close(resultChan)
@@ -146,31 +130,17 @@ func runVarianceIteration(cache *conflictCache, conflicts []Conflict, original, 
 	return bestResult
 }
 
-// randomizeSeeds perturbs the seeding while preserving seeds 1 and 2.
-// It combines two kinds of perturbation:
-//
-//  1. Per-position adjacent swaps (the original mechanism): each position
-//     from index 3 onwards has a 1/variance chance of swapping with its
-//     immediate predecessor. This produces mostly-local perturbations that
-//     fine-tune the seeding once it's close to optimal.
-//  2. An occasional long-range swap between two random non-reserved
-//     positions. Without this, candidates that require moving a player
-//     more than a couple of seeds are effectively unreachable in reasonable
-//     attempt counts — which was why set requests on larger brackets
-//     silently failed to resolve.
+// randomizeSeeds perturbs the seeding, keeping seeds 1 and 2: adjacent swaps
+// fine-tune it, and an occasional long-range swap moves a player further than
+// adjacent swaps would in any reasonable number of attempts.
 func randomizeSeeds(players []brackets.Player, variance int) []brackets.Player {
 	newPlayers := make([]brackets.Player, len(players))
 	copy(newPlayers, players)
 
-	// Seeds 1 and 2 are preserved; we shuffle from index 2 onwards.
-	// Brackets smaller than 4 have nothing meaningful to shuffle.
 	if len(players) < 4 {
 		return newPlayers
 	}
 
-	// Long-range swap. Gated by variance so lower variance (more aggressive
-	// MC iteration) produces big jumps more often. We draw two indices in
-	// [2, len-1] and swap them unconditionally if they differ.
 	if rand.IntN(variance) == 0 {
 		shufStart := 2
 		n := len(players) - shufStart
@@ -181,7 +151,6 @@ func randomizeSeeds(players []brackets.Player, variance int) []brackets.Player {
 		}
 	}
 
-	// Adjacent swaps (the original perturbation).
 	for k := range players[3:] {
 		i := k + 3
 		if rand.IntN(variance) == 0 {
@@ -192,13 +161,11 @@ func randomizeSeeds(players []brackets.Player, variance int) []brackets.Player {
 	return newPlayers
 }
 
-// calculateAttempts determines number of attempts for given variance
 func calculateAttempts(variance int) int {
 	extraRounds := ConflictResolutionVariance - variance
 	return min(int(ConflictResolutionAttempts+AttemptsAddedPerRound*extraRounds), MaxAttemptsPerRound)
 }
 
-// logResults prints the final results
 func logResults(original, final []brackets.Player, bracket *brackets.Bracket, conflicts []Conflict, score float64) {
 	log.Info("Seeds after conflict resolution", "score", score)
 	printSeeds(original, final)

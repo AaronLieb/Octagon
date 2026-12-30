@@ -13,7 +13,6 @@ import (
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
-// onStream is a set node on a stream.
 func onStream(id, state, stream int) string {
 	return strings.Replace(setNode(id, state), fmt.Sprintf(`"state":%d`, state), fmt.Sprintf(`"state":%d,"stream":{"id":%d,"streamName":"s%d"}`, state, stream, stream), 1)
 }
@@ -77,7 +76,6 @@ func TestStreamPage(t *testing.T) {
 		t.Errorf("streams %+v", got.Streams)
 	}
 
-	// The watcher shows, and a swap of the set on stream.
 	serve(t, r, "POST", "/api/stream/watchers", `{"streamId":5,"setId":1,"playing":true,"stocks":[3,3],"characters":["Palutena",""]}`, http.StatusOK, nil)
 	serve(t, r, "POST", "/api/stream/watchers/swap", `{"setId":1,"swapped":true}`, http.StatusOK, nil)
 	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
@@ -88,7 +86,6 @@ func TestStreamPage(t *testing.T) {
 		t.Errorf("read the games %d times in a row, want them kept", n)
 	}
 
-	// Without a stream asked for, the first.
 	serve(t, r, "GET", "/api/stream", "", http.StatusOK, &got)
 	if got.StreamID != 5 {
 		t.Errorf("stream %d, want the first", got.StreamID)
@@ -190,7 +187,6 @@ func TestStreamSetTakenOffDidntEnd(t *testing.T) {
 	if got := h.ended(ctx, 5, &next, false, []tournament.Set{playing, next}); got != nil {
 		t.Errorf("ended = %+v for a set taken off stream", got)
 	}
-	// A set never started isn't shown as ended either.
 	if got := h.ended(ctx, 5, nil, false, nil); got != nil {
 		t.Errorf("ended = %+v for a set not played", got)
 	}

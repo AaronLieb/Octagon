@@ -7,18 +7,16 @@ import (
 	"github.com/AaronLieb/octagon/hud"
 )
 
-// A decoder finds a player's percents through a stock from every frame's
-// guesses: the likeliest run that keeps the game's rules (a percent only
-// rises, and at most by what hits can deal). The reader
-// misreads a percent for seconds, sure of it, with its digits in the wrong
-// places, so no one read decides: the run that agrees with the most reads,
-// and the likeliest of them, does (Viterbi decoding).
+// A decoder finds a player's likeliest percents through a stock from every
+// frame's guesses (Viterbi decoding) under the game's rules: a percent only
+// rises, and at most by what hits can deal. The reader can misplace digits for
+// seconds while sure of them, so no single read decides.
 type decoder struct {
-	cost  []float64 // the least cost of a run ending at each percent, now
-	back  [][]int16 // for each frame, the percent before each percent
+	cost  []float64 // the least cost of a run ending at each percent
+	back  [][]int16
 	times []time.Time
-	sure  [][]int // for each frame, the percents read surely
-	// kept is the decoder as the percent began to read hidden, as at a KO:
+	sure  [][]int
+	// kept is the state when the percent began to read hidden, as at a KO:
 	// the reads after (a respawn's 0) aren't the stock's.
 	kept *decoderState
 }
@@ -27,35 +25,29 @@ type decoderState struct {
 	cost   []float64
 	frames int
 	at     time.Time
-	top    int // the likeliest percent then
-	// low and read: a frame since was read surely, and one under half the
-	// percent then (a respawn's 0, or a misread of it).
+	top    int
+	// read: a frame since was read surely; low: one under half of top (a
+	// respawn's 0).
 	low, read bool
 }
 
 const (
-	// topPercent is the highest percent the HUD shows.
 	topPercent = 999
-	// flicker is how soon a percent hidden again is the same going.
+	// flicker is how soon a percent hidden again is the same KO.
 	flicker = 2 * time.Second
-	// misread is the likelihood of a read that matches no guess, and
-	// misplaced that of a read that is the percent with its digits in the
-	// wrong places (133 read as 1 or 13, 69.0 as 690): how the reader goes
-	// wrong.
+	// misplaced is for a read with the percent's digits in the wrong places
+	// (133 as 1 or 13, 69.0 as 690), misread for one matching no guess.
 	misread   = 0.02
 	misplaced = 0.3
-	// doubt is how much of what the reader isn't sure of may be any
-	// percent: an unsure read just before a KO (64%, then 125% at 0.58,
-	// SS203 3:15:59) mustn't be enough for a rise.
+	// doubt spreads an unsure read over every percent, so the KO's misread
+	// explosion isn't enough for a rise.
 	doubt = 0.1
-	// hitCost and risePer, a percent risen, make a run rise only when reads
-	// say so, and not far for few: a whole stock rises about 150%. It never
-	// drops: heals are rare and small, and steps of one add up to a fall.
+	// hitCost and risePer make a run rise only when reads say so. It never
+	// drops: heals are rare and small, and steps of one would add up to a fall.
 	hitCost = 1.0
 	risePer = 0.03
 )
 
-// add takes a frame's guesses at the percent.
 func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 	emit := emission(guesses)
 	if k := d.kept; k != nil {
@@ -80,7 +72,7 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 	key := func(u int) float64 { return d.cost[u] - risePer*float64(u) }
 	window := make([]int, 0, topPercent+1)
 	for v := range next {
-		best, from := d.cost[v], v // the same percent
+		best, from := d.cost[v], v
 		for len(window) > 0 && window[0] < v-reach {
 			window = window[1:]
 		}
@@ -101,13 +93,10 @@ func (d *decoder) add(at time.Time, guesses []hud.Guess) {
 	d.sure = append(d.sure, sureOf(guesses))
 }
 
-// hidden notes that the percent began to read hidden, as at a KO. It
-// flickers back as it goes: reads between don't count, unless one is sure
-// and none surely far lower. Those are the stock's: the KO hit flashes the
-// percent hidden for a frame, then rolls its damage up, blurred, before it
-// vanishes (SS203 8:09: 105, hidden, 120, 128, 122). A respawn's 0 is far
-// lower, and the KO's explosion misread (22:34: 120, hidden, 152 at 0.78)
-// isn't sure.
+// hidden notes that the percent began to read hidden. The KO hit flashes it
+// hidden for a frame, then rolls its damage up before it vanishes, so a
+// hidden again within flicker is the same KO if a read between was sure and
+// none surely far lower (a respawn's 0).
 func (d *decoder) hidden(at time.Time) {
 	if k := d.kept; k != nil && at.Sub(k.at) < flicker && (k.low || !k.read) {
 		return
@@ -117,8 +106,7 @@ func (d *decoder) hidden(at time.Time) {
 	}
 }
 
-// koAt is when the percent began to read hidden for the KO, as hidden
-// judged it: zero if it hasn't.
+// koAt is zero if the percent hasn't begun to read hidden.
 func (d *decoder) koAt() time.Time {
 	if d.kept == nil {
 		return time.Time{}
@@ -126,7 +114,6 @@ func (d *decoder) koAt() time.Time {
 	return d.kept.at
 }
 
-// argmin is the index of the least of costs.
 func argmin(costs []float64) int {
 	v := 0
 	for p := range costs {
@@ -137,17 +124,15 @@ func argmin(costs []float64) int {
 	return v
 }
 
-// end is the stock's last string, up to a KO at a time (zero if unknown),
-// and whether the KO's percent was only estimated: no frame read it surely.
-// The string ends at a gap of stringGap, or at a hit back: answered are
-// when the other player's percent rose.
+// end is the stock's last string, up to ko (zero if unknown), and whether
+// its KO percent was estimated. answered are when the other player was hit.
 func (d *decoder) end(ko time.Time, answered []time.Time) (String, bool) {
 	if d.cost == nil {
 		return String{}, false
 	}
 	cost, frames := d.cost, len(d.times)
 	if k := d.kept; k != nil && !ko.IsZero() && !ko.Before(k.at) {
-		cost, frames = k.cost, k.frames // before the reads of the respawn
+		cost, frames = k.cost, k.frames
 	}
 	v := argmin(cost)
 	path := make([]int, frames)
@@ -160,8 +145,6 @@ func (d *decoder) end(ko time.Time, answered []time.Time) (String, bool) {
 
 	ko2 := path[frames-1]
 	s := String{On: true, From: path[0], To: ko2, Start: d.times[0], Last: d.times[0]}
-	// The string is the last run of rises, each within stringGap of the next
-	// and with no hit back between.
 	end := -1
 	for i := frames - 1; i > 0; i-- {
 		if path[i] > path[i-1] {
@@ -187,7 +170,7 @@ func (d *decoder) end(ko time.Time, answered []time.Time) (String, bool) {
 	return s, !read
 }
 
-// rises are when the run likeliest so far rises: the player's hits taken.
+// rises are when the likeliest run so far rises: the hits taken.
 func (d *decoder) rises() []time.Time {
 	if d.cost == nil {
 		return nil
@@ -204,7 +187,6 @@ func (d *decoder) rises() []time.Time {
 	return out
 }
 
-// between says whether any of times is after from and before to.
 func between(times []time.Time, from, to time.Time) bool {
 	for _, t := range times {
 		if t.After(from) && t.Before(to) {
@@ -214,9 +196,6 @@ func between(times []time.Time, from, to time.Time) bool {
 	return false
 }
 
-// emission is the cost of each percent given a frame's guesses: low for a
-// percent guessed, higher for one with its digits misplaced, highest for any
-// other.
 func emission(guesses []hud.Guess) []float64 {
 	top := 0.0
 	for _, g := range guesses {
@@ -231,7 +210,6 @@ func emission(guesses []hud.Guess) []float64 {
 			continue
 		}
 		like[g.Percent] = max(like[g.Percent], g.P)
-		// The percents this guess may be with its digits misplaced.
 		for v := range like {
 			if like[v] < misplaced*g.P && misplacedAs(g.Percent, v) {
 				like[v] = misplaced * g.P
@@ -245,9 +223,8 @@ func emission(guesses []hud.Guess) []float64 {
 	return out
 }
 
-// misplacedAs says whether a read p can be percent v with its digits in the
-// wrong places: v's first digits (133 read as 1 or 13), or v with its
-// decimal as a digit (69.0 read as 690).
+// misplacedAs says whether p can be v's first digits (133 as 1 or 13) or v
+// with its decimal as a digit (69.0 as 690).
 func misplacedAs(p, v int) bool {
 	if p == v {
 		return false
@@ -263,7 +240,6 @@ func misplacedAs(p, v int) bool {
 	return false
 }
 
-// sureOf are the percents a frame read surely.
 func sureOf(guesses []hud.Guess) []int {
 	var out []int
 	for _, g := range guesses {

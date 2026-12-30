@@ -9,8 +9,7 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-// captureLog redirects the default logger output to a buffer for the
-// duration of fn, returning whatever was written.
+// captureLog returns what fn writes to the default logger.
 func captureLog(t *testing.T, fn func()) string {
 	t.Helper()
 
@@ -43,7 +42,6 @@ func TestPrintSetRequests_FiltersNonRequests(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// A non-request conflict should be filtered out defensively.
 	cons := []Conflict{{Priority: 3, Players: []Player{{ID: int64(1)}, {ID: int64(5)}}}}
 
 	out := captureLog(t, func() {
@@ -101,10 +99,7 @@ func TestPrintSetRequests_ShowsCurrentRound(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// In an 8-player bracket, seed 1 and seed 8 meet in WR1. A request for
-	// that pair at "any round" would normally be fulfilled, but this
-	// function is called only on unresolved requests — we verify the
-	// "current round" column still reports where the pair would meet.
+	// Seeds 1 and 8 meet in WR1: the round column still says so.
 	requests := []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(8)}}},
 	}
@@ -122,8 +117,6 @@ func TestPrintSetRequests_ShowsDashWhenPairDoesNotMeet(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// A request for a non-existent player id: the pair doesn't meet
-	// anywhere in the bracket.
 	requests := []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}, {ID: int64(999)}}},
 	}
@@ -141,7 +134,6 @@ func TestPrintSetRequests_SkipsMalformedRequests(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// One malformed (single player), one valid.
 	requests := []Conflict{
 		{Priority: -3, Players: []Player{{ID: int64(1)}}},
 		{Priority: -3, Players: []Player{{ID: int64(2)}, {ID: int64(7)}}},
@@ -157,7 +149,6 @@ func TestPrintSetRequests_SkipsMalformedRequests(t *testing.T) {
 		printSetRequests(bracket, requests, players)
 	})
 
-	// Header must reflect the printable count (1), not the input count (2).
 	if !strings.Contains(out, "1 unfulfilled set request(s)") {
 		t.Errorf("expected header to count only printable requests, output:\n%s", out)
 	}
@@ -167,7 +158,6 @@ func TestPrintUnresolved_NoDoubleCounting(t *testing.T) {
 	players := makePlayers(8)
 	bracket := brackets.CreateBracket(8)
 
-	// Mix: one unresolvable regular conflict and one unfulfilled set request.
 	cons := []Conflict{
 		{Priority: 3, Players: []Player{{ID: int64(1)}, {ID: int64(8)}}},                // P1 vs P8 meet in WR1, so this regular conflict is unresolved
 		{Priority: -3, Round: wr(1), Players: []Player{{ID: int64(2)}, {ID: int64(3)}}}, // P2 and P3 are in different WR1 sets, so this request is unresolved
@@ -177,11 +167,9 @@ func TestPrintUnresolved_NoDoubleCounting(t *testing.T) {
 		printUnresolved(bracket, cons, players)
 	})
 
-	// The set request's priority label (r3) appears once.
 	if count := strings.Count(out, "r3"); count != 1 {
 		t.Errorf("set request should appear exactly once, got %d occurrences:\n%s", count, out)
 	}
-	// The regular conflict's priority label (p3) appears once.
 	if count := strings.Count(out, "p3"); count != 1 {
 		t.Errorf("regular conflict should appear exactly once, got %d occurrences:\n%s", count, out)
 	}

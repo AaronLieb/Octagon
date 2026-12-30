@@ -19,7 +19,7 @@ import (
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
-// cacheRatings stores a rating for player IDs 1, 2, 3... so that nothing reaches Firebase.
+// cacheRatings rates player IDs 1, 2, 3...
 func cacheRatings(t *testing.T, ratings ...float64) {
 	t.Helper()
 	for i, r := range ratings {
@@ -91,8 +91,6 @@ func TestRunSeeding(t *testing.T) {
 	}
 }
 
-// A seeding changed by hand is checked against recent matchups and saved
-// conflicts. Recent matchups are fetched from start.gg for the first check, not every one.
 func TestCheckSeeding(t *testing.T) {
 	// Last week, P1 played P4.
 	slot := `{"entrant":{"participants":[{"player":{"id":%d,"gamerTag":"P%d"}}]}}`
@@ -146,7 +144,6 @@ func TestCheckSeeding(t *testing.T) {
 	}
 }
 
-// With the bracket in two pools, players in different pools never meet.
 func TestCheckSeedingPools(t *testing.T) {
 	pools := `{"event":{"state":"CREATED","phases":[{"id":1,"phaseGroups":{"nodes":[{"id":1,"state":1},{"id":2,"state":1}]}}]}}`
 	fake := setup(t, handlers{

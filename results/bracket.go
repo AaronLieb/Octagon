@@ -20,11 +20,8 @@ func newBracket(sets []Set) bracket {
 	return b
 }
 
-// eliminatedIn is the placement of a player knocked out in a round. Everyone
-// knocked out in the same losers round ties; ahead of them are the players
-// knocked out in later losers rounds, the grand finals loser and the winner.
-// Losing in grand finals, a positive round, is 2nd. start.gg leaves out sets
-// with a bye, so these match its standings.
+// eliminatedIn is the placement of a player knocked out in a round: everyone out in the
+// same losers round ties, behind those out later. Grand finals, a positive round, is 2nd.
 func (b bracket) eliminatedIn(round int) int {
 	if round >= 0 {
 		return 2

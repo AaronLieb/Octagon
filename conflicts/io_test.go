@@ -78,8 +78,6 @@ func TestGetConflictsRemovesExpiredFromMainFile(t *testing.T) {
 	}
 }
 
-// Regression: an expired conflict anywhere used to cause the extra files'
-// conflicts to be written permanently into the main file.
 func TestGetConflictsDoesNotMergeExtraFiles(t *testing.T) {
 	useTempConfig(t)
 	mustWrite(t, ConflictFile, conflictWith("main", 0), conflictWith("old", -time.Hour))
@@ -108,7 +106,6 @@ func TestSaveConflictAppends(t *testing.T) {
 	}
 }
 
-// Regression: a typo in the file used to make the next save erase everything.
 func TestInvalidFileIsNeverOverwritten(t *testing.T) {
 	useTempConfig(t)
 	path := filepath.Join(config.GetConfigPath(), ConflictFile)
@@ -137,8 +134,7 @@ func TestDeleteConflict(t *testing.T) {
 	mustWrite(t, ConflictFile, conflictWith("a", 0), conflictWith("expired", -time.Hour), later, conflictWith("c", 0))
 	key := GetConflicts(nil)[1].Key()
 
-	// Regression: deleting by position removed the wrong conflict if the list
-	// had changed since the page was loaded.
+	// Deleting is by key, so it removes the right one after the list has changed.
 	if err := DeleteConflict(GetConflicts(nil)[0].Key()); err != nil {
 		t.Fatal(err)
 	}

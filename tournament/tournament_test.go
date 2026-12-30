@@ -78,7 +78,7 @@ func TestFetchReportableSetsStates(t *testing.T) {
 		if got := fmt.Sprint(states); got != want {
 			t.Errorf("includeCompleted=%v: states %s, want %s", includeCompleted, got, want)
 		}
-		// Regression: start.gg answers filtered queries from stale data.
+		// start.gg answers filtered queries from stale data.
 		if vars := fake.Calls("GetReportableSets")[0].Vars; len(vars) != 2 {
 			t.Errorf("sent %v, want only the slug and page", vars)
 		}
@@ -116,7 +116,7 @@ func TestFetchEventSetsStartable(t *testing.T) {
 		{"laid out", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + preview + `]}}}`, true},
 		// Redemption, before anyone is in it.
 		{"empty", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":0},"nodes":[]}}}`, false},
-		// Regression: start.gg lays out some brackets before anyone is in them.
+		// start.gg lays out some brackets before anyone is in them.
 		{"laid out, nobody in it", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + noPlayers + `]}}}`, false},
 		{"laid out, one player", `{"event":{"state":"CREATED","sets":{"pageInfo":{"totalPages":1},"nodes":[` + onePlayer + `]}}}`, false},
 		{"started", `{"event":{"state":"ACTIVE","sets":{"pageInfo":{"totalPages":1},"nodes":[` + readySet + `]}}}`, false},
@@ -226,8 +226,7 @@ func TestStartBracket(t *testing.T) {
 	}{
 		// Only the first phase's pools that haven't started.
 		{"not started", `{"event":{"state":"CREATED",` + pools + `}}`, "", []string{"/phase_group/3568147/start"}, nil},
-		// Regression: with two TOs, one may click "Start bracket" just after the
-		// other has. That mustn't start the Top 16.
+		// A second TO's late click on "Start bracket" mustn't start the Top 16.
 		{"already started", `{"event":{"state":"ACTIVE",` + pools + `}}`, "", nil, ErrAlreadyStarted},
 		{"already started, pools over", `{"event":{"state":"ACTIVE",` + poolsOver + `}}`, "", nil, ErrAlreadyStarted},
 		{"top 16", `{"event":{"state":"ACTIVE",` + poolsOver + `}}`, "Top 16", []string{"/phase_group/9/start"}, nil},

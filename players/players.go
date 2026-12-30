@@ -1,6 +1,5 @@
-// Package players remembers everyone who has entered an Octagon: their current
-// tag, the tags they entered under before (aliases), and which Octagons they
-// came to. It is saved in the config directory, so it lasts, unlike the cache.
+// Package players remembers everyone who has entered an Octagon, with their old
+// tags (aliases). It is saved in the config directory, so it lasts, unlike the cache.
 package players
 
 import (
@@ -17,25 +16,19 @@ import (
 	"github.com/agnivade/levenshtein"
 )
 
-// File is where players are saved, in the config directory.
 const File = "players.json"
 
-// Player is someone who has entered an Octagon.
 type Player struct {
-	ID  string `json:"id"`  // start.gg player ID
-	Tag string `json:"tag"` // the tag they last entered under
-	// Aliases are the other tags they have entered under, oldest first.
-	Aliases []string `json:"aliases,omitempty"`
-	// Octagons are the numbers of the Octagons they entered, in order.
-	Octagons []int `json:"octagons"`
+	ID       string   `json:"id"`
+	Tag      string   `json:"tag"` // the tag they last entered under
+	Aliases  []string `json:"aliases,omitempty"`
+	Octagons []int    `json:"octagons"`
 }
 
-// Names are their tag and aliases.
 func (p Player) Names() []string {
 	return append([]string{p.Tag}, p.Aliases...)
 }
 
-// Entry is a player seen entering an Octagon.
 type Entry struct {
 	ID string
 	// Tag is the one they entered under, which start.gg keeps as it was.
@@ -52,9 +45,8 @@ func read() (map[string]*Player, error) {
 	return players, err
 }
 
-// Record notes who entered Octagon number n. A player's tag becomes their
-// current one, and every other tag they have had becomes an alias. It saves only
-// if something changed.
+// Record notes who entered Octagon number n: each player's tag becomes their
+// current one and every other tag they have had an alias.
 func Record(n int, entries []Entry) error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -116,7 +108,6 @@ func addAlias(aliases []string, tag string) []string {
 	return append(aliases, tag)
 }
 
-// All returns every player, the most Octagons first.
 func All() ([]Player, error) {
 	mu.Lock()
 	players, err := read()
@@ -134,8 +125,8 @@ func All() ([]Player, error) {
 	return out, nil
 }
 
-// Search returns the players whose tag or an alias contains text, ignoring
-// case: those whose tag starts with it first, then the most Octagons.
+// Search finds tags and aliases containing text, ignoring case: tags starting
+// with it first, then the most Octagons.
 func Search(text string) ([]Player, error) {
 	text = strings.ToLower(strings.TrimSpace(text))
 	all, err := All()
@@ -151,7 +142,7 @@ func Search(text string) ([]Player, error) {
 	rank := func(p Player) int {
 		switch {
 		case slices.ContainsFunc(p.Names(), func(n string) bool { return strings.ToLower(n) == text }):
-			return 0 // "1" finds the player called 1 first, out of everyone with a 1 in their tag
+			return 0
 		case strings.HasPrefix(strings.ToLower(p.Tag), text):
 			return 1
 		}
@@ -164,8 +155,8 @@ func Search(text string) ([]Player, error) {
 // ErrEmpty means no players have been recorded yet.
 var ErrEmpty = errors.New("no players saved yet: run 'octagon cache populate' first")
 
-// Find returns the player with a tag or alias, ignoring case, or else the one
-// closest to it within a reasonable number of typos.
+// Find returns the player with a tag or alias, ignoring case, or else the closest
+// within a few typos.
 func Find(name string) (Player, error) {
 	all, err := All()
 	if err != nil {

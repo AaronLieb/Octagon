@@ -1,5 +1,4 @@
-/* Package bracket provides commands for viewing and manipulating startgg brackets
-* octagon bracket <subcommand> */
+// Package bracket has the commands that print and seed brackets.
 package bracket
 
 import (

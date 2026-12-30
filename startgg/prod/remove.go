@@ -7,9 +7,7 @@ import (
 	"strings"
 )
 
-// RemoveParticipant takes a participant out of the tournament, and so out of all
-// its events, as "Remove attendee" does on start.gg. It reports false if they
-// were already gone.
+// RemoveParticipant takes a participant out of the tournament, reporting false if they were already gone.
 func RemoveParticipant(ctx context.Context, participantID int) (bool, error) {
 	// start.gg answers the read below even when logged out, so check first.
 	if _, err := currentUser(ctx); err != nil {
@@ -33,7 +31,7 @@ func RemoveParticipant(ctx context.Context, participantID int) (bool, error) {
 		return false, explain(ctx, fmt.Errorf("start.gg refused to remove them: %w", err))
 	}
 
-	// What start.gg answers isn't documented, so check that they're gone.
+	// start.gg's answer isn't documented, so read them back.
 	after, err := GetParticipantRegistration(ctx, participantID)
 	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "not found") {
 		return false, fmt.Errorf("couldn't check that they were removed: %w", err)

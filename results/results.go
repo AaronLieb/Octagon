@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// stateCompleted is start.gg's state for a finished set.
 const stateCompleted = 3
 
 // Status is where a player is in the bracket.
@@ -69,9 +68,8 @@ type Standing struct {
 	// Placement is their final placement if out or champion, and the worst they
 	// can finish if still in. 0 until the bracket starts.
 	Placement int
-	// SPR is their seed performance rating: how many placements better than their
-	// seed they finished, counting tied places as one. While they are still in,
-	// it is from the worst they can finish, so it can only go up: see SPRFinal.
+	// SPR is how many placement groups better than their seed they finished. While
+	// they are still in, it is from the worst they can finish: see SPRFinal.
 	SPR          int
 	SPRFinal     bool
 	Wins, Losses int // sets, not counting DQs
@@ -86,18 +84,13 @@ type Loss struct {
 	DQ       bool
 	phase    int
 	round    int
-	// fromLosers is whether they reached the set from a losers set: lost in a
-	// winners round, it was grand finals, which knocks them out.
+	// fromLosers is whether they reached the set from losers: grand finals, which knocks them out.
 	fromLosers bool
 }
 
-// Compute works out every player's standing. Players in no set and with no seed
-// are left out. started is whether the bracket has started.
-//
-// An event can have phases, like pools and then a top bracket, each a bracket of
-// its own. A player is placed by the last phase they reached, and only their
-// losses in it count: everyone knocked out of an earlier phase is behind
-// everyone who made a later one.
+// Compute works out every player's standing, leaving out players in no set and with no seed.
+// In an event with phases, a player is placed by the last phase they reached, behind
+// everyone in a later one, and only their losses in it count.
 func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 	players := map[string]*Standing{}
 	entrantOf := map[string]string{} // player ID → entrant ID
@@ -176,7 +169,7 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 	for _, s := range sets {
 		roundOf[s.ID] = s.Round
 	}
-	// Who lost each finished set. start.gg's order isn't the order they were played.
+	// start.gg's order isn't the order the sets were played.
 	for _, s := range sets {
 		if s.State != stateCompleted || s.Slots[0].Entrant == nil || s.Slots[1].Entrant == nil {
 			continue

@@ -1,4 +1,4 @@
-// Package cmd is the root package for all `octagon` cli commands
+// Package cmd registers the octagon CLI's commands.
 package cmd
 
 import (
@@ -25,8 +25,7 @@ func Command() *cli.Command {
 		Description: `A CLI tool to help automate tournament organizing for 'The Octagon',
 an SSBU tournament hosted in Seattle every Tuesday at 7:00pm at the Octopus Bar.
 https://start.gg/octagon`,
-		Version: "v0.01",
-		// EnableShellCompletion:  true,
+		Version:                "v0.01",
 		UseShortOptionHandling: true,
 		Commands: []*cli.Command{
 			attendees.Command(),

@@ -24,8 +24,7 @@ func Open() *badger.DB {
 	return db
 }
 
-// OpenInMemory opens an empty cache that is never written to disk. It exists so
-// that tests can't touch the real cache.
+// OpenInMemory opens an empty cache that is never written to disk, for tests.
 func OpenInMemory() (*badger.DB, error) {
 	var err error
 	db, err = badger.Open(badger.DefaultOptions("").WithInMemory(true).WithLoggingLevel(badger.ERROR))

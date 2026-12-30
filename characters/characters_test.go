@@ -19,8 +19,8 @@ func TestGetCharacterIDRandom(t *testing.T) {
 	}
 }
 
-// Every name and alias must resolve to its own character, so that adding an
-// entry can't shadow an existing one.
+// Every name and alias must resolve to its own character, so a new entry can't
+// shadow an existing one.
 func TestGetCharacterIDNamesAndAliases(t *testing.T) {
 	for _, char := range Characters {
 		for _, term := range append([]string{char.Name}, char.Aliases...) {

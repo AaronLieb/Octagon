@@ -13,12 +13,12 @@ import (
 
 const sessionFile = "startgg-session.json"
 
-// Session is a TO's login on start.gg's website. The cookie gives full access to
-// their account, so it is only ever written to a file that only they can read.
+// Session is a TO's login on start.gg's website. The cookie gives full access to their account:
+// never log or return it, and only write it to a file only they can read.
 type Session struct {
 	Cookie    string    `json:"cookie"`
 	UserAgent string    `json:"userAgent"` // of the browser that logged in
-	User      string    `json:"user"`      // gamer tag, to show who is logged in
+	User      string    `json:"user"`      // gamer tag
 	SavedAt   time.Time `json:"savedAt"`
 }
 
@@ -32,12 +32,11 @@ func LoadSession() (Session, error) {
 	return s, err
 }
 
-// Verify checks a session with start.gg and returns the gamer tag of its user.
+// Verify returns the gamer tag of a session's user.
 func Verify(ctx context.Context, s Session) (string, error) {
 	return currentUser(withClient(ctx, NewClient(URL, s)))
 }
 
-// currentUser returns the gamer tag of the logged-in user.
 func currentUser(ctx context.Context) (string, error) {
 	resp, err := GetCurrentUser(ctx)
 	if err != nil {
@@ -49,7 +48,7 @@ func currentUser(ctx context.Context) (string, error) {
 	return resp.CurrentUser.Player.GamerTag, nil
 }
 
-// SaveSession checks a session with start.gg, then saves it for every later request.
+// SaveSession verifies a session, then saves it for every later request.
 func SaveSession(ctx context.Context, s Session) (Session, error) {
 	user, err := Verify(ctx, s)
 	if err != nil {

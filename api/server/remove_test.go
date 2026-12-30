@@ -57,7 +57,6 @@ func TestRemoveAttendee(t *testing.T) {
 			if n := len(prod.Calls("DeleteParticipant")); n != tt.deletes {
 				t.Errorf("%d deletes, want %d", n, tt.deletes)
 			}
-			// A removal shows without waiting for the attendees to expire.
 			send("GET", "/api/attendees", http.StatusOK)
 			if want := 1 + tt.deletes; len(dev.Calls("GetParticipants")) != want {
 				t.Errorf("read attendees %d times, want %d", len(dev.Calls("GetParticipants")), want)

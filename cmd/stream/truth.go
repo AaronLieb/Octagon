@@ -15,15 +15,13 @@ import (
 
 // koTruth is a KO's percents in a video, checked by hand (tools/hud/truth).
 type koTruth struct {
-	at   time.Duration // when the watcher counts the stock lost
+	at   time.Duration
 	side int
 	// before is the loser's percent before the hit that took the stock;
 	// ko the last shown before it vanished, -1 when too blurred to read.
 	before, ko int
 }
 
-// matchWithin is how far a stock the watcher counts lost may be from a
-// truth's time.
 const matchWithin = 3 * time.Second
 
 // readTruth reads a truth file: time,side,before,after a line, # comments.
@@ -73,7 +71,6 @@ func readTruth(path string) ([]koTruth, error) {
 	}
 }
 
-// koScore scores the KO percents the watcher reported against the truth.
 type koScore struct {
 	truth []koTruth
 	lost  []lostStock
@@ -82,7 +79,7 @@ type koScore struct {
 type lostStock struct {
 	at  time.Duration
 	e   watcher.Event
-	got bool // matched to a truth
+	got bool
 }
 
 func (s *koScore) add(at time.Duration, e watcher.Event) {
@@ -91,7 +88,6 @@ func (s *koScore) add(at time.Duration, e watcher.Event) {
 	}
 }
 
-// report prints how many KO percents were right, and the wrong ones.
 func (s *koScore) report(w io.Writer) {
 	var right, close, before, wrong, unread, missed, estimated, blurred int
 	var notes []string

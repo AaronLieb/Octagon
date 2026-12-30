@@ -1,4 +1,4 @@
-// Package report provides interactive tournament set reporting functionality using bubbletea TUI.
+// Package report is the `octagon report` command: a TUI for reporting sets.
 package report
 
 import (
@@ -146,14 +146,14 @@ func (m Model) updateReportGames(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.recordWin(1)
 		case "k":
 			m.recordWin(2)
-		case "J": // Shift+J - change P1 character
+		case "J":
 			if m.currentGame < len(m.gameResults) {
 				m.charStep = 0
 				m.state = stateCharacterInput
 				m.charInput.SetValue(m.lastP1Char)
 				m.charInput.Focus()
 			}
-		case "K": // Shift+K - change P2 character
+		case "K":
 			if m.currentGame < len(m.gameResults) {
 				m.charStep = 1
 				m.state = stateCharacterInput
@@ -170,8 +170,7 @@ func (m Model) updateReportGames(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// recordWin finishes the current game, with both players keeping the characters
-// they last used.
+// recordWin finishes the current game, both players keeping their last characters.
 func (m *Model) recordWin(winner int) {
 	if m.currentGame >= len(m.gameResults) {
 		return
@@ -202,7 +201,6 @@ func (m Model) updateCharacterInput(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			charID, _ := characters.GetCharacterID(charName)
 
-			// Update character data
 			if m.charStep == 0 {
 				m.gameResults[m.currentGame].P1Char = charName
 				m.gameResults[m.currentGame].P1CharID = charID
@@ -249,7 +247,6 @@ func (m Model) View() string {
 
 const columnWidth = 20
 
-// truncate shortens s to fit a table column.
 func truncate(s string) string {
 	return ansi.Truncate(s, columnWidth, "")
 }
@@ -271,7 +268,6 @@ func (m Model) reportGamesView() string {
 	fmt.Fprintf(&b, "Reporting: %s vs %s (%s)\n\n",
 		m.selectedSet.Player1.Name, m.selectedSet.Player2.Name, m.selectedSet.Round)
 
-	// Table header
 	p1Name := truncate(m.selectedSet.Player1.Name)
 	p2Name := truncate(m.selectedSet.Player2.Name)
 
@@ -281,7 +277,6 @@ func (m Model) reportGamesView() string {
 		headerStyle.Render(p1Name),
 		headerStyle.Render(p2Name))
 
-	// Table rows
 	for i := range 5 {
 		gameLabel := fmt.Sprintf("Game %d", i+1)
 

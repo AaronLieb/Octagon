@@ -8,7 +8,6 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	// Setup test database
 	testPath := "/tmp/octagon-cache-test"
 	_ = os.RemoveAll(testPath)
 
@@ -18,10 +17,8 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 
-	// Run tests
 	code := m.Run()
 
-	// Cleanup
 	_ = db.Close()
 	_ = os.RemoveAll(testPath)
 
@@ -77,8 +74,6 @@ func TestClear(t *testing.T) {
 }
 
 func TestTTL(t *testing.T) {
-	// This test would require mocking time or waiting, so we'll just verify
-	// that Set doesn't error when setting TTL
 	key := []byte("ttl_test")
 	value := []byte("ttl_value")
 
@@ -87,7 +82,6 @@ func TestTTL(t *testing.T) {
 		t.Fatalf("Set with TTL failed: %v", err)
 	}
 
-	// Verify we can retrieve immediately
 	retrieved, err := Get(key)
 	if err != nil {
 		t.Fatalf("Get after Set failed: %v", err)

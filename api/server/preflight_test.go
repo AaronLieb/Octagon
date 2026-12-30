@@ -73,7 +73,6 @@ func TestGetPreflight(t *testing.T) {
 	if len(got.Conflicts) != 2 || got.Skipped != 1 {
 		t.Fatalf("conflicts %+v, skipped %d", got.Conflicts, got.Skipped)
 	}
-	// By tonight's tags.
 	if n := names(got.Conflicts[1].Players); n != "Cal, Bea" || !got.Conflicts[1].Request {
 		t.Errorf("set request %+v", got.Conflicts[1])
 	}

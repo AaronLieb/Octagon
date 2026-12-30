@@ -12,17 +12,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// sessionTTL is how long the answer to "does start.gg still accept the login" is
-// reused, so that open attendee pages don't ask start.gg on every poll.
+// sessionTTL keeps open attendee pages from asking start.gg about the login on every poll.
 const sessionTTL = time.Minute
 
-// loginMessage tells a TO what to do when the login is missing or expired.
 const loginMessage = "the website's start.gg login has expired or was never set up. On a Mac, run 'octagon login --server' with this website's address"
 
-// sessionStatus never includes the cookie, which gives full access to the account.
+// sessionStatus must never include the cookie, which gives full access to the account.
 type sessionStatus struct {
 	Connected bool      `json:"connected"`
-	Expired   bool      `json:"expired,omitempty"` // saved, but start.gg no longer accepts it
+	Expired   bool      `json:"expired,omitempty"`
 	User      string    `json:"user,omitempty"`
 	SavedAt   time.Time `json:"savedAt,omitzero"`
 }
@@ -35,7 +33,6 @@ func newSessionHandler() *sessionHandler {
 	return &sessionHandler{status: newMemo[sessionStatus](sessionTTL)}
 }
 
-// check asks start.gg whether the saved login still works.
 func (h *sessionHandler) check(ctx context.Context) (sessionStatus, error) {
 	return h.status.get(ctx, "", func(ctx context.Context) (sessionStatus, error) {
 		s, err := startggprod.LoadSession()
@@ -58,7 +55,6 @@ func (h *sessionHandler) check(ctx context.Context) (sessionStatus, error) {
 	})
 }
 
-// expired records that start.gg refused the login.
 func (h *sessionHandler) expired() {
 	log.Warn("start.gg refused the saved login: run 'octagon login --server'")
 	h.status.clear()
@@ -74,7 +70,6 @@ func (h *sessionHandler) get(c *gin.Context) {
 	c.JSON(http.StatusOK, status)
 }
 
-// put saves a login sent by 'octagon login --server'.
 func (h *sessionHandler) put(c *gin.Context) {
 	var req startggprod.Session
 	if err := c.ShouldBindJSON(&req); err != nil || req.Cookie == "" {
@@ -106,11 +101,10 @@ func (h *sessionHandler) delete(c *gin.Context) {
 
 type eventRequest struct {
 	ParticipantID string `json:"participantId"`
-	Event         string `json:"event"` // like "redemption-bracket"
+	Event         string `json:"event"`
 	In            bool   `json:"in"`
 }
 
-// setEvent adds a player to an event, or removes them from it.
 func (h *attendeesHandler) setEvent(c *gin.Context) {
 	var req eventRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -140,8 +134,6 @@ func (h *attendeesHandler) setEvent(c *gin.Context) {
 	}
 }
 
-// remove takes a player out of the tournament on start.gg, and so out of all its
-// events.
 func (h *attendeesHandler) remove(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("participantId"))
 	if err != nil {

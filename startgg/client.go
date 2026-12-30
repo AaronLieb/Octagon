@@ -1,5 +1,4 @@
-/* Package startgg provides an interface to the graphql api,
-* as well as various helper methods and models */
+// Package startgg is the client of start.gg's public GraphQL API.
 package startgg
 
 import (
@@ -37,8 +36,7 @@ func (t *authedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.wrapped.RoundTrip(req)
 }
 
-// GetClient returns the shared start.gg client, creating it on first use.
-// If creation fails, every call returns the same error.
+// GetClient returns the shared start.gg client; if creating it fails, every call returns that error.
 func GetClient(ctx context.Context) (graphql.Client, error) {
 	once.Do(func() {
 		key := os.Getenv("STARTGG_API_KEY")
@@ -53,8 +51,7 @@ func GetClient(ctx context.Context) (graphql.Client, error) {
 	return client, clientErr
 }
 
-// SetClient replaces the shared client and returns a function that restores the
-// previous one. It exists for tests; see the startggtest package.
+// SetClient replaces the shared client until restore is called; for tests, through startggtest.
 func SetClient(c graphql.Client) (restore func()) {
 	once.Do(func() {}) // keep a later GetClient from overwriting c
 	prevClient, prevErr := client, clientErr
@@ -70,7 +67,7 @@ func SetClient(c graphql.Client) (restore func()) {
 // ErrBadKey means start.gg refused STARTGG_API_KEY.
 var ErrBadKey = errors.New("start.gg refused the API key: check STARTGG_API_KEY in ~/.config/octagon/octagonrc (or .env), and that it is the same key the API server uses")
 
-// keyChecker turns start.gg's 401, which says nothing, into ErrBadKey.
+// keyChecker turns start.gg's bare 401 into ErrBadKey.
 type keyChecker struct{ graphql.Client }
 
 func (c keyChecker) MakeRequest(ctx context.Context, req *graphql.Request, resp *graphql.Response) error {

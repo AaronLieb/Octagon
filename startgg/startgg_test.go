@@ -12,8 +12,7 @@ import (
 
 func TestGetClientKeepsReturningMissingKeyError(t *testing.T) {
 	t.Setenv("STARTGG_API_KEY", "")
-	// Regression: the second call used to return a nil client and a nil error,
-	// which crashed the long-running API server.
+	// A second call must not return a nil client and a nil error.
 	for i := range 2 {
 		if _, err := startgg.GetClient(context.Background()); err == nil {
 			t.Fatalf("call %d: expected an error without an API key", i+1)

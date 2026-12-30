@@ -1,4 +1,4 @@
-// Package brackets handles the logic for double elimination brackets, and determining which sets will be played
+// Package brackets lays out double-elimination brackets and works out which sets are played.
 package brackets
 
 import (
@@ -29,7 +29,7 @@ var flipMap map[int][]bool = map[int][]bool{
 	32:  {true, true, true},
 	64:  {true, true, false, false},
 	128: {true, true, false, false, true},
-	// Didn't test 256, just extrapolating from the previous sizes
+	// 256 is extrapolated from the smaller sizes, not checked.
 	256: {true, true, true, false, false, false},
 }
 
@@ -39,7 +39,7 @@ var swapMap map[int][]bool = map[int][]bool{
 	32:  {false, true, false},
 	64:  {false, true, true, false},
 	128: {false, true, true, false, false},
-	// Didn't test 256, just extrapolating from the previous sizes
+	// 256 is extrapolated from the smaller sizes, not checked.
 	256: {false, true, true, true, false, false},
 }
 
@@ -116,7 +116,6 @@ func CreateBracket(numPlayers int) *Bracket {
 	var losersRounds [][]*Set
 	var winnersRounds [][]*Set
 
-	// Initial winners bracket
 	wr := CreateRound(n, 0)
 
 	// Initial losers bracket (byes)
@@ -127,24 +126,20 @@ func CreateBracket(numPlayers int) *Bracket {
 
 	for round := 0; len(wr) > 2; round++ {
 
-		// Reduce previous rounds
 		if round != 0 {
 			wr = reduceWinners(wr)
 			lr = reduceWinners(lr)
 		}
 
-		// Advance winners bracket
 		wrSets = createSets(wr)
 		sets = append(sets, wrSets...)
 		winnersRounds = append(winnersRounds, wrSets)
 
 		if len(wr) > 2 {
-			// Advance losers bracket
 			lrSets = createSets(lr)
 			sets = append(sets, lrSets...)
 			losersRounds = append(losersRounds, lrSets)
 
-			// Merge winners bracket losers with losers bracket
 			lr = carryDown(lr, wr, n, round)
 			lrSets = createSets(lr)
 			sets = append(sets, lrSets...)
@@ -152,7 +147,6 @@ func CreateBracket(numPlayers int) *Bracket {
 		}
 	}
 
-	// Filter out invalid players
 	var setsFiltered []*Set
 	for _, set := range sets {
 		if set.Player1 <= numPlayers && set.Player2 <= numPlayers {

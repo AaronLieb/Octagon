@@ -12,13 +12,11 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
-// maxAge is how long a cached rating is used without checking for a newer one.
-// It covers one tournament night. Older ratings are kept as a fallback for when
-// the ratings database can't be reached.
+// maxAge covers one tournament night. Older ratings are kept for when the
+// ratings database can't be reached.
 const maxAge = 24 * time.Hour
 
-// cacheKey formats the ID with ToString so that the same player gets the same key
-// whether the ID arrived as a float64 from start.gg or an int from the user.
+// cacheKey uses ToString so an ID gives the same key as a float64 or an int.
 func cacheKey(userID startgg.ID) string {
 	return "rating-" + startgg.ToString(userID)
 }
@@ -32,9 +30,8 @@ func (r cachedRating) fresh() bool {
 	return time.Since(r.fetchedAt) < maxAge
 }
 
-// checkCache returns the cached rating, however old it is. Entries hold the rating
-// and the Unix time it was fetched, 8 bytes each. Entries from older versions have
-// no time and are treated as stale.
+// checkCache returns the cached rating, however old. An entry is the rating and
+// the Unix time it was fetched, 8 bytes each; older entries have no time and are stale.
 func checkCache(userID startgg.ID) (cachedRating, bool) {
 	key := cacheKey(userID)
 	data, err := cache.Get([]byte(key))

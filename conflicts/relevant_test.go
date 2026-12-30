@@ -36,8 +36,6 @@ func TestForPlayers(t *testing.T) {
 	}
 }
 
-// Regression: a set request with a player who isn't entered was listed as
-// unresolved, and counted against every seeding the resolver tried.
 func TestRequestsForAbsentPlayersAreIgnored(t *testing.T) {
 	players := make([]brackets.Player, 8)
 	for i := range players {

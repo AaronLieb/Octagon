@@ -107,11 +107,9 @@ func Generate(ctx context.Context, tournamentSlug, event string, conflictFiles [
 	return result, nil
 }
 
-// RecentMatchups returns conflicts for the matchups an event's seeding should
-// avoid repeating: pairs who played each other the last time they were both in
-// a recent bracket (see conflicts.MatchupConflicts). Singles looks at the last
-// three Octagons' singles; redemption at tonight's singles and the last
-// redemption bracket. Sets are read from start.gg.
+// RecentMatchups returns conflicts for pairs who played each other the last time
+// both were in a recent bracket (conflicts.MatchupConflicts): the last three Octagons'
+// singles for singles; tonight's singles and the last redemption for redemption.
 func RecentMatchups(ctx context.Context, fullTournamentSlug, event string) []conflicts.Conflict {
 	n, ok := octagonNumber(fullTournamentSlug)
 	if !ok {
@@ -143,10 +141,9 @@ func RecentMatchups(ctx context.Context, fullTournamentSlug, event string) []con
 	return conflicts.MatchupConflicts(past)
 }
 
-// pastBracket finds an event of Octagon #n with sets. An Octagon recreated on
-// start.gg keeps its short slug, but looking it up by that finds the empty
-// tournament left behind, or nothing; so octagon-n-1 to -3 are tried too, when
-// named "Octagon #n".
+// pastBracket finds an event of Octagon #n with sets. Looking up a recreated
+// Octagon's short slug finds the empty tournament left behind, so octagon-n-1 to -3
+// are tried too, when named "Octagon #n".
 func pastBracket(ctx context.Context, n int, event string) (conflicts.PastBracket, bool) {
 	if n < 1 {
 		return conflicts.PastBracket{}, false
@@ -183,7 +180,6 @@ func isOctagon(name string, n int) bool {
 	return m != nil && m[1] == strconv.Itoa(n)
 }
 
-// fetchSets reads an event's sets, or none if it can't.
 func fetchSets(ctx context.Context, eventSlug string) []startgg.EventSet {
 	sets, err := startgg.AllSets(ctx, eventSlug)
 	if err != nil {
@@ -252,7 +248,7 @@ func ratePlayers(ctx context.Context, entrants []startgg.EventEntrant) (players 
 	return applyBiases(players, activeBias), unrated
 }
 
-// PublishSeeding updates the seeding on start.gg
+// PublishSeeding saves the seeding to start.gg.
 func PublishSeeding(ctx context.Context, eventSlug string, players []brackets.Player) error {
 	phaseID, seeds, err := startgg.AllSeeds(ctx, eventSlug)
 	if err != nil {

@@ -8,13 +8,8 @@ import (
 	"slices"
 )
 
-// SetEvent adds a participant to one of their tournament's events, or removes them
-// from it, and reports whether that changed anything. event is the last part of
-// the event's slug, like "redemption-bracket".
-//
-// start.gg replaces all of a participant's events at once, so this reads their
-// events first and changes only the one. It is an error if start.gg's answer
-// doesn't match.
+// SetEvent adds a participant to an event, like "redemption-bracket", or removes them, and reports whether that changed anything.
+// start.gg replaces all of a participant's events at once, so it reads them first and changes only the one.
 func SetEvent(ctx context.Context, participantID int, event string, in bool) (bool, error) {
 	// start.gg answers the read below even when logged out, so check first.
 	if _, err := currentUser(ctx); err != nil {
@@ -43,8 +38,7 @@ func SetEvent(ctx context.Context, participantID int, event string, in bool) (bo
 	for _, e := range p.Events {
 		current = append(current, e.Id)
 	}
-	// start.gg shows whether each event is paid only to admins. Without that,
-	// a change would mark every event unpaid.
+	// Only admins see "paid": without it, a change would mark every event unpaid.
 	var paid []int
 	for _, id := range current {
 		i := slices.IndexFunc(p.EventsInfo, func(e GetParticipantRegistrationParticipantEventsInfoEventInfo) bool { return e.EventId == id })
@@ -79,8 +73,7 @@ func SetEvent(ctx context.Context, participantID int, event string, in bool) (bo
 	return true, nil
 }
 
-// changeEvents returns the sorted event IDs, and paid event IDs, after adding or
-// removing one event. As on start.gg's admin page, an added event is marked paid.
+// changeEvents marks an added event paid, as start.gg's admin page does.
 func changeEvents(current, paid []int, eventID int, in bool) (eventIDs, paidIDs []int) {
 	keep := func(id int) bool { return id != eventID }
 	eventIDs = slices.DeleteFunc(slices.Clone(current), func(id int) bool { return !keep(id) })
@@ -94,7 +87,6 @@ func changeEvents(current, paid []int, eventID int, in bool) (eventIDs, paidIDs 
 	return eventIDs, paidIDs
 }
 
-// explain replaces err with ErrNotLoggedIn if that is the cause.
 func explain(ctx context.Context, err error) error {
 	if _, loginErr := currentUser(ctx); errors.Is(loginErr, ErrNotLoggedIn) {
 		return ErrNotLoggedIn

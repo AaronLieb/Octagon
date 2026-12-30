@@ -17,12 +17,10 @@ import (
 	"github.com/andreykaipov/goobs/api/typedefs"
 )
 
-// ErrNoReplayBuffer means OBS's replay buffer isn't running, so no clip can
-// be saved.
+// ErrNoReplayBuffer means OBS's replay buffer isn't running.
 var ErrNoReplayBuffer = errors.New("OBS's replay buffer isn't on: turn it on in Settings → Output → Replay Buffer, then click Start Replay Buffer")
 
-// SaveReplay saves OBS's replay buffer, the last seconds of the stream, to a
-// file, and returns its path.
+// SaveReplay saves OBS's replay buffer to a file and returns its path.
 func SaveReplay() (string, error) {
 	c, err := Client()
 	if err != nil {
@@ -53,29 +51,22 @@ func SaveReplay() (string, error) {
 // Clip is a saved replay to play on stream.
 type Clip struct {
 	File string
-	// Last is how much of the end of the file to play, as a replay buffer
-	// saves more than the moment: 0 plays it all.
+	// Last is how much of the end of the file to play: 0 plays it all.
 	Last time.Duration
 }
 
-// clearFor is how long a media source is left without a file before the
-// next is loaded.
+// clearFor: OBS takes a clear and a load closer together as one change.
 const clearFor = 300 * time.Millisecond
 
-// coverLead is how long before the last clip ends the transition back
-// starts: the stinger covers the screen 0.4 s in, and a fade is about as
-// long.
+// coverLead: the stinger covers the screen 0.4 s in, and a fade is about as
+// long, so the black scene after a clip ends never shows.
 const coverLead = 500 * time.Millisecond
 
-// stingerLength is how long the stinger plays, to wait for before putting
-// the transition back.
 const stingerLength = 900 * time.Millisecond
 
-// PlayClips switches to a scene and plays each clip in a media source on it,
-// one after another, then switches back. With the stinger transition, it
-// goes both ways through that, then puts back the transition that was set.
-// With a second media source, named media + " 2", each clip is loaded in
-// the hidden one while the last plays, so there's no gap between them.
+// PlayClips switches to scene, plays the clips one after another and switches
+// back, through the stinger if OBS has it. With a second media source, named
+// media + " 2", each clip is cued in it while the last plays, so there's no gap.
 func PlayClips(scene, media string, clips []Clip) error {
 	if len(clips) == 0 {
 		return nil
@@ -99,8 +90,8 @@ func PlayClips(scene, media string, clips []Clip) error {
 			warnIf(err, "Couldn't show or hide a replay player", "source", p, "shown", on)
 		}
 	}
-	// underneath puts a player under the other, shown: hidden, a source has
-	// nothing to draw for a frame once it's shown again.
+	// A hidden source has nothing to draw for a frame once shown, so the next
+	// player stays shown, underneath.
 	underneath := func(p string) {
 		if id, err := itemID(scene, p); err == nil {
 			_, err := c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().
@@ -131,7 +122,7 @@ func PlayClips(scene, media string, clips []Clip) error {
 	for i := range clips {
 		playing := players[i%len(players)]
 		last := i == len(clips)-1
-		ready := false // the next clip is waiting, paused, in the other player
+		ready := false
 		if !last && len(players) == 2 {
 			other := players[(i+1)%2]
 			underneath(other)
@@ -141,8 +132,7 @@ func PlayClips(scene, media string, clips []Clip) error {
 				log.Warn("Couldn't load the next replay ahead", "err", err)
 			}
 		}
-		// The last clip goes as the transition covers its end: once it ends,
-		// the scene is empty, and black.
+		// Once a media source ends it shows nothing, so leave as it ends.
 		lead := time.Duration(0)
 		if last {
 			lead = coverLead
@@ -160,23 +150,20 @@ func PlayClips(scene, media string, clips []Clip) error {
 			}
 		}
 		if ready {
-			// A pause can land late, after the clip played on: check it's at
-			// its start.
+			// A pause can land late, after the clip played on.
 			if err := seekToStart(players[next], clips[i+1]); err != nil {
 				log.Warn("Couldn't start the next replay at its moment", "err", err)
 			}
 		}
 		mediaAction(players[next], "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY")
 		if players[next] != playing {
-			enable(playing, false) // uncovering the next
+			enable(playing, false)
 			mediaAction(playing, "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP")
 		}
 	}
 	return nil
 }
 
-// cue loads a clip in a media source and pauses it at its start, to play
-// when the clip before ends.
 func cue(media string, clip Clip) error {
 	if err := load(media, clip); err != nil {
 		return err
@@ -194,8 +181,6 @@ func cue(media string, clip Clip) error {
 	return fmt.Errorf("%q wouldn't pause %s", media, clip.File)
 }
 
-// seekToStart puts a paused clip at its start, Last before its end, and
-// checks it's there.
 func seekToStart(media string, clip Clip) error {
 	c, _ := Client()
 	for range 10 {
@@ -221,7 +206,6 @@ func seekToStart(media string, clip Clip) error {
 	return fmt.Errorf("%q wouldn't go to the start of %s", media, clip.File)
 }
 
-// itemID is the ID of a source's item in a scene.
 func itemID(scene, source string) (int, error) {
 	c, _ := Client()
 	r, err := c.SceneItems.GetSceneItemId(sceneitems.NewGetSceneItemIdParams().WithSceneName(scene).WithSourceName(source))
@@ -244,19 +228,17 @@ func warnIf(err error, msg string, keyvals ...any) {
 	}
 }
 
-// load starts a clip in a media source, from Last before its end.
 func load(media string, clip Clip) error {
 	c, _ := Client()
-	// A new file plays at once. The same file again, or a restart while it
-	// opens, can leave the source stuck at its first frame: clear it first,
-	// but only then, as the scene is black while it's clear.
+	// The same file again, or a restart while it opens, sticks the source at
+	// its first frame: clear it first, but only then, as clear is black.
 	files := []string{clip.File}
 	if now, err := c.Inputs.GetInputSettings(inputs.NewGetInputSettingsParams().WithInputName(media)); err != nil || now.InputSettings["local_file"] == clip.File {
 		files = []string{"", clip.File}
 	}
 	for i, file := range files {
 		if i > 0 {
-			time.Sleep(clearFor) // or OBS takes both changes as one
+			time.Sleep(clearFor)
 		}
 		if _, err := c.Inputs.SetInputSettings(inputs.NewSetInputSettingsParams().
 			WithInputName(media).
@@ -265,7 +247,6 @@ func load(media string, clip Clip) error {
 			return fmt.Errorf("load %s into %q: %w", clip.File, media, err)
 		}
 	}
-	// Once it plays, its cursor moving, start it Last before its end.
 	last := -1.0
 	for i := range 60 {
 		status, err := c.MediaInputs.GetMediaInputStatus(mediainputs.NewGetMediaInputStatusParams().WithInputName(media))
@@ -280,7 +261,7 @@ func load(media string, clip Clip) error {
 			}
 			return nil
 		}
-		if i == 20 { // a second and it hasn't started
+		if i == 20 {
 			// The loop reads the state back: if this fails, it times out below.
 			_, _ = c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().
 				WithInputName(media).WithMediaAction("OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"))
@@ -290,16 +271,15 @@ func load(media string, clip Clip) error {
 	return fmt.Errorf("%q didn't play %s", media, clip.File)
 }
 
-// restoreTransition puts back the transition the stinger replaced, once the
-// stinger has played out: OBS takes the change without complaint while a
-// transition plays, and then forgets it.
+// restoreTransition waits for the stinger to end: OBS accepts a change of
+// transition while one plays, then forgets it.
 func restoreTransition(name string) {
 	c, _ := Client()
 	time.Sleep(stingerLength)
 	for range 15 {
 		cursor, err := c.Transitions.GetCurrentSceneTransitionCursor()
 		if err == nil && cursor.TransitionCursor > 0 && cursor.TransitionCursor < 1 {
-			time.Sleep(100 * time.Millisecond) // still playing
+			time.Sleep(100 * time.Millisecond)
 			continue
 		}
 		// Read back below, and tried again if it didn't take.
@@ -312,8 +292,6 @@ func restoreTransition(name string) {
 	log.Warn("Couldn't put back OBS's transition after the replays: pick it again in OBS", "transition", name)
 }
 
-// useStinger makes the stinger the transition, if OBS has it, and returns
-// the one it replaced.
 func useStinger() (string, bool) {
 	c, _ := Client()
 	list, err := c.Transitions.GetSceneTransitionList()
@@ -329,14 +307,12 @@ func useStinger() (string, bool) {
 	return list.CurrentSceneTransitionName, true
 }
 
-// waitForEnd waits until a media source is within lead of the end of what
-// it plays, or has finished, for at most a minute.
 func waitForEnd(media string, lead time.Duration) error {
 	c, err := Client()
 	if err != nil {
 		return err
 	}
-	time.Sleep(500 * time.Millisecond) // let it start
+	time.Sleep(500 * time.Millisecond)
 	for range 600 {
 		status, err := c.MediaInputs.GetMediaInputStatus(mediainputs.NewGetMediaInputStatusParams().WithInputName(media))
 		if err != nil {

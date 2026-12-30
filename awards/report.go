@@ -12,10 +12,10 @@ import (
 // Report says how many of each award to list.
 type Report struct {
 	Top         int // players listed for each award
-	Rivalries   int // rivalries listed
-	Popular     int // characters listed as most popular
+	Rivalries   int
+	Popular     int
 	Reps        int // players listed for each popular character
-	First, Last int // the Octagons asked for
+	First, Last int
 }
 
 // Write prints the awards as Markdown.
@@ -112,7 +112,6 @@ func (st *Stats) Write(w io.Writer, r Report) {
 	}
 }
 
-// minutes formats a duration like "18 min 30 s".
 func minutes(d time.Duration) string {
 	d = d.Round(time.Second)
 	return fmt.Sprintf("%d min %d s", int(d.Minutes()), int(d.Seconds())%60)
@@ -125,8 +124,7 @@ func characterName(id int) string {
 	return fmt.Sprintf("character %d", id)
 }
 
-// ranked lists the first top players, and anyone tied with the last of them.
-// Tied players share a place.
+// ranked lists the first top players and anyone tied with the last; ties share a place.
 func ranked(w io.Writer, players []*Player, top int, key func(*Player) any, describe func(*Player) string) {
 	if len(players) == 0 {
 		fmt.Fprintln(w, "Nobody qualifies.")

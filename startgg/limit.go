@@ -13,26 +13,21 @@ import (
 	"github.com/charmbracelet/log"
 )
 
-// start.gg allows 80 requests a minute for an API key, and answers more with
-// a 429. Every request through the shared client waits its turn here, so that
-// a burst (a TO calling a dozen sets at once) is queued instead of refused.
+// start.gg allows 80 requests a minute per API key and answers more with a 429,
+// so every request through the shared client queues here instead.
 const (
 	window = time.Minute
 	// limit leaves start.gg's 80 some room for the CLI, run on the same key.
 	limit = 72
-	// background is how many of those page refreshes may take: the rest are
-	// kept for what a TO is waiting on, like calling or reporting a set.
+	// background is page refreshes' share: the rest is kept for Urgent requests.
 	background = 56
-	// pauseFor is how long everything waits after start.gg refuses a request
-	// anyway, doubling each time it does so again, up to maxPause.
+	// pauseFor holds everything after a 429 anyway, doubling up to maxPause.
 	pauseFor = 15 * time.Second
 	maxPause = time.Minute
-	// maxWait is the longest a request waits for its turn before giving up.
-	maxWait = 90 * time.Second
+	maxWait  = 90 * time.Second
 )
 
-// ErrBusy means start.gg refused a request for being one too many, and it
-// couldn't be sent again in time.
+// ErrBusy means a request couldn't get a turn under start.gg's limit within maxWait.
 var ErrBusy = errors.New("start.gg is limiting how many requests Octagon can send a minute, and this one couldn't go through in time: try again in a minute")
 
 type urgentKey struct{}
@@ -47,7 +42,6 @@ func isUrgent(ctx context.Context) bool {
 	return urgent
 }
 
-// limiter counts the requests sent in the last window, and holds the rest.
 type limiter struct {
 	window, maxWait     time.Duration
 	limit, background   int
@@ -55,7 +49,7 @@ type limiter struct {
 	mu                  sync.Mutex
 	sent                []time.Time
 	pausedUntil         time.Time
-	pause               time.Duration // the next pause after a refusal
+	pause               time.Duration
 	waiting, urgentWait int
 	changed             chan struct{} // closed when a turn may have come up
 }
@@ -66,19 +60,17 @@ func newLimiter() *limiter {
 		pauseFor: pauseFor, maxPause: maxPause, maxWait: maxWait,
 		changed: make(chan struct{}),
 	}
-	// STARTGG_LIMIT lowers the limit, to see the queue at work without
-	// coming near start.gg's.
+	// STARTGG_LIMIT lowers the limit, to test the queue without nearing start.gg's.
 	if n, err := strconv.Atoi(os.Getenv("STARTGG_LIMIT")); err == nil && n > 0 && n < limit {
 		l.limit, l.background = n, max(1, n*background/limit)
 	}
 	return l
 }
 
-// shared is the limiter of every client newClient makes: they share a key.
+// shared is used by every client newClient makes, as they share a key.
 var shared = newLimiter()
 
-// Busy reports whether start.gg requests are being held: some are waiting, or
-// start.gg refused one recently.
+// Busy reports whether requests are waiting or start.gg refused one recently.
 func Busy() bool { return shared.busy() }
 
 func (l *limiter) busy() bool {
@@ -87,7 +79,7 @@ func (l *limiter) busy() bool {
 	return l.waiting > 0 || time.Now().Before(l.pausedUntil)
 }
 
-// prune forgets requests sent before the window. l.mu is held.
+// prune must be called with l.mu held.
 func (l *limiter) prune(now time.Time) {
 	i := 0
 	for i < len(l.sent) && now.Sub(l.sent[i]) >= l.window {
@@ -96,14 +88,13 @@ func (l *limiter) prune(now time.Time) {
 	l.sent = l.sent[i:]
 }
 
-// wake tells the waiting requests to look again. l.mu is held.
+// wake must be called with l.mu held.
 func (l *limiter) wake() {
 	close(l.changed)
 	l.changed = make(chan struct{})
 }
 
-// wait holds a request until it may be sent. Urgent ones may use the whole
-// limit and go first; the rest only the background share.
+// wait holds a request until it may be sent. Urgent ones go first and may use the whole limit.
 func (l *limiter) wait(ctx context.Context, urgent bool) error {
 	l.mu.Lock()
 	l.waiting++
@@ -132,7 +123,7 @@ func (l *limiter) wait(ctx context.Context, urgent bool) error {
 		case len(l.sent) >= max:
 			next = l.sent[len(l.sent)-max].Add(l.window)
 		case !urgent && l.urgentWait > 0:
-			next = now.Add(time.Second) // or once they've gone
+			next = now.Add(time.Second)
 		default:
 			l.sent = append(l.sent, now)
 			return nil
@@ -156,7 +147,6 @@ func (l *limiter) wait(ctx context.Context, urgent bool) error {
 	}
 }
 
-// refused holds every request for a while after start.gg refuses one.
 func (l *limiter) refused() time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -170,9 +160,7 @@ func (l *limiter) refused() time.Duration {
 	return pause
 }
 
-// limited is a client whose requests take their turn, and are sent again
-// after a pause when start.gg refuses them for being too many: a refused
-// request did nothing, so even a mutation is safe to send again.
+// limited resends a request start.gg refused with a 429: it did nothing, so even a mutation is safe to resend.
 type limited struct {
 	graphql.Client
 	limiter *limiter

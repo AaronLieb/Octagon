@@ -15,11 +15,9 @@ type (
 	Seed          = GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed
 )
 
-// maxPages stops a runaway loop if start.gg ever reports a nonsense page count.
-// At 100 nodes per page it is far beyond any real event.
+// maxPages stops a runaway loop if start.gg reports a nonsense page count.
 const maxPages = 100
 
-// collectPages calls fetch for page 1, 2, ... until it has read every page.
 func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err error)) ([]T, error) {
 	var all []T
 	for page := 1; page <= maxPages; page++ {
@@ -35,20 +33,18 @@ func collectPages[T any](fetch func(page int) (nodes []T, totalPages int, err er
 	return nil, fmt.Errorf("start.gg returned more than %d pages", maxPages)
 }
 
-// TournamentInfo identifies a tournament. Slug is the full one, like
-// "tournament/octagon-136", even if it was looked up by a short one.
+// TournamentInfo's Slug is the full one, like "tournament/octagon-136", even if looked up by a short one.
 type TournamentInfo struct {
 	ID, Name, Slug string
 	Events         []EventInfo
 }
 
-// EventInfo is an event of a tournament. Slug is the last part of the event's
-// slug, like "ultimate-singles".
+// EventInfo's Slug is the last part of the event's slug, like "ultimate-singles".
 type EventInfo struct {
 	ID   string `json:"-"`
 	Name string `json:"name"`
 	Slug string `json:"slug"`
-	// Started says its bracket has begun (or ended), so new players can't join it.
+	// Started means new players can't join it.
 	Started bool `json:"started,omitempty"`
 }
 
@@ -112,8 +108,7 @@ func AllSets(ctx context.Context, eventSlug string) ([]EventSet, error) {
 	})
 }
 
-// AllReportableSets returns every set in an event, in call order, and the
-// event's state and number of entrants.
+// AllReportableSets returns every set in an event in call order, with the event's state and entrant count.
 func AllReportableSets(ctx context.Context, eventSlug string) (sets []ReportableSet, state ActivityState, entrants int, err error) {
 	sets, err = collectPages(func(page int) ([]ReportableSet, int, error) {
 		resp, err := GetReportableSets(ctx, eventSlug, page)
@@ -127,8 +122,7 @@ func AllReportableSets(ctx context.Context, eventSlug string) (sets []Reportable
 	return sets, state, entrants, err
 }
 
-// AllResultSets returns every set in an event with its result, and the event's
-// state.
+// AllResultSets returns every set in an event with its result, and the event's state.
 func AllResultSets(ctx context.Context, eventSlug string) (sets []ResultSet, state ActivityState, err error) {
 	sets, err = collectPages(func(page int) ([]ResultSet, int, error) {
 		resp, err := GetResultSets(ctx, eventSlug, page)
@@ -142,8 +136,7 @@ func AllResultSets(ctx context.Context, eventSlug string) (sets []ResultSet, sta
 	return sets, state, err
 }
 
-// AllSeeds returns the ID and seeds of an event's first phase. The phase ID is
-// nil if the event has no phases.
+// AllSeeds returns the ID and seeds of an event's first phase; the ID is nil if it has no phases.
 func AllSeeds(ctx context.Context, eventSlug string) (ID, []Seed, error) {
 	var phaseID ID
 	seeds, err := collectPages(func(page int) ([]Seed, int, error) {
@@ -158,8 +151,7 @@ func AllSeeds(ctx context.Context, eventSlug string) (ID, []Seed, error) {
 	return phaseID, seeds, err
 }
 
-// AllSetProgressions returns where each of an event's sets sends its winner
-// and loser in a later phase.
+// AllSetProgressions returns where each set sends its winner and loser in a later phase.
 func AllSetProgressions(ctx context.Context, eventSlug string) ([]GetSetProgressionsEventSetsSetConnectionNodesSet, error) {
 	return collectPages(func(page int) ([]GetSetProgressionsEventSetsSetConnectionNodesSet, int, error) {
 		resp, err := GetSetProgressions(ctx, eventSlug, page)
@@ -171,7 +163,7 @@ func AllSetProgressions(ctx context.Context, eventSlug string) ([]GetSetProgress
 	})
 }
 
-// AllByeSets returns a phase group's sets, those with a bye included.
+// AllByeSets returns a phase group's sets, byes included. Its query is filtered, so it may be stale.
 func AllByeSets(ctx context.Context, phaseGroupID ID) ([]GetByeSetsPhaseGroupSetsSetConnectionNodesSet, error) {
 	return collectPages(func(page int) ([]GetByeSetsPhaseGroupSetsSetConnectionNodesSet, int, error) {
 		resp, err := GetByeSets(ctx, phaseGroupID, page)
