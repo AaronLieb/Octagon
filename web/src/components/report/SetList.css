@@ -446,3 +446,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* start.gg is holding requests: what shows may be behind, and changes are queued. */
+.report-busy {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* A Call button on its way: a spinner beside its text. */
+.call-spinner {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  border-color: color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+}

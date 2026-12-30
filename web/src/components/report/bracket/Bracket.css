@@ -367,6 +367,22 @@
   background: var(--accent-hover);
 }
 
+/* On its way: the spinner over the text, as the button is narrow. */
+.bk-call[aria-busy='true'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.65rem;
+  cursor: default;
+  background: var(--accent-hover);
+}
+
+.bk-call[aria-busy='true'] .call-spinner {
+  margin: 0;
+}
+
 .bk-call:focus-visible {
   outline: 2px solid var(--text-primary);
   outline-offset: 2px;

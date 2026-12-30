@@ -150,6 +150,9 @@ type tournamentSets struct {
 	startable []eventRef // events whose bracket can be started
 	brackets  []eventBracket
 	warning   string
+	// fetchedAt is when the oldest of the events' sets were fetched: long ago
+	// if start.gg failed or was slow, and they're the last it gave.
+	fetchedAt time.Time
 }
 
 // eventBracket is every set of one event, for the bracket view.
@@ -254,6 +257,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 	}
 	results := make([]tournament.EventSets, len(events))
 	errs := make([]error, len(events))
+	fetched := make([]time.Time, len(events))
 
 	var wg sync.WaitGroup
 	for i, event := range events {
@@ -263,7 +267,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			// start.gg is asked for every set either way, so pages with and
 			// without completed sets share one answer.
 			slug := startgg.EventSlug(tournamentSlug, event.name)
-			results[i], errs[i] = h.sets.get(ctx, slug, func(ctx context.Context) (tournament.EventSets, error) {
+			results[i], fetched[i], errs[i] = h.sets.getAt(ctx, slug, func(ctx context.Context) (tournament.EventSets, error) {
 				return tournament.FetchEventSets(ctx, slug, true)
 			})
 			if withBrackets && errs[i] == nil && len(results[i].Bracket) > 0 {
@@ -299,6 +303,9 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			log.Error("failed to fetch sets", "event", event.name, "err", errs[i])
 			out.warning = "Couldn't load the " + event.title + " sets, so they're missing from this list."
 			failed++
+		}
+		if errs[i] == nil && (out.fetchedAt.IsZero() || fetched[i].Before(out.fetchedAt)) {
+			out.fetchedAt = fetched[i]
 		}
 		out.sets = append(out.sets, results[i].Sets...)
 		if withBrackets && len(results[i].Bracket) > 0 {
@@ -397,8 +404,24 @@ func (h *setsHandler) list(c *gin.Context) {
 	if len(result.brackets) > 0 {
 		body["brackets"] = result.brackets
 	}
+	addFreshness(body, result.fetchedAt)
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, body)
+}
+
+// staleAfter is how old sets can be before a page is told they're old: more
+// than a refresh or two.
+const staleAfter = 15 * time.Second
+
+// addFreshness tells a page when start.gg is holding requests, so changes
+// are queued, and when its sets were fetched if they're old.
+func addFreshness(body gin.H, fetchedAt time.Time) {
+	if startgg.Busy() {
+		body["busy"] = true
+	}
+	if !fetchedAt.IsZero() && time.Since(fetchedAt) > staleAfter {
+		body["fetchedAt"] = fetchedAt
+	}
 }
 
 // report submits a set's result. It checks the set's current state first, because

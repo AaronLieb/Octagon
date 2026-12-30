@@ -194,7 +194,7 @@ describe('calling sets', () => {
   const sidebar = () => column(/Ready to call/);
   const callButton = () => within(sidebar()).getByRole('button', { name: 'Call Carol vs Dan' });
 
-  test('moves a set to in progress at once and tells start.gg', async () => {
+  test('moves a set to in progress once start.gg has it', async () => {
     renderReport();
     await tick(0);
     expect(count(/In progress/)).toBe('1'); // Alice vs Bob
@@ -218,6 +218,40 @@ describe('calling sets', () => {
     await act(async () => { fireEvent.click(callButton()); });
     expect(screen.getByRole('status')).toHaveTextContent('Carol vs Dan not started: this set has already been reported');
     expect(count(/Ready to call/)).toBe('1');
+  });
+
+  test('shows the call on its way until start.gg has it, and sends it once', async () => {
+    let answer: (v: any) => void = () => {};
+    start.mockReturnValueOnce(new Promise(resolve => { answer = resolve; }));
+    renderReport();
+    await tick(0);
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(callButton()).toBeDisabled();
+    expect(callButton()).toHaveTextContent('Calling…');
+    expect(count(/Ready to call/)).toBe('1');
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(start).toHaveBeenCalledTimes(1);
+    await act(async () => { answer(ok({})); });
+    expect(count(/Ready to call/)).toBe('0');
+    expect(count(/In progress/)).toBe('2');
+  });
+
+  test('says a call is queued while start.gg is busy, and that the list may be behind', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], busy: true }));
+    start.mockReturnValueOnce(new Promise(() => {}));
+    renderReport();
+    await tick(0);
+    expect(screen.getByText(/start.gg is limiting how often Octagon can ask it/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(callButton()); });
+    expect(callButton()).toHaveTextContent('Queued');
+  });
+
+  test('sets start.gg gave a while ago show as old as they are', async () => {
+    const at = new Date(Date.now() - 90_000).toISOString();
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], fetchedAt: at }));
+    renderReport();
+    await tick(0);
+    expect(document.querySelector('.updated-at')).toHaveTextContent('1 min ago');
   });
 
   test('lists queued sets as ready', async () => {

@@ -3,12 +3,15 @@ import { Set, READY_STATES, STARTED_STATES, COMPLETED } from '../../types';
 import { ErrorMessage } from '../common/LoadingError';
 import { StartableEvent } from './useSets';
 import { Freshness } from '../common/Freshness';
+import { CallLabel, useCalling } from './calling';
 import './SetList.css';
 
 interface SetListProps {
   sets: Set[] | null; // null until the first load finishes
   error: string;
   warning: string;
+  /** start.gg is holding requests over its limit: calls and reports are queued. */
+  busy?: boolean;
   notice: string;
   onDismissNotice: () => void;
   building: string[]; // events start.gg is still making the sets of
@@ -158,6 +161,7 @@ interface SetCardProps {
 const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highlighted, onSelect, onCall }, ref) => {
   const players = `${set.player1.name} vs ${set.player2.name}`;
   const done = set.state === COMPLETED;
+  const { calling, busy } = useCalling(set.id);
   return (
     <li ref={ref} className={`set-card ${highlighted ? 'highlighted' : ''} ${done ? 'done' : ''}`}>
       <button type="button" className="set-card-main" onClick={() => onSelect(set)} aria-label={`Report ${players}`}>
@@ -191,8 +195,9 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
         </span>
       </button>
       {onCall && (
-        <button type="button" className="btn btn-primary set-action" aria-label={`Call ${players}`} onClick={() => onCall(set)}>
-          Call
+        <button type="button" className="btn btn-primary set-action" aria-label={`Call ${players}`} aria-busy={calling}
+          disabled={calling} onClick={() => onCall(set)}>
+          <CallLabel calling={calling} busy={busy} />
         </button>
       )}
     </li>
@@ -200,7 +205,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
 });
 
 export function SetList({
-  sets, error, warning, notice, onDismissNotice, building, startable, onStartBracket, updatedAt, refreshing, refresh,
+  sets, error, warning, busy, notice, onDismissNotice, building, startable, onStartBracket, updatedAt, refreshing, refresh,
   includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
@@ -330,6 +335,11 @@ export function SetList({
       )}
       {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
       {warning && <ErrorMessage message={warning} />}
+      {busy && (
+        <div className="report-busy" role="status">
+          start.gg is limiting how often Octagon can ask it, so this may be a little behind. Calls and reports wait their turn and go through in order.
+        </div>
+      )}
 
       {(building.length > 0 || (nothingOpen && startable.length > 0)) && (
         <div className="bracket-status" aria-label="Brackets">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { COMPLETED, EventBracket, IN_PROGRESS, Set, Stream } from '../../types';
 import { post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
@@ -33,7 +33,13 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     startable?: StartableEvent[];
     streams?: Stream[];
     brackets?: EventBracket[];
+    busy?: boolean; // start.gg is holding requests over its limit
+    fetchedAt?: string; // when the sets were fetched, if a while ago
   }>(`/api/sets?${query}`, tournament, REFRESH_MS);
+  // Sets being called, until start.gg has them started: the server may be
+  // holding the request in its queue for start.gg.
+  const callingNow = useRef(new globalThis.Set<number>());
+  const [calling, setCalling] = useState<ReadonlySet<number>>(new globalThis.Set());
   // Sets reported or started from this page, by ID, with when. A refresh that
   // started before the change still shows them as they were.
   const reported = useRef(new Map<number, number>());
@@ -57,20 +63,24 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     refreshAfterChange();
   }, [refreshAfterChange]);
 
-  /** Mark a set as in progress on start.gg. Throws if that fails. */
+  /**
+   * Mark a set as in progress on start.gg. It shows as being called until
+   * start.gg has it, which may take a while when start.gg is busy. Throws if
+   * that fails.
+   */
   const startSet = useCallback(async (set: Set) => {
-    started.current.set(set.id, Date.now());
-    update(v => ({ ...v }));
+    if (callingNow.current.has(set.id)) return; // clicked again while on its way
+    callingNow.current.add(set.id);
+    setCalling(new globalThis.Set(callingNow.current));
     try {
       await post('/api/sets/start', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 });
-    } catch (err) {
-      started.current.delete(set.id);
-      update(v => ({ ...v }));
-      throw err;
+      started.current.set(set.id, Date.now());
     } finally {
+      callingNow.current.delete(set.id);
+      setCalling(new globalThis.Set(callingNow.current));
       refreshAfterChange();
     }
-  }, [refreshAfterChange, update]);
+  }, [refreshAfterChange]);
 
   /** Start an event's bracket on start.gg. Throws if that fails. */
   const startBracket = useCallback(async (bracket: StartableEvent) => {
@@ -102,6 +112,10 @@ export function useSets(tournament: string, includeCompleted: boolean) {
 
   return {
     ...status,
+    // Sets start.gg gave a while ago, standing in while it fails or is busy, are as old as that.
+    updatedAt: value?.fetchedAt ? new Date(value.fetchedAt) : status.updatedAt,
+    calling,
+    busy: !!value?.busy,
     sets,
     warning: value?.warning ?? '',
     building,

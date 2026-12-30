@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { BracketSet, BracketSlot, EventBracket, READY_STATES, STARTED_STATES, COMPLETED, Set } from '../../../types';
 import { elapsed, LONG_SET_MS, useNow } from '../SetList';
 import { COL, layoutBracket, SET_H, withoutUnplayedReset } from './layout';
 import { findPlayer, predictor, setsOf } from './predict';
+import { CallingContext, CallLabel } from '../calling';
 import './Bracket.css';
 
 const EVENT_KEY = 'report-bracket-event';
@@ -44,6 +45,7 @@ export function reportable(bracket: EventBracket, set: BracketSet, listed?: Set)
 
 /** The whole bracket of one event, under the report page's lists. */
 export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProps) {
+  const calling = useContext(CallingContext);
   const [chosen, setChosen] = useState(() => sessionStorage.getItem(EVENT_KEY) ?? '');
   const [showPredicted, setShowPredicted] = useState(() => localStorage.getItem(PREDICTIONS_KEY) === 'true');
   const togglePredicted = () => {
@@ -193,8 +195,9 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
           <div className={className}>{body}</div>
         )}
         {callable && toReport && (
-          <button type="button" className="bk-call" onClick={() => onStartSet(toReport)} aria-label={`Call ${players}`}>
-            Call
+          <button type="button" className="bk-call" onClick={() => onStartSet(toReport)} aria-label={`Call ${players}`}
+            aria-busy={calling.ids.has(toReport.id)} disabled={calling.ids.has(toReport.id)}>
+            <CallLabel calling={calling.ids.has(toReport.id)} busy={calling.busy} />
           </button>
         )}
       </div>

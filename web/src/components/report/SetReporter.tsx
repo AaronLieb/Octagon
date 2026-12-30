@@ -6,6 +6,7 @@ import { roundLabel } from './SetList';
 import { api, errorMessage, post } from '../../utils/api';
 import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
+import { CallLabel, useCalling } from './calling';
 
 interface SetReporterProps {
   set: Set;
@@ -60,7 +61,9 @@ export function withWinner(games: GameResult[], i: number, winner: 1 | 2): GameR
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
 export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall }: SetReporterProps) {
-  const [calling, setCalling] = useState(false);
+  const [callingHere, setCalling] = useState(false);
+  const queue = useCalling(set.id);
+  const calling = callingHere || queue.calling;
   const [callError, setCallError] = useState('');
   const call = async () => {
     if (!onCall) return;
@@ -338,7 +341,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             {onCall && (
               <button type="button" className="header-call" disabled={calling} onClick={call}
                 aria-label={`Call ${set.player1.name} vs ${set.player2.name}`}>
-                {calling ? 'Calling…' : 'Call'}
+                <CallLabel calling={calling} busy={queue.busy} />
               </button>
             )}
           </>

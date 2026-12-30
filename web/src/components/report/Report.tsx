@@ -8,12 +8,13 @@ import { StartableEvent, useSets } from './useSets';
 import { Bracket, reportable } from './bracket/Bracket';
 import { COMPLETED, READY_STATES, Set } from '../../types';
 import { errorMessage } from '../../utils/api';
+import { CallingContext } from './calling';
 
 export function Report() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [tournament] = useTournament();
   const [includeCompleted, setIncludeCompleted] = useState(false);
-  const { sets, markReported, startSet, startBracket, streams, brackets, ...status } = useSets(tournament, includeCompleted);
+  const { sets, markReported, startSet, startBracket, streams, brackets, calling, busy, ...status } = useSets(tournament, includeCompleted);
   const [notice, setNotice] = useState('');
   // The set being reported is kept as it was when opened, so that a refresh can't
   // change or close it halfway through.
@@ -76,6 +77,7 @@ export function Report() {
     // The set as start.gg has it now, not as it was when opened: once called, it isn't offered again.
     const now = latest ?? selected;
     return (
+      <CallingContext.Provider value={{ ids: calling, busy }}>
       <SetReporter
         key={selected.id}
         set={selected}
@@ -88,6 +90,7 @@ export function Report() {
           close();
         }}
       />
+      </CallingContext.Provider>
     );
   }
 
@@ -97,9 +100,10 @@ export function Report() {
     if (missing) setSearchParams({}, { replace: true });
   };
   return (
-    <>
+    <CallingContext.Provider value={{ ids: calling, busy }}>
       <SetList
         {...status}
+        busy={busy}
         sets={sets}
         notice={notice || missing}
         onDismissNotice={dismissNotice}
@@ -110,6 +114,6 @@ export function Report() {
         onStartBracket={start}
       />
       {sets && <Bracket brackets={brackets} sets={sets} onSelectSet={openSet} onStartSet={call} />}
-    </>
+    </CallingContext.Provider>
   );
 }

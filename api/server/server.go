@@ -4,6 +4,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/AaronLieb/octagon/startgg"
@@ -25,6 +26,7 @@ func New() *gin.Engine {
 		AllowHeaders:     []string{"Origin", "Content-Type", "Accept", "Authorization"},
 		AllowCredentials: true,
 	}))
+	r.Use(urgentChanges)
 
 	session := newSessionHandler()
 	r.GET("/api/startgg/session", session.get)
@@ -84,9 +86,26 @@ func badRequest(c *gin.Context, message string) {
 	c.JSON(http.StatusBadRequest, gin.H{"error": message})
 }
 
+// urgentChanges sends the start.gg requests of anything that changes
+// something, like calling or reporting a set, ahead of page refreshes when
+// start.gg's limit holds them: a TO is waiting on those. A page's refresh
+// waits for start.gg at most patience in all, if it has older data to show.
+func urgentChanges(c *gin.Context) {
+	if c.Request.Method != http.MethodGet {
+		c.Request = c.Request.WithContext(startgg.Urgent(c.Request.Context()))
+	} else {
+		c.Request = c.Request.WithContext(withPatience(c.Request.Context()))
+	}
+	c.Next()
+}
+
 // serverError logs a failure and reports it to the client.
 func serverError(c *gin.Context, action string, err error) {
 	log.Error("request failed", "path", c.FullPath(), "action", action, "err", err)
+	if errors.Is(err, startgg.ErrBusy) {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": startgg.ErrBusy.Error(), "busy": true})
+		return
+	}
 	c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 }
 

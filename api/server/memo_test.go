@@ -3,9 +3,16 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/AaronLieb/octagon/startgg"
+	"github.com/gin-gonic/gin"
 )
 
 func TestMemoSharesConcurrentCalls(t *testing.T) {
@@ -108,5 +115,71 @@ func TestMemoForgetsOnlyOldValues(t *testing.T) {
 	}
 	if v, _ := m.get(context.Background(), "k", fetch); v != 2 {
 		t.Errorf("got %d after forgetting, want a new fetch", v)
+	}
+}
+
+// When start.gg fails, the last good value stands in, even after a clear.
+func TestMemoFallsBackToTheLastValue(t *testing.T) {
+	ctx := context.Background()
+	m := newMemo[int](time.Minute)
+	if _, err := m.get(ctx, "k", func(context.Context) (int, error) { return 7, nil }); err != nil {
+		t.Fatal(err)
+	}
+	m.clear()
+	got, at, err := m.getAt(ctx, "k", func(context.Context) (int, error) { return 0, errors.New("429") })
+	if got != 7 || err != nil || time.Since(at) > time.Second {
+		t.Errorf("got %v, %v, %v; want the last value, 7", got, at, err)
+	}
+	if _, err := m.get(ctx, "other", func(context.Context) (int, error) { return 0, errors.New("429") }); err == nil {
+		t.Error("no error for a key never fetched")
+	}
+}
+
+// A fetch held up (start.gg's limit) doesn't hold up a page with something to show.
+func TestMemoDoesntWaitLongWithALastValue(t *testing.T) {
+	ctx := context.Background()
+	m := newMemo[int](-time.Second) // always refetches
+	if _, err := m.get(ctx, "k", func(context.Context) (int, error) { return 7, nil }); err != nil {
+		t.Fatal(err)
+	}
+	release := make(chan struct{})
+	defer close(release)
+	ctx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	got, err := m.get(ctx, "k", func(context.Context) (int, error) { <-release; return 8, nil })
+	if got != 7 || err != nil {
+		t.Errorf("got %v, %v; want the last value, 7", got, err)
+	}
+}
+
+// start.gg's limit is a 503 the page can explain, not a raw error.
+func TestServerErrorExplainsStartggsLimit(t *testing.T) {
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest(http.MethodPost, "/api/sets/start", nil)
+	serverError(c, "start set", fmt.Errorf("failed to fetch set: %w", startgg.ErrBusy))
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"busy":true`) {
+		t.Errorf("got %d %s, want a 503 that says start.gg is busy", w.Code, w.Body)
+	}
+}
+
+// A request reading several memos waits patience in all, not for each.
+func TestMemoPatienceIsShared(t *testing.T) {
+	ctx := context.Background()
+	a, b := newMemo[int](-time.Second), newMemo[int](-time.Second)
+	for _, m := range []*memo[int]{a, b} {
+		if _, err := m.get(ctx, "k", func(context.Context) (int, error) { return 7, nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	release := make(chan struct{})
+	defer close(release)
+	slow := func(context.Context) (int, error) { <-release; return 8, nil }
+	ctx = context.WithValue(ctx, patienceKey{}, time.Now().Add(100*time.Millisecond))
+	start := time.Now()
+	_, _ = a.get(ctx, "k", slow)
+	_, _ = b.get(ctx, "k", slow)
+	if waited := time.Since(start); waited > 300*time.Millisecond {
+		t.Errorf("waited %v for two slow memos, want one patience", waited)
 	}
 }

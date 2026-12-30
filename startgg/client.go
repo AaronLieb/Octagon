@@ -82,7 +82,7 @@ func (c keyChecker) MakeRequest(ctx context.Context, req *graphql.Request, resp 
 }
 
 func newClient(url, key string) graphql.Client {
-	return keyChecker{graphql.NewClient(url, &http.Client{
+	return limited{limiter: shared, Client: keyChecker{graphql.NewClient(url, &http.Client{
 		Transport: &authedTransport{
 			key: key,
 			wrapped: &http.Transport{
@@ -91,5 +91,5 @@ func newClient(url, key string) graphql.Client {
 			},
 		},
 		Timeout: 10 * time.Second,
-	})}
+	})}}
 }
