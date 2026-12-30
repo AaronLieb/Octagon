@@ -600,7 +600,7 @@ test('marks sets that are on stream, and those on its queue not called yet', asy
   getSets.mockResolvedValue(ok({ sets: [{ ...carol, stream }, { ...alice, stream }] }));
   renderReport();
   await tick(0);
-  expect(within(column(/Ready to call/)).getByTitle("On satellitesmash's stream queue, not called yet")).toHaveTextContent('satellitesmash · not called');
+  expect(within(column(/Ready to call/)).getByTitle("On satellitesmash's stream queue, not called yet")).toHaveTextContent('satellitesmash');
   expect(within(column(/Ready to call/)).queryByTitle('On stream')).not.toBeInTheDocument();
   expect(within(column(/In progress/)).getByTitle('On stream')).toHaveTextContent('satellitesmash');
 });
@@ -654,7 +654,7 @@ describe('bracket view', () => {
     expect(await screen.findByRole('heading', { name: `${side.title} R1` })).toBeInTheDocument();
   });
 
-  test('marks a set on stream LIVE only once called, and one not called yet as on the queue', async () => {
+  test('marks a set on stream LIVE only once called, and one not called yet greyed, clear of its Call button', async () => {
     const stream = { id: 5, name: 'neturtle' };
     getSets.mockResolvedValue(ok({
       sets: [],
@@ -665,11 +665,12 @@ describe('bracket view', () => {
     renderReport();
     await screen.findByRole('heading', { name: 'Bracket' });
     const card = (id: string) => document.querySelector(`[data-set="${id}"]`)!;
-    expect(within(card('w2') as HTMLElement).getByTitle("On neturtle's stream queue, not called yet")).toHaveTextContent('STREAM');
-    expect(within(card('w2') as HTMLElement).queryByText('LIVE')).not.toBeInTheDocument();
+    const queued = within(card('w2') as HTMLElement).getByTitle("On neturtle's stream queue, not called yet");
+    expect(queued).toHaveClass('queued');
+    // Its Call button covers the card's right side, so the marker moves left.
+    expect(card('w2').querySelector('.bk-card')).toHaveClass('has-call');
     fireEvent.click(within(screen.getByRole('group', { name: 'Event' })).getByRole('button', { name: 'Redemption Bracket' }));
-    expect(within(card('r1') as HTMLElement).getByText('LIVE')).toBeInTheDocument();
-    expect(within(card('r1') as HTMLElement).queryByText('STREAM')).not.toBeInTheDocument();
+    expect(within(card('r1') as HTMLElement).getByText('LIVE')).not.toHaveClass('queued');
   });
 
   test('Predictions shows who is expected in every empty slot, and stays on', async () => {

@@ -156,6 +156,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     const theirs = !!name && set.slots.some(slot => slot.player?.name === name);
     const className = [
       'bk-card', done && 'done', playing && 'playing', (callable || time || (set.stream && !done)) && 'has-side',
+      callable && toReport && 'has-call',
       theirs && 'theirs', isTarget && `found flash-${flash % 2}`, toReport && 'clickable',
     ].filter(Boolean).join(' ');
     const players = `${set.slots[0].player?.name ?? 'to be decided'} vs ${set.slots[1].player?.name ?? 'to be decided'}`;
@@ -166,7 +167,10 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
           <span className="bk-side">
             {set.stream && playing && <span className="bk-live" title={set.stream.name}>LIVE</span>}
             {set.stream && !done && !playing && (
-              <span className="bk-queued" title={`On ${set.stream.name}'s stream queue, not called yet`}>STREAM</span>
+              <span className="bk-live queued" title={`On ${set.stream.name}'s stream queue, not called yet`}>
+                {/* Beside a Call button there's only room for the dot. */}
+                {!(callable && toReport) && 'LIVE'}
+              </span>
             )}
             {time && <span className={`bk-time ${long ? 'long' : ''}`}>{time}</span>}
           </span>

@@ -319,23 +319,22 @@
   background: var(--live);
 }
 
-/* On a stream's queue, not called yet: the stream's colour, with a hollow dot. */
-.bk-queued {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--stream);
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+/* On a stream's queue, not called yet: the same marker, grey. */
+.bk-live.queued {
+  color: var(--text-muted);
 }
 
-.bk-queued::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border: 1px solid var(--stream);
-  border-radius: 50%;
+.bk-live.queued::before {
+  background: var(--text-muted);
+}
+
+/* The Call button covers the card's right side: its marks go left of it. */
+.bk-card.has-call .bk-side {
+  right: 64px;
+}
+
+.bk-card.has-call.has-side .bk-slot {
+  padding-right: 80px;
 }
 
 .bk-time {

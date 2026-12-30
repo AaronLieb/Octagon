@@ -344,14 +344,14 @@
   color: var(--stream);
 }
 
-/* On a stream's queue, but not called yet: outlined, with a hollow dot. */
+/* On a stream's queue, but not called yet: the same tag, grey. */
 .tag.stream.queued {
-  background-color: transparent;
-  box-shadow: inset 0 0 0 1px var(--stream);
+  background-color: var(--bg-tertiary);
+  color: var(--text-secondary);
 }
 
 .tag.stream.queued::before {
-  content: '○ ';
+  color: var(--text-muted);
 }
 
 .tag.redemption {
