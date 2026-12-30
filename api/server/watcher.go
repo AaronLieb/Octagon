@@ -1,11 +1,14 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/AaronLieb/octagon/characters"
+	"github.com/AaronLieb/octagon/played"
 	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
 )
@@ -48,8 +51,11 @@ type watcherStatus struct {
 	// ClipsOf is the set they are of.
 	ClipsOf int `json:"clipsOf,omitempty"`
 	// Replaying is set while replays play on stream.
-	Replaying bool      `json:"replaying,omitempty"`
-	At        time.Time `json:"at"`
+	Replaying bool `json:"replaying,omitempty"`
+	// CheckSides is set when the characters played don't tell who is on which
+	// side, and no TO has said: the stream page asks one to check.
+	CheckSides bool      `json:"checkSides,omitempty"`
+	At         time.Time `json:"at"`
 }
 
 // clipInfo is a clip the watcher saved, for a TO to play on stream.
@@ -91,11 +97,57 @@ type watchers struct {
 	replayed map[int]int           // by set: the game a TO said was replayed
 	picked   map[int][]int         // by stream: clips a TO picked to play, until the watcher hears
 	cleared  map[int]int           // by stream: a set whose clips a TO deleted, until the watcher hears
+	players  map[int][2]int        // by set: its players' start.gg IDs, entrant 1's first
+	guessed  map[int]sides         // by set: which way round its characters say the players are
 	now      func() time.Time
 }
 
+// sides is which way round a set's players are, as their characters say.
+type sides struct {
+	swapped, sure bool
+}
+
 func newWatchers() *watchers {
-	return &watchers{statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{}, now: time.Now}
+	return &watchers{
+		statuses: map[int]watcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{},
+		players: map[int][2]int{}, guessed: map[int]sides{}, now: time.Now,
+	}
+}
+
+// onStream notes the players of a set on stream, for the watcher's sides.
+func (w *watchers) onStream(setID int, players [2]int) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.players[setID] = players
+}
+
+// guess works out which way round a set's players are from the characters on
+// screen, from what each has played. It's only worked out until the set's
+// first game counts: after that the sides stay, unless a TO swaps them.
+func (w *watchers) guess(s watcherStatus) (sides, bool) {
+	if g, ok := w.guessed[s.SetID]; ok && len(s.Games) > 0 {
+		return g, true
+	}
+	players, ok := w.players[s.SetID]
+	if !ok || len(s.Games) > 0 {
+		return sides{}, false
+	}
+	var ids [2]int
+	for i, name := range s.Characters {
+		ids[i], _ = characters.GetCharacterID(name)
+	}
+	first, err1 := played.Of(players[0])
+	second, err2 := played.Of(players[1])
+	if err := errors.Join(err1, err2); err != nil {
+		log.Warn("Couldn't read the characters played", "err", err)
+	}
+	var g sides
+	g.swapped, g.sure = played.Sides(first, second, ids[0], ids[1])
+	if old, ok := w.guessed[s.SetID]; !ok || old != g {
+		log.Info("Sides from the characters", "set", s.SetID, "characters", s.Characters, "swapped", g.swapped, "sure", g.sure)
+	}
+	w.guessed[s.SetID] = g
+	return g, true
 }
 
 // watcherAnswer is what a TO has said about the watcher's set.
@@ -128,6 +180,10 @@ func (w *watchers) post(c *gin.Context) {
 	s.At = w.now()
 	if swapped, ok := w.swapped[s.SetID]; ok && s.SetID != 0 {
 		s.Swapped = swapped
+	} else if g, ok := w.guess(s); ok && s.SetID != 0 {
+		s.Swapped = g.swapped
+		// Asked once a game is on: the VS screen comes before.
+		s.CheckSides = !g.sure && (s.Playing || len(s.Games) > 0)
 	}
 	replayed := w.replayed[s.SetID]
 	if s.Unsure != 0 && s.Unsure == replayed {
@@ -188,7 +244,7 @@ func (w *watchers) swap(c *gin.Context) {
 	w.swapped[req.SetID] = req.Swapped
 	for id, s := range w.statuses {
 		if s.SetID == req.SetID {
-			s.Swapped = req.Swapped
+			s.Swapped, s.CheckSides = req.Swapped, false
 			w.statuses[id] = s
 		}
 	}

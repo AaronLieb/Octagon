@@ -11,6 +11,7 @@ import (
 
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/characters"
+	"github.com/AaronLieb/octagon/played"
 	"github.com/AaronLieb/octagon/startgg"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/tournament"
@@ -492,6 +493,9 @@ func (h *setsHandler) report(c *gin.Context) {
 	if req.DQ == 0 {
 		rememberCharacters(set, games)
 	}
+	if req.DQ == 0 && !req.Progress {
+		recordPlayed(set, games)
+	}
 	if req.Progress {
 		c.JSON(http.StatusOK, gin.H{"message": "Progress saved"})
 		return
@@ -513,6 +517,22 @@ func rememberCharacters(set tournament.Set, games []tournament.GameResult) {
 	for _, game := range games {
 		remember(set.Player1.ID, game.P1Char)
 		remember(set.Player2.ID, game.P2Char)
+	}
+}
+
+// recordPlayed adds a reported set's characters to what its players have
+// played, which the stream watcher tells their sides by. Only the final
+// report counts: a set counts once.
+func recordPlayed(set tournament.Set, games []tournament.GameResult) {
+	var record []played.Game
+	for _, g := range games {
+		record = append(record, played.Game{
+			Players:    [2]int{set.Player1.ID, set.Player2.ID},
+			Characters: [2]int{g.P1CharID, g.P2CharID},
+		})
+	}
+	if err := played.Record(set.ID, time.Now(), record); err != nil {
+		log.Warn("Couldn't save the characters played", "set", set.ID, "err", err)
 	}
 }
 

@@ -163,6 +163,31 @@ test('swaps sides', async () => {
   expect(within(onStream).getByTitle('On the left of the screen')).toHaveTextContent('Bob');
 });
 
+test("asks a TO to check the sides when the characters don't say who is who", async () => {
+  const unsure = { ...watching, playing: true, games: [], checkSides: true, characters: ['Palutena', 'Captain Falcon'] as [string, string] };
+  serve(page({ watcher: unsure }), page({ swapped: true, watcher: { ...unsure, swapped: true, checkSides: false } }));
+  render(<Stream />);
+  const needs = await screen.findByRole('region', { name: 'Needs you' });
+  expect(within(needs).getByRole('alert')).toHaveTextContent(
+    "Check the players' sidesWhat they've played before doesn't say who is who. The watcher has Alice as Palutena on the left and Bob as Captain Falcon on the right.");
+  await userEvent.click(within(needs).getByRole('button', { name: 'Swap sides' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/swap', body: { setId: 1, swapped: true } });
+  expect(within(needs).getByText(/All clear/)).toBeInTheDocument();
+});
+
+test("takes a TO's word that the sides are right", async () => {
+  serve(page({ watcher: { ...watching, playing: true, games: [], checkSides: true } }), page({ watcher: { ...watching, playing: true, games: [] } }));
+  render(<Stream />);
+  const needs = await screen.findByRole('region', { name: 'Needs you' });
+  // Without characters, just who is where.
+  expect(within(needs).getByRole('alert')).toHaveTextContent('The watcher has Alice on the left and Bob on the right.');
+  await userEvent.click(within(needs).getByRole('button', { name: "They're right" }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/swap', body: { setId: 1, swapped: false } });
+  expect(within(needs).getByText(/All clear/)).toBeInTheDocument();
+});
+
 test('finishes a set at its score', async () => {
   serve(page({ games: won(2, 1, 2) }));
   render(<Stream />);

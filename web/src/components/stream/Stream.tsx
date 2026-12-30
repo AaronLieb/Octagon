@@ -74,7 +74,8 @@ export function Stream() {
     act("Couldn't finish the set", () => post('/api/stream/finish', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 }));
 
   const swap = (set: Set, swapped: boolean) => {
-    update(v => ({ ...v, swapped }));
+    // A TO has said which way round they are: nothing left to check.
+    update(v => ({ ...v, swapped, watcher: v.watcher && { ...v.watcher, checkSides: false } }));
     act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped }));
   };
 
@@ -178,6 +179,8 @@ export function Stream() {
               watcher={value.watcher}
               onReport={game => setReporting(game || value.games.length + 1)}
               onReplayed={replayed}
+              swapped={value.swapped}
+              onSwap={swap}
             />
             <Replays
               watcher={value.watcher}

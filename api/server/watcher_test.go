@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AaronLieb/octagon/played"
 	"github.com/gin-gonic/gin"
 )
 
@@ -174,5 +175,66 @@ func TestWatcherClear(t *testing.T) {
 	serve(t, r, "POST", "/watchers", `{"streamId":5,"setId":100}`, http.StatusOK, &answer)
 	if answer.Clear != 0 {
 		t.Errorf("clear sent again: %+v", answer)
+	}
+}
+
+// The watcher's sides come from the characters on screen and what each player
+// has played: worked out until the set's first game counts, then kept unless a
+// TO swaps them. When the characters can't tell, the stream page asks a TO.
+func TestWatcherSidesFromCharacters(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("HOME", t.TempDir())
+	const fox, marth = 1286, 1304
+	main := played.Game{Players: [2]int{11, 22}, Characters: [2]int{fox, marth}}
+	if err := played.Record(1, time.Now(), []played.Game{main, main, main}); err != nil {
+		t.Fatal(err)
+	}
+	w := newWatchers()
+	r := gin.New()
+	r.POST("/watchers", w.post)
+	r.POST("/swap", w.swap)
+	post := func(body string) (watcherAnswer, watcherStatus) {
+		t.Helper()
+		var answer watcherAnswer
+		serve(t, r, "POST", "/watchers", body, http.StatusOK, &answer)
+		s, _ := w.status(5)
+		return answer, s
+	}
+
+	// Entrant 1 (Fox) is on the right.
+	w.onStream(100, [2]int{11, 22})
+	if answer, s := post(`{"streamId":5,"setId":100,"playing":true,"characters":["Marth","Fox"],"games":[]}`); !answer.Swapped || !w.sides(5, 100) || s.CheckSides {
+		t.Errorf("Marth vs Fox: answer %+v, status %+v", answer, s)
+	}
+	// Game 1 has counted: counterpicks don't move them.
+	if answer, _ := post(`{"streamId":5,"setId":100,"swapped":true,"characters":["Fox","Marth"],"games":[2]}`); !answer.Swapped {
+		t.Error("the sides moved after game 1")
+	}
+	// A TO's word stands.
+	serve(t, r, "POST", "/swap", `{"setId":100,"swapped":false}`, http.StatusOK, nil)
+	if answer, _ := post(`{"streamId":5,"setId":100,"swapped":true,"characters":["Marth","Fox"],"games":[]}`); answer.Swapped {
+		t.Error("the characters overrode a TO")
+	}
+
+	// Two players never seen: as listed, and a TO is asked, once a game is on.
+	w.onStream(200, [2]int{33, 44})
+	if answer, s := post(`{"streamId":5,"setId":200,"characters":["Marth","Fox"],"games":[]}`); answer.Swapped || s.CheckSides {
+		t.Errorf("on the VS screen: answer %+v, status %+v", answer, s)
+	}
+	if _, s := post(`{"streamId":5,"setId":200,"playing":true,"characters":["Marth","Fox"],"games":[]}`); !s.CheckSides {
+		t.Error("a TO wasn't asked to check the sides")
+	}
+	// The TO says they're right.
+	serve(t, r, "POST", "/swap", `{"setId":200,"swapped":false}`, http.StatusOK, nil)
+	if s, _ := w.status(5); s.CheckSides {
+		t.Error("still asking once a TO said")
+	}
+	if _, s := post(`{"streamId":5,"setId":200,"playing":true,"characters":["Marth","Fox"],"games":[1]}`); s.CheckSides || s.Swapped {
+		t.Errorf("after the TO said: %+v", s)
+	}
+
+	// A set whose players aren't known is left as the watcher has it.
+	if answer, s := post(`{"streamId":5,"setId":300,"playing":true,"characters":["Marth","Fox"],"games":[]}`); answer.Swapped || s.CheckSides {
+		t.Errorf("unknown players: answer %+v, status %+v", answer, s)
 	}
 }

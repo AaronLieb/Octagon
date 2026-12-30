@@ -15,6 +15,7 @@ import (
 	"github.com/AaronLieb/octagon/cache"
 	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/conflicts"
+	"github.com/AaronLieb/octagon/played"
 	startggprod "github.com/AaronLieb/octagon/startgg/prod"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 	"github.com/gin-gonic/gin"
@@ -387,6 +388,34 @@ func TestReportSet(t *testing.T) {
 		if got, _ := cache.GetPlayerCharacter(id); got != want {
 			t.Errorf("remembered %q for player %d, want %q", got, id, want)
 		}
+	}
+}
+
+// A reported set's characters count towards what its players have played,
+// which the stream watcher tells their sides by; saving progress doesn't, as
+// a set counts once.
+func TestReportSetRecordsCharactersPlayed(t *testing.T) {
+	setup(t, handlers{
+		"GetReportableSet": startggtest.JSON(`{"set":` + setNode(100, 2) + `}`),
+		"SaveSetProgress":  startggtest.JSON(`{}`),
+		"ReportSet":        startggtest.JSON(`{}`),
+	})
+	games := `[{"winner":2,"p1Char":"Mario","p2Char":"Fox"},{"winner":2,"p1Char":"Mario","p2Char":"Fox"}]`
+	known := func(player int) bool {
+		odds, err := played.Of(player)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return odds.Known()
+	}
+	request(t, "POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"progress":true,"games":`+games+`}`, http.StatusOK, nil)
+	if known(1) {
+		t.Error("saving progress counted the set")
+	}
+	request(t, "POST", "/api/sets/report", `{"setId":100,"entrant1":11,"entrant2":22,"games":`+games+`}`, http.StatusOK, nil)
+	mario, _ := played.Of(1)
+	if !mario.Known() || mario.Chance(1302) <= mario.Chance(1286) {
+		t.Error("player 1's Mario wasn't counted")
 	}
 }
 

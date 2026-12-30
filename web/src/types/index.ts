@@ -65,6 +65,8 @@ export interface WatcherStatus {
   clipsOf?: number;
   /** Replays are playing on stream. */
   replaying?: boolean;
+  /** The characters don't say who is on which side, and no TO has: one should check. */
+  checkSides?: boolean;
 }
 
 /** A moment of the set on stream the watcher saved, to replay. */

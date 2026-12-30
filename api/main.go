@@ -6,6 +6,7 @@ import (
 
 	"github.com/AaronLieb/octagon/api/server"
 	"github.com/AaronLieb/octagon/cache"
+	"github.com/AaronLieb/octagon/played"
 	"github.com/charmbracelet/log"
 	"github.com/joho/godotenv"
 )
@@ -18,6 +19,17 @@ func main() {
 
 	db := cache.Open()
 	defer db.Close()
+
+	// What everyone has played, for the stream watcher to tell who is on
+	// which side: the Octagons downloaded for the awards not counted yet.
+	go func() {
+		n, err := played.Import()
+		if err != nil {
+			log.Warn("Couldn't read the characters played in past Octagons", "err", err)
+			return
+		}
+		log.Info("Counted the characters played in past Octagons", "sets", n)
+	}()
 
 	port := os.Getenv("PORT")
 	if port == "" {

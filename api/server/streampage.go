@@ -123,6 +123,7 @@ func (h *streamHandler) get(c *gin.Context) {
 		current = &s
 		response := newSetResponse(s)
 		out.Current = &response
+		h.watchers.onStream(s.ID, [2]int{s.Player1.ID, s.Player2.ID})
 		out.Swapped = h.watchers.sides(out.StreamID, s.ID)
 		if s.State == tournament.StateInProgress {
 			games, err := h.sets.games.get(ctx, strconv.Itoa(s.ID), func(ctx context.Context) ([]tournament.GameResult, error) {
