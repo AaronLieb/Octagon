@@ -150,6 +150,10 @@ func (l *limiter) wait(ctx context.Context, urgent bool) error {
 func (l *limiter) refused() time.Duration {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// Refused while paused, it was sent with the request that started the pause: it doesn't pause again.
+	if wait := time.Until(l.pausedUntil); wait > 0 {
+		return wait
+	}
 	if l.pause == 0 || time.Since(l.pausedUntil) > l.window {
 		l.pause = l.pauseFor
 	}

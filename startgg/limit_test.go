@@ -132,10 +132,32 @@ func TestLimitedSendsARefusedRequestAgain(t *testing.T) {
 
 func TestLimitedPausesLongerEachRefusal(t *testing.T) {
 	l := testLimiter(10, 10, time.Second)
-	if a, b, c := l.refused(), l.refused(), l.refused(); a != 50*time.Millisecond || b != 100*time.Millisecond || c != 200*time.Millisecond {
+	refusedAfterPause := func() time.Duration {
+		l.pausedUntil = time.Now()
+		return l.refused()
+	}
+	if a, b, c := refusedAfterPause(), refusedAfterPause(), refusedAfterPause(); a != 50*time.Millisecond || b != 100*time.Millisecond || c != 200*time.Millisecond {
 		t.Errorf("pauses = %v %v %v, want doubling", a, b, c)
 	}
 	if !l.busy() {
 		t.Error("not busy while paused")
+	}
+}
+
+// Requests sent together and refused together pause once, not once each.
+func TestLimiterPausesOnceForRequestsRefusedTogether(t *testing.T) {
+	l := testLimiter(10, 10, time.Second)
+	start := time.Now()
+	for range 3 {
+		if pause := l.refused(); pause > 50*time.Millisecond {
+			t.Errorf("paused for %v, want at most the first refusal's 50ms", pause)
+		}
+	}
+	if until := l.pausedUntil.Sub(start); until > 60*time.Millisecond {
+		t.Errorf("paused until %v after the refusals, want 50ms", until)
+	}
+	l.pausedUntil = time.Now()
+	if pause := l.refused(); pause != 100*time.Millisecond {
+		t.Errorf("refused again after the pause: paused %v, want 100ms", pause)
 	}
 }
