@@ -22,6 +22,9 @@ export function predictor(sets: BracketSet[]) {
 
   const playerIn = (set: BracketSet, slot: BracketSlot): Seeded | undefined => {
     if (slot.player) return actual(slot);
+    // start.gg says which pool set's winner or loser plays here.
+    const source = slot.fromSet ? byId.get(slot.fromSet) : undefined;
+    if (source) return outcome(source)[slot.fromLoser ? 1 : 0];
     if (slot.seedId && fromPools().has(slot.seedId)) return fromPools().get(slot.seedId);
     const from = slot.from ? byId.get(slot.from) : undefined;
     if (!from) {
@@ -52,6 +55,16 @@ export function predictor(sets: BracketSet[]) {
     const bySeed = (a: Seeded, b: Seeded) => seedOf(a) - seedOf(b);
     const numeric = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });
     const top = sets.filter(s => !s.pool);
+    // Where start.gg says a slot's player comes from. The rest is guessed below.
+    const known = new Set<string>();
+    top.forEach(s => s.slots.forEach(slot => {
+      const key = slot.seedId ?? slot.from;
+      const source = slot.fromSet ? byId.get(slot.fromSet) : undefined;
+      if (!key || !source) return;
+      known.add(key);
+      sources.set(key, source.id);
+      pooled!.set(key, outcome(source)[slot.fromLoser ? 1 : 0]);
+    }));
     const ids = Array.from(new Set(top.flatMap(s => s.slots.map(slot => slot.seedId))))
       .filter((id): id is string => !!id)
       .sort(numeric);
@@ -94,6 +107,7 @@ export function predictor(sets: BracketSet[]) {
       return [...through, ...rest.map(player => ({ set: undefined, player }))];
     });
     const take = (id: string, pool: number, place: number) => {
+      if (known.has(id)) return;
       const exit = exits[pool][place];
       pooled!.set(id, exit?.player);
       if (exit?.set) sources.set(id, exit.set.id);

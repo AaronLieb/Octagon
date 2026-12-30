@@ -178,6 +178,10 @@ type bracketSlot struct {
 	From     string  `json:"from,omitempty"`     // the set whose winner or loser plays here
 	SeedID   string  `json:"seedId,omitempty"`   // for a Top 16's slot: the seed whose player plays here
 	FromPool string  `json:"fromPool,omitempty"` // like "Pool 1", for a Top 16's slot
+	// FromSet is the pool set whose winner, or loser if FromLoser, plays in a
+	// Top 16's slot, as start.gg has it.
+	FromSet   string `json:"fromSet,omitempty"`
+	FromLoser bool   `json:"fromLoser,omitempty"`
 }
 
 func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
@@ -197,7 +201,8 @@ func bracketResult(sets []tournament.BracketSet) []bracketSetResult {
 			r.Stream = &set.Stream
 		}
 		for j, slot := range set.Slots {
-			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, SeedID: slot.SeedID, FromPool: slot.FromPool}
+			r.Slots[j] = bracketSlot{Entrant: slot.Entrant, Seed: slot.Seed, From: slot.From, SeedID: slot.SeedID, FromPool: slot.FromPool,
+				FromSet: slot.FromSet, FromLoser: slot.FromLoser}
 			if slot.Player.ID != 0 {
 				r.Slots[j].Player = &player{Name: slot.Player.Name, ID: slot.Player.ID}
 			}

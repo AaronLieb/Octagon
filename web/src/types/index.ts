@@ -244,6 +244,9 @@ export interface BracketSlot {
   from?: string; // the set whose winner, or loser, plays here
   seedId?: string; // for a Top 16's slot: the seed whose player plays here
   fromPool?: string; // like "Pool 1", for a Top 16's slot
+  /** The pool set whose winner, or loser if fromLoser, plays in a Top 16's slot, as start.gg has it. */
+  fromSet?: string;
+  fromLoser?: boolean;
 }
 
 /** A set as start.gg lays out the bracket, with or without players yet. */

@@ -561,3 +561,44 @@ query GetEventSeeds($slug: String) {
     }
   }
 }
+
+# Where each of an event's sets sends its winner and loser in a later phase,
+# like a pool's to a Top 16: the seeds they become there.
+query GetSetProgressions($slug: String, $page: Int) {
+  event(slug: $slug) {
+    sets(page: $page, perPage: 100) {
+      pageInfo {
+        totalPages
+      }
+      nodes {
+        id
+        winnerProgressionSeed {
+          id
+        }
+        loserProgressionSeed {
+          id
+        }
+      }
+    }
+  }
+}
+
+# A phase group's sets with a bye, which other queries leave out, and the
+# seeds they hold: a Top 16's losers side starts with them. Filtered, so
+# start.gg may answer from older data, but this is only the bracket's shape.
+query GetByeSets($phaseGroupId: ID, $page: Int) {
+  phaseGroup(id: $phaseGroupId) {
+    sets(page: $page, perPage: 100, filters: {showByes: true}) {
+      pageInfo {
+        totalPages
+      }
+      nodes {
+        id
+        slots {
+          prereqType
+          prereqId
+        }
+      }
+    }
+  }
+}

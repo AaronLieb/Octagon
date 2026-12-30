@@ -157,3 +157,28 @@ func AllSeeds(ctx context.Context, eventSlug string) (ID, []Seed, error) {
 	})
 	return phaseID, seeds, err
 }
+
+// AllSetProgressions returns where each of an event's sets sends its winner
+// and loser in a later phase.
+func AllSetProgressions(ctx context.Context, eventSlug string) ([]GetSetProgressionsEventSetsSetConnectionNodesSet, error) {
+	return collectPages(func(page int) ([]GetSetProgressionsEventSetsSetConnectionNodesSet, int, error) {
+		resp, err := GetSetProgressions(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		s := resp.Event.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+}
+
+// AllByeSets returns a phase group's sets, those with a bye included.
+func AllByeSets(ctx context.Context, phaseGroupID ID) ([]GetByeSetsPhaseGroupSetsSetConnectionNodesSet, error) {
+	return collectPages(func(page int) ([]GetByeSetsPhaseGroupSetsSetConnectionNodesSet, int, error) {
+		resp, err := GetByeSets(ctx, phaseGroupID, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		s := resp.PhaseGroup.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+}

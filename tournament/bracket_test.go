@@ -104,6 +104,57 @@ func TestSeeds(t *testing.T) {
 	}
 }
 
+// A Top 16's slots name the pool set their player comes from, as start.gg has
+// it: through a seed, or a bye set it doesn't list. #200's, where half of the
+// first losers sets' sources were guessed wrong without it.
+func TestSeedsSayWhichPoolSetFeedsEachSlot(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{
+		"GetEventSeeds": startggtest.JSON(`{"event":{"phases":[{"name":"Pools","phaseOrder":1,"seeds":{"nodes":[]}},{"name":"Top 16","phaseOrder":2,"seeds":{"nodes":[]}}]}}`),
+		"GetSetProgressions": startggtest.JSON(`{"event":{"sets":{"pageInfo":{"totalPages":1},"nodes":[
+			{"id":111441786,"winnerProgressionSeed":{"id":43140009},"loserProgressionSeed":{"id":43140023}},
+			{"id":111441817,"winnerProgressionSeed":{"id":43140017},"loserProgressionSeed":null},
+			{"id":111441779,"winnerProgressionSeed":null,"loserProgressionSeed":null}]}}}`),
+		"GetEventPhaseGroups": startggtest.JSON(`{"event":{"phases":[{"id":1,"name":"Pools","phaseGroups":{"nodes":[{"id":10},{"id":11}]}},{"id":2,"name":"Top 16","phaseGroups":{"nodes":[{"id":3571383}]}}]}}`),
+		"GetByeSets": startggtest.JSON(`{"phaseGroup":{"sets":{"pageInfo":{"totalPages":1},"nodes":[
+			{"id":"preview_3571383_-2_0","slots":[{"prereqType":"seed","prereqId":"43140017"},{"prereqType":"bye","prereqId":"preview_3571383_-1_0"}]},
+			{"id":"preview_3571383_-2_5","slots":[{"prereqType":"seed","prereqId":"43140023"},{"prereqType":"bye","prereqId":"preview_3571383_-1_5"}]}]}}}`),
+	})
+	seeds, err := FetchSeeds(context.Background(), "e")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := seeds.Apply([]BracketSet{
+		{Slots: [2]BracketSlot{{SeedID: "43140009"}, {SeedID: "43140099"}}},
+		{Slots: [2]BracketSlot{{From: "preview_3571383_-2_0"}, {From: "preview_3571383_-2_5"}}},
+	})
+	want := [][2]BracketSlot{
+		{{SeedID: "43140009", FromSet: "111441786"}, {SeedID: "43140099"}},
+		{{From: "preview_3571383_-2_0", FromSet: "111441817"}, {From: "preview_3571383_-2_5", FromSet: "111441786", FromLoser: true}},
+	}
+	for i := range want {
+		if got[i].Slots != want[i] {
+			t.Errorf("set %d: slots %+v, want %+v", i, got[i].Slots, want[i])
+		}
+	}
+	// Only the later phase's byes are read.
+	if calls := fake.Calls("GetByeSets"); len(calls) != 1 || calls[0].Vars["phaseGroupId"] != float64(3571383) {
+		t.Errorf("bye requests: %+v", calls)
+	}
+}
+
+// A bracket of one phase has no pools to come from: nothing more is read.
+func TestSeedsOfOnePhaseReadNoMore(t *testing.T) {
+	fake := startggtest.Install(t, map[string]startggtest.Handler{
+		"GetEventSeeds": startggtest.JSON(`{"event":{"phases":[{"name":"Bracket","phaseOrder":1,"seeds":{"nodes":[]}}]}}`),
+	})
+	if _, err := FetchSeeds(context.Background(), "e"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(fake.Calls("GetSetProgressions")) + len(fake.Calls("GetByeSets")); n != 0 {
+		t.Errorf("%d more requests", n)
+	}
+}
+
 // Regression: a Top 16's losers side starts with sets of a player and a bye,
 // which start.gg doesn't list, and it named the round after them "Losers
 // Round 1". A pool's first losers round, fed by a listed set, keeps its name.

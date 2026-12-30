@@ -117,6 +117,90 @@ func (v *GenerateRegistrationTokenResponse) GetGenerateRegistrationToken() strin
 	return v.GenerateRegistrationToken
 }
 
+// GetByeSetsPhaseGroup includes the requested fields of the GraphQL type PhaseGroup.
+// The GraphQL type's documentation follows.
+//
+// A group within a phase
+type GetByeSetsPhaseGroup struct {
+	// Paginated sets on this phaseGroup
+	Sets GetByeSetsPhaseGroupSetsSetConnection `json:"sets"`
+}
+
+// GetSets returns GetByeSetsPhaseGroup.Sets, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroup) GetSets() GetByeSetsPhaseGroupSetsSetConnection { return v.Sets }
+
+// GetByeSetsPhaseGroupSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
+type GetByeSetsPhaseGroupSetsSetConnection struct {
+	PageInfo GetByeSetsPhaseGroupSetsSetConnectionPageInfo   `json:"pageInfo"`
+	Nodes    []GetByeSetsPhaseGroupSetsSetConnectionNodesSet `json:"nodes"`
+}
+
+// GetPageInfo returns GetByeSetsPhaseGroupSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnection) GetPageInfo() GetByeSetsPhaseGroupSetsSetConnectionPageInfo {
+	return v.PageInfo
+}
+
+// GetNodes returns GetByeSetsPhaseGroupSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnection) GetNodes() []GetByeSetsPhaseGroupSetsSetConnectionNodesSet {
+	return v.Nodes
+}
+
+// GetByeSetsPhaseGroupSetsSetConnectionNodesSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type GetByeSetsPhaseGroupSetsSetConnectionNodesSet struct {
+	Id interface{} `json:"id"`
+	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
+	Slots []GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot `json:"slots"`
+}
+
+// GetId returns GetByeSetsPhaseGroupSetsSetConnectionNodesSet.Id, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnectionNodesSet) GetId() interface{} { return v.Id }
+
+// GetSlots returns GetByeSetsPhaseGroupSetsSetConnectionNodesSet.Slots, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnectionNodesSet) GetSlots() []GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot {
+	return v.Slots
+}
+
+// GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
+// The GraphQL type's documentation follows.
+//
+// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
+type GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot struct {
+	// Describes where the entity in this slot comes from.
+	PrereqType string `json:"prereqType"`
+	// Pairs with prereqType, is the ID of the prereq.
+	PrereqId string `json:"prereqId"`
+}
+
+// GetPrereqType returns GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot.PrereqType, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot) GetPrereqType() string {
+	return v.PrereqType
+}
+
+// GetPrereqId returns GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot.PrereqId, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnectionNodesSetSlotsSetSlot) GetPrereqId() string {
+	return v.PrereqId
+}
+
+// GetByeSetsPhaseGroupSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetByeSetsPhaseGroupSetsSetConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetByeSetsPhaseGroupSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetByeSetsPhaseGroupSetsSetConnectionPageInfo) GetTotalPages() int { return v.TotalPages }
+
+// GetByeSetsResponse is returned by GetByeSets on success.
+type GetByeSetsResponse struct {
+	// Returns a phase group given its id
+	PhaseGroup GetByeSetsPhaseGroup `json:"phaseGroup"`
+}
+
+// GetPhaseGroup returns GetByeSetsResponse.PhaseGroup, and is useful for accessing the field via an interface.
+func (v *GetByeSetsResponse) GetPhaseGroup() GetByeSetsPhaseGroup { return v.PhaseGroup }
+
 // GetCurrentUserCurrentUser includes the requested fields of the GraphQL type User.
 // The GraphQL type's documentation follows.
 //
@@ -1341,6 +1425,102 @@ type GetSetGamesSetGamesGameSelectionsGameSelectionEntrant struct {
 // GetId returns GetSetGamesSetGamesGameSelectionsGameSelectionEntrant.Id, and is useful for accessing the field via an interface.
 func (v *GetSetGamesSetGamesGameSelectionsGameSelectionEntrant) GetId() interface{} { return v.Id }
 
+// GetSetProgressionsEvent includes the requested fields of the GraphQL type Event.
+// The GraphQL type's documentation follows.
+//
+// An event in a tournament
+type GetSetProgressionsEvent struct {
+	// Paginated sets for this Event
+	Sets GetSetProgressionsEventSetsSetConnection `json:"sets"`
+}
+
+// GetSets returns GetSetProgressionsEvent.Sets, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEvent) GetSets() GetSetProgressionsEventSetsSetConnection { return v.Sets }
+
+// GetSetProgressionsEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
+type GetSetProgressionsEventSetsSetConnection struct {
+	PageInfo GetSetProgressionsEventSetsSetConnectionPageInfo   `json:"pageInfo"`
+	Nodes    []GetSetProgressionsEventSetsSetConnectionNodesSet `json:"nodes"`
+}
+
+// GetPageInfo returns GetSetProgressionsEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnection) GetPageInfo() GetSetProgressionsEventSetsSetConnectionPageInfo {
+	return v.PageInfo
+}
+
+// GetNodes returns GetSetProgressionsEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnection) GetNodes() []GetSetProgressionsEventSetsSetConnectionNodesSet {
+	return v.Nodes
+}
+
+// GetSetProgressionsEventSetsSetConnectionNodesSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type GetSetProgressionsEventSetsSetConnectionNodesSet struct {
+	Id interface{} `json:"id"`
+	// The progression seed that the winner of this set will be placed into (if applicable)
+	WinnerProgressionSeed GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed `json:"winnerProgressionSeed"`
+	// The progression seed that the loser of this set will be placed into (if applicable)
+	LoserProgressionSeed GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed `json:"loserProgressionSeed"`
+}
+
+// GetId returns GetSetProgressionsEventSetsSetConnectionNodesSet.Id, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionNodesSet) GetId() interface{} { return v.Id }
+
+// GetWinnerProgressionSeed returns GetSetProgressionsEventSetsSetConnectionNodesSet.WinnerProgressionSeed, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionNodesSet) GetWinnerProgressionSeed() GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed {
+	return v.WinnerProgressionSeed
+}
+
+// GetLoserProgressionSeed returns GetSetProgressionsEventSetsSetConnectionNodesSet.LoserProgressionSeed, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionNodesSet) GetLoserProgressionSeed() GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed {
+	return v.LoserProgressionSeed
+}
+
+// GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed includes the requested fields of the GraphQL type Seed.
+// The GraphQL type's documentation follows.
+//
+// A seed for an entrant
+type GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed.Id, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionNodesSetLoserProgressionSeed) GetId() interface{} {
+	return v.Id
+}
+
+// GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed includes the requested fields of the GraphQL type Seed.
+// The GraphQL type's documentation follows.
+//
+// A seed for an entrant
+type GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed struct {
+	Id interface{} `json:"id"`
+}
+
+// GetId returns GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed.Id, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionNodesSetWinnerProgressionSeed) GetId() interface{} {
+	return v.Id
+}
+
+// GetSetProgressionsEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type GetSetProgressionsEventSetsSetConnectionPageInfo struct {
+	TotalPages int `json:"totalPages"`
+}
+
+// GetTotalPages returns GetSetProgressionsEventSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsEventSetsSetConnectionPageInfo) GetTotalPages() int { return v.TotalPages }
+
+// GetSetProgressionsResponse is returned by GetSetProgressions on success.
+type GetSetProgressionsResponse struct {
+	// Returns an event given its id or slug
+	Event GetSetProgressionsEvent `json:"event"`
+}
+
+// GetEvent returns GetSetProgressionsResponse.Event, and is useful for accessing the field via an interface.
+func (v *GetSetProgressionsResponse) GetEvent() GetSetProgressionsEvent { return v.Event }
+
 // GetSetsEvent includes the requested fields of the GraphQL type Event.
 // The GraphQL type's documentation follows.
 //
@@ -2494,6 +2674,18 @@ func (v *__GenerateRegistrationTokenInput) GetEventId() interface{} { return v.E
 // GetUserId returns __GenerateRegistrationTokenInput.UserId, and is useful for accessing the field via an interface.
 func (v *__GenerateRegistrationTokenInput) GetUserId() interface{} { return v.UserId }
 
+// __GetByeSetsInput is used internally by genqlient
+type __GetByeSetsInput struct {
+	PhaseGroupId interface{} `json:"phaseGroupId"`
+	Page         int         `json:"page"`
+}
+
+// GetPhaseGroupId returns __GetByeSetsInput.PhaseGroupId, and is useful for accessing the field via an interface.
+func (v *__GetByeSetsInput) GetPhaseGroupId() interface{} { return v.PhaseGroupId }
+
+// GetPage returns __GetByeSetsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetByeSetsInput) GetPage() int { return v.Page }
+
 // __GetEntrantByNameInput is used internally by genqlient
 type __GetEntrantByNameInput struct {
 	Slug string `json:"slug"`
@@ -2621,6 +2813,18 @@ type __GetSetGamesInput struct {
 
 // GetSetId returns __GetSetGamesInput.SetId, and is useful for accessing the field via an interface.
 func (v *__GetSetGamesInput) GetSetId() interface{} { return v.SetId }
+
+// __GetSetProgressionsInput is used internally by genqlient
+type __GetSetProgressionsInput struct {
+	Slug string `json:"slug"`
+	Page int    `json:"page"`
+}
+
+// GetSlug returns __GetSetProgressionsInput.Slug, and is useful for accessing the field via an interface.
+func (v *__GetSetProgressionsInput) GetSlug() string { return v.Slug }
+
+// GetPage returns __GetSetProgressionsInput.Page, and is useful for accessing the field via an interface.
+func (v *__GetSetProgressionsInput) GetPage() int { return v.Page }
 
 // __GetSetsForEntrantInput is used internally by genqlient
 type __GetSetsForEntrantInput struct {
@@ -2840,6 +3044,61 @@ func GenerateRegistrationToken(
 	}
 
 	data_ = &GenerateRegistrationTokenResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetByeSets.
+const GetByeSets_Operation = `
+query GetByeSets ($phaseGroupId: ID, $page: Int) {
+	phaseGroup(id: $phaseGroupId) {
+		sets(page: $page, perPage: 100, filters: {showByes:true}) {
+			pageInfo {
+				totalPages
+			}
+			nodes {
+				id
+				slots {
+					prereqType
+					prereqId
+				}
+			}
+		}
+	}
+}
+`
+
+// A phase group's sets with a bye, which other queries leave out, and the
+// seeds they hold: a Top 16's losers side starts with them. Filtered, so
+// start.gg may answer from older data, but this is only the bracket's shape.
+func GetByeSets(
+	ctx_ context.Context,
+	phaseGroupId interface{},
+	page int,
+) (data_ *GetByeSetsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetByeSets",
+		Query:  GetByeSets_Operation,
+		Variables: &__GetByeSetsInput{
+			PhaseGroupId: phaseGroupId,
+			Page:         page,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetByeSetsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -3624,6 +3883,62 @@ func GetSetGames(
 	}
 
 	data_ = &GetSetGamesResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by GetSetProgressions.
+const GetSetProgressions_Operation = `
+query GetSetProgressions ($slug: String, $page: Int) {
+	event(slug: $slug) {
+		sets(page: $page, perPage: 100) {
+			pageInfo {
+				totalPages
+			}
+			nodes {
+				id
+				winnerProgressionSeed {
+					id
+				}
+				loserProgressionSeed {
+					id
+				}
+			}
+		}
+	}
+}
+`
+
+// Where each of an event's sets sends its winner and loser in a later phase,
+// like a pool's to a Top 16: the seeds they become there.
+func GetSetProgressions(
+	ctx_ context.Context,
+	slug string,
+	page int,
+) (data_ *GetSetProgressionsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "GetSetProgressions",
+		Query:  GetSetProgressions_Operation,
+		Variables: &__GetSetProgressionsInput{
+			Slug: slug,
+			Page: page,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &GetSetProgressionsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

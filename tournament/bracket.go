@@ -45,6 +45,10 @@ type BracketSlot struct {
 	// Top 16; FromPool is then where that player comes from, like "Pool 1".
 	SeedID   string
 	FromPool string
+	// FromSet is the earlier phase's set whose winner, or loser if FromLoser,
+	// plays here, as start.gg has it: through a seed, or a bye it doesn't list.
+	FromSet   string
+	FromLoser bool
 }
 
 // bracketSets reads every set of an event, for drawing its bracket.
@@ -121,6 +125,13 @@ func parseScores(display string, tags [2]string) [2]string {
 type Seeds struct {
 	byEntrant map[int]int       // entrant → seed in the first phase
 	fromPool  map[string]string // seed ID → the pool its player comes from
+	feeds     map[string]feed   // seed ID, or bye set ID → the set its player comes from
+}
+
+// feed is the set a later phase's slot takes its player from.
+type feed struct {
+	set   string
+	loser bool
 }
 
 // FetchSeeds reads an event's seeds from start.gg. A phase's first 100 are
@@ -130,7 +141,7 @@ func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 	if err != nil {
 		return Seeds{}, fmt.Errorf("failed to fetch seeds: %w", err)
 	}
-	seeds := Seeds{byEntrant: map[int]int{}, fromPool: map[string]string{}}
+	seeds := Seeds{byEntrant: map[int]int{}, fromPool: map[string]string{}, feeds: map[string]feed{}}
 	phases := resp.Event.Phases
 	first := -1
 	for i, phase := range phases {
@@ -168,7 +179,57 @@ func FetchSeeds(ctx context.Context, eventSlug string) (Seeds, error) {
 			}
 		}
 	}
+	if len(phases) > 1 {
+		// Exactly which set each later slot takes its player from. Without it the
+		// bracket view guesses, by seed.
+		if err := seeds.readFeeds(ctx, eventSlug, phases[first].Name); err != nil {
+			log.Warn("Couldn't read where the pools' players go", "event", eventSlug, "err", err)
+		}
+	}
 	return seeds, nil
+}
+
+// readFeeds reads where each set of an earlier phase sends its winner and
+// loser in a later one, like a pool's to a Top 16: into a seed, which a set
+// takes, or a bye set start.gg leaves out of its lists, which a set takes from.
+// On #200, half of the Top 16's first losers sets were guessed wrong without it.
+func (s Seeds) readFeeds(ctx context.Context, eventSlug, firstPhase string) error {
+	progressions, err := startgg.AllSetProgressions(ctx, eventSlug)
+	if err != nil {
+		return fmt.Errorf("progressions: %w", err)
+	}
+	for _, set := range progressions {
+		id := startgg.ToString(set.Id)
+		if seed := set.WinnerProgressionSeed.Id; seed != nil {
+			s.feeds[startgg.ToString(seed)] = feed{set: id}
+		}
+		if seed := set.LoserProgressionSeed.Id; seed != nil {
+			s.feeds[startgg.ToString(seed)] = feed{set: id, loser: true}
+		}
+	}
+	groups, err := startgg.GetEventPhaseGroups(ctx, eventSlug)
+	if err != nil {
+		return fmt.Errorf("phase groups: %w", err)
+	}
+	for _, phase := range groups.Event.Phases {
+		if phase.Name == firstPhase {
+			continue
+		}
+		for _, group := range phase.PhaseGroups.Nodes {
+			sets, err := startgg.AllByeSets(ctx, group.Id)
+			if err != nil {
+				return fmt.Errorf("byes of %s: %w", phase.Name, err)
+			}
+			for _, set := range sets {
+				for _, slot := range set.Slots {
+					if f, ok := s.feeds[slot.PrereqId]; ok && slot.PrereqType == "seed" {
+						s.feeds[startgg.ToString(set.Id)] = f
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // Apply returns the sets with each player's seed, and where each slot of a
@@ -183,6 +244,11 @@ func (s Seeds) Apply(sets []BracketSet) []BracketSet {
 			}
 			if slot.SeedID != "" {
 				slot.FromPool = s.fromPool[slot.SeedID]
+			}
+			for _, key := range []string{slot.SeedID, slot.From} {
+				if f, ok := s.feeds[key]; ok && key != "" {
+					slot.FromSet, slot.FromLoser = f.set, f.loser
+				}
 			}
 		}
 		out[i] = set

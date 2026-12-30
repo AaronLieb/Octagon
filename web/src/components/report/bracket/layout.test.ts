@@ -128,3 +128,25 @@ test("never puts a later phase's first sets on top of each other (#200)", () => 
     expect(Math.max(...section.sets.map(p => p.y + SET_H))).toBeLessThanOrEqual(section.height);
   }
 });
+
+// #200: each of the Top 16's first losers sets takes the winner of one pool
+// losers set, as start.gg says (fromSet), and sits level with it, joined by a
+// line straight across. Guessed, half were joined to two pool sets, half to none.
+test("joins each of a Top 16's first losers sets to the one pool set it takes from (#200)", () => {
+  const sets = require('./octagon200.json');
+  const predicted = predictor(sets);
+  const losers = layoutBracket(sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined).find(s => s.side === 'losers')!;
+  const first = losers.sets.filter(p => p.set.phase === 'Top 16' && p.set.round === -3);
+  expect(first).toHaveLength(4);
+  for (const { set, x } of first) {
+    const pool = set.slots.map(slot => slot.fromSet).filter(id => losers.sets.some(p => p.set.id === id));
+    expect(pool).toHaveLength(1);
+    const cy = centre(losers, set.id);
+    expect(cy).toBe(centre(losers, pool[0]!));
+    // One line in, flat.
+    const into = losers.lines.filter(l => l.h === 1 && l.x + l.w === x && l.y === Math.round(cy));
+    expect(into).toHaveLength(1);
+    expect(losers.lines.filter(l => l.w === 1 && l.y + l.h > cy - SET_H / 2 && l.y < cy + SET_H / 2 && l.x < x && l.x > x - 40)
+      .every(l => l.h === 1)).toBe(true);
+  }
+});
