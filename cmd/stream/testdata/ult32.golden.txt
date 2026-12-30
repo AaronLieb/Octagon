@@ -1,0 +1,39 @@
+0:00:25  game started, 3 stocks each: Byleth vs Joker
+0:01:20  left lost a stock, 2 left: 110% to 140% in 5.0 s, KO 1 s before
+0:01:58  right lost a stock, 2 left: 128% to 151% (estimated) in 0.2 s, KO 1 s before
+0:02:52  left lost a stock, 1 left: 130% to 147% in 0.0 s, KO 1 s before
+0:03:28  right lost a stock, 1 left: 119% to 151% (estimated) in 6.4 s, KO 1 s before
+0:04:37  right lost a stock, 0 left: 48% to 109% in 14.2 s, KO -1 s before
+0:04:46  GAME: left won, 1 stocks left
+0:05:38  game started, 3 stocks each: Byleth vs Joker
+0:06:41  left lost a stock, 2 left: 127% to 152% in 0.2 s, KO 1 s before
+0:07:24  right lost a stock, 2 left: 151% to 167% in 0.0 s, KO 1 s before
+0:08:37  left lost a stock, 1 left: 150% to 175% in 7.8 s, KO 1 s before
+0:09:47  right lost a stock, 1 left: 157% to 173% in 0.2 s, KO 1 s before
+0:09:57  right lost a stock, 0 left: 0% to 58% in 5.2 s, KO 0 s before
+0:10:05  GAME: left won, 1 stocks left
+0:11:38  game started, 3 stocks each: Byleth vs Zero Suit Samus
+0:12:25  right lost a stock, 2 left: 102% to 134% in 3.8 s, KO 0 s before
+0:12:39  left lost a stock, 2 left: 62% to 80% in 2.8 s, KO 1 s before
+0:13:29  left lost a stock, 1 left: 93% to 125% in 6.2 s, KO 1 s before
+0:13:59  right lost a stock, 1 left: 55% to 143% in 24.2 s, KO 1 s before
+0:15:33  left lost a stock, 0 left: 122% to 136% in 0.6 s, KO -1 s before
+0:15:42  GAME: right won, 1 stocks left
+0:16:52  game started, 3 stocks each: Zero Suit Samus vs Byleth
+0:17:44  left lost a stock, 2 left: 89% to 98% in 0.0 s, KO 1 s before
+0:18:24  right lost a stock, 2 left: 106% to 141% in 2.6 s, KO 1 s before
+0:19:40  left lost a stock, 1 left: 117% to 128% in 0.0 s, KO 0 s before
+0:19:48  right lost a stock, 1 left: 95% to 124% in 3.6 s, KO 1 s before
+0:21:38  right lost a stock, 0 left: 102% to 129% in 1.4 s, KO 2 s before
+0:21:44  GAME: left won, 1 stocks left
+0:24:05  game started, 3 stocks each: Zero Suit Samus vs Byleth
+0:24:49  left lost a stock, 2 left: 38% to 104% in 19.0 s, KO 0 s before
+0:25:55  left lost a stock, 1 left: 61% to 94% in 9.0 s, KO 0 s before
+0:26:02  right lost a stock, 2 left: 136% to 150% in 0.0 s, KO 0 s before
+0:26:56  right lost a stock, 1 left: 96% to 130% in 7.8 s, KO 0 s before
+0:27:46  left lost a stock, 0 left: 138% to 162% in 5.0 s, KO -1 s before
+0:27:54  GAME: right won, 1 stocks left
+
+KO percents: 23 of 24 right, 0 within 2%, 0 the percent before the KO hit, 1 wrong, 0 unread (1 estimated)
+1 too blurred to check, 0 KOs the watcher missed, 0 stocks lost that aren't in the truth
+  0:03:28 R: 151%, want 163%
