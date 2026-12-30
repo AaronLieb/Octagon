@@ -115,7 +115,14 @@ func parseScores(display string, tags [2]string) [2]string {
 	if m == nil {
 		return [2]string{}
 	}
-	if tags[1] != "" && strings.HasSuffix(m[1], tags[1]) && !strings.HasSuffix(m[3], tags[1]) {
+	// A name is the tag, or the tag after a sponsor prefix ("TS | JDV").
+	named := func(name, tag string) bool {
+		return tag != "" && (name == tag || strings.HasSuffix(name, " "+tag))
+	}
+	// The second player is named first, unless the names fit either way round
+	// and the first player's fits first. One tag can end another (Bob, TBob).
+	a, b := tags[0], tags[1]
+	if named(m[1], b) && !(named(m[1], a) && named(m[3], b)) && (!named(m[3], b) || named(m[3], a)) {
 		return [2]string{m[4], m[2]}
 	}
 	return [2]string{m[2], m[4]}
