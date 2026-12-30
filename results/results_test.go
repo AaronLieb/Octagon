@@ -188,7 +188,6 @@ func TestLoserScore(t *testing.T) {
 		{"A - B 3 - C 2 y", 0, "A - B 3 - C 2 y"},
 		{"Z 3 - C 2 1", 0, "Z 3 - C 2 1"}, // not the first player's name
 		{"3 - C 2 1", 0, "3 - C 2 1"},
-
 	} {
 		set.Score = tt.score
 		if got := loserScore(set, tt.side); got != tt.want {
