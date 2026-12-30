@@ -52,3 +52,6 @@ media/*
 # Generated output from the smash_percentage_extractor Python tool.
 tools/smash_percentage_extractor/output/
 tools/smash_percentage_extractor/preprocessed/
+
+# Agents' worktrees
+.claude/worktrees/
