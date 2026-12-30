@@ -100,6 +100,26 @@ func newFake() *fakeOctagon {
 	return &fakeOctagon{set: Set{ID: 100, Entrant1: 11, Entrant2: 22, Player1: "Alice", Player2: "Bob"}, onStage: true}
 }
 
+func init() { autoPlay = true }
+
+func TestSessionDoesntPlayClipsWithoutAutoPlay(t *testing.T) {
+	autoPlay = false
+	t.Cleanup(func() { autoPlay = true })
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := NewSession(newFake(), clips, 5)
+	at := game(s, t0, 0)
+	at = game(s, at, 0)
+	game(s, at, 0)
+	select {
+	case got := <-clips.played:
+		t.Errorf("played %v at the end of the set, with auto-play off", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if len(s.savedClips()) != 3 {
+		t.Errorf("saved %d clips, want 3 for a TO to play", len(s.savedClips()))
+	}
+}
+
 func TestSessionReportsASet(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}

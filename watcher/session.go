@@ -565,8 +565,12 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 	s.clipDue = at.Add(clipDelay)
 }
 
+// autoPlay plays a set's clips on stream once it is reported. Off for now:
+// it was buggy at a live event. Clips are still saved, for a TO to play one.
+var autoPlay = false
+
 // playClips plays the set's clips on stream, in the background, once any
-// that are due have been saved.
+// that are due have been saved. Without autoPlay it only saves them.
 func (s *Session) playClips() {
 	if s.clipper == nil {
 		return
@@ -580,6 +584,9 @@ func (s *Session) playClips() {
 			s.saveClip(next, at)
 		}
 		s.saving.Wait()
+		if !autoPlay {
+			return
+		}
 		// They stay, for a TO to play again until the next set.
 		s.play(s.savedClips())
 	}()
