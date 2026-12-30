@@ -1,0 +1,182 @@
+{
+ "number": 193,
+ "name": "The Octagon #193",
+ "startAt": "2026-12-21T18:30:00-08:00",
+ "timezone": "America/Los_Angeles",
+ "streams": [
+  "neturtle"
+ ],
+ "players": [
+  {
+   "tag": "Ash",
+   "rating": 2000.0
+  },
+  {
+   "tag": "Birch",
+   "rating": 1960.0
+  },
+  {
+   "tag": "Cedar",
+   "rating": 1920.0
+  },
+  {
+   "tag": "Dove",
+   "rating": 1880.0
+  },
+  {
+   "tag": "Elm",
+   "rating": 1840.0
+  },
+  {
+   "tag": "Fern",
+   "rating": 1800.0
+  },
+  {
+   "tag": "Gale",
+   "rating": 1760.0
+  },
+  {
+   "tag": "Hazel",
+   "rating": 1720.0
+  },
+  {
+   "tag": "Iris",
+   "rating": 1680.0
+  },
+  {
+   "tag": "Juniper",
+   "rating": 1640.0
+  },
+  {
+   "tag": "Kestrel",
+   "rating": 1600.0
+  },
+  {
+   "tag": "Lark",
+   "rating": 1560.0
+  },
+  {
+   "tag": "Moss",
+   "rating": 1520.0
+  }
+ ],
+ "events": [
+  {
+   "slug": "ultimate-singles",
+   "name": "Ultimate Singles",
+   "layout": "bracket",
+   "start": true,
+   "results": [
+    {
+     "winner": "Hazel",
+     "loser": "Iris",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:00:00-08:00"
+    },
+    {
+     "winner": "Dove",
+     "loser": "Moss",
+     "score": [
+      2,
+      0
+     ],
+     "startedAt": "2026-12-21T19:01:00-08:00"
+    },
+    {
+     "winner": "Lark",
+     "loser": "Elm",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:02:00-08:00"
+    },
+    {
+     "winner": "Gale",
+     "loser": "Juniper",
+     "score": [
+      2,
+      0
+     ],
+     "startedAt": "2026-12-21T19:03:00-08:00"
+    },
+    {
+     "winner": "Fern",
+     "loser": "Kestrel",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:04:00-08:00"
+    },
+    {
+     "winner": "Ash",
+     "loser": "Hazel",
+     "score": [
+      2,
+      0
+     ],
+     "startedAt": "2026-12-21T19:05:00-08:00"
+    },
+    {
+     "winner": "Dove",
+     "loser": "Lark",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:06:00-08:00"
+    },
+    {
+     "winner": "Birch",
+     "loser": "Gale",
+     "score": [
+      2,
+      0
+     ],
+     "startedAt": "2026-12-21T19:07:00-08:00"
+    },
+    {
+     "winner": "Elm",
+     "loser": "Moss",
+     "score": [
+      2,
+      0
+     ],
+     "startedAt": "2026-12-21T19:08:00-08:00"
+    },
+    {
+     "winner": "Gale",
+     "loser": "Elm",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:09:00-08:00"
+    },
+    {
+     "winner": "Juniper",
+     "loser": "Lark",
+     "score": [
+      2,
+      1
+     ],
+     "startedAt": "2026-12-21T19:10:00-08:00"
+    }
+   ],
+   "playing": [
+    {
+     "players": [
+      "Cedar",
+      "Fern"
+     ],
+     "startedAt": "2026-12-21T19:50:00-08:00",
+     "stream": true
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,230 @@
+{
+ "number": 200,
+ "name": "The Octagon #200",
+ "current": true,
+ "startAt": "2026-12-28T18:30:00-08:00",
+ "timezone": "America/Los_Angeles",
+ "streams": [
+  "neturtle"
+ ],
+ "players": [
+  {
+   "tag": "alieb",
+   "rating": 2400.0
+  },
+  {
+   "tag": "olieb",
+   "rating": 2344.5
+  },
+  {
+   "tag": "test1",
+   "rating": 2289.0
+  },
+  {
+   "tag": "test2",
+   "rating": 2233.5
+  },
+  {
+   "tag": "test3",
+   "rating": 2178.0
+  },
+  {
+   "tag": "test4",
+   "rating": 2122.5
+  },
+  {
+   "tag": "test5",
+   "rating": 2067.0
+  },
+  {
+   "tag": "test6",
+   "rating": 2011.5
+  },
+  {
+   "tag": "test7",
+   "rating": 1956.0
+  },
+  {
+   "tag": "test8",
+   "rating": 1900.5
+  },
+  {
+   "tag": "test9",
+   "rating": 1845.0
+  },
+  {
+   "tag": "test10",
+   "rating": 1789.5
+  },
+  {
+   "tag": "test11",
+   "rating": 1734.0
+  },
+  {
+   "tag": "test12",
+   "rating": 1678.5
+  },
+  {
+   "tag": "test13",
+   "rating": 1623.0
+  },
+  {
+   "tag": "test14",
+   "rating": 1567.5
+  },
+  {
+   "tag": "test15",
+   "rating": 1512.0
+  },
+  {
+   "tag": "test16",
+   "rating": 1456.5
+  },
+  {
+   "tag": "test17",
+   "rating": 1401.0
+  },
+  {
+   "tag": "test18",
+   "rating": 0
+  },
+  {
+   "tag": "test19",
+   "rating": 0
+  }
+ ],
+ "events": [
+  {
+   "slug": "ultimate-singles",
+   "name": "Ultimate Singles",
+   "layout": "pools",
+   "start": true,
+   "results": [
+    {
+     "winner": "test14",
+     "loser": "test15",
+     "score": [
+      3,
+      1
+     ],
+     "startedAt": "2026-12-28T19:00:00-08:00"
+    },
+    {
+     "winner": "test18",
+     "loser": "test11",
+     "score": [
+      3,
+      2
+     ],
+     "startedAt": "2026-12-28T19:02:00-08:00"
+    },
+    {
+     "winner": "test13",
+     "loser": "test16",
+     "score": [
+      3,
+      0
+     ],
+     "startedAt": "2026-12-28T19:01:00-08:00"
+    },
+    {
+     "winner": "test17",
+     "loser": "test12",
+     "score": [
+      3,
+      1
+     ],
+     "startedAt": "2026-12-28T19:03:00-08:00"
+    },
+    {
+     "winner": "test14",
+     "loser": "alieb",
+     "score": [
+      3,
+      0
+     ],
+     "startedAt": "2026-12-28T19:20:00-08:00"
+    },
+    {
+     "winner": "test6",
+     "loser": "test7",
+     "score": [
+      3,
+      1
+     ],
+     "startedAt": "2026-12-28T19:21:00-08:00"
+    },
+    {
+     "winner": "test17",
+     "loser": "test1",
+     "score": [
+      3,
+      0
+     ],
+     "startedAt": "2026-12-28T19:22:00-08:00"
+    },
+    {
+     "winner": "test9",
+     "loser": "test4",
+     "score": [
+      3,
+      0
+     ],
+     "startedAt": "2026-12-28T19:23:00-08:00"
+    }
+   ],
+   "playing": [
+    {
+     "players": [
+      "olieb",
+      "test13"
+     ],
+     "startedAt": "2026-12-28T19:40:00-08:00",
+     "stream": true
+    }
+   ],
+   "players": [
+    "alieb",
+    "olieb",
+    "test1",
+    "test2",
+    "test3",
+    "test4",
+    "test5",
+    "test6",
+    "test7",
+    "test8",
+    "test9",
+    "test10",
+    "test11",
+    "test12",
+    "test13",
+    "test14",
+    "test15",
+    "test16",
+    "test17",
+    "test18"
+   ],
+   "queued": [
+    [
+     "test3",
+     "test10"
+    ]
+   ]
+  },
+  {
+   "slug": "redemption-bracket",
+   "name": "Redemption Bracket",
+   "layout": "bracket",
+   "players": [
+    "test15",
+    "test16",
+    "test11",
+    "test12",
+    "test18",
+    "test10",
+    "test19"
+   ]
+  }
+ ]
+}

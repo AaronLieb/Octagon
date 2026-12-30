@@ -100,3 +100,11 @@ func TestGetFailsWithNothingCached(t *testing.T) {
 		t.Errorf("got %v, want an error", got)
 	}
 }
+
+func TestRememberedRatingsAreServedWithoutFirebase(t *testing.T) {
+	setup(t)
+	Remember(1234567, 1800)
+	if got, err := Get(context.Background(), "1234567"); err != nil || got != 1800 {
+		t.Errorf("Get = %v, %v; want 1800 from the cache", got, err)
+	}
+}

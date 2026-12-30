@@ -62,3 +62,8 @@ func updateCache(userID startgg.ID, rating float64, fetchedAt time.Time) {
 		log.Error("failed to cache rating", "player", userID, "err", err)
 	}
 }
+
+// Remember caches a rating as if it had just been fetched, so that Get doesn't ask Firebase for it.
+func Remember(userID startgg.ID, rating float64) {
+	updateCache(userID, rating, time.Now())
+}
