@@ -191,3 +191,20 @@ func TestLoserScore(t *testing.T) {
 		}
 	}
 }
+
+// Regression: losing grand finals and its reset listed them in start.gg's
+// order, which puts the reset first.
+func TestLossesListGrandFinalsBeforeItsReset(t *testing.T) {
+	done := map[string]result{
+		"w1": {entrantA, "A 2 - D 0"}, "w2": {entrantB, "Team | B 2 - C 1"}, "l1": {entrantC, "D 0 - C 2"},
+		"wf": {entrantA, "A 3 - Team | B 2"}, "lf": {entrantB, "Team | B 3 - C 0"},
+		"gf": {entrantB, "A 1 - Team | B 3"}, "gfr": {entrantB, "Team | B 3 - A 2"},
+	}
+	for _, s := range Compute(fourPlayers(done), seeds, true) {
+		if s.Tag == "A" {
+			if got, want := summary(s), "A out 2 2-2 spr-1! lost:B(1-3,Grand Final),B(2-3,Grand Final Reset)"; got != want {
+				t.Errorf("got  %s\nwant %s", got, want)
+			}
+		}
+	}
+}

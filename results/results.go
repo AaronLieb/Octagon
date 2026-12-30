@@ -89,6 +89,9 @@ type Loss struct {
 	// fromLosers is whether they reached the set from a losers set: lost in a
 	// winners round, it was grand finals, which knocks them out.
 	fromLosers bool
+	// reset is whether it was grand finals' reset, which takes both players
+	// from grand finals, in the same round: it comes after.
+	reset bool
 }
 
 // Compute works out every player's standing. Players in no set and with no seed
@@ -195,17 +198,18 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 			}
 			opponent := s.Slots[1-side].Entrant
 			fromLosers := slot.PrereqType == "set" && roundOf[slot.PrereqID] < 0
+			reset := s.Slots[0].PrereqType == "set" && s.Slots[0].PrereqID != "" && s.Slots[0].PrereqID == s.Slots[1].PrereqID
 			p.LostTo = append(p.LostTo, Loss{
 				Opponent: opponent.Tag, Round: s.RoundText, Score: loserScore(s, side), DQ: dq,
-				phase: s.Phase, round: s.Round, fromLosers: fromLosers,
+				phase: s.Phase, round: s.Round, fromLosers: fromLosers, reset: reset,
 			})
 		}
 	}
 	for _, p := range players {
 		// By phase; in each, winners side first, then losers; grand finals is the
-		// highest winners round.
+		// highest winners round, before its reset.
 		slices.SortStableFunc(p.LostTo, func(a, b Loss) int {
-			return cmp.Or(cmp.Compare(a.phase, b.phase), cmp.Compare(losersFirst(b.round), losersFirst(a.round)), cmp.Compare(abs(a.round), abs(b.round)))
+			return cmp.Or(cmp.Compare(a.phase, b.phase), cmp.Compare(losersFirst(b.round), losersFirst(a.round)), cmp.Compare(abs(a.round), abs(b.round)), cmpBool(a.reset, b.reset))
 		})
 	}
 
@@ -343,6 +347,17 @@ func losersFirst(round int) int {
 		return 0
 	}
 	return 1
+}
+
+// cmpBool orders false before true.
+func cmpBool(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
 }
 
 func abs(n int) int {
