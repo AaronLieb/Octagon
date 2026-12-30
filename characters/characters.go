@@ -135,7 +135,8 @@ func GetCharacterID(name string) (int, bool) {
 
 	for charName := range characterMap {
 		distance := levenshtein.ComputeDistance(normalized, normalize(charName))
-		if distance < bestDistance {
+		// Ties go to the first name in order, not whichever the map gives first.
+		if distance < bestDistance || distance == bestDistance && charName < bestMatch {
 			bestDistance = distance
 			bestMatch = charName
 		}

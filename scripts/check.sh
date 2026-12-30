@@ -34,8 +34,8 @@ if $fast; then exit 0; fi
 step golangci-lint
 go run "$GOLANGCI" run ./...
 
-step go test -race
-go test -race -count=1 ./...
+step "go test -race, coverage ratchet"
+scripts/coverage-ratchet.sh -race -count=1
 
 step govulncheck
 go run "$GOVULNCHECK" ./...

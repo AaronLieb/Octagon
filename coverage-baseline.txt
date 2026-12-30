@@ -1,0 +1,36 @@
+# Statement coverage by package, from scripts/coverage-ratchet.sh --update.
+# The check fails if a package drops more than 0.5 points below its line.
+. 0.0
+api 0.0
+api/server 89.4
+api/wire 0.0
+awards 84.8
+brackets 100.0
+cache 56.8
+characters 98.6
+cmd 0.0
+cmd/attendees 0.0
+cmd/awards 0.0
+cmd/bracket 14.9
+cmd/cache 0.0
+cmd/conflicts 0.0
+cmd/internal/cliutil 93.3
+cmd/login 22.2
+cmd/rating 42.9
+cmd/report 70.2
+cmd/stream 34.9
+config 71.6
+conflicts 96.6
+hud 82.0
+obs 0.0
+payments 97.6
+played 89.6
+players 86.2
+ratings 63.8
+results 87.8
+seeding 91.1
+startgg 20.4
+startgg/prod 58.2
+startgg/startggtest 0.0
+tournament 79.6
+watcher 93.1

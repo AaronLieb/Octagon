@@ -35,6 +35,16 @@ var shown = map[string]int{
 	"SEPHIROTH": 1777, "PYRA": 1795, "MYTHRA": 1795, "KAZUYA": 1846, "SORA": 1897,
 }
 
+// byLetters is shown keyed by lettersOf, so a read with stray spaces or dots
+// still matches exactly.
+var byLetters = func() map[string]int {
+	m := make(map[string]int, len(shown))
+	for name, id := range shown {
+		m[lettersOf(name)] = id
+	}
+	return m
+}()
+
 const miiBrawler = 1311
 
 // IsMii reports whether a VS-screen name is a Mii's: at The Octagon they are
@@ -85,7 +95,7 @@ func FromScreen(text string) (int, bool) {
 	if read == "" {
 		return 0, false
 	}
-	if id, ok := shown[strings.ToUpper(text)]; ok {
+	if id, ok := byLetters[read]; ok {
 		return id, true
 	}
 	for name := range shown {

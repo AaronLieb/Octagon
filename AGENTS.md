@@ -132,6 +132,10 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Test behaviour through the package's API and assert exact values. A test that only runs code without checking its result is not a test (mutation testing catches weak assertions).
 - Never call a real service from a test. start.gg: `startggtest.Install(t, handlers)` and `startggtest.InstallProd`, which answer operations with canned JSON and record calls. Ratings: put them in the cache.
 - web/: Vitest (jsdom) and React Testing Library; `npm run check` in web/ runs typecheck, lint and tests. Node 22.22+ or 24.15+ (`web/.nvmrc`). `REACT_APP_*` variables reach the browser through `import.meta.env`, at build time.
+- Parsers of messy input (`characters.FromScreen`, `parseScores`, the percent decoder, round labels, config files) have fuzz tests (`FuzzXxx`); their seeds run in `go test ./...`. Commit any failing input `-fuzz` saves under `testdata/fuzz`.
+- Property tests use `math/rand/v2` with a fixed seed: `results/property_test.go` simulates whole brackets, `conflicts/resolve_property_test.go` brute-forces small seedings.
+- `scripts/check.sh` fails if a package's coverage drops over 0.5 points below `coverage-baseline.txt`; after adding tests, run `scripts/coverage-ratchet.sh --update -race` and commit the baseline.
+- `scripts/mutation.sh ./pkg` lists mutants the tests miss (occasional, not CI): a surviving mutant is a missing assertion.
 - Isolate global state: `t.Setenv("HOME", t.TempDir())` for the config directory, `cache.OpenInMemory()` for the cache. Tests that use these or `startggtest` must not run in parallel.
 
 ## Commits
