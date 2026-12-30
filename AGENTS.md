@@ -30,7 +30,7 @@ api/             HTTP API for web/ (main.go); handlers in api/server (gin)
   wire/          JSON shared by api/server and the watcher (no gin)
 startgg/         start.gg public API client (genqlient), rate limiter (limit.go)
   prod/          start.gg website API (login cookies): registrations, starting brackets
-  startggtest/   fake start.gg for tests
+  startggtest/   fake start.gg for tests; fakeserver/ is one over HTTP, for web/e2e
 tournament/      set fetching, reporting, streams, seeds: the wrapper over startgg
 brackets/        bracket models and round logic (pure)
 conflicts/       conflict checking and Monte Carlo scoring
@@ -48,6 +48,7 @@ obs/             OBS WebSocket: screenshots, replay buffer, replay scene
 cache/           Badger key-value cache at /tmp/octagon-cache
 config/          env loading, JSON files in the config directory
 web/             React + TypeScript frontend (Vite, Vitest); see web/package.json scripts
+  e2e/           end-to-end tests (Playwright), run by scripts/e2e.sh
 tools/           Python: hud/ trains hud's networks (see its README), obs/ draws replay assets,
                  smash_percentage_extractor/ crops percents from videos
 ```
@@ -90,6 +91,7 @@ go tool genqlient              # in startgg/ or startgg/prod/, after editing a .
 
 - `scripts/check.sh` runs gofmt, go vet, shellcheck, golangci-lint (`.golangci.yml`), `go test -race ./...`, govulncheck, and in web/ typecheck, lint, test and build. Run it before committing. CI (`.github/workflows/check.yml`) runs the same script on every push and pull request.
 - A pre-commit hook (`scripts/install-hooks.sh`) runs the fast part (`scripts/check.sh --fast`).
+- `scripts/e2e.sh` runs the end-to-end tests (`web/e2e`, Playwright): the API binary and the built web app in Chromium, against a fake start.gg (`startgg/startggtest/fakeserver`, whose fixtures are in its `testdata`), each test with a fresh API, HOME and cache. Run it after changes to web/ or api/; CI runs it as a second job. Ratings are cached before the API starts, so Firebase is never asked. Screenshots (`web/e2e/screenshots`) are compared only on macOS, where they were made: after a meant change to the bracket's look, `scripts/e2e.sh bracket --update-snapshots` and review them.
 - A bug fix needs a test that fails without it.
 - Don't loosen a lint rule or a test's expectation to make a change pass. Say so to the user instead.
 - Don't add `//nolint` or `eslint-disable` without a reason on the same line.

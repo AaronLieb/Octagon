@@ -6,7 +6,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['build', 'coverage', 'node_modules'] },
+  { ignores: ['build', 'coverage', 'node_modules', 'test-results', 'playwright-report'] },
   {
     files: ['**/*.{ts,tsx,js}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
@@ -20,6 +20,15 @@ export default tseslint.config(
       'react-hooks/exhaustive-deps': 'error',
       // `const { [id]: _, ...rest } = obj` is how a key is dropped from state.
       '@typescript-eslint/no-unused-vars': ['error', { ignoreRestSiblings: true }],
+    },
+  },
+  {
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    languageOptions: { globals: globals.node },
+    rules: {
+      // Playwright's fixtures are functions that call `use`, not React hooks, and take `{}` when they need none.
+      'react-hooks/rules-of-hooks': 'off',
+      'no-empty-pattern': 'off',
     },
   },
   {
