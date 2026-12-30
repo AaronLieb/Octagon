@@ -46,7 +46,7 @@ func addAttendee(ctx context.Context, cmd *cli.Command) error {
 
 	userID, err := strconv.Atoi(cmd.Args().First())
 	if err != nil {
-		return fmt.Errorf("unable to parse argument [userId]: %v", err)
+		return fmt.Errorf("unable to parse argument [userId]: %w", err)
 	}
 
 	tournamentShortSlug := cmd.String("tournament")

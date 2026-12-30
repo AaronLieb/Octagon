@@ -205,7 +205,8 @@ func (t *Tracker) wait(at time.Time) []Event {
 	p1, ok1 := t.percent(1)
 	s0, sok0 := t.stockCount(0)
 	s1, sok1 := t.stockCount(1)
-	if !(ok0 && ok1 && sok0 && sok1 && p0 == 0 && p1 == 0 && s0 == s1 && s0 > 0) {
+	clean := ok0 && ok1 && sok0 && sok1 && p0 == 0 && p1 == 0 && s0 == s1 && s0 > 0
+	if !clean {
 		t.since = time.Time{}
 		return nil
 	}

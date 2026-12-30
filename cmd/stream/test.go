@@ -83,7 +83,7 @@ func test(ctx context.Context, cmd *cli.Command) error {
 	if err := ff.Start(); err != nil {
 		return fmt.Errorf("run ffmpeg (is it installed?): %w", err)
 	}
-	defer ff.Wait()
+	defer func() { _ = ff.Wait() }() // ffmpeg ends with the video; its exit says nothing more
 
 	tracker := watcher.Tracker{Timer: cmd.Duration("timer")}
 	base := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)

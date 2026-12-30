@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -122,7 +123,7 @@ func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) er
 	}
 	body := map[string]any{"setId": set.ID, "entrant1": set.Entrant1, "entrant2": set.Entrant2, "progress": !final, "games": out}
 	err := c.do(ctx, "POST", "/api/sets/report", body, nil)
-	if e, ok := err.(*apiError); ok && e.status == http.StatusConflict && strings.Contains(e.message, "already been reported") {
+	if e, ok := errors.AsType[*apiError](err); ok && e.status == http.StatusConflict && strings.Contains(e.message, "already been reported") {
 		return ErrReported
 	}
 	return err

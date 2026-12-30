@@ -142,7 +142,7 @@ func TestSetEvent(t *testing.T) {
 			if got := fmt.Sprint(vars["eventIds"]); got != tt.wantIDs {
 				t.Errorf("eventIds = %s, want %s", got, tt.wantIDs)
 			}
-			if got := fmt.Sprint(vars["paidEventIds"]); got != tt.wantPay && !(got == "[]" && tt.wantPay == "[]") {
+			if got := fmt.Sprint(vars["paidEventIds"]); got != tt.wantPay {
 				t.Errorf("paidEventIds = %s, want %s", got, tt.wantPay)
 			}
 			if vars["participantId"] != float64(7) {

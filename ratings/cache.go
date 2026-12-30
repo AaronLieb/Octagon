@@ -48,7 +48,7 @@ func checkCache(userID startgg.ID) (cachedRating, bool) {
 	var rating cachedRating
 	switch len(data) {
 	case 16:
-		rating.fetchedAt = time.Unix(int64(binary.LittleEndian.Uint64(data[8:])), 0)
+		rating.fetchedAt = time.Unix(int64(binary.LittleEndian.Uint64(data[8:])), 0) //nolint:gosec // a Unix time written by updateCache
 	case 8:
 	default:
 		log.Warn("ignoring malformed cached rating", "key", key)
@@ -60,7 +60,7 @@ func checkCache(userID startgg.ID) (cachedRating, bool) {
 
 func updateCache(userID startgg.ID, rating float64, fetchedAt time.Time) {
 	data := binary.LittleEndian.AppendUint64(nil, math.Float64bits(rating))
-	data = binary.LittleEndian.AppendUint64(data, uint64(fetchedAt.Unix()))
+	data = binary.LittleEndian.AppendUint64(data, uint64(fetchedAt.Unix())) //nolint:gosec // times after 1970: read back by cachedRating
 	if err := cache.Set([]byte(cacheKey(userID)), data); err != nil {
 		log.Error("failed to cache rating", "player", userID, "err", err)
 	}

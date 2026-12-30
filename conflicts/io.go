@@ -63,7 +63,7 @@ var ErrNotFound = errors.New("conflict not found")
 // Key identifies a saved conflict by its contents, so that it stays valid when
 // other conflicts are added, removed, or expire. Identical conflicts share a key.
 func (con Conflict) Key() string {
-	data, err := json.Marshal(con)
+	data, err := json.Marshal(con) //nolint:musttag // the key is a hash of this JSON: tagging Player or Round would change every saved conflict's key
 	if err != nil {
 		// Only an unsupported ID type could cause this, and IDs come from JSON.
 		log.Error("Unable to identify conflict", "err", err)

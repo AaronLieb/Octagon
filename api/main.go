@@ -18,7 +18,11 @@ func main() {
 	}
 
 	db := cache.Open()
-	defer db.Close()
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Warn("Couldn't close the cache", "err", err)
+		}
+	}()
 
 	// What everyone has played, for the stream watcher to tell who is on
 	// which side: the Octagons downloaded for the awards not counted yet.

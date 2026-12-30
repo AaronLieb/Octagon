@@ -83,7 +83,7 @@ func ptrs(ls []layer) []*layer {
 func floats(s string) ([]float32, error) {
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil || len(b)%4 != 0 {
-		return nil, fmt.Errorf("read model weights: %v", err)
+		return nil, fmt.Errorf("read model weights: %w", err)
 	}
 	out := make([]float32, len(b)/4)
 	for i := range out {

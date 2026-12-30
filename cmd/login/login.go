@@ -133,15 +133,16 @@ func buildWindow(ctx context.Context) (string, error) {
 		return program, nil
 	}
 
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", err
 	}
 	source := filepath.Join(dir, "login-window.swift")
-	if err := os.WriteFile(source, windowSource, 0o644); err != nil {
+	if err := os.WriteFile(source, windowSource, 0o600); err != nil {
 		return "", err
 	}
 	log.Info("Building the login window (only needed once)...")
-	build := exec.CommandContext(ctx, "xcrun", "swiftc", "-swift-version", "5", "-O", "-o", program, source)
+	build := exec.CommandContext(ctx, "xcrun", "swiftc", //nolint:gosec // program and source are paths this function made in the user's cache
+		"-swift-version", "5", "-O", "-o", program, source)
 	if out, err := build.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("failed to build the login window, check that Xcode's command line tools are installed (xcode-select --install): %w\n%s", err, out)
 	}

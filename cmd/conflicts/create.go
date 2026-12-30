@@ -78,7 +78,7 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	if expiresStr := cmd.String("expires"); expiresStr != "" {
 		duration, err := cliutil.ParseDuration(expiresStr)
 		if err != nil {
-			return fmt.Errorf("invalid expiration format: %v", err)
+			return fmt.Errorf("invalid expiration format: %w", err)
 		}
 		exp := time.Now().Add(duration)
 		expiration = &exp
@@ -87,12 +87,12 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 	// Find player IDs
 	player1, err := players.Find(player1Name)
 	if err != nil {
-		return fmt.Errorf("could not find player '%s': %v", player1Name, err)
+		return fmt.Errorf("could not find player '%s': %w", player1Name, err)
 	}
 
 	player2, err := players.Find(player2Name)
 	if err != nil {
-		return fmt.Errorf("could not find player '%s': %v", player2Name, err)
+		return fmt.Errorf("could not find player '%s': %w", player2Name, err)
 	}
 
 	// Confirm players
@@ -130,7 +130,7 @@ func createConflict(ctx context.Context, cmd *cli.Command) error {
 
 	err = conflicts.SaveConflict(newConflict)
 	if err != nil {
-		return fmt.Errorf("failed to save conflict: %v", err)
+		return fmt.Errorf("failed to save conflict: %w", err)
 	}
 
 	fmt.Printf("%s created successfully\n", label)

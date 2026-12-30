@@ -38,7 +38,7 @@ func Client() (*goobs.Client, error) {
 		}
 		client, clientErr = goobs.New(addr, opts...)
 		if clientErr != nil {
-			clientErr = fmt.Errorf("%w (%v)", ErrNoOBS, clientErr)
+			clientErr = fmt.Errorf("%w (%w)", ErrNoOBS, clientErr)
 		}
 	})
 	return client, clientErr

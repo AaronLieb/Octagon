@@ -44,7 +44,7 @@ func writeJSON(fileName string, v any, mode os.FileMode) error {
 	}
 
 	path := GetConfigPath() + fileName
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
 	// Renaming over a symlink would replace the link, so write to its target.
@@ -56,7 +56,7 @@ func writeJSON(fileName string, v any, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name()) // fails harmlessly after a successful rename
+	defer func() { _ = os.Remove(tmp.Name()) }() // fails harmlessly after a successful rename
 
 	_, writeErr := tmp.Write(data)
 	if err := errors.Join(writeErr, tmp.Chmod(mode), tmp.Close()); err != nil {

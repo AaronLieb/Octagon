@@ -94,16 +94,18 @@ func PlayClips(scene, media string, clips []Clip) error {
 	}
 	enable := func(p string, on bool) {
 		if id, err := itemID(scene, p); err == nil {
-			c.SceneItems.SetSceneItemEnabled(sceneitems.NewSetSceneItemEnabledParams().
+			_, err := c.SceneItems.SetSceneItemEnabled(sceneitems.NewSetSceneItemEnabledParams().
 				WithSceneName(scene).WithSceneItemId(id).WithSceneItemEnabled(on))
+			warnIf(err, "Couldn't show or hide a replay player", "source", p, "shown", on)
 		}
 	}
 	// underneath puts a player under the other, shown: hidden, a source has
 	// nothing to draw for a frame once it's shown again.
 	underneath := func(p string) {
 		if id, err := itemID(scene, p); err == nil {
-			c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().
+			_, err := c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().
 				WithSceneName(scene).WithSceneItemId(id).WithSceneItemIndex(0))
+			warnIf(err, "Couldn't put a replay player underneath", "source", p)
 		}
 		enable(p, true)
 	}
@@ -121,7 +123,10 @@ func PlayClips(scene, media string, clips []Clip) error {
 	if _, err := c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(scene)); err != nil {
 		return fmt.Errorf("switch to %q: %w", scene, err)
 	}
-	defer c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(current.SceneName))
+	defer func() {
+		_, err := c.Scenes.SetCurrentProgramScene(scenes.NewSetCurrentProgramSceneParams().WithSceneName(current.SceneName))
+		warnIf(err, "Couldn't switch back from the replays: switch scenes in OBS", "scene", current.SceneName)
+	}()
 
 	for i := range clips {
 		playing := players[i%len(players)]
@@ -209,7 +214,8 @@ func seekToStart(media string, clip Clip) error {
 		if status.MediaState != "OBS_MEDIA_STATE_PAUSED" {
 			mediaAction(media, "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE")
 		}
-		c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
+		// The loop reads the cursor back, so a failure here is tried again.
+		_, _ = c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
 		time.Sleep(100 * time.Millisecond)
 	}
 	return fmt.Errorf("%q wouldn't go to the start of %s", media, clip.File)
@@ -227,7 +233,15 @@ func itemID(scene, source string) (int, error) {
 
 func mediaAction(media, action string) {
 	c, _ := Client()
-	c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().WithInputName(media).WithMediaAction(action))
+	_, err := c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().WithInputName(media).WithMediaAction(action))
+	warnIf(err, "OBS didn't take a media action", "source", media, "action", action)
+}
+
+// warnIf logs an OBS request that failed where the replays carry on anyway.
+func warnIf(err error, msg string, keyvals ...any) {
+	if err != nil {
+		log.Warn(msg, append(keyvals, "err", err)...)
+	}
 }
 
 // load starts a clip in a media source, from Last before its end.
@@ -261,12 +275,14 @@ func load(media string, clip Clip) error {
 		}
 		if moving && status.MediaDuration > 0 {
 			if from := status.MediaDuration - float64(clip.Last.Milliseconds()); clip.Last > 0 && from > status.MediaCursor {
-				c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
+				_, err := c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
+				warnIf(err, "Couldn't skip a replay ahead to its moment", "source", media)
 			}
 			return nil
 		}
 		if i == 20 { // a second and it hasn't started
-			c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().
+			// The loop reads the state back: if this fails, it times out below.
+			_, _ = c.MediaInputs.TriggerMediaInputAction(mediainputs.NewTriggerMediaInputActionParams().
 				WithInputName(media).WithMediaAction("OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"))
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -286,7 +302,8 @@ func restoreTransition(name string) {
 			time.Sleep(100 * time.Millisecond) // still playing
 			continue
 		}
-		c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(name))
+		// Read back below, and tried again if it didn't take.
+		_, _ = c.Transitions.SetCurrentSceneTransition(transitions.NewSetCurrentSceneTransitionParams().WithTransitionName(name))
 		time.Sleep(100 * time.Millisecond)
 		if now, err := c.Transitions.GetCurrentSceneTransition(); err == nil && now.TransitionName == name {
 			return

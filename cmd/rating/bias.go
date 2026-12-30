@@ -60,7 +60,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 	// Try to find player by name, fall back to ID
 	playerID, err := resolvePlayerInput(playerInput)
 	if err != nil {
-		return fmt.Errorf("could not resolve player '%s': %v", playerInput, err)
+		return fmt.Errorf("could not resolve player '%s': %w", playerInput, err)
 	}
 
 	spr, err := strconv.ParseFloat(sprStr, 64)
@@ -75,7 +75,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 	if expiresStr := cmd.String("expires"); expiresStr != "" {
 		duration, err := cliutil.ParseDuration(expiresStr)
 		if err != nil {
-			return fmt.Errorf("invalid expiration format: %v", err)
+			return fmt.Errorf("invalid expiration format: %w", err)
 		}
 		exp := time.Now().Add(duration)
 		expiration = &exp
@@ -90,7 +90,7 @@ func addBias(ctx context.Context, cmd *cli.Command) error {
 
 	err = config.SaveBias(bias)
 	if err != nil {
-		return fmt.Errorf("failed to save bias: %v", err)
+		return fmt.Errorf("failed to save bias: %w", err)
 	}
 
 	fmt.Printf("Added bias for player %s: %+g placement groups (%s)\n", playerID, spr, reason)

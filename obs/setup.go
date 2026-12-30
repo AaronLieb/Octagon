@@ -60,12 +60,12 @@ func SetupReplays(dir string) (Setup, error) {
 	if err != nil {
 		return out, err
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return out, fmt.Errorf("make %s: %w", dir, err)
 	}
 	for _, name := range []string{"replay-tag.png", "stinger.webm"} {
 		data, _ := assets.ReadFile("assets/" + name)
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil { // OBS runs as the same user
 			return out, fmt.Errorf("write %s: %w", name, err)
 		}
 	}
@@ -121,7 +121,8 @@ func SetupReplays(dir string) (Setup, error) {
 
 	// A scene made before the second player has it on top: put it with the first.
 	if id, err := itemID(ReplayScene, ReplayMediaB); err == nil {
-		c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().WithSceneName(ReplayScene).WithSceneItemId(id).WithSceneItemIndex(1))
+		_, err := c.SceneItems.SetSceneItemIndex(sceneitems.NewSetSceneItemIndexParams().WithSceneName(ReplayScene).WithSceneItemId(id).WithSceneItemIndex(1))
+		warnIf(err, "Couldn't put the second replay player with the first", "source", ReplayMediaB)
 	}
 
 	out.ReplayBuffer, err = replayBufferOn()
@@ -226,7 +227,7 @@ func replayBufferOn() (string, error) {
 	status, err := c.Outputs.GetReplayBufferStatus()
 	if err != nil || !status.OutputActive {
 		if _, err := c.Outputs.StartReplayBuffer(); err != nil {
-			return "", fmt.Errorf("OBS's replay buffer won't start, as OBS only takes the setting from its Settings window: in Settings, Output, tick Enable Replay Buffer (it may already be ticked), click OK, then run this again (%v)", err)
+			return "", fmt.Errorf("OBS's replay buffer won't start, as OBS only takes the setting from its Settings window: in Settings, Output, tick Enable Replay Buffer (it may already be ticked), click OK, then run this again (%w)", err)
 		}
 	}
 	return fmt.Sprintf("on, keeping the last %s s", param(cat, "RecRBTime")), nil

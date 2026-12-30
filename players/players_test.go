@@ -2,6 +2,7 @@ package players
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -160,7 +161,7 @@ func must[T any](v T, err error) T {
 
 func TestFind(t *testing.T) {
 	isolate(t)
-	if _, err := Find("anyone"); err != ErrEmpty {
+	if _, err := Find("anyone"); !errors.Is(err, ErrEmpty) {
 		t.Errorf("Find with no players = %v, want ErrEmpty", err)
 	}
 	seed(t)

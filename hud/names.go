@@ -34,10 +34,10 @@ const (
 // pooling, then a letter, or none, for each column (CTC). It is
 // tools/hud/names_model.py's network, with batch norm folded in.
 type lineNet struct {
-	Alphabet string
-	Convs    []layer
-	Pools    [][2]int // each convolution's pooling, high by wide
-	Head     layer
+	Alphabet string   `json:"alphabet"`
+	Convs    []layer  `json:"convs"`
+	Pools    [][2]int `json:"pools"` // each convolution's pooling, high by wide
+	Head     layer    `json:"head"`
 }
 
 func loadLineNet(data []byte) (*lineNet, error) {

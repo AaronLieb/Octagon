@@ -268,18 +268,18 @@ func characterCell(character string, won bool) string {
 func (m Model) reportGamesView() string {
 	var b strings.Builder
 
-	b.WriteString(fmt.Sprintf("Reporting: %s vs %s (%s)\n\n",
-		m.selectedSet.Player1.Name, m.selectedSet.Player2.Name, m.selectedSet.Round))
+	fmt.Fprintf(&b, "Reporting: %s vs %s (%s)\n\n",
+		m.selectedSet.Player1.Name, m.selectedSet.Player2.Name, m.selectedSet.Round)
 
 	// Table header
 	p1Name := truncate(m.selectedSet.Player1.Name)
 	p2Name := truncate(m.selectedSet.Player2.Name)
 
 	headerStyle := lipgloss.NewStyle().Bold(true).Underline(true).Width(columnWidth)
-	b.WriteString(fmt.Sprintf("%-8s %s %s\n",
+	fmt.Fprintf(&b, "%-8s %s %s\n",
 		"Game",
 		headerStyle.Render(p1Name),
-		headerStyle.Render(p2Name)))
+		headerStyle.Render(p2Name))
 
 	// Table rows
 	for i := range 5 {
@@ -300,7 +300,7 @@ func (m Model) reportGamesView() string {
 			p2Cell = lipgloss.NewStyle().Width(columnWidth).Render("-")
 		}
 
-		b.WriteString(fmt.Sprintf("%-8s %s %s\n", gameLabel, p1Cell, p2Cell))
+		fmt.Fprintf(&b, "%-8s %s %s\n", gameLabel, p1Cell, p2Cell)
 	}
 
 	b.WriteString("\n")
@@ -323,7 +323,7 @@ func (m Model) characterInputView() string {
 		playerName = m.selectedSet.Player2.Name
 	}
 
-	b.WriteString(fmt.Sprintf("Game %d - %s character: ", m.currentGame+1, playerName))
+	fmt.Fprintf(&b, "Game %d - %s character: ", m.currentGame+1, playerName)
 	b.WriteString(m.charInput.View())
 	b.WriteString("\n\n")
 
