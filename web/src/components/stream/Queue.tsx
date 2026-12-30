@@ -5,7 +5,6 @@ import { MoreMenu } from '../common/MoreMenu';
 interface Props {
   stream: Stream;
   queue: Set[];
-  /** The other sets not finished, to queue. */
   sets: Set[];
   /** The set on stream, whose players are busy. */
   current: Set | null;
@@ -45,7 +44,6 @@ function readiness(set: Set, playing: Set[], now: number): { tone: 'ok' | 'warn'
   return { tone: 'ok', text: 'Ready: both free' };
 }
 
-/** The sets queued on the stream after the one on it, and a search for sets to add. */
 export function Queue({ stream, queue, sets, current, now, onQueue, onRemove }: Props) {
   const [search, setSearch] = useState('');
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);

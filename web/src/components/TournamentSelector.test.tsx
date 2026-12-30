@@ -25,7 +25,6 @@ afterEach(() => {
 
 test('names the tournament, its night and its slug', async () => {
   render(<TournamentSelector />);
-  // While it loads, the slug the pages use.
   expect(button()).toHaveTextContent('octagon');
   await settle();
   expect(button()).toHaveAccessibleName('Tournament: Octagon #193');
@@ -54,7 +53,6 @@ test('switches tournament by slug, and offers ones used before', async () => {
   expect(localStorage.getItem('tournament')).toBe('octagon');
   fireEvent.click(button());
   const recent = screen.getByRole('list', { name: 'Recent tournaments' });
-  // Not the one on now.
   expect(within(recent).queryByText('Octagon #193')).not.toBeInTheDocument();
   fireEvent.click(within(recent).getByRole('button', { name: /Octagon #192/ }));
   await settle();

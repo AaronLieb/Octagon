@@ -28,7 +28,6 @@ function placed(standings: ResultStanding[] | undefined, place: number) {
   return standings?.find(s => s.placement === place && (s.status === 'out' || s.status === 'champion'))?.name;
 }
 
-/** Where the money goes, for the whole tournament, and who wins the prizes. */
 export function PaymentBreakdown({ attendees, standings }: { attendees: Attendee[]; standings?: ResultStanding[] }) {
   const p = payout(attendees);
   return (

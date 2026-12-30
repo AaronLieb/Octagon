@@ -3,7 +3,6 @@ import { api } from '../utils/api';
 import { useTournament } from '../utils/tournament';
 import './TournamentSelector.css';
 
-/** A tournament as the API names it. */
 export interface TournamentInfo {
   name: string;
   /** As in its address, without "tournament/": octagon-193. */

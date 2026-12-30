@@ -8,7 +8,6 @@ interface Props {
   onReport: (game: number) => void;
   /** Cancels a game the watcher wasn't sure of, as one replayed: it doesn't count. */
   onReplayed: (set: Set, game: number) => void;
-  /** Whether the set's entrant 1 is on the right of the screen. */
   swapped: boolean;
   /** Sets which way round the players are: also how a TO says they're right. */
   onSwap: (set: Set, swapped: boolean) => void;
@@ -28,7 +27,6 @@ const sentence = (reason: string) =>
 
 const time = (at: string) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-/** What the stream watcher can't do without a TO: a game it wasn't sure of, a score start.gg won't take. */
 export function NeedsYou({ set, watcher, onReport, onReplayed, swapped, onSwap }: Props) {
   if (!watcher) return null;
   const alerts: Alert[] = [];

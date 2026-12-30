@@ -32,7 +32,6 @@ export const roundLabel = (set: Set) => [set.isRedemption && 'Redemption', set.s
 /** The pool chosen to show, kept while the page is open in this tab. */
 const POOL_KEY = 'report-pool';
 
-/** The pools the sets are in, like "Pool 1", "Pool 2" and "Top 16", in order. */
 const poolsOf = (sets: Set[]) =>
   Array.from(new globalThis.Set(sets.map(s => s.pool).filter((p): p is string => !!p)))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -45,10 +44,9 @@ const matches = (query: string) => {
   return (set: Set) => !q || set.player1.name.toLowerCase().includes(q) || set.player2.name.toLowerCase().includes(q);
 };
 
-/** A set going longer than this is flagged, so slow sets stand out. */
+/** Sets going longer are flagged. */
 export const LONG_SET_MS = 25 * 60_000;
 
-/** How long a set has been going, to the minute. */
 export function elapsed(startedAt: string, now: number): string {
   const minutes = Math.floor((now - Date.parse(startedAt)) / 60_000);
   if (Number.isNaN(minutes)) return '';
@@ -57,7 +55,6 @@ export function elapsed(startedAt: string, now: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** The time now, updated often enough for minutes to be right. */
 export function useNow(everyMs = 15_000) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -71,7 +68,6 @@ export function useNow(everyMs = 15_000) {
 const byStartTime = (a: Set, b: Set) =>
   (a.startedAt ? Date.parse(a.startedAt) : Infinity) - (b.startedAt ? Date.parse(b.startedAt) : Infinity);
 
-/** Who a set holds up, e.g. "Alice waiting" or "Alice, Bob waiting". */
 const waitingLabel = (names: string[]) => `${names.join(', ')} waiting`;
 
 const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -100,7 +96,6 @@ function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
   return [clicked && (refreshing || !shownLongEnough), start] as const;
 }
 
-/** A bracket that hasn't started, with a button that asks before starting it. */
 function StartBracket({ event, onStart, quiet }: {
   event: StartableEvent;
   onStart: (event: StartableEvent) => Promise<void>;
@@ -273,7 +268,6 @@ export function SetList({
       onCall={onCall}
     />
   );
-  // Nothing to report or call: the start of the night, or between brackets.
   const nothingOpen = sets !== null && sets.length === 0;
   const searching = query.trim() !== '';
 

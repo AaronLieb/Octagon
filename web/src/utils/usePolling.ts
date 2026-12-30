@@ -79,7 +79,6 @@ export function usePolling<T>(path: string, subject: string, intervalMs: number)
   /** Load again now, discarding any answer that is still on its way. */
   const refresh = useCallback(() => refreshRef.current(), []);
 
-  /** Change the value locally, ahead of the next refresh. */
   const update = useCallback((change: (value: T) => T) => {
     setLoaded(l => {
       if (!l) return l;

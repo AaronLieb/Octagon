@@ -6,7 +6,6 @@ import { notify } from '../utils/notifications';
 
 export const MAIN = 'ultimate-singles';
 export const REDEMPTION = 'redemption-bracket';
-/** How long to wait after typing stops before searching. */
 export const SEARCH_DELAY_MS = 300;
 export const MIN_SEARCH = 1;
 /** start.gg's longest tag. */
@@ -61,12 +60,11 @@ export function defaultEvent(events: TournamentEvent[]): TournamentEvent | undef
 interface Props {
   tournament: string;
   events: TournamentEvent[];
-  /** Whether the website is logged in to start.gg, which adding needs. */
+  /** Adding needs the start.gg login. */
   canAdd: boolean;
   onAdded: () => void;
 }
 
-/** Adds a player to the tournament on start.gg: one found there, or, by tag alone, one without an account. */
 export function AddAttendee({ tournament, events, canAdd, onAdded }: Props) {
   const [chosen, setChosen] = useState('');
   const [adding, setAdding] = useState(false);
@@ -134,7 +132,6 @@ interface PlayerSearchProps {
   justAdded: Record<string, boolean>;
   disabled: boolean;
   eventName?: string;
-  /** The choice of event, shown at the end of the search box. */
   events: React.ReactNode;
   onAdd: (player: { playerId?: string; prefix?: string; gamerTag: string }) => Promise<boolean>;
 }

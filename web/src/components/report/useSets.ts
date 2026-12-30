@@ -12,17 +12,14 @@ const PENDING_MS = 6 * REFRESH_MS;
 /** How long a bracket started from this page shows as being set up, at most. */
 export const SETTING_UP_MS = 3 * 60_000;
 
-/** An event whose bracket can be started from the report page. */
 export interface StartableEvent {
   event: string; // like "redemption-bracket"
   title: string;
   phase?: string; // the phase to start, like "Top 16" after pools; none for the bracket
 }
 
-/** Which bracket a start is for: an event, or a phase of one. */
 const startKey = ({ event, phase }: StartableEvent) => (phase ? `${event} ${phase}` : event);
 
-/** A tournament's sets, kept up to date. */
 export function useSets(tournament: string, includeCompleted: boolean) {
   // The bracket view's sets come with the lists: start.gg is asked for them anyway.
   const query = new URLSearchParams({ tournament, includeCompleted: String(includeCompleted), bracket: 'true' });
@@ -63,11 +60,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     refreshAfterChange();
   }, [refreshAfterChange]);
 
-  /**
-   * Mark a set as in progress on start.gg. It shows as being called until
-   * start.gg has it, which may take a while when start.gg is busy. Throws if
-   * that fails.
-   */
+  /** Shows the set as being called until start.gg has it started, which can take a while when busy. Throws if that fails. */
   const startSet = useCallback(async (set: Set) => {
     if (callingNow.current.has(set.id)) return; // clicked again while on its way
     callingNow.current.add(set.id);
@@ -82,7 +75,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     }
   }, [refreshAfterChange]);
 
-  /** Start an event's bracket on start.gg. Throws if that fails. */
+  /** Throws if it fails. */
   const startBracket = useCallback(async (bracket: StartableEvent) => {
     try {
       await post('/api/brackets/start', { tournament, event: bracket.event, ...(bracket.phase && { phase: bracket.phase }) });

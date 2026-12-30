@@ -48,14 +48,12 @@ body {
   color: var(--text-primary);
 }
 
-/* Layout */
 .page-container {
   padding: 20px;
   max-width: 1200px;
   margin: 0 auto;
 }
 
-/* Navigation: tabs, underlined on the page you're on. */
 .navbar {
   padding: 0 16px;
   border-bottom: 1px solid var(--border-color);
@@ -108,7 +106,6 @@ body {
   color: var(--text-primary);
 }
 
-/* Buttons */
 .btn {
   padding: 8px 16px;
   border: none;
@@ -147,7 +144,6 @@ body {
   background-color: var(--ok-hover);
 }
 
-/* Forms */
 .form-group {
   margin-bottom: 16px;
 }
@@ -166,7 +162,6 @@ body {
   border-color: var(--accent);
 }
 
-/* Tables */
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -198,7 +193,6 @@ body {
   background-color: var(--bg-tertiary);
 }
 
-/* Loading & Error States */
 .loading {
   display: flex;
   justify-content: center;
@@ -217,12 +211,10 @@ body {
   margin-bottom: 16px;
 }
 
-/* Headings */
 h1, h2, h3 {
   color: var(--text-primary);
 }
 
-/* Labels */
 label {
   color: var(--text-primary);
 }
@@ -266,7 +258,6 @@ input[type="checkbox"] {
   }
 }
 
-/* A choice of event, as on the seeding and results pages. */
 .event-switch {
   display: flex;
 }
@@ -291,7 +282,6 @@ input[type="checkbox"] {
   color: var(--on-accent);
 }
 
-/* Read by screen readers, but not shown. */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -301,8 +291,6 @@ input[type="checkbox"] {
   white-space: nowrap;
 }
 
-/* A choice of what a list shows, like "Everyone" or "Pool 1", with how many
-   each has. */
 .filter-chips {
   display: flex;
   flex-wrap: wrap;

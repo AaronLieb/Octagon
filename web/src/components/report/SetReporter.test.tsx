@@ -176,7 +176,6 @@ test('can be used without a keyboard', async () => {
   );
 });
 
-// Regression: typing a tournament name or pressing Cmd+A entered games.
 test('ignores keys meant for something else', () => {
   renderReporter();
   const input = document.body.appendChild(document.createElement('input'));
@@ -189,7 +188,6 @@ test('ignores keys meant for something else', () => {
   expect(screen.queryByText(/invalid score/i)).not.toBeInTheDocument();
 });
 
-// Once a player has 3 wins the set is over in any format: no game can follow.
 test('no game can be entered after a player has 3 wins', () => {
   renderReporter();
   'jkjj'.split('').forEach(key);
@@ -203,7 +201,6 @@ test('no game can be entered after a player has 3 wins', () => {
   expect(screen.getByLabelText('Game 5 character for Bob')).toBeDisabled();
   expect(screen.getByLabelText('Game 4 character for Bob')).toBeEnabled(); // games played can be fixed
 
-  // Undoing the last game opens the rest again.
   key('Backspace');
   key('k');
   expect(screen.getByText('2 - 2')).toBeInTheDocument();
@@ -276,7 +273,6 @@ describe('stream sets', () => {
     await waitFor(() => expect(report).toHaveBeenCalledTimes(2));
     expect(JSON.parse(report.mock.calls[1][1].body).games).toHaveLength(2);
 
-    // Enter still submits the whole set.
     key('j');
     key('Enter');
     await waitFor(() => expect(onReported).toHaveBeenCalled());
@@ -406,7 +402,6 @@ describe('keyboard shortcuts', () => {
     fireEvent.click(toggle());
     expect(shown()).toBe(true);
     expect(document.getElementById('shortcuts')).toHaveTextContent('A/J P1 Win');
-    // Q and E still pick characters, but aren't listed.
     expect(document.getElementById('shortcuts')).toHaveTextContent('Shift+A/Shift+J P1 Char');
     expect(document.getElementById('shortcuts')).not.toHaveTextContent(/\bQ\b|\bE\b/);
     expect(toggle()).toHaveTextContent('Hide keyboard shortcuts');
@@ -437,7 +432,6 @@ test('Shift+Enter neither saves nor submits', async () => {
   expect(onReported).not.toHaveBeenCalled();
 });
 
-// The cells to click for a player, one a game.
 const cells = (name: string) => screen.getAllByText(name, { selector: '.player-label' });
 
 test('a game lost can be given to the other player', async () => {
@@ -468,7 +462,6 @@ test("a game can't be given to a player if the set would be over before the game
   expect(screen.getByTitle(/Alice can't win game 3/)).toHaveAttribute('aria-disabled', 'true');
   fireEvent.click(cells('Alice')[2]);
   expect(screen.getByText('3 - 1')).toBeInTheDocument();
-  // The set is over, so a win enters no more games.
   fireEvent.click(cells('Alice')[0]);
   expect(screen.getByText('3 - 1')).toBeInTheDocument();
   // Bob can win game 1, though: 2 - 2.

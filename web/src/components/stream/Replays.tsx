@@ -4,10 +4,8 @@ import { loadCharacters } from '../../utils/characters';
 import { MoreMenu } from '../common/MoreMenu';
 import { clock, useNow } from './time';
 
-/** The set the clips are of, as far as the page knows it. */
 export interface ClipsSet {
   set: Set;
-  /** Its games saved so far. */
   games: GameResult[];
   /** Entrant 1 plays on the right of the screen. */
   swapped: boolean;
@@ -17,11 +15,8 @@ interface Props {
   watcher: WatcherStatus | null;
   /** The set shown: clips of another are named for theirs. */
   setId: number;
-  /** The set of a set ID, with its games, if the page has it. */
   setOf: (id: number) => ClipsSet | undefined;
-  /** Asks the watcher to play a clip of a set on stream. */
   onPlay: (setId: number, clip: Clip) => Promise<void>;
-  /** Deletes a set's clips. */
   onClear: (setId: number) => void;
 }
 
@@ -43,7 +38,7 @@ const MIN_LINE_S = 270;
 /** The line's width before it's measured, as in tests. */
 const DEFAULT_WIDTH = 560;
 
-/** The last set's clips on a timeline per game, a lane per player, to play one on stream: the watcher keeps them until the next set starts. */
+/** The last set's clips on a timeline per game, a lane per player, to play one on stream. */
 export function Replays({ watcher, setId, setOf, onPlay, onClear }: Props) {
   const [starting, setStarting] = useState(0);
   const characters = useCharacters();
@@ -60,7 +55,7 @@ export function Replays({ watcher, setId, setOf, onPlay, onClear }: Props) {
   }, [starting, replaying]);
 
   const clips = watcher?.clips ?? [];
-  // An API from before clipsOf leaves it out: then they're of the watcher's set.
+  // Older watchers leave clipsOf out: then they're of the watcher's set.
   const of = watcher?.clipsOf || watcher?.setId || 0;
   if (!watcher || clips.length === 0 || !of) return null;
   const known = setOf(of);
@@ -160,9 +155,7 @@ interface TrackProps {
   clips: Clip[];
   /** The game's length in seconds, so far for the game in play. */
   length: number;
-  /** Whether the game is being played. */
   live: boolean;
-  /** The entrants on the top and bottom lanes. */
   lanes: (1 | 2)[];
   names: string[];
   chars: Record<1 | 2, string>;
@@ -171,7 +164,6 @@ interface TrackProps {
   onPlay: (clip: Clip) => void;
 }
 
-/** A game's line, with its moments where they happened: each player's in their lane. */
 function Track({ label, clips, length, live, lanes, names, chars, characters, starting, onPlay }: TrackProps) {
   const ref = useRef<HTMLDivElement>(null);
   const width = useWidth(ref);
@@ -239,10 +231,9 @@ function describe(c: Clip, who: string): { title: string; detail: string; tag: {
   const dealt = c.dealt ?? -1;
   const ko = c.koPercent ?? -1;
   const took = Math.round((c.stringMs ?? 0) / 100) / 10;
-  if (!c.kind) return { title: c.caption, detail: `${c.seconds} s`, tag: none }; // from a watcher before the timeline
+  if (!c.kind) return { title: c.caption, detail: `${c.seconds} s`, tag: none }; // from an older watcher
   const title = c.kind === 'combo' ? `${who}: a combo · ${at}` : `${who} ${c.kind === 'game' ? 'wins the game' : 'takes a stock'} · ${at}`;
   if (c.kind === 'combo') return { title, detail: `+${dealt}% in ${took} s`, tag: { main: '', combo: `+${dealt}%` } };
-  // An estimate says so: the percent wasn't read clearly.
   const about = c.koEstimated ? '~' : '';
   const unclear = c.koEstimated ? ' (not read clearly)' : '';
   if (dealt > 0) {
@@ -254,7 +245,6 @@ function describe(c: Clip, who: string): { title: string; detail: string; tag: {
   return { title, detail: "The damage wasn't read", tag: none };
 }
 
-/** A character's stock icon, or a dot when it isn't known. */
 function Icon({ character, characters, size }: { character: string; characters: Character[]; size: number }) {
   const id = character ? characters.find(c => c.name === character)?.id : undefined;
   return id
@@ -272,7 +262,6 @@ function useCharacters() {
   return characters;
 }
 
-/** An element's width, as it changes. */
 function useWidth(ref: React.RefObject<HTMLElement | null>) {
   const [width, setWidth] = useState(DEFAULT_WIDTH);
   useLayoutEffect(() => {

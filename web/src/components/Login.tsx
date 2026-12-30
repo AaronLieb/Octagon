@@ -10,11 +10,9 @@ export function Login() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Store credentials in localStorage
     const credentials = btoa(`${username}:${password}`);
     localStorage.setItem('auth', credentials);
 
-    // Redirect to report page
     navigate('/report');
   };
 

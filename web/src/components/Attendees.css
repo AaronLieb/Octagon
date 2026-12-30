@@ -16,7 +16,6 @@
   padding-top: 10px;
 }
 
-/* Everyone, Not here yet, Redemption. */
 .attendee-views {
   margin-left: auto;
 }
@@ -84,8 +83,6 @@
   width: 40%;
 }
 
-/* On means the player is in the redemption bracket on start.gg. While start.gg
-   saves a change, the switch shows where it's going and pulses. */
 .redemption-switch {
   display: flex;
   width: 34px;
@@ -120,7 +117,6 @@
   outline-offset: 2px;
 }
 
-/* The bracket has started: no one can be added or taken out. */
 .redemption-switch:disabled:not(.pending) {
   opacity: 0.4;
   cursor: not-allowed;
@@ -193,8 +189,6 @@
   text-overflow: ellipsis;
 }
 
-/* Just words in the row, "Add a note" when there are none, until it's pointed
-   at or clicked. */
 .notes .input:not(:focus) {
   border-color: transparent;
   background-color: transparent;
@@ -311,7 +305,6 @@
     display: none;
   }
 
-  /* One line per player: the tag above the name, with the buttons beside them. */
   .attendees tr {
     display: grid;
     /* The last column is fixed, so a row asking to remove a player lines up. */
@@ -374,7 +367,6 @@
     overflow: visible;
   }
 
-  /* Asking takes a line of its own under the player. */
   .attendees td.col-remove:has(.remove-confirm) {
     grid-area: 4 / 1 / 5 / -1;
     padding: 4px 0 2px;

@@ -17,15 +17,14 @@ export interface Set {
   isRedemption: boolean;
   /** The event the set is in, like "redemption-bracket". */
   event?: string;
-  /** The side bracket the set is in, like "Spacies Side Bracket": none in singles and redemption. */
+  /** Like "Spacies Side Bracket"; missing in singles and redemption. */
   sideBracket?: string;
   pool?: string; // like "Pool 1" or "Top 16", when the bracket has more than one
   startedAt?: string; // RFC 3339, once the set is started
   waiting?: string[]; // players in a later set, waiting on this one
-  stream?: Stream; // the stream the set is on
+  stream?: Stream;
 }
 
-/** One of the tournament's streams on start.gg. */
 export interface Stream {
   id: number;
   name: string;
@@ -36,22 +35,22 @@ export interface Stream {
 /** What a stream watcher (`octagon stream watch`) sees. */
 export interface WatcherStatus {
   streamId: number;
-  /** The set it is reporting, 0 for none. */
+  /** 0 for none. */
   setId: number;
   /** Entrant 1 plays on the right of the screen. */
   swapped: boolean;
   playing: boolean;
-  /** Stocks in the game being played: the left of the screen, then the right. */
+  /** Left of the screen, then right. */
   stocks: [number, number];
-  /** The characters in it, by start.gg name, "" if unknown: the left, then the right. */
+  /** By start.gg name, "" if unknown; left, then right. */
   characters?: [string, string];
-  /** Winners of the games so far: 1 or 2, for entrant 1 or 2. */
+  /** Each game's winner: 1 or 2, for entrant 1 or 2. */
   games: number[] | null;
-  /** Each side's percent in the game being played, -1 if not shown: the left, then the right. */
+  /** -1 if not shown; left, then right. */
   percents?: [number, number];
-  /** When the game being played started, RFC 3339. */
+  /** When the current game started, RFC 3339. */
   started?: string;
-  /** How long each game took in seconds, 0 for games it didn't see. */
+  /** Seconds, 0 for games it didn't see. */
   lengths?: number[] | null;
   /** Why it has stopped reporting the set, for a TO to finish. */
   problem?: string;
@@ -59,20 +58,18 @@ export interface WatcherStatus {
   unsure?: number;
   /** A save start.gg keeps refusing, which it is retrying. */
   retrying?: { since: string; tries: number; error: string };
-  /** The last set's saved clips, in the order they happened: they stay until it takes on the next set. */
+  /** The last set's clips, in the order they happened. */
   clips?: Clip[] | null;
   /** The set they are of. */
   clipsOf?: number;
-  /** Replays are playing on stream. */
   replaying?: boolean;
   /** The characters don't say who is on which side, and no TO has: one should check. */
   checkSides?: boolean;
 }
 
-/** A moment of the set on stream the watcher saved, to replay. */
 export interface Clip {
   id: number;
-  /** The game it's from, counted from 1. */
+  /** Counted from 1. */
   game: number;
   /** As it shows on stream, like "GAME 2 · CLUNE TAKES A STOCK". */
   caption: string;
@@ -80,7 +77,7 @@ export interface Clip {
   seconds: number;
   /** When its moment began, RFC 3339. */
   at: string;
-  /** A stock taken, the game's last, or a combo. Missing from watchers before the timeline. */
+  /** 'game' is the game's last stock. */
   kind?: 'stock' | 'game' | 'combo';
   /** Who did it: 1 or 2, for entrant 1 or 2. */
   entrant?: 1 | 2;
@@ -88,11 +85,11 @@ export interface Clip {
   dealt?: number;
   /** The percent a stock was taken at, -1 if unknown or a combo. */
   koPercent?: number;
-  /** Whether koPercent, and so dealt, were estimated: the watcher wasn't sure of any read of it. */
+  /** koPercent, and so dealt, were estimated: no read of it was sure. */
   koEstimated?: boolean;
   /** How long the string took, first hit to last. */
   stringMs?: number;
-  /** How many seconds into its game it happened. */
+  /** Seconds into its game. */
   inGame?: number;
 }
 
@@ -160,7 +157,6 @@ export interface SeedResult {
   ratingSeed?: number;
   /** Their rating couldn't be fetched, so it is 0. */
   unrated?: boolean;
-  /** A TO's multiplier on their rating, already in `rating`. */
   /** In placement groups: +1 seeds them a group better than their rating. */
   bias?: { spr: number; reason: string; expiration?: string };
 }
@@ -186,12 +182,11 @@ export interface Conflict {
   priority: number;
   /** RFC 3339, or empty for never. */
   expiration: string;
-  /** RFC 3339, or empty for conflicts saved before it was recorded. */
+  /** RFC 3339; empty on old conflicts. */
   created: string;
   round: string | null;
 }
 
-/** A TO's multiplier on a player's rating when seeding. */
 export interface Bias {
   playerId: string;
   name: string;
@@ -205,7 +200,6 @@ export interface ConflictsResponse {
   conflicts: Conflict[];
 }
 
-/** Where a player is in a bracket. */
 export type ResultStatus = 'champion' | 'winners' | 'losers' | 'out' | 'waiting';
 
 export interface ResultLoss {

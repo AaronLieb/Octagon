@@ -15,7 +15,6 @@ interface Props {
   items: MoreMenuItem[];
 }
 
-/** Space kept between the menu and the edge of the window. */
 const MARGIN = 8;
 
 /**
@@ -48,7 +47,6 @@ export function MoreMenu({ label, items }: Props) {
     menu.current.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
   }, [open]);
 
-  // A click elsewhere, scrolling or resizing closes it.
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {

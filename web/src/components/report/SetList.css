@@ -4,7 +4,6 @@
   padding: 16px 20px 32px;
 }
 
-/* Search, the completed toggle and refreshing, in one line. */
 .report-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -74,7 +73,6 @@
   }
 }
 
-/* A message about something the TO did, which they can dismiss. */
 .report-notice {
   display: flex;
   align-items: flex-start;
@@ -104,7 +102,6 @@
   color: var(--text-primary);
 }
 
-/* One slim row per bracket that needs attention. */
 .bracket-status {
   display: flex;
   flex-direction: column;
@@ -143,7 +140,6 @@
   font-size: 14px;
 }
 
-/* Brackets to start later, below the sets. */
 .bracket-footer {
   display: flex;
   flex-direction: column;
@@ -195,7 +191,6 @@
   animation: refresh-spin 0.8s linear infinite;
 }
 
-/* The sets, by what the TO does with them next. */
 .set-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -319,7 +314,6 @@
   white-space: nowrap;
 }
 
-/* Running long: worth a look. */
 .started-for.long {
   color: var(--warn);
 }
@@ -344,7 +338,6 @@
   color: var(--stream);
 }
 
-/* On a stream's queue, but not called yet: the same tag, grey. */
 .tag.stream.queued {
   background-color: var(--bg-tertiary);
   color: var(--text-secondary);
@@ -433,12 +426,10 @@
   margin-bottom: 12px;
 }
 
-/* A set's pool, which matters as much as its round when there are pools. */
 .tag.pool {
   color: var(--text-primary);
 }
 
-/* A side bracket's name, which can be long: "6pm - Dubois Spacies Side Bracket". */
 .tag.side {
   max-width: 16em;
   overflow: hidden;
@@ -447,7 +438,6 @@
   white-space: nowrap;
 }
 
-/* start.gg is holding requests: what shows may be behind, and changes are queued. */
 .report-busy {
   margin-bottom: 12px;
   padding: 10px 14px;
@@ -457,7 +447,6 @@
   background: var(--warn-soft);
 }
 
-/* A Call button on its way: a spinner beside its text. */
 .call-spinner {
   display: inline-block;
   width: 10px;

@@ -1,6 +1,5 @@
 import React, { createContext, useContext } from 'react';
 
-/** The sets being called from this page, and whether start.gg is holding requests. */
 export interface Calling {
   ids: ReadonlySet<number>;
   /** start.gg is limiting requests, so calls wait their turn on the server. */
@@ -9,7 +8,6 @@ export interface Calling {
 
 export const CallingContext = createContext<Calling>({ ids: new Set(), busy: false });
 
-/** Whether a set is being called, and how to say so. */
 export function useCalling(id: number) {
   const { ids, busy } = useContext(CallingContext);
   return { calling: ids.has(id), busy };

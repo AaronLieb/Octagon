@@ -30,7 +30,6 @@
   color: var(--text-primary);
 }
 
-/* Inside the Stream page. */
 .set-reporter.embedded {
   padding: 0;
   max-width: none;
@@ -44,7 +43,6 @@
   font-size: 16px;
 }
 
-/* Calls the set, when it's ready and hasn't been: at the far end of the header. */
 .set-reporter .header .header-call {
   margin-left: auto;
   font-weight: 600;
@@ -242,7 +240,6 @@
   opacity: 0.6;
 }
 
-/* A game after the set was won: nothing to enter. */
 .game-cell.closed {
   opacity: 0.3;
   cursor: not-allowed;
@@ -385,7 +382,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Which stream the set is on, if any. */
 .stream-row {
   display: flex;
   flex-wrap: wrap;
@@ -426,7 +422,6 @@
   touch-action: manipulation;
 }
 
-/* The stream doesn't show the score entered here yet. */
 .save-progress-btn.unsaved {
   background-color: var(--warn);
   color: var(--on-accent);

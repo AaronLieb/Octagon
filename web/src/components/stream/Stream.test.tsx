@@ -118,7 +118,6 @@ test('asks about a game the watcher was unsure of', async () => {
   expect(within(needs).getByRole('alert')).toHaveTextContent('The game took only 40 seconds: did the players reset it? It carries on from game 3');
   expect(screen.getByRole('button', { name: /Game 2: not reported/ })).toHaveTextContent('Watcher unsure');
 
-  // Cancelled: the watcher carries on from game 2 again.
   await userEvent.click(within(needs).getByRole('button', { name: 'Cancel game' }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/replayed', body: { setId: 1, game: 2 } });
@@ -132,7 +131,6 @@ test('reports an unsure game by hand', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Report game 2' }));
   const reporter = screen.getByRole('region', { name: 'Report by hand' });
   expect(within(reporter).getByText('Click who won each game.')).toBeInTheDocument();
-  // The report page's reporter, without stocks or the stream.
   expect(within(reporter).queryByRole('group', { name: 'Stream' })).not.toBeInTheDocument();
   await userEvent.click(within(reporter).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('region', { name: 'Report by hand' })).not.toBeInTheDocument();
@@ -180,7 +178,6 @@ test("takes a TO's word that the sides are right", async () => {
   serve(page({ watcher: { ...watching, playing: true, games: [], checkSides: true } }), page({ watcher: { ...watching, playing: true, games: [] } }));
   render(<Stream />);
   const needs = await screen.findByRole('region', { name: 'Needs you' });
-  // Without characters, just who is where.
   expect(within(needs).getByRole('alert')).toHaveTextContent('The watcher has Alice on the left and Bob on the right.');
   await userEvent.click(within(needs).getByRole('button', { name: "They're right" }));
   await waitFor(() => expect(posts).toHaveLength(1));
@@ -210,7 +207,6 @@ test('queues sets and takes them off', async () => {
   serve(page());
   render(<Stream />);
   const add = await screen.findByRole('region', { name: 'Add to queue' });
-  // Sets show once searched for, to leave room for the chat.
   expect(within(add).queryByRole('list')).not.toBeInTheDocument();
   await userEvent.type(within(add).getByRole('searchbox'), 'erin');
   expect(within(add).queryByText('Gus vs Hal')).not.toBeInTheDocument();
@@ -230,7 +226,7 @@ test('a set on another stream can be moved here', async () => {
   render(<Stream />);
   const add = await screen.findByRole('region', { name: 'Add to queue' });
   await userEvent.type(within(add).getByRole('searchbox'), 'gus');
-  const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement; // eslint-disable-line testing-library/no-node-access
+  const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement; // eslint-disable-line testing-library/no-node-access -- the row has no role of its own
   expect(within(row).getByText('neturtle')).toBeInTheDocument();
   expect(within(row).getByRole('button', { name: 'Move here' })).toBeInTheDocument();
 });
@@ -269,7 +265,6 @@ test('shows the set that ended for a minute, then the next', async () => {
   const onStream = await screen.findByRole('region', { name: 'On stream' });
   expect(within(onStream).getByText('FINAL')).toBeInTheDocument();
   expect(within(onStream).getByTitle(/Games won/)).toHaveTextContent('3–1');
-  // Nothing to change on a set that's over.
   expect(within(onStream).queryByRole('button')).not.toBeInTheDocument();
   const pause = screen.getByRole('region', { name: 'Between sets' });
   expect(pause).toHaveTextContent('Next up: Alice vs Bob');
@@ -302,16 +297,13 @@ test('plays a clip of the set on stream from its game\'s timeline', async () => 
   serve(page({ games, watcher }), page({ games, watcher: { ...watcher, replaying: true } }));
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
-  // In the order they happened, each with the damage of the string before it.
   const game1 = within(replays).getByRole('list', { name: 'Game 1' });
   expect(within(game1).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
     'Play on stream: Alice: a combo · 1:00. +48% in 2 s',
     'Play on stream: Bob takes a stock · 2:15. KO at 118%, after a combo of +64% in 4.2 s',
   ]);
   expect(game1).toHaveTextContent('+48%');
-  // A KO's percent, over the combo that led to it.
   expect(within(game1).getByRole('button', { name: /Bob takes a stock/ })).toHaveTextContent(/^118%\+64%/);
-  // A ditto says so: the lanes name the players.
   expect(replays).toHaveTextContent('Game 1Bob won· a Palutena ditto4:31');
   const game2 = within(replays).getByRole('list', { name: 'Game 2' });
   expect(within(game2).getAllByRole('button').map(b => b.getAttribute('aria-label'))).toEqual([
@@ -411,7 +403,6 @@ test('clears the set\'s replays from the menu, once confirmed', async () => {
   render(<Stream />);
   const replays = await screen.findByRole('region', { name: 'Replays' });
 
-  // Not confirmed: nothing happens.
   await userEvent.click(within(replays).getByRole('button', { name: 'More for the replays' }));
   await userEvent.click(screen.getByRole('menuitem', { name: 'Clear replays' }));
   expect(confirm).toHaveBeenLastCalledWith("Delete all 2 replays of Alice vs Bob? They can't be played again.");

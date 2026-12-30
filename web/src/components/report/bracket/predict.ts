@@ -16,7 +16,6 @@ export function predictor(sets: BracketSet[]) {
 
   const actual = (slot: BracketSlot): Seeded | undefined => slot.player && { ...slot.player, seed: slot.seed };
 
-  // Whether a slot takes the loser of the set it comes from.
   const takesLoser = (set: BracketSet, from: BracketSet) =>
     (sideOf(set) === 'losers' && sideOf(from) === 'winners') || (set.roundText === 'GFR' && from.roundText === 'GF');
 
@@ -37,12 +36,8 @@ export function predictor(sets: BracketSet[]) {
     return takesLoser(set, from) ? loser : winner;
   };
 
-  // Who a top bracket, like a Top 16, takes from the pools, by its seeds or
-  // by the bye sets start.gg doesn't list. Until the pools are done start.gg
-  // can't say, but its seeds' IDs run Pool 1, Pool 2, Pool 1… best first (the
-  // snake: seeds 1, 2, 3, 4 are from pools 1, 2, 2, 1). Each pool's best are the
-  // expected winners of its last winners sets, then everyone else not
-  // expected to be knocked out, best seed first.
+  // Until the pools are done start.gg can't say who a top bracket takes from
+  // them, but its seeds' IDs run Pool 1, Pool 2, Pool 1… best first (the snake).
   let pooled: Map<string, Seeded | undefined> | undefined;
   const sources = new Map<string, string>(); // seed or bye ID → the pool set its player leaves from
   function fromPools() {
@@ -68,9 +63,8 @@ export function predictor(sets: BracketSet[]) {
     const ids = Array.from(new Set(top.flatMap(s => s.slots.map(slot => slot.seedId))))
       .filter((id): id is string => !!id)
       .sort(numeric);
-    // The losers side starts with sets of a player and a bye, unlisted: in
-    // bracket order of the seeds after the winners side's, the worse of each
-    // pair first (on #100, seeds 16, 9, 13, 12, 15, 10, 14, 11).
+    // The losers side starts with unlisted sets of a player and a bye: in
+    // bracket order of the seeds after the winners side's, the worse of each pair first.
     const listed = new Set(sets.map(s => s.id));
     const byes = Array.from(new Set(top.filter(s => sideOf(s) === 'losers').flatMap(s => s.slots.map(slot => slot.from))))
       .filter((id): id is string => !!id && !listed.has(id))
@@ -87,7 +81,6 @@ export function predictor(sets: BracketSet[]) {
       const winners = ofPool.filter(s => sideOf(s) === 'winners');
       const losers = ofPool.filter(s => sideOf(s) === 'losers');
       const fed = new Set(winners.flatMap(s => s.slots.map(slot => slot.from)));
-      // The sets that end the pool on winners, by who is expected to win them.
       const lastWinners = winners.filter(s => !fed.has(s.id));
       const through = lastWinners.map(s => ({ set: s, player: outcome(s)[0] })).filter(isExit).sort(byPlayer);
       // On losers: the winners of its last losers sets, and the losers of its
@@ -127,17 +120,15 @@ export function predictor(sets: BracketSet[]) {
   }
 
   // Losers sets take some players through byes start.gg doesn't list: the
-  // losers of winners sets that no listed set takes, in a pool or a bracket
-  // without them (four players: both first-round losers). Each
-  // losers round with byes takes the next winners round's losers, in ID order
-  // and then in reverse, alternately (as on #100). Unlisted bye → winners set.
+  // losers of winners sets that no listed set takes. Each losers round with
+  // byes takes the next winners round's losers, in ID order and then in
+  // reverse, alternately. Unlisted bye → winners set.
   let dropped: Map<string, BracketSet> | undefined;
   function byes() {
     if (dropped) return dropped;
     dropped = new Map();
     const numeric = (a: BracketSet | string, b: BracketSet | string) =>
       (typeof a === 'string' ? a : a.id).localeCompare(typeof b === 'string' ? b : b.id, undefined, { numeric: true });
-    // Each pool, or each phase without them.
     const group = (s: BracketSet) => `${s.phase ?? ''}\u0000${s.pool ?? ''}`;
     new Set(sets.map(group)).forEach(key => {
       const ofPool = sets.filter(s => group(s) === key);
@@ -166,10 +157,8 @@ export function predictor(sets: BracketSet[]) {
         });
         return;
       }
-      // Otherwise a winners round's losers can go through byes for more than
-      // one round: with 13 players (#193), first-round losers each get a bye,
-      // then meet in pairs, and LR2 takes those of the pairs that are byes too.
-      // They keep their order: the byes, down the losers bracket, take the
+      // Otherwise a winners round's losers go through byes for more than one
+      // round (as with 13 players): the byes, down the losers bracket, take the
       // winners sets' losers in ID order.
       const sources = from.flatMap(round => dropping.get(round)!.sort(numeric));
       const ids = downTheBracket(losers);

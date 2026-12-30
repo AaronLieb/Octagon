@@ -28,7 +28,6 @@ const expiresAt = (ms: number) => (ms ? new Date(Date.now() + ms).toISOString() 
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 const dateTime = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 
-/** Picks players from the tournament's attendees, as removable chips. */
 function PlayerPicker({ players, attendees, max, onChange, label }: {
   players: Player[]; attendees: Attendee[]; max?: number; onChange: (p: Player[]) => void; label: string;
 }) {

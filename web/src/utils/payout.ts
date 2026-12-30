@@ -40,7 +40,6 @@ export function payout(attendees: Attendee[]) {
   };
 }
 
-/** Format dollars, with cents only when there are some. */
 export function dollars(amount: number): string {
   const abs = Math.abs(amount);
   return `${amount < 0 ? '-' : ''}$${Number.isInteger(abs) ? abs : abs.toFixed(2)}`;

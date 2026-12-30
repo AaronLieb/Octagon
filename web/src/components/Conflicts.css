@@ -217,7 +217,6 @@
     display: none;
   }
 
-  /* One card per entry: the players and the delete button, then the details. */
   .saved-table tr {
     display: flex;
     flex-wrap: wrap;

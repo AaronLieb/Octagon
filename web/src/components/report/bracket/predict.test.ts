@@ -58,8 +58,7 @@ test('a top bracket\'s losers side expects the rest of each pool, through the by
   expect(losers2.slots.map(slot => name(predicted(losers2, slot)))).toEqual(['P2s7 (7)', 'P2s6 (6)']);
 });
 
-// Regression: #193, four players. start.gg leaves out the losers sets that
-// hold each first-round loser and a bye, so LSF and LF showed no one.
+// Four players: start.gg leaves out the losers sets that hold each first-round loser and a bye.
 test('a bracket without pools expects the losers start.gg passes on through unlisted byes', () => {
   const sets = [
     set('w1', 1, 'WR1', [p('Ace', 1), p('Dee', 4)]),
@@ -75,9 +74,9 @@ test('a bracket without pools expects the losers start.gg passes on through unli
 });
 
 test('a winners round\'s losers spread over two losers rounds of byes go in bracket order', () => {
-  // #193: 13 players, so seeds 1 to 3 have byes. Each first-round loser goes
-  // to a set with a bye, then they meet in pairs; only Bread's and PlupFan's
-  // sets' losers play each other in a set start.gg lists.
+  // 13 players, so seeds 1 to 3 have byes. Each first-round loser goes to a
+  // set with a bye, then they meet in pairs; only Bread's and PlupFan's sets'
+  // losers play each other in a set start.gg lists.
   const g = (id: string) => `preview_1_${id}`;
   const sets = [
     set(g('1_1'), 1, 'WR1', [p('Norf', 8), p('dchu', 9)]),

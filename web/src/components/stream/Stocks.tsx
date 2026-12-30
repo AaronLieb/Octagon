@@ -6,13 +6,11 @@ interface Props {
   /** The character, by start.gg name: "" if unknown. */
   character: string;
   count: number;
-  /** Says whose they are, for screen readers. */
   label: string;
   /** The icons' size in pixels. */
   size?: number;
 }
 
-/** A player's stocks as in the game: their character's stock icon, once a stock. */
 export function Stocks({ character, count, label, size = 20 }: Props) {
   const [characters, setCharacters] = useState<Character[]>([]);
 

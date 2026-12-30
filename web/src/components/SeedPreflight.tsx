@@ -32,11 +32,6 @@ interface Props {
   refresh: number;
 }
 
-/**
- * What to look at before seeding an event: who is entered and checked in, who
- * has no rating, and the saved conflicts and biases that apply tonight. It stays
- * above the seeds once they are generated.
- */
 export function SeedPreflight({ tournament, redemption, refresh }: Props) {
   const path = `/api/seed/preflight?tournament=${encodeURIComponent(tournament)}${redemption ? '&redemption=true' : ''}`;
   // Opened again, it shows what it last found while it checks again.
@@ -137,7 +132,6 @@ function Card({ title, count, warn, why, empty, collapseOver, names, children }:
   warn?: boolean;
   why?: string;
   empty: string;
-  /** Folds the list away, to start with, when it is longer than this. */
   collapseOver?: number;
   /** Only names: side by side, not a row each. */
   names?: boolean;

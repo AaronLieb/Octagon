@@ -19,7 +19,6 @@ const REFRESH_MS = 3_000;
 /** The stream last shown, by name: stream IDs change with each tournament. */
 const STREAM_KEY = 'stream';
 
-/** Everything about the tournament's streams: what's on, what's next, the watcher and the chat. */
 export function Stream() {
   const [tournament] = useTournament();
   const [name, setName] = useState(() => localStorage.getItem(STREAM_KEY) ?? '');
@@ -33,7 +32,6 @@ export function Stream() {
   if (streamId) query.set('stream', String(streamId));
   const { value, error, updatedAt, refresh, update } = usePolling<StreamPage>(`/api/stream?${query}`, tournament, REFRESH_MS);
 
-  // Show the stream picked last time, once the tournament's streams are known.
   const wanted = value?.streams.find(s => s.name === name);
   useEffect(() => {
     if (wanted && wanted.id !== streamId) setStreamId(wanted.id);
@@ -55,7 +53,6 @@ export function Stream() {
     setStreamId(id);
   };
 
-  /** Does something, then refreshes; says what went wrong if it fails. */
   const act = async (what: string, request: () => Promise<unknown>) => {
     try {
       await request();
@@ -93,7 +90,6 @@ export function Stream() {
     }
   };
 
-  /** Deletes a set's clips: they go from the page at once. */
   const clearClips = (setId: number) => {
     update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, clips: [], clipsOf: 0 } } : v));
     act("Couldn't clear the replays", () => post('/api/stream/watchers/clear', { streamId: value?.streamId, setId }));
@@ -224,7 +220,6 @@ export function Stream() {
   );
 }
 
-/** Whether the stream watcher is running, and what it is doing. */
 function WatcherPill({ watcher, setId }: { watcher: WatcherStatus | null; setId: number }) {
   if (!watcher) {
     return <span className="watcher-pill off">No stream watcher is running: report by hand</span>;
@@ -242,7 +237,6 @@ function WatcherPill({ watcher, setId }: { watcher: WatcherStatus | null; setId:
   );
 }
 
-/** The minute between sets on stream: when the next comes up, and a way to bring it up now. */
 function StreamBreak({ next, seconds, onSkip }: { next: Set | null; seconds: number; onSkip: () => void }) {
   return (
     <section className="stream-break" aria-label="Between sets">

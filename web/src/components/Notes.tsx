@@ -36,7 +36,7 @@ export function Notes({ player, saved, onSave }: NotesProps) {
     if (draft === null) return;
     const timer = window.setTimeout(flush, SAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps -- flush reads the latest props through a ref
 
   const value = draft ?? saved;
   return (

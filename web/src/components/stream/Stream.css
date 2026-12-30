@@ -130,7 +130,6 @@
   background: var(--bg-secondary);
 }
 
-/* The set on stream */
 .on-stream:not(.empty-card) {
   border: 1px solid var(--stream);
   border-radius: 14px;
@@ -188,7 +187,6 @@
   letter-spacing: 0.06em;
 }
 
-/* The minute between sets on stream */
 .stream-break {
   display: flex;
   flex-wrap: wrap;
@@ -337,7 +335,6 @@
   padding: 4px 20px 16px;
 }
 
-/* Stocks: stock icons, or dots without the character */
 .stocks {
   display: inline-flex;
   align-items: center;
@@ -366,7 +363,6 @@
   font-weight: 800;
 }
 
-/* The games of the set */
 .game-cards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -495,7 +491,6 @@ button.game-card.chosen {
   font-size: 12px;
 }
 
-/* Needs you */
 .needs-you {
   display: flex;
   flex-direction: column;
@@ -600,7 +595,6 @@ button.game-card.chosen {
   padding: 18px 20px;
 }
 
-/* The queue */
 .queue-cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -734,7 +728,7 @@ button.game-card.chosen {
   font-size: 12px;
 }
 
-/* Chat: Twitch's embedded chat needs the height, so it takes the window's */
+/* Twitch's embedded chat needs the height, so it takes the window's. */
 .stream-side {
   position: sticky;
   top: 16px;
@@ -812,7 +806,6 @@ button.game-card.chosen {
   }
 }
 
-/* Replays: the set's clips on a timeline per game, a lane per player. */
 .replays {
   display: flex;
   flex-direction: column;
@@ -962,7 +955,6 @@ button.game-card.chosen {
   border-color: var(--accent);
 }
 
-/* A KO's percent over the damage of the combo that led to it. */
 .replay-mark-tag {
   display: flex;
   flex-direction: column;
