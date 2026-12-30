@@ -202,6 +202,19 @@ func (w *watchers) post(c *gin.Context) {
 	c.JSON(http.StatusOK, watcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear})
 }
 
+// active counts the watchers running.
+func (w *watchers) active() int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	n := 0
+	for _, s := range w.statuses {
+		if w.now().Sub(s.At) < watcherStale {
+			n++
+		}
+	}
+	return n
+}
+
 // status returns the status of the watcher on a stream, if one is running.
 func (w *watchers) status(streamID int) (watcherStatus, bool) {
 	w.mu.Lock()

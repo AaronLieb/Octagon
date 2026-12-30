@@ -18,6 +18,10 @@ const defaultTournament = "octagon"
 // New returns a router serving every API endpoint.
 func New() *gin.Engine {
 	r := gin.Default()
+	// Only Caddy, on this machine, may say who the client is.
+	if err := r.SetTrustedProxies([]string{"127.0.0.1", "::1"}); err != nil {
+		panic(err)
+	}
 
 	// Enable CORS for React frontend
 	r.Use(cors.New(cors.Config{
@@ -70,6 +74,7 @@ func New() *gin.Engine {
 	r.GET("/api/characters", getCharacters)
 	r.GET("/api/tournament", newTournamentHandler().get)
 	r.GET("/api/results", newResultsHandler().get)
+	r.GET("/api/health", newHealthHandler(watching).get)
 	return r
 }
 
