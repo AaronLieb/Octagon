@@ -4,7 +4,7 @@
 api 0.0
 api/server 87.3
 awards 84.8
-brackets 99.3
+brackets 100.0
 cache 56.8
 characters 98.6
 cmd 0.0
@@ -19,7 +19,7 @@ cmd/rating 42.9
 cmd/report 70.2
 cmd/stream 35.0
 config 71.3
-conflicts 96.3
+conflicts 96.6
 hud 82.0
 obs 0.0
 payments 97.6
