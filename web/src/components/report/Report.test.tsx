@@ -595,12 +595,14 @@ describe('a bracket just started', () => {
   });
 });
 
-test('marks sets that are on stream', async () => {
-  getSets.mockResolvedValue(ok({ sets: [{ ...carol, stream: { id: 5, name: 'satellitesmash' } }, alice] }));
+test('marks sets that are on stream, and those on its queue not called yet', async () => {
+  const stream = { id: 5, name: 'satellitesmash' };
+  getSets.mockResolvedValue(ok({ sets: [{ ...carol, stream }, { ...alice, stream }] }));
   renderReport();
   await tick(0);
-  expect(within(column(/Ready to call/)).getByTitle('On stream')).toHaveTextContent('satellitesmash');
-  expect(within(column(/In progress/)).queryByTitle('On stream')).not.toBeInTheDocument();
+  expect(within(column(/Ready to call/)).getByTitle("On satellitesmash's stream queue, not called yet")).toHaveTextContent('satellitesmash · not called');
+  expect(within(column(/Ready to call/)).queryByTitle('On stream')).not.toBeInTheDocument();
+  expect(within(column(/In progress/)).getByTitle('On stream')).toHaveTextContent('satellitesmash');
 });
 
 describe('bracket view', () => {
@@ -613,7 +615,10 @@ describe('bracket view', () => {
     title: 'Redemption Bracket',
     sets: [bracketSet('r1', 1, 'WR1', [bracketPlayer('Zed', 1), bracketPlayer('Yan', 2)], { setId: 9 })],
   }];
-  beforeEach(() => getSets.mockResolvedValue(ok({ sets: [], brackets })));
+  beforeEach(() => {
+    sessionStorage.clear(); // the event chosen
+    getSets.mockResolvedValue(ok({ sets: [], brackets }));
+  });
 
   test('is asked for with the lists, and drawn under them', async () => {
     renderReport();
@@ -647,6 +652,24 @@ describe('bracket view', () => {
     expect(screen.queryByRole('heading', { name: 'Losers' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Report Cozy vs Grek, R1' }));
     expect(await screen.findByRole('heading', { name: `${side.title} R1` })).toBeInTheDocument();
+  });
+
+  test('marks a set on stream LIVE only once called, and one not called yet as on the queue', async () => {
+    const stream = { id: 5, name: 'neturtle' };
+    getSets.mockResolvedValue(ok({
+      sets: [],
+      brackets: [{ ...brackets[0], sets: brackets[0].sets.map(s => (s.id === 'w2' ? { ...s, stream } : s)) }, {
+        ...brackets[1], sets: [{ ...brackets[1].sets[0], state: 2, startedAt: '2026-12-21T20:00:00Z', stream }],
+      }],
+    }));
+    renderReport();
+    await screen.findByRole('heading', { name: 'Bracket' });
+    const card = (id: string) => document.querySelector(`[data-set="${id}"]`)!;
+    expect(within(card('w2') as HTMLElement).getByTitle("On neturtle's stream queue, not called yet")).toHaveTextContent('STREAM');
+    expect(within(card('w2') as HTMLElement).queryByText('LIVE')).not.toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Event' })).getByRole('button', { name: 'Redemption Bracket' }));
+    expect(within(card('r1') as HTMLElement).getByText('LIVE')).toBeInTheDocument();
+    expect(within(card('r1') as HTMLElement).queryByText('STREAM')).not.toBeInTheDocument();
   });
 
   test('Predictions shows who is expected in every empty slot, and stays on', async () => {

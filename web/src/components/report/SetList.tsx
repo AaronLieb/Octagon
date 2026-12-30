@@ -180,7 +180,9 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
               {elapsed(set.startedAt, now)}
             </span>
           )}
-          {set.stream && <span className="tag stream" title="On stream">{set.stream.name}</span>}
+          {set.stream && (READY_STATES.includes(set.state)
+            ? <span className="tag stream queued" title={`On ${set.stream.name}'s stream queue, not called yet`}>{set.stream.name} · not called</span>
+            : <span className="tag stream" title="On stream">{set.stream.name}</span>)}
           {set.isRedemption && <span className="tag redemption">Redemption</span>}
           {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
           {set.pool && <span className="tag pool">{set.pool}</span>}

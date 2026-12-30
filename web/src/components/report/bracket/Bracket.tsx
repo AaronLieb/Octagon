@@ -164,7 +164,10 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
         {set.slots.map((slot, i) => slotRow(set, slot, i))}
         {(time || (set.stream && !done)) && (
           <span className="bk-side">
-            {set.stream && !done && <span className="bk-live" title={set.stream.name}>LIVE</span>}
+            {set.stream && playing && <span className="bk-live" title={set.stream.name}>LIVE</span>}
+            {set.stream && !done && !playing && (
+              <span className="bk-queued" title={`On ${set.stream.name}'s stream queue, not called yet`}>STREAM</span>
+            )}
             {time && <span className={`bk-time ${long ? 'long' : ''}`}>{time}</span>}
           </span>
         )}
