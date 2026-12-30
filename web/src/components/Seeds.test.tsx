@@ -176,6 +176,20 @@ describe('changing the seeding by hand', () => {
     expect(screen.getByRole('region', { name: 'Unresolved conflicts' })).toHaveTextContent("2 conflicts couldn't be avoided");
   });
 
+  test('the button says the seeds are published until one moves, through a tab switch too', async () => {
+    const { unmount } = render(<Seeds />);
+    await click(screen.getByRole('button', { name: 'Generate seeds' }));
+    await click(screen.getByRole('button', { name: 'Publish to start.gg' }));
+    expect(screen.getByRole('button', { name: '✓ Published' })).toBeEnabled(); // to publish again
+    expect(screen.getByText(/4 seeds on start.gg since/)).toBeInTheDocument();
+    unmount();
+    render(<Seeds />);
+    expect(screen.getByRole('button', { name: '✓ Published' })).toBeInTheDocument();
+    fireEvent.keyDown(handle('Dan'), { key: 'ArrowUp' });
+    expect(screen.getByRole('button', { name: 'Publish to start.gg' })).toBeInTheDocument();
+    expect(screen.queryByText(/on start.gg since/)).not.toBeInTheDocument();
+  });
+
   test('publishes the order as changed', async () => {
     await generate();
     fireEvent.keyDown(handle('Dan'), { key: 'ArrowUp' });

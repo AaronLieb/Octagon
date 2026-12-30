@@ -19,6 +19,8 @@ interface Seeding {
   unresolved: UnresolvedConflict[];
   /** The seeding as generated, to go back to after changing it by hand. */
   generated: { seeds: SeedResult[]; unresolved: UnresolvedConflict[] };
+  /** The order last published to start.gg, and when: the seeds as shown are on start.gg if it is theirs. */
+  published?: { order: string; at: string };
 }
 
 /** How long after the last change by keyboard a seeding is checked. */
@@ -120,6 +122,8 @@ const Seeds: React.FC = () => {
     setError('');
     try {
       await post('/api/seed/publish', { tournament, redemption, players: seeding.seeds });
+      const done = { order: order(seeding.seeds), at: new Date().toISOString() };
+      setSeeding(s => s && { ...s, published: done });
       setPublished(`Published ${plural(seeding.seeds.length, 'seed')} to ${seeding.event} on start.gg.`);
     } catch (err) {
       setError(errorMessage(err));
@@ -208,6 +212,8 @@ const Seeds: React.FC = () => {
   };
 
   const seeds = seeding?.seeds ?? [];
+  // Published as shown: moving a seed since means start.gg has another order.
+  const isPublished = !!seeding?.published && seeding.published.order === order(seeds);
   const edited = !!seeding && order(seeding.seeds) !== order(seeding.generated.seeds);
   const unresolved = seeding?.unresolved ?? [];
   // The unresolved conflicts each player is in, by player ID.
@@ -356,8 +362,15 @@ const Seeds: React.FC = () => {
 
           {seeds.length > 0 && (
             <div className="seeds-publish">
-              <button type="button" className="btn btn-success" disabled={generating || publishing} onClick={publish}>
-                {publishing ? 'Publishing…' : 'Publish to start.gg'}
+              {isPublished && seeding.published && (
+                <span className="seeds-published-note" role="status">
+                  {plural(seeds.length, 'seed')} on start.gg since{' '}
+                  {new Date(seeding.published.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                </span>
+              )}
+              <button type="button" className={`btn btn-success ${isPublished ? 'published' : ''}`} disabled={generating || publishing}
+                onClick={publish} title={isPublished ? 'Publish this order to start.gg again' : undefined}>
+                {publishing ? 'Publishing…' : isPublished ? '✓ Published' : 'Publish to start.gg'}
               </button>
             </div>
           )}

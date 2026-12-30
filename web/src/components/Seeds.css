@@ -296,8 +296,22 @@
   bottom: 0;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
   padding: 10px 0;
   background-color: var(--bg-primary);
+}
+
+/* Published as shown: the button says so, quieter, and still publishes again. */
+.seeds-publish .btn.published {
+  border: 1px solid var(--ok);
+  background: transparent;
+  color: var(--ok);
+}
+
+.seeds-published-note {
+  color: var(--text-secondary);
+  font-size: 14px;
 }
 
 
