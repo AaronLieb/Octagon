@@ -27,6 +27,7 @@ cmd/             CLI subcommands (urfave/cli/v3), registered in cmd/root.go
   login/         saves start.gg website login cookies (macOS window, swiftc)
   internal/cliutil/  shared prompts and flag parsing
 api/             HTTP API for web/ (main.go); handlers in api/server (gin)
+  wire/          JSON shared by api/server and the watcher (no gin)
 startgg/         start.gg public API client (genqlient), rate limiter (limit.go)
   prod/          start.gg website API (login cookies): registrations, starting brackets
   startggtest/   fake start.gg for tests
@@ -174,6 +175,9 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 
 - The API has no authentication; Caddy adds it in production. The API port must not be reachable from the internet.
 - Times cross the API as RFC 3339 with an offset: the server and the TO are in different time zones.
+- Every request and response is a named struct, never `gin.H`; ones the watcher also uses live in `api/wire`. A new one goes in `wireTypes` (`api/server/tsgen_test.go`).
+- `web/src/types/api.gen.ts` is generated: never edit it. After changing a wire type run `go test ./api/server -run TestTypeScript -update`; `go test` fails while it is out of date. Mark a slice Go can send as null with `ts:"nullable"`, and a request field the client may leave out with `omitempty`.
+- Errors are `wire.Error`. Give one a `wire.ErrorCode` only when a client acts on its kind, and branch on the code (`errorCode(err)` in the web), never the message.
 - Files in the config directory are read and written with `config.ReadJSON`/`config.WriteJSON`. If a file can't be parsed, return the error; never save over it (`TestSaveBiasKeepsInvalidFile`).
 - `payments.json` is keyed by full tournament slug and player ID, never a short slug: `octagon` is a different tournament each week (not checked).
 - Pages that must stay current load with `usePolling` and show their age with `Freshness`. When a refresh fails, keep showing the last data.
