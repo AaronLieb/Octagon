@@ -235,11 +235,11 @@ func (t *Tracker) named(at time.Time, r hud.Reading) {
 		if r[side].NameSure < nameSure {
 			return
 		}
-		id, ok := characters.FromScreen(r[side].Name)
-		if !ok && !characters.IsMii(r[side].Name) {
+		id, ok := characters.FromScreen(r[side].Name) // a Mii is taken to be a Brawler
+		if !ok {
 			return
 		}
-		ids[side] = id // 0 for a Mii: which kind isn't known
+		ids[side] = id
 	}
 	t.names = append(t.names, names{at, ids})
 }

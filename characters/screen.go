@@ -10,9 +10,11 @@ import (
 // shown are the names Ultimate shows for its fighters on the VS screen, with
 // their start.gg IDs. Some costumes have names of their own: the Koopalings
 // are Bowser Jr., Alex, Zombie and Enderman are Steve, Alph is Olimar, and
-// Hero's are named for each Dragon Quest hero. Mii fighters show the Mii's
-// own name, four digits at The Octagon (IsMii), so they aren't here. Nor is Roy, Bowser Jr.'s costume and Fire
-// Emblem's fighter both, which can't be told apart by name.
+// Hero's are named for each Dragon Quest hero. ROY is both Bowser Jr.'s
+// costume and Fire Emblem's fighter: it's taken to be Fire Emblem's, as
+// players at The Octagon don't play the Koopaling. Mii fighters show the
+// Mii's own name, four digits at The Octagon (IsMii), so they aren't here:
+// FromScreen takes them to be Mii Brawlers.
 var shown = map[string]int{
 	"MARIO": 1302, "DONKEY KONG": 1280, "LINK": 1296, "SAMUS": 1328, "DARK SAMUS": 1408,
 	"YOSHI": 1338, "KIRBY": 1295, "FOX": 1286, "PIKACHU": 1319, "LUIGI": 1301, "NESS": 1313,
@@ -25,7 +27,7 @@ var shown = map[string]int{
 	"KING DEDEDE": 1294, "OLIMAR": 1314, "ALPH": 1314, "LUCARIO": 1298, "R.O.B.": 1323,
 	"TOON LINK": 1333, "WOLF": 1337, "VILLAGER": 1334, "MEGA MAN": 1305,
 	"WII FIT TRAINER": 1336, "ROSALINA & LUMA": 1325, "LITTLE MAC": 1297, "GRENINJA": 1289,
-	"PALUTENA": 1316, "PAC-MAN": 1315, "ROBIN": 1324, "SHULK": 1330,
+	"PALUTENA": 1316, "PAC-MAN": 1315, "ROBIN": 1324, "SHULK": 1330, "ROY": 1326,
 	"BOWSER JR.": 1272, "LARRY": 1272, "WENDY": 1272, "IGGY": 1272, "MORTON": 1272,
 	"LEMMY": 1272, "LUDWIG": 1272,
 	"DUCK HUNT": 1283, "RYU": 1327, "KEN": 1410, "CLOUD": 1275, "CORRIN": 1276,
@@ -36,6 +38,9 @@ var shown = map[string]int{
 	"STEVE": 1766, "ALEX": 1766, "ZOMBIE": 1766, "ENDERMAN": 1766,
 	"SEPHIROTH": 1777, "PYRA": 1795, "MYTHRA": 1795, "KAZUYA": 1846, "SORA": 1897,
 }
+
+// miiBrawler is Mii Brawler's start.gg ID.
+const miiBrawler = 1311
 
 // IsMii reports whether a name read off the VS screen is a Mii fighter's:
 // at The Octagon they are named for their special moves, four digits from 1
@@ -80,7 +85,13 @@ func lettersOf(s string) string {
 // as text, read off the screen. A misread letter is allowed in a name of 5
 // letters or more, as long as no other name is as close, and the text isn't
 // a word of a longer name: FALCON is half of CAPTAIN FALCON, not Falco.
+//
+// A Mii's name (IsMii) doesn't say which kind it is: it's taken to be a Mii
+// Brawler, the one played at The Octagon.
 func FromScreen(text string) (int, bool) {
+	if IsMii(text) {
+		return miiBrawler, true
+	}
 	read := lettersOf(text)
 	if read == "" {
 		return 0, false

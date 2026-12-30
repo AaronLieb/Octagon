@@ -28,7 +28,8 @@ func TestFromScreen(t *testing.T) {
 		{"ROSALINA & LUMA", 1325},
 		{"GRENlNJA", 1289},  // a misread letter
 		{"PALUTENAA", 1316}, // one too many
-		{"ROY", 0},          // Bowser Jr.'s costume, or Fire Emblem's Roy
+		{"ROY", 1326},       // Bowser Jr.'s costume too, but taken to be Fire Emblem's Roy
+		{"1332", 1311},      // a Mii, taken to be a Brawler
 		{"F0X", 0},          // too short to allow a misread
 		{"BOB", 0},          // a Mii
 		{"", 0},             // nothing read
@@ -44,7 +45,7 @@ func TestFromScreen(t *testing.T) {
 }
 
 // Every fighter Ultimate names has a start.gg character, and every start.gg
-// character other than the Miis, Random and Roy has a name on the VS screen.
+// character other than the Miis and Random has a name on the VS screen.
 func TestShownCoversCharacters(t *testing.T) {
 	ids := map[int]bool{}
 	for _, name := range Shown() {
@@ -59,7 +60,7 @@ func TestShownCoversCharacters(t *testing.T) {
 	}
 	for _, c := range Characters {
 		switch c.Name {
-		case "Mii Brawler", "Mii Swordfighter", "Mii Gunner", "Random", "Roy":
+		case "Mii Brawler", "Mii Swordfighter", "Mii Gunner", "Random":
 			continue
 		}
 		if !ids[c.ID] {

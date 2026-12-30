@@ -324,7 +324,8 @@ func TestTrackerNamesFighters(t *testing.T) {
 		{"both named", "PALUTENA", "GRENINJA", 10, [2]int{1316, 1289}},
 		{"a costume's own name", "LARRY", "ENDERMAN", 10, [2]int{1272, 1766}},
 		{"too briefly to count", "PALUTENA", "GRENINJA", 2, [2]int{}},
-		{"a Mii", "1332", "GRENINJA", 10, [2]int{0, 1289}},
+		{"a Mii, taken to be a Brawler", "1332", "GRENINJA", 10, [2]int{1311, 1289}},
+		{"Roy, taken to be Fire Emblem's", "ROY", "GRENINJA", 10, [2]int{1326, 1289}},
 		{"a name that's no fighter's", "PALUTENA", "BOB", 10, [2]int{}},
 		{"no VS screen", "", "", 10, [2]int{}},
 	}
