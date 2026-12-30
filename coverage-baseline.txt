@@ -6,7 +6,7 @@ api/server 89.4
 api/wire 0.0
 awards 84.8
 brackets 100.0
-cache 56.8
+cache 58.5
 characters 98.6
 cmd 0.0
 cmd/attendees 0.0
@@ -26,11 +26,12 @@ obs 0.0
 payments 97.6
 played 89.6
 players 86.2
-ratings 63.8
+ratings 64.6
 results 87.8
 seeding 91.1
-startgg 20.4
-startgg/prod 58.2
+startgg 20.9
+startgg/prod 58.5
 startgg/startggtest 0.0
+startgg/startggtest/fakeserver 80.6
 tournament 79.6
 watcher 93.1
