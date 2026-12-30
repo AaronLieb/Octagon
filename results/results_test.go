@@ -184,6 +184,11 @@ func TestLoserScore(t *testing.T) {
 		{"A - B 0 - C 2 2", 0, "0-2"},
 		{"DQ", 0, "DQ"},
 		{"something else", 0, "something else"},
+		{"A - B x - C 2 1", 0, "A - B x - C 2 1"}, // a score that isn't a number
+		{"A - B 3 - C 2 y", 0, "A - B 3 - C 2 y"},
+		{"Z 3 - C 2 1", 0, "Z 3 - C 2 1"}, // not the first player's name
+		{"3 - C 2 1", 0, "3 - C 2 1"},
+
 	} {
 		set.Score = tt.score
 		if got := loserScore(set, tt.side); got != tt.want {
@@ -205,6 +210,16 @@ func TestLossesListGrandFinalsBeforeItsReset(t *testing.T) {
 			if got, want := summary(s), "A out 2 2-2 spr-1! lost:B(1-3,Grand Final),B(2-3,Grand Final Reset)"; got != want {
 				t.Errorf("got  %s\nwant %s", got, want)
 			}
+		}
+	}
+}
+
+// A player without a seed has no seed performance to speak of.
+func TestSPRWithoutASeed(t *testing.T) {
+	done := map[string]result{"w1": {entrantA, "A 2 - D 0"}}
+	for _, s := range Compute(fourPlayers(done), seeds[:3], true) {
+		if s.Tag == "D" && (s.Seed != 0 || s.SPR != 0 || s.SPRFinal) {
+			t.Errorf("D, unseeded: %s", summary(s))
 		}
 	}
 }

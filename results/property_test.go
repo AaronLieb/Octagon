@@ -331,6 +331,13 @@ func checkStandings(t *testing.T, step, n int, got []Standing, last map[string]S
 			t.Errorf("step %d: %s lost in losers, but is %s", step, s.Tag, s.Status)
 		}
 	}
+	// Best placed first; on a tie, those still in, then by seed.
+	for i := 1; i < len(got); i++ {
+		a, c := got[i-1], got[i]
+		if a.Placement > c.Placement || a.Placement == c.Placement && (out(a) > out(c) || out(a) == out(c) && a.Seed > c.Seed) {
+			t.Errorf("step %d: %s listed before %s", step, summary(a), summary(c))
+		}
+	}
 	if wins != completed || losses != completed {
 		t.Errorf("step %d: %d wins and %d losses in %d sets", step, wins, losses, completed)
 	}
