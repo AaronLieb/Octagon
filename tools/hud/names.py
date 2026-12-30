@@ -112,8 +112,6 @@ def area(img, w, h):
     return matrix(img.shape[0], h) @ img.astype(np.float64) @ matrix(img.shape[1], w).T
 
 
-# The names Ultimate shows, as in characters/screen.go (Roy, ambiguous, is in
-# for reading; the Go side doesn't report it).
 def wrap(name, ratio):
     """A long name's two lines, split between words where the first line's
     width over the second's comes nearest ratio (ZERO SUIT / SAMUS)."""
@@ -122,6 +120,7 @@ def wrap(name, ratio):
     return list(min(splits, key=lambda s: abs(math.log(max(1, len(s[0])) / max(1, len(s[1]))) - math.log(max(ratio, 1e-3)))))
 
 
+# The names Ultimate shows, as in characters/screen.go.
 NAMES = """MARIO|DONKEY KONG|LINK|SAMUS|DARK SAMUS|YOSHI|KIRBY|FOX|PIKACHU|LUIGI|NESS|CAPTAIN FALCON|JIGGLYPUFF|PEACH|DAISY|BOWSER|ICE CLIMBERS|SHEIK|ZELDA|DR. MARIO|PICHU|FALCO|MARTH|LUCINA|YOUNG LINK|GANONDORF|MEWTWO|ROY|CHROM|MR. GAME & WATCH|META KNIGHT|PIT|DARK PIT|ZERO SUIT SAMUS|WARIO|SNAKE|IKE|POKEMON TRAINER|DIDDY KONG|LUCAS|SONIC|KING DEDEDE|OLIMAR|ALPH|LUCARIO|R.O.B.|TOON LINK|WOLF|VILLAGER|MEGA MAN|WII FIT TRAINER|ROSALINA & LUMA|LITTLE MAC|GRENINJA|PALUTENA|PAC-MAN|ROBIN|SHULK|BOWSER JR.|LARRY|WENDY|IGGY|MORTON|LEMMY|LUDWIG|DUCK HUNT|RYU|KEN|CLOUD|CORRIN|BAYONETTA|INKLING|RIDLEY|SIMON|RICHTER|KING K. ROOL|ISABELLE|INCINEROAR|PIRANHA PLANT|JOKER|HERO|BANJO & KAZOOIE|TERRY|BYLETH|MIN MIN|STEVE|ALEX|ZOMBIE|ENDERMAN|SEPHIROTH|PYRA|MYTHRA|KAZUYA|SORA""".split("|")
 
 def letters(s):

@@ -41,13 +41,11 @@ def extract_percentages(video_path, output_dir="output", interval=5):
         if frame_count % frame_interval == 0:
             time_sec = int(frame_count / fps)
 
-            # Extract P1 percentage
             x1, y1, x2, y2 = p1_region
             p1_crop = frame[y1:y2, x1:x2]
             p1_filename = f"{base_name}_p1_{time_sec:04d}s.png"
             cv2.imwrite(str(output_dir / p1_filename), p1_crop)
 
-            # Extract P2 percentage
             x1, y1, x2, y2 = p2_region
             p2_crop = frame[y1:y2, x1:x2]
             p2_filename = f"{base_name}_p2_{time_sec:04d}s.png"

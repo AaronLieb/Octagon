@@ -45,7 +45,6 @@ def font(size, face=HEAVY):
 
 
 def tag():
-    """The REPLAY plate."""
     img = Image.new('RGBA', (W, H), (0, 0, 0, 0))
     x0, y0, x1, y1 = TAG
     shadow = Image.new('RGBA', (W, H), (0, 0, 0, 0))

@@ -158,7 +158,6 @@ def _many(args):
 
 
 def many(n, seed=0, procs=8):
-    """n made-up lines, made in parallel."""
     from multiprocessing import Pool
     with Pool(procs) as p:
         parts = p.map(_many, [(seed * 1000 + i, n // procs) for i in range(procs)])
