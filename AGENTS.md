@@ -147,7 +147,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Every open report page polls; `GET /api/sets` shares answers between clients through `memo` (`api/server/memo.go`). A change to a set must call `setsHandler.changed()` so the next read is fresh (not checked).
 - A query costs one object per field per row, and start.gg refuses over 1000 a request. Measure on a big bracket before adding fields to a set query; `startgg/pagesize_test.go` holds the page sizes.
 - Never filter sets in a query (`filters:`): filtered queries are answered from data up to half a minute old. Fetch every set and filter in Go (`tournament.FetchEventSets`).
-- The exceptions are `GetByeSets`, which needs `showByes` and only reads the bracket's shape from it, and `GetSetsForEntrant`, which reads only a count. `TestQueriesDontFilterSets` in `startgg/rules_test.go` checks the rule and its allowlist.
+- The one exception is `GetByeSets`, which needs `showByes` and only reads the bracket's shape from it. `TestQueriesDontFilterSets` in `startgg/rules_test.go` checks the rule and its allowlist.
 - Never send `publishBrackets` when starting a bracket (`startggprod.StartPhaseGroup`; `TestNoPublishBrackets` in `startgg/rules_test.go`, `TestStartPhaseGroup`).
 - Never report a set from what a client last saw: `POST /api/sets/report` refetches it and refuses if it is completed (unless `replace`) or its entrants changed (`TestReportSetRejects`).
 - IDs are `startgg.ID` (`any`: float64, int or string). Compare them with `startgg.ToString`, never `==` (not checked).

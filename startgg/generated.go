@@ -1650,96 +1650,6 @@ type GetSetsEventSetsSetConnectionPageInfo struct {
 // GetTotalPages returns GetSetsEventSetsSetConnectionPageInfo.TotalPages, and is useful for accessing the field via an interface.
 func (v *GetSetsEventSetsSetConnectionPageInfo) GetTotalPages() int { return v.TotalPages }
 
-// GetSetsForEntrantEvent includes the requested fields of the GraphQL type Event.
-// The GraphQL type's documentation follows.
-//
-// An event in a tournament
-type GetSetsForEntrantEvent struct {
-	// Paginated sets for this Event
-	Sets GetSetsForEntrantEventSetsSetConnection `json:"sets"`
-}
-
-// GetSets returns GetSetsForEntrantEvent.Sets, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEvent) GetSets() GetSetsForEntrantEventSetsSetConnection { return v.Sets }
-
-// GetSetsForEntrantEventSetsSetConnection includes the requested fields of the GraphQL type SetConnection.
-type GetSetsForEntrantEventSetsSetConnection struct {
-	PageInfo GetSetsForEntrantEventSetsSetConnectionPageInfo   `json:"pageInfo"`
-	Nodes    []GetSetsForEntrantEventSetsSetConnectionNodesSet `json:"nodes"`
-}
-
-// GetPageInfo returns GetSetsForEntrantEventSetsSetConnection.PageInfo, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnection) GetPageInfo() GetSetsForEntrantEventSetsSetConnectionPageInfo {
-	return v.PageInfo
-}
-
-// GetNodes returns GetSetsForEntrantEventSetsSetConnection.Nodes, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnection) GetNodes() []GetSetsForEntrantEventSetsSetConnectionNodesSet {
-	return v.Nodes
-}
-
-// GetSetsForEntrantEventSetsSetConnectionNodesSet includes the requested fields of the GraphQL type Set.
-// The GraphQL type's documentation follows.
-//
-// A set
-type GetSetsForEntrantEventSetsSetConnectionNodesSet struct {
-	Id interface{} `json:"id"`
-	// A possible spot in a set. Use this to get all entrants in a set. Use this for all bracket types (FFA, elimination, etc)
-	Slots []GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot `json:"slots"`
-}
-
-// GetId returns GetSetsForEntrantEventSetsSetConnectionNodesSet.Id, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnectionNodesSet) GetId() interface{} { return v.Id }
-
-// GetSlots returns GetSetsForEntrantEventSetsSetConnectionNodesSet.Slots, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnectionNodesSet) GetSlots() []GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot {
-	return v.Slots
-}
-
-// GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot includes the requested fields of the GraphQL type SetSlot.
-// The GraphQL type's documentation follows.
-//
-// A slot in a set where a seed currently or will eventually exist in order to participate in the set.
-type GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot struct {
-	Entrant GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant `json:"entrant"`
-}
-
-// GetEntrant returns GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot.Entrant, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlot) GetEntrant() GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant {
-	return v.Entrant
-}
-
-// GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant includes the requested fields of the GraphQL type Entrant.
-// The GraphQL type's documentation follows.
-//
-// An entrant in an event
-type GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant struct {
-	// The entrant name as it appears in bracket: gamerTag of the participant or team name
-	Name string `json:"name"`
-}
-
-// GetName returns GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant.Name, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnectionNodesSetSlotsSetSlotEntrant) GetName() string {
-	return v.Name
-}
-
-// GetSetsForEntrantEventSetsSetConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
-type GetSetsForEntrantEventSetsSetConnectionPageInfo struct {
-	Total int `json:"total"`
-}
-
-// GetTotal returns GetSetsForEntrantEventSetsSetConnectionPageInfo.Total, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantEventSetsSetConnectionPageInfo) GetTotal() int { return v.Total }
-
-// GetSetsForEntrantResponse is returned by GetSetsForEntrant on success.
-type GetSetsForEntrantResponse struct {
-	// Returns an event given its id or slug
-	Event GetSetsForEntrantEvent `json:"event"`
-}
-
-// GetEvent returns GetSetsForEntrantResponse.Event, and is useful for accessing the field via an interface.
-func (v *GetSetsForEntrantResponse) GetEvent() GetSetsForEntrantEvent { return v.Event }
-
 // GetSetsResponse is returned by GetSets on success.
 type GetSetsResponse struct {
 	// Returns an event given its id or slug
@@ -2825,18 +2735,6 @@ func (v *__GetSetProgressionsInput) GetSlug() string { return v.Slug }
 
 // GetPage returns __GetSetProgressionsInput.Page, and is useful for accessing the field via an interface.
 func (v *__GetSetProgressionsInput) GetPage() int { return v.Page }
-
-// __GetSetsForEntrantInput is used internally by genqlient
-type __GetSetsForEntrantInput struct {
-	Slug      string      `json:"slug"`
-	EntrantId interface{} `json:"entrantId"`
-}
-
-// GetSlug returns __GetSetsForEntrantInput.Slug, and is useful for accessing the field via an interface.
-func (v *__GetSetsForEntrantInput) GetSlug() string { return v.Slug }
-
-// GetEntrantId returns __GetSetsForEntrantInput.EntrantId, and is useful for accessing the field via an interface.
-func (v *__GetSetsForEntrantInput) GetEntrantId() interface{} { return v.EntrantId }
 
 // __GetSetsInput is used internally by genqlient
 type __GetSetsInput struct {
@@ -3999,59 +3897,6 @@ func GetSets(
 	}
 
 	data_ = &GetSetsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by GetSetsForEntrant.
-const GetSetsForEntrant_Operation = `
-query GetSetsForEntrant ($slug: String, $entrantId: ID) {
-	event(slug: $slug) {
-		sets(page: 0, perPage: 100, filters: {entrantIds:[$entrantId]}, sortType: CALL_ORDER) {
-			pageInfo {
-				total
-			}
-			nodes {
-				id
-				slots {
-					entrant {
-						name
-					}
-				}
-			}
-		}
-	}
-}
-`
-
-func GetSetsForEntrant(
-	ctx_ context.Context,
-	slug string,
-	entrantId interface{},
-) (data_ *GetSetsForEntrantResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "GetSetsForEntrant",
-		Query:  GetSetsForEntrant_Operation,
-		Variables: &__GetSetsForEntrantInput{
-			Slug:      slug,
-			EntrantId: entrantId,
-		},
-	}
-	var client_ graphql.Client
-
-	client_, err_ = GetClient(ctx_)
-	if err_ != nil {
-		return nil, err_
-	}
-
-	data_ = &GetSetsForEntrantResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

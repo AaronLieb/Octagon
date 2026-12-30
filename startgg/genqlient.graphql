@@ -132,24 +132,6 @@ query GetEntrantByName($slug: String, $name: String) {
   }
 }
 
-query GetSetsForEntrant($slug: String, $entrantId: ID) {
-  event(slug: $slug) {
-    sets(page: 0, perPage: 100, filters: { entrantIds: [$entrantId] }, sortType: CALL_ORDER) {
-      pageInfo {
-        total
-      }
-      nodes {
-        id
-        slots {
-          entrant {
-            name
-          }
-        }
-      }
-    }
-  }
-}
-
 query GetSets($slug: String, $page: Int) {
   event(slug: $slug) {
     sets(page: $page, perPage: 100, sortType: CALL_ORDER) {

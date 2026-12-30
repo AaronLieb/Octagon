@@ -16,8 +16,7 @@ import (
 // queries from data up to half a minute old, so these must not decide what is
 // ready to call or report.
 var filteredOK = map[string]string{
-	"GetByeSets":        "only the bracket's shape",
-	"GetSetsForEntrant": "only the count",
+	"GetByeSets": "only the bracket's shape",
 }
 
 var operation = regexp.MustCompile(`(?m)^(?:query|mutation) (\w+)`)
