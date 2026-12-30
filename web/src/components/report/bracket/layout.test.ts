@@ -1,5 +1,6 @@
 import { layoutBracket, Section, SET_H } from './layout';
 import { fourPlayers, from, p, pools, set } from './fixtures';
+import { predictor } from './predict';
 
 const centre = (section: Section, id: string) => {
   const placed = section.sets.filter(p => p.set.id === id);
@@ -109,4 +110,21 @@ test("a top bracket's losers sets sit between the pool sets their players leave 
   const [, losers] = layoutBracket(sets, id => source[id]);
   expect(centre(losers, 't1')).toBe((centre(losers, 'l1') + centre(losers, 'l3')) / 2);
   expect(losers.lines.filter(l => l.x === column(losers, 'l1') + 176)).toHaveLength(2);
+});
+
+// Regression: #200's Top 16 losers side starts with four LR2 sets, two fed
+// from the pools and two that start.gg doesn't say the pools of. The two kinds
+// were placed apart from each other, and overlapped, LR3 with them.
+test("never puts a later phase's first sets on top of each other (#200)", () => {
+  const sets = require('./octagon200.json');
+  const predicted = predictor(sets);
+  for (const section of layoutBracket(sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined)) {
+    const columns = new Map<number, number[]>();
+    section.sets.forEach(p => columns.set(p.x, [...(columns.get(p.x) ?? []), p.y]));
+    columns.forEach(ys => {
+      ys.sort((a, b) => a - b);
+      ys.slice(1).forEach((y, i) => expect(y - ys[i]).toBeGreaterThanOrEqual(SET_H));
+    });
+    expect(Math.max(...section.sets.map(p => p.y + SET_H))).toBeLessThanOrEqual(section.height);
+  }
 });

@@ -137,13 +137,18 @@ export function layoutBracket(all: BracketSet[], sourceOf: (seedId: string) => s
       // The first phase sets the height; a later one spreads over it.
       const spread = pi > 0 && height > 0 && !boxed;
       let y = HEAD;
+      let lowest = 0; // the bottom of the lowest set pushed down
       trees.forEach(tree => {
         const spacing = spread ? Math.max(ROW, height / tree.count) : ROW;
         const bandH = spacing * tree.count;
         const top = spread ? HEAD + Math.max(0, (height - bandH) / 2) : y + (boxed ? PAD_TOP : 0);
         // A later phase's first sets sit between the pool sets that feed them,
-        // pushed apart where two would overlap.
+        // and the rest, whose pool sets start.gg doesn't say, spread evenly.
+        // Then any two in a column that would overlap are pushed apart: on
+        // #200's losers side, two of the Top 16's LR2 sets were fed and two
+        // spread, and they overlapped.
         const wanted = new Map<string, number>();
+        const unfed = new Set<string>();
         if (spread) {
           const leaves: BracketSet[] = [];
           const collect = (s: BracketSet) => {
@@ -152,24 +157,27 @@ export function layoutBracket(all: BracketSet[], sourceOf: (seedId: string) => s
             else leaves.push(s);
           };
           tree.roots.forEach(collect);
-          const fed = leaves
-            .map(s => ({ s, from: sources(s).map(id => centre.get(id)!).filter(Boolean) }))
-            .filter(e => e.from.length)
-            .map(e => ({ s: e.s, cy: e.from.reduce((a, f) => a + f.cy, 0) / e.from.length }));
-          const columns = new Map<number, typeof fed>();
-          fed.forEach(e => columns.set(colX(e.s), [...(columns.get(colX(e.s)) ?? []), e]));
+          let even = 0;
+          const all = leaves.map(s => {
+            const from = sources(s).map(id => centre.get(id)!).filter(Boolean);
+            if (!from.length) unfed.add(s.id);
+            return { s, cy: from.length ? from.reduce((a, f) => a + f.cy, 0) / from.length : top + (even++ + 0.5) * spacing };
+          });
+          const columns = new Map<number, typeof all>();
+          all.forEach(e => columns.set(colX(e.s), [...(columns.get(colX(e.s)) ?? []), e]));
           columns.forEach(column => {
             column.sort((a, b) => a.cy - b.cy);
             column.forEach((e, i) => {
               if (i > 0) e.cy = Math.max(e.cy, column[i - 1].cy + ROW);
               wanted.set(e.s.id, e.cy);
+              lowest = Math.max(lowest, e.cy + ROW / 2);
             });
           });
         }
         let leaf = 0;
         const place = (s: BracketSet): number => {
           const kids = tree.children(s);
-          if (!kids.length && spread && !wanted.has(s.id)) firsts.push(s);
+          if (!kids.length && spread && unfed.has(s.id)) firsts.push(s);
           const cy = kids.length
             ? kids.map(place).reduce((a, b) => a + b, 0) / kids.length
             : wanted.get(s.id) ?? top + (leaf++ + 0.5) * spacing;
@@ -187,7 +195,7 @@ export function layoutBracket(all: BracketSet[], sourceOf: (seedId: string) => s
           y = top + bandH;
         }
       });
-      height = Math.max(height, (boxed ? y - BAND_GAP : y) - HEAD);
+      height = Math.max(height, (boxed ? y - BAND_GAP : y) - HEAD, lowest - HEAD);
       x0 = startX + width + (boxed ? BOX_X + 2 : 0) + PHASE_GAP;
     });
 
