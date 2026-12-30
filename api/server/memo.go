@@ -86,11 +86,17 @@ func (m *memo[T]) getAt(ctx context.Context, key string, fetch func(context.Cont
 		// Others may be waiting too, so one client leaving must not cancel it.
 		go func() {
 			defer close(entry.done)
+			// The last good value is dated from when it was asked for: a clear
+			// while it was on its way must not make it look newer than the clear.
+			asked := time.Now()
 			value, err := fetch(context.WithoutCancel(ctx))
 			now := time.Now()
 			if err == nil {
 				m.mu.Lock()
-				m.last[key] = memoValue[T]{value, now}
+				// One asked for later may have come back first.
+				if last, ok := m.last[key]; !ok || asked.After(last.at) {
+					m.last[key] = memoValue[T]{value, asked}
+				}
 				m.mu.Unlock()
 			}
 			entry.value, entry.err, entry.expires = value, err, now.Add(m.ttl)
