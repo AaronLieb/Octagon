@@ -155,7 +155,7 @@ func TestServerErrorExplainsStartggsLimit(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodPost, "/api/sets/start", nil)
 	serverError(c, "start set", fmt.Errorf("failed to fetch set: %w", startgg.ErrBusy))
-	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"busy":true`) {
+	if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), `"code":"busy","busy":true`) {
 		t.Errorf("got %d %s, want a 503 that says start.gg is busy", w.Code, w.Body)
 	}
 }
