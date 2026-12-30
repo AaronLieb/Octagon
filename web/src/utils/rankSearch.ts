@@ -26,7 +26,7 @@ export function rankSearch<T>(query: string, items: T[], getLabel: (item: T) => 
 
   return items
     .map((item, index) => {
-      const aliases: string[] = (item as any).aliases || [];
+      const aliases: string[] = (item as { aliases?: string[] }).aliases ?? [];
       const terms = [getLabel(item), ...aliases].map(t => t.toLowerCase());
       const tier = Math.min(...terms.map(t => tierFor(t, q)));
       const distance = Math.min(...terms.map(t => levenshteinDistance(q, t)));

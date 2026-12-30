@@ -26,7 +26,7 @@ let savedGames: Mock;
 let assignStream: Mock;
 const ok = (body: any) => ({ ok: true, json: async () => body });
 
-const renderReporter = (props: Partial<Set> = {}, streams: Stream[] = []) => {
+const openReporter = (props: Partial<Set> = {}, streams: Stream[] = []) => {
   const onReported = vi.fn();
   render(<SetReporter set={{ ...set, ...props }} streams={streams} onBack={vi.fn()} onReported={onReported} />);
   return onReported;
@@ -50,7 +50,7 @@ afterEach(() => {
 });
 
 test('reports games with the characters in use', async () => {
-  const onReported = renderReporter();
+  const onReported = openReporter();
   key('j');
   key('k');
   key('j');
@@ -69,16 +69,15 @@ test('reports games with the characters in use', async () => {
 });
 
 test('shows the stock icon of each character', async () => {
-  const { container } = render(
-    <SetReporter set={{ ...set, p2Char: 'Random' }} onBack={vi.fn()} onReported={vi.fn()} />
-  );
-  await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(10));
-  const icons = Array.from(container.querySelectorAll('img')).map(i => i.getAttribute('src'));
+  render(<SetReporter set={{ ...set, p2Char: 'Random' }} onBack={vi.fn()} onReported={vi.fn()} />);
+  // The icons have no alt text, as their names are beside them.
+  await waitFor(() => expect(document.querySelectorAll('img')).toHaveLength(10));
+  const icons = Array.from(document.querySelectorAll('img')).map(i => i.getAttribute('src'));
   expect(icons.slice(0, 2)).toEqual(['/characters/1302.webp', '/characters/1746.webp']);
 });
 
 test('pressing Enter twice reports once', async () => {
-  const onReported = renderReporter();
+  const onReported = openReporter();
   key('j');
   key('j');
   key('Enter');
@@ -89,7 +88,7 @@ test('pressing Enter twice reports once', async () => {
 });
 
 test('does not report an unfinished set', async () => {
-  renderReporter();
+  openReporter();
   key('j');
   key('Enter');
 
@@ -99,7 +98,7 @@ test('does not report an unfinished set', async () => {
 
 test('shows why reporting failed and allows another try', async () => {
   report.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'start.gg is down' }) });
-  const onReported = renderReporter();
+  const onReported = openReporter();
   key('j');
   key('j');
   key('Enter');
@@ -112,7 +111,7 @@ test('shows why reporting failed and allows another try', async () => {
 });
 
 test('Backspace undoes the last game', async () => {
-  renderReporter();
+  openReporter();
   key('j');
   key('j');
   expect(screen.getByText('2 - 0')).toBeInTheDocument();
@@ -121,7 +120,7 @@ test('Backspace undoes the last game', async () => {
 });
 
 test('replaces the result only of a set opened as completed', async () => {
-  const onReported = renderReporter({ state: 3 });
+  const onReported = openReporter({ state: 3 });
   key('k');
   key('k');
   key('Enter');
@@ -137,7 +136,7 @@ test('a reported set opens with its games and characters, to edit them', async (
     { winner: 2, p1Char: 'Mario', p2Char: 'Fox', p1Stocks: 0, p2Stocks: 1 },
     { winner: 1, p1Char: 'Mario', p2Char: 'Fox', p1Stocks: 1, p2Stocks: 0 },
   ] }));
-  const onReported = renderReporter({ state: 3 });
+  const onReported = openReporter({ state: 3 });
   expect(await screen.findByText('2 - 1')).toBeInTheDocument();
   expect(screen.getByLabelText('Game 2 character for Bob')).toHaveTextContent('Fox');
 
@@ -156,7 +155,7 @@ test('a reported set opens with its games and characters, to edit them', async (
 });
 
 test('can be used without a keyboard', async () => {
-  const onReported = renderReporter();
+  const onReported = openReporter();
   // Each game's row: clicking a game already entered changes its winner.
   const win = (name: string, game: number) => fireEvent.click(screen.getAllByText(name, { selector: '.player-label' })[game - 1]);
   win('Alice', 1);
@@ -179,7 +178,7 @@ test('can be used without a keyboard', async () => {
 
 // Regression: typing a tournament name or pressing Cmd+A entered games.
 test('ignores keys meant for something else', () => {
-  renderReporter();
+  openReporter();
   const input = document.body.appendChild(document.createElement('input'));
   fireEvent.keyDown(input, { key: 'a' });
   input.remove();
@@ -192,7 +191,7 @@ test('ignores keys meant for something else', () => {
 
 // Once a player has 3 wins the set is over in any format: no game can follow.
 test('no game can be entered after a player has 3 wins', () => {
-  renderReporter();
+  openReporter();
   'jkjj'.split('').forEach(key);
   expect(screen.getByText('3 - 1')).toBeInTheDocument();
 
@@ -211,7 +210,7 @@ test('no game can be entered after a player has 3 wins', () => {
 });
 
 test('reports a DQ only on submit, instead of the games', async () => {
-  const onReported = renderReporter();
+  const onReported = openReporter();
   key('j');
   fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
   fireEvent.click(screen.getByRole('button', { name: 'DQ Alice' })); // changed their mind
@@ -230,7 +229,7 @@ test.each([
   ['clicking it again', () => fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }))],
   ['undo', () => key('Backspace')],
 ])('%s cancels a DQ and keeps the games', (_, cancel) => {
-  renderReporter();
+  openReporter();
   key('j');
   fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
   expect(screen.getByText('W - DQ')).toBeInTheDocument();
@@ -246,7 +245,7 @@ describe('stream sets', () => {
   const save = () => key('s');
 
   test('a set not on stream has no Save Progress, and S does nothing', async () => {
-    const onReported = renderReporter({}, [satellite]);
+    const onReported = openReporter({}, [satellite]);
     expect(saveButton()).not.toBeInTheDocument();
     key('j');
     key('j');
@@ -257,7 +256,7 @@ describe('stream sets', () => {
   });
 
   test('Save Progress, or S, saves the score without finishing the set', async () => {
-    const onReported = renderReporter({ stream: satellite }, [satellite]);
+    const onReported = openReporter({ stream: satellite }, [satellite]);
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     expect(unsaved()).toBe(false); // 0 - 0, nothing to save
 
@@ -286,7 +285,7 @@ describe('stream sets', () => {
 
   test('undoing back to 0 - 0 can be saved too', async () => {
     savedGames.mockResolvedValue(ok({ games: [{ winner: 1, p1Char: '', p2Char: '' }] }));
-    renderReporter({ stream: satellite }, [satellite]);
+    openReporter({ stream: satellite }, [satellite]);
     await waitFor(() => expect(unsaved()).toBe(false));
     key('Backspace');
     expect(unsaved()).toBe(true);
@@ -297,7 +296,7 @@ describe('stream sets', () => {
 
   test('carries on from a saved score', async () => {
     savedGames.mockResolvedValue(ok({ games: [{ winner: 2, p1Char: 'Mario', p2Char: 'Random' }, { winner: 1, p1Char: 'Mario', p2Char: 'Random' }] }));
-    renderReporter({ stream: satellite }, [satellite]);
+    openReporter({ stream: satellite }, [satellite]);
     expect(await screen.findByText('1 - 1')).toBeInTheDocument();
     expect(savedGames.mock.calls[0][0]).toMatch(/\/api\/sets\/100\/games\?entrant1=11&entrant2=22$/);
     expect(unsaved()).toBe(false);
@@ -306,7 +305,7 @@ describe('stream sets', () => {
   test('a saved score does not replace games already entered', async () => {
     let answer: (r: any) => void = () => {};
     savedGames.mockImplementation(() => new Promise(resolve => { answer = resolve; }));
-    renderReporter({ stream: satellite }, [satellite]);
+    openReporter({ stream: satellite }, [satellite]);
     key('j');
     await waitFor(() => expect(savedGames).toHaveBeenCalled());
     answer(ok({ games: [{ winner: 2, p1Char: '', p2Char: '' }] }));
@@ -315,7 +314,7 @@ describe('stream sets', () => {
   });
 
   test('puts the set on a stream, or takes it off', async () => {
-    renderReporter({}, [satellite, neturtle]);
+    openReporter({}, [satellite, neturtle]);
     const option = (name: string) => screen.getByRole('button', { name });
     expect(option('Off')).toHaveAttribute('aria-pressed', 'true');
 
@@ -333,19 +332,19 @@ describe('stream sets', () => {
 
   test('a failed stream change is undone, and says why', async () => {
     assignStream.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'start.gg is down' }) });
-    renderReporter({}, [satellite]);
+    openReporter({}, [satellite]);
     fireEvent.click(screen.getByRole('button', { name: 'satellitesmash' }));
     await waitFor(() => expect(latestNotice()?.text).toMatch(/Couldn't change .*'s stream: start.gg is down/));
     expect(screen.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('no streams on start.gg: no stream choice', () => {
-    renderReporter();
+    openReporter();
     expect(screen.queryByRole('group', { name: 'Stream' })).not.toBeInTheDocument();
   });
 
   test('a DQ cannot be saved as progress', async () => {
-    renderReporter({ stream: satellite }, [satellite]);
+    openReporter({ stream: satellite }, [satellite]);
     fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
     expect(saveButton()).toBeDisabled();
     save();
@@ -364,20 +363,20 @@ describe('the Submit button', () => {
     // After 3 wins no more games go in: these stay 3 - 0 and 3 - 1.
     ['jjjkk', true], ['jjkjk', true],
   ])('after %p: enabled %p', (keys, enabled) => {
-    renderReporter();
+    openReporter();
     keys.split('').filter(Boolean).forEach(key);
     expect(submit()).toHaveProperty('disabled', !enabled);
   });
 
   test('is enabled for a DQ whatever the games', () => {
-    renderReporter();
+    openReporter();
     key('j');
     fireEvent.click(screen.getByRole('button', { name: 'DQ Bob' }));
     expect(submit()).toBeEnabled();
   });
 
   test('says why a game after the set was won can’t be submitted', () => {
-    renderReporter();
+    openReporter();
     'jjk'.split('').forEach(key);
     expect(submit()).toHaveAttribute('title', expect.stringMatching(/winner must win the last game/));
     key('Enter');
@@ -386,7 +385,7 @@ describe('the Submit button', () => {
   });
 
   test('Enter on an unfinished score still says why', () => {
-    renderReporter();
+    openReporter();
     key('j');
     key('Enter');
     expect(screen.getByRole('alert')).toHaveTextContent(/Invalid score/);
@@ -413,14 +412,14 @@ describe('keyboard shortcuts', () => {
     expect(toggle()).toHaveTextContent('Hide keyboard shortcuts');
 
     unmount();
-    renderReporter();
+    openReporter();
     expect(shown()).toBe(true);
     fireEvent.click(toggle());
     expect(shown()).toBe(false);
   });
 
   test('work while hidden', async () => {
-    const onReported = renderReporter();
+    const onReported = openReporter();
     key('j');
     key('j');
     key('Enter');
@@ -429,7 +428,7 @@ describe('keyboard shortcuts', () => {
 });
 
 test('Shift+Enter neither saves nor submits', async () => {
-  const onReported = renderReporter({ stream: { id: 5, name: 'satellitesmash' } }, [{ id: 5, name: 'satellitesmash' }]);
+  const onReported = openReporter({ stream: { id: 5, name: 'satellitesmash' } }, [{ id: 5, name: 'satellitesmash' }]);
   key('j');
   key('j');
   fireEvent.keyDown(window, { key: 'Enter', shiftKey: true });
@@ -443,7 +442,7 @@ const cells = (name: string) => screen.getAllByText(name, { selector: '.player-l
 
 test('a game lost can be given to the other player', async () => {
   savedGames.mockResolvedValue(ok({ games: [{ winner: 1, p1Char: 'Mario', p2Char: '', p1Stocks: 2, p2Stocks: 0 }] }));
-  const onReported = renderReporter();
+  const onReported = openReporter();
   await screen.findByText('1 - 0');
   key('j');
   fireEvent.click(cells('Bob')[0]);
@@ -460,7 +459,7 @@ test('a game lost can be given to the other player', async () => {
 });
 
 test("a game can't be given to a player if the set would be over before the games after it", async () => {
-  const onReported = renderReporter();
+  const onReported = openReporter();
   key('j');
   key('j');
   key('k');
@@ -480,7 +479,7 @@ test("a game can't be given to a player if the set would be over before the game
 });
 
 test("clicking a player's win enters the next game for them", () => {
-  renderReporter();
+  openReporter();
   key('j');
   key('k');
   fireEvent.click(cells('Alice')[0]);

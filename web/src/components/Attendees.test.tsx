@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Attendees, { REFRESH_MS, REMOVED_MS, RESULTS_REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
 import { Attendee, ResultStanding } from '../types';
 import { latestNotice } from '../utils/notifications';
@@ -31,8 +31,9 @@ const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
 const breakdown = () => screen.getByRole('complementary', { name: 'Payment breakdown' });
 
 const renderPage = async () => {
-  render(<Attendees />);
+  const view = render(<Attendees />);
   await tick(0);
+  return view;
 };
 
 beforeEach(async () => {
@@ -70,7 +71,6 @@ beforeEach(async () => {
     if (init?.method === 'DELETE') return del(url, init);
     return get(url, init);
   }) as any;
-  await renderPage();
 });
 
 afterEach(() => {
@@ -81,6 +81,7 @@ afterEach(() => {
 const view = (name: RegExp) => within(screen.getByRole('group', { name: 'Show' })).getByRole('button', { name });
 
 test('shows everyone, the players not here yet, or the redemption bracket', async () => {
+  await renderPage();
   expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
   expect(view(/Everyone 3/)).toHaveAttribute('aria-pressed', 'true');
 
@@ -98,6 +99,7 @@ test('shows everyone, the players not here yet, or the redemption bracket', asyn
 });
 
 test('names who wins each prize, once their place is decided', async () => {
+  await renderPage();
   const standing = (name: string, placement: number, status: ResultStanding['status']): ResultStanding =>
     ({ id: name, name, placement, status, spr: 0, sprFinal: true, wins: 0, losses: 0, lostTo: [] });
   // Alice won and Bob came 3rd; Cat is in grand finals, so 2nd is hers at worst but not decided.
@@ -111,6 +113,7 @@ test('names who wins each prize, once their place is decided', async () => {
 });
 
 test('checks people in, changes how they paid, and undoes it', async () => {
+  await renderPage();
   await click(payment('Alice', '$15'));
   expect(JSON.parse(put.mock.calls[0][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', payment: '15' });
   expect(payment('Alice', '$15')).toHaveAttribute('aria-pressed', 'true');
@@ -141,6 +144,7 @@ test('checks people in, changes how they paid, and undoes it', async () => {
 });
 
 test('undoes a change that failed to save and says whose', async () => {
+  await renderPage();
   put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
   await click(payment('Alice', '$10'));
   expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'false');
@@ -148,12 +152,14 @@ test('undoes a change that failed to save and says whose', async () => {
 });
 
 test("shows other TOs' check-ins", async () => {
+  await renderPage();
   server = server.map(a => ({ ...a, payment: '10' }));
   await tick(REFRESH_MS);
   expect(payment('Cat', '$10')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('an answer from before a change does not undo it', async () => {
+  await renderPage();
   let finish: (r: any) => void = () => {};
   const old = server;
   get.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
@@ -172,6 +178,7 @@ describe('notes', () => {
   const leave = (tag: string) => act(async () => notes(tag).blur());
 
   test('are saved on leaving the box', async () => {
+    await renderPage();
     type('Alice', ' owes $5 ');
     await leave('Alice');
     expect(put.mock.calls[0][0]).toMatch(/\/api\/attendees\/notes$/);
@@ -181,6 +188,7 @@ describe('notes', () => {
   });
 
   test('are saved when typing pauses, without disturbing it', async () => {
+    await renderPage();
     type('Alice', 'left ');
     await tick(1000);
     expect(server[0].notes).toBe('left');
@@ -193,6 +201,7 @@ describe('notes', () => {
   });
 
   test('are kept if saving fails', async () => {
+    await renderPage();
     put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });
     type('Alice', 'important');
     await leave('Alice');
@@ -201,11 +210,13 @@ describe('notes', () => {
     expect(notes('Alice').value).toBe('important');
   });
 
-  test('invite one where there are none', () => {
+  test('invite one where there are none', async () => {
+    await renderPage();
     expect(notes('Alice')).toHaveAttribute('placeholder', 'Add a note');
   });
 
   test('from other TOs appear', async () => {
+    await renderPage();
     server = server.map(a => ({ ...a, notes: 'hi' }));
     await tick(REFRESH_MS);
     expect(notes('Bob').value).toBe('hi');
@@ -222,24 +233,24 @@ describe('side brackets', () => {
   };
   const row = (tag: string) => screen.getByRole('switch', { name: `${tag} in Redemption Bracket` }).closest('tr')!;
 
-  beforeEach(async () => {
-    cleanup();
+  beforeEach(() => {
     events = [spacies, singles, redemption];
     server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, spacies] })];
-    await renderPage();
   });
 
   test('adds a player from their menu, without a tag in their row', async () => {
+    await renderPage();
     // Only the menu says who is in a side bracket.
     expect(within(row('Bob')).queryByText(spacies.name)).not.toBeInTheDocument();
     await click(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket/));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: spacies.slug, in: true });
     expect(await item('Alice', /Take out of 6pm - Dubois Spacies Side Bracket/)).toBeInTheDocument();
     // Redemption isn't touched.
-    expect(screen.getByRole('switch', { name: 'Alice in Redemption Bracket' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Alice in Redemption Bracket' })).not.toBeChecked();
   });
 
   test('takes a player out, once confirmed', async () => {
+    await renderPage();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await click(await item('Bob', /Take out of 6pm - Dubois Spacies Side Bracket/));
     expect(confirm).toHaveBeenLastCalledWith('Take Bob out of 6pm - Dubois Spacies Side Bracket?');
@@ -249,7 +260,6 @@ describe('side brackets', () => {
   });
 
   test("can't be changed once the side bracket has started", async () => {
-    cleanup();
     events = [{ ...spacies, started: true }, singles, redemption];
     await renderPage();
     expect(await item('Alice', /Add to 6pm - Dubois Spacies Side Bracket \(started\)/)).toBeDisabled();
@@ -261,6 +271,7 @@ describe('redemption', () => {
   const eventCalls = () => put.mock.calls.filter(([url]) => url.endsWith('/api/attendees/event'));
 
   test('adds a player in one click', async () => {
+    await renderPage();
     expect(toggle('Alice')).toHaveAttribute('aria-checked', 'false');
     await click(toggle('Alice'));
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: 'redemption-bracket', in: true });
@@ -270,6 +281,7 @@ describe('redemption', () => {
   });
 
   test('shows where it is going while start.gg saves it', async () => {
+    await renderPage();
     // start.gg answers, and saves the change, only when told to.
     const save = put.getMockImplementation()!;
     let answer = () => {};
@@ -284,6 +296,7 @@ describe('redemption', () => {
   });
 
   test('asks before taking a player out', async () => {
+    await renderPage();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     await click(toggle('Bob'));
     expect(eventCalls()).toHaveLength(0);
@@ -297,6 +310,7 @@ describe('redemption', () => {
   });
 
   test('says why a change failed and keeps what start.gg has', async () => {
+    await renderPage();
     put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website isn't logged in to start.gg" }) });
     await click(toggle('Alice'));
     expect(latestNotice()?.text).toContain("Alice not added to redemption: the website isn't logged in to start.gg");
@@ -304,7 +318,6 @@ describe('redemption', () => {
   });
 
   test("can't be changed once redemption has started", async () => {
-    cleanup();
     events = [singles, { ...redemption, started: true }];
     await renderPage();
     expect(toggle('Alice')).toBeDisabled();
@@ -314,13 +327,13 @@ describe('redemption', () => {
   });
 
   test('is only offered when the tournament has a redemption bracket', async () => {
-    cleanup();
     events = [singles];
     await renderPage();
     expect(screen.queryByRole('switch', { name: /in Redemption Bracket/ })).not.toBeInTheDocument();
   });
 
   test('warns when the login expires, without waiting for a click', async () => {
+    await renderPage();
     expect(screen.queryByText(/has expired/)).not.toBeInTheDocument();
     connected = false;
     expired = true;
@@ -330,6 +343,7 @@ describe('redemption', () => {
   });
 
   test('warns at once when a click finds the login expired', async () => {
+    await renderPage();
     put.mockImplementationOnce(async () => {
       connected = false;
       expired = true;
@@ -342,8 +356,9 @@ describe('redemption', () => {
   });
 
   test('explains how to log in when the website is not logged in', async () => {
+    const view = await renderPage();
     expect(screen.queryByText(/octagon login/)).not.toBeInTheDocument();
-    cleanup();
+    view.unmount();
     connected = false;
     await renderPage();
     expect(screen.getByText(/octagon login --server/)).toBeInTheDocument();
@@ -359,6 +374,7 @@ describe('removing a player from the tournament', () => {
   const confirm = (tag: string) => screen.getByRole('group', { name: `Remove ${tag} from the tournament?` });
 
   test('asks on the page first, and Cancel keeps them', async () => {
+    await renderPage();
     await click(await removeButton('Alice'));
     expect(confirm('Alice')).toHaveTextContent('Remove from tournament?');
     await click(within(confirm('Alice')).getByRole('button', { name: 'Cancel' }));
@@ -367,6 +383,7 @@ describe('removing a player from the tournament', () => {
   });
 
   test('removes them on start.gg and from the list', async () => {
+    await renderPage();
     const stale = server; // start.gg's list may still have them for a while
     del.mockImplementationOnce(async () => ok({ removed: true }));
     await click(await removeButton('Alice'));
@@ -385,6 +402,7 @@ describe('removing a player from the tournament', () => {
   });
 
   test('says why when start.gg refuses, and keeps them', async () => {
+    await renderPage();
     del.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "the website's start.gg login has expired" }) });
     await click(await removeButton('Bob'));
     await click(within(confirm('Bob')).getByRole('button', { name: 'Remove' }));

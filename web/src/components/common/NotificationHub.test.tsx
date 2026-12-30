@@ -3,12 +3,12 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { NotificationHub, TOAST_MS } from './NotificationHub';
 import { MAX_NOTICES, notices, notify, STORAGE_KEY } from '../../utils/notifications';
 
-const tick = (ms: number) => act(async () => { jest.advanceTimersByTime(ms); });
+const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const toasts = () => document.querySelectorAll('.toast');
 const bell = () => screen.getByRole('button', { name: /^Notifications/ });
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
 
 test('a notice pops up in the bottom right, and goes by itself', async () => {
   render(<NotificationHub />);

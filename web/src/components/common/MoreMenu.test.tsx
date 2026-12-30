@@ -5,7 +5,7 @@ import { MoreMenu } from './MoreMenu';
 let edit: Mock;
 let remove: Mock;
 
-const renderMenu = () => {
+const showMenu = () => {
   edit = vi.fn();
   remove = vi.fn();
   render(
@@ -22,7 +22,7 @@ const renderMenu = () => {
 };
 
 test('opens a menu of actions, and does the one chosen', () => {
-  const button = renderMenu();
+  const button = showMenu();
   expect(button).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 
@@ -39,7 +39,7 @@ test('opens a menu of actions, and does the one chosen', () => {
 });
 
 test('moves with the arrow keys, skipping what is disabled, and closes with Escape', () => {
-  const button = renderMenu();
+  const button = showMenu();
   fireEvent.click(button);
   const menu = screen.getByRole('menu');
   fireEvent.keyDown(menu, { key: 'ArrowDown' });
@@ -55,7 +55,7 @@ test('moves with the arrow keys, skipping what is disabled, and closes with Esca
 });
 
 test('closes when something else is clicked', () => {
-  const button = renderMenu();
+  const button = showMenu();
   fireEvent.click(button);
   fireEvent.pointerDown(screen.getByText('Elsewhere'));
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();

@@ -1,6 +1,6 @@
 import type { Mock } from 'vitest';
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Results, { ordinal, sprText } from './Results';
 import { ResultStanding, ResultsResponse } from '../types';
 
@@ -39,7 +39,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  cleanup();
   vi.useRealTimers();
   global.fetch = originalFetch;
 });

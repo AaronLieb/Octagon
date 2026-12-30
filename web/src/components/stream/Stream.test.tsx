@@ -230,7 +230,7 @@ test('a set on another stream can be moved here', async () => {
   render(<Stream />);
   const add = await screen.findByRole('region', { name: 'Add to queue' });
   await userEvent.type(within(add).getByRole('searchbox'), 'gus');
-  const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement; // eslint-disable-line testing-library/no-node-access
+  const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement;  
   expect(within(row).getByText('neturtle')).toBeInTheDocument();
   expect(within(row).getByRole('button', { name: 'Move here' })).toBeInTheDocument();
 });

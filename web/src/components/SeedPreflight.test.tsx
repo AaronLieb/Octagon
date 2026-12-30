@@ -39,10 +39,9 @@ test('shows what to check before seeding', async () => {
   expect(figures).not.toHaveTextContent('Bracket');
   expect(card('No rating').getByText('Pollen')).toBeInTheDocument();
   expect(card('Not checked in').getAllByRole('listitem').map(li => li.textContent)).toEqual(['Brine', 'Sable']);
-  const conflicts = card('Conflicts and set requests');
-  expect(conflicts.getByText(/3 others don’t apply/)).toBeInTheDocument();
-  expect(conflicts.getAllByRole('listitem')[0]).toHaveTextContent('Keep apartKestrelandJuniperSame crew');
-  expect(conflicts.getAllByRole('listitem')[1]).toHaveTextContent('Must playQuillandWickin WR2');
+  expect(card('Conflicts and set requests').getByText(/3 others don’t apply/)).toBeInTheDocument();
+  expect(card('Conflicts and set requests').getAllByRole('listitem')[0]).toHaveTextContent('Keep apartKestrelandJuniperSame crew');
+  expect(card('Conflicts and set requests').getAllByRole('listitem')[1]).toHaveTextContent('Must playQuillandWickin WR2');
   expect(card('Rating biases').getByRole('listitem')).toHaveTextContent('MossBack from a break+1');
 });
 

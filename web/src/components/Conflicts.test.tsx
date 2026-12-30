@@ -145,7 +145,7 @@ test('opened again, shows the conflicts it last loaded while it loads the latest
   const { unmount } = render(<Conflicts />);
   await settle();
   unmount();
-  global.fetch = jest.fn(() => new Promise(() => {})) as any; // start.gg slow
+  global.fetch = vi.fn(() => new Promise(() => {})) as any; // start.gg slow
   render(<Conflicts />);
   expect(screen.getByRole('button', { name: 'Saved (1)' })).toBeInTheDocument();
 });

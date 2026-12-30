@@ -90,7 +90,7 @@ test('searches once typing stops, and shows who was found', async () => {
   expect(list).toHaveTextContent('Washington');
   expect(list).toHaveTextContent('Oregon');
   expect(within(rows[1]).getByText('Registered')).toBeInTheDocument();
-  expect(within(rows[1]).queryByRole('button')).toBeNull();
+  expect(within(rows[1]).queryByRole('button')).not.toBeInTheDocument();
 });
 
 test('adds a player to the main bracket, or to redemption if chosen', async () => {
@@ -103,7 +103,7 @@ test('adds a player to the main bracket, or to redemption if chosen', async () =
   expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Added Bobby to Ultimate Singles' });
   expect(onAdded).toHaveBeenCalled();
   // Shown as registered until the search is run again.
-  expect(screen.queryByRole('button', { name: 'Add Bobby' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add Bobby' })).not.toBeInTheDocument();
 
   await click(eventButton(/Redemption Bracket/));
   await click(screen.getByRole('button', { name: 'Add Bobo' }));
@@ -165,12 +165,12 @@ test('ignores an older search that answers late', async () => {
   await type('alice');
   await type('bob');
   await act(async () => { answer(ok({ players: [player('1', 'Alice')] })); });
-  expect(screen.queryByText('Alice')).toBeNull();
+  expect(screen.queryByText('Alice')).not.toBeInTheDocument();
   expect(screen.getByText('Bobby')).toBeInTheDocument();
 });
 
 test('says when every event has started', () => {
   renderAdd([{ ...singles, started: true }, { ...redemption, started: true }]);
   expect(screen.getByText(/Every event has started/)).toBeInTheDocument();
-  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
 });
