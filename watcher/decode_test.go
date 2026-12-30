@@ -46,17 +46,17 @@ func TestDecoder(t *testing.T) {
 				repeat(30, sureRead(100)),
 				repeat(10, sureRead(121))...),
 				repeat(30, sureRead(1))...),
-				[]hud.Guess{{1, 0.4}, {131, 0.3}, {31, 0.2}},
-				[]hud.Guess{{31, 0.5}, {141, 0.3}},
-				[]hud.Guess{{15, 0.6}, {155, 0.3}},
-				[]hud.Guess{{166, 0.6}, {66, 0.2}},
+				[]hud.Guess{{Percent: 1, P: 0.4}, {Percent: 131, P: 0.3}, {Percent: 31, P: 0.2}},
+				[]hud.Guess{{Percent: 31, P: 0.5}, {Percent: 141, P: 0.3}},
+				[]hud.Guess{{Percent: 15, P: 0.6}, {Percent: 155, P: 0.3}},
+				[]hud.Guess{{Percent: 166, P: 0.6}, {Percent: 66, P: 0.2}},
 			),
 			from: 100, to: 166, estimated: true, // all one string: 100% at 0:57 to the KO
 		},
 		{
 			// SS203 at 3:15:59: a single unsure read before the KO.
 			name:  "an unsure read alone",
-			reads: append(repeat(20, sureRead(64)), []hud.Guess{{125, 0.58}, {64, 0.1}}),
+			reads: append(repeat(20, sureRead(64)), []hud.Guess{{Percent: 125, P: 0.58}, {Percent: 64, P: 0.1}}),
 			from:  64, to: 64, estimated: false,
 		},
 		{

@@ -100,11 +100,15 @@ func newFake() *fakeOctagon {
 	return &fakeOctagon{set: Set{ID: 100, Entrant1: 11, Entrant2: 22, Player1: "Alice", Player2: "Bob"}, onStage: true}
 }
 
-func init() { autoPlay = true }
+// newPlayingSession is a session that plays its clips once a set is
+// reported, as the tests of playing them expect: the watcher has it off.
+func newPlayingSession(api Octagon, clipper Clipper, streamID int) *Session {
+	s := NewSession(api, clipper, streamID)
+	s.autoPlay = true
+	return s
+}
 
 func TestSessionDoesntPlayClipsWithoutAutoPlay(t *testing.T) {
-	autoPlay = false
-	t.Cleanup(func() { autoPlay = true })
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
 	s := NewSession(newFake(), clips, 5)
 	at := game(s, t0, 0)
@@ -123,7 +127,7 @@ func TestSessionDoesntPlayClipsWithoutAutoPlay(t *testing.T) {
 func TestSessionReportsASet(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	at := game(s, t0, 0)
 	at = game(s, at, 0)
 	game(s, at, 0)
@@ -147,7 +151,7 @@ func TestSessionCaptionsClips(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
 	api.swapped = true // Bob on the left
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	at := t0
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
@@ -194,7 +198,7 @@ func TestSessionCaptionsClips(t *testing.T) {
 func TestSessionPlaysAClipATOPicks(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	at := game(s, t0, 0)
 	game(s, at, 1)
@@ -240,7 +244,7 @@ func TestSessionPlaysAClipATOPicks(t *testing.T) {
 func TestSessionKeepsClipsUntilTheNextSet(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	at := game(s, t0, 0)
 	at = game(s, at, 0)
@@ -273,7 +277,7 @@ func TestSessionKeepsClipsUntilTheNextSet(t *testing.T) {
 func TestSessionDeletesClipsATOClears(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	at := game(s, t0, 0)
 	at = game(s, at, 1)
@@ -309,7 +313,7 @@ func TestSessionDeletesClipsATOClears(t *testing.T) {
 func TestSessionSavesAnOverdueClipApart(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
 	// No tick saves the first stock's clip before the second stock is lost.
@@ -332,7 +336,7 @@ func TestSessionSavesAnOverdueClipApart(t *testing.T) {
 func TestSessionClipsTheLastStockFromItsString(t *testing.T) {
 	api := newFake()
 	clips := &fakeClipper{played: make(chan []Clip, 1)}
-	s := NewSession(api, clips, 5)
+	s := newPlayingSession(api, clips, 5)
 	ctx := context.Background()
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
 	ko := t0.Add(2 * time.Minute)
@@ -574,7 +578,7 @@ func TestSessionDropsAButtonCheck(t *testing.T) {
 	for _, kind := range []EventKind{GameWon, Unclear} {
 		api := newFake()
 		clips := &fakeClipper{played: make(chan []Clip, 1)}
-		s := NewSession(api, clips, 5)
+		s := newPlayingSession(api, clips, 5)
 		ctx := context.Background()
 		s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
 		s.Handle(ctx, []Event{{Kind: StockLost, At: t0.Add(10 * time.Second), Side: 0, Stocks: 2}})

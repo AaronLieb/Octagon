@@ -204,6 +204,8 @@ type Retrying struct {
 
 // Session reports the sets played on one stream from the events of its games.
 type Session struct {
+	// autoPlay plays the set's clips on stream once it is reported (see the const).
+	autoPlay bool
 	api      Octagon
 	clipper  Clipper // nil for no clips
 	streamID int
@@ -244,7 +246,7 @@ type Session struct {
 // NewSession reports what is played on a stream through api, saving and
 // playing clips with clipper if it isn't nil.
 func NewSession(api Octagon, clipper Clipper, streamID int) *Session {
-	return &Session{api: api, clipper: clipper, streamID: streamID}
+	return &Session{api: api, clipper: clipper, streamID: streamID, autoPlay: autoPlay}
 }
 
 // Seen takes each side's percent in the game being played, left then right,
@@ -565,9 +567,10 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 	s.clipDue = at.Add(clipDelay)
 }
 
-// autoPlay plays a set's clips on stream once it is reported. Off for now:
-// it was buggy at a live event. Clips are still saved, for a TO to play one.
-var autoPlay = false
+// autoPlay is whether new sessions play a set's clips on stream once it is
+// reported. Off for now: it was buggy at a live event. Clips are still saved,
+// for a TO to play one.
+const autoPlay = false
 
 // playClips plays the set's clips on stream, in the background, once any
 // that are due have been saved. Without autoPlay it only saves them.
@@ -584,7 +587,7 @@ func (s *Session) playClips() {
 			s.saveClip(next, at)
 		}
 		s.saving.Wait()
-		if !autoPlay {
+		if !s.autoPlay {
 			return
 		}
 		// They stay, for a TO to play again until the next set.
