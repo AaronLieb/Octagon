@@ -27,6 +27,21 @@ export function draw(ctx: CanvasRenderingContext2D, ops: Op[], images: Map<strin
           ctx.strokeRect(op.x + width / 2, op.y + width / 2, op.w - width, op.h - width);
         }
         break;
+      case 'poly':
+        ctx.beginPath();
+        op.points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+        // The fill covers the inner half of the outline, which then only rings the shape.
+        if (op.stroke) {
+          ctx.strokeStyle = op.stroke;
+          ctx.lineWidth = op.lineWidth ?? 1;
+          ctx.stroke();
+        }
+        if (op.fill) {
+          ctx.fillStyle = fillStyle(ctx, op.fill);
+          ctx.fill();
+        }
+        break;
       case 'lines':
         ctx.strokeStyle = op.color;
         ctx.lineWidth = 1;

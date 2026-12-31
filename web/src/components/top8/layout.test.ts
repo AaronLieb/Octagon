@@ -47,8 +47,9 @@ test('the cards are four across in two rows, inside the picture, the top row tal
 
 test('tied places share an ordinal, and the winner is gold', () => {
   const ops = layout(data(), tools());
-  const ordinals = texts(ops).filter(op => /^\d(st|nd|rd|th)$/.test(op.text)).map(op => op.text);
-  expect(ordinals).toEqual(['1st', '2nd', '3rd', '4th', '5th', '5th', '7th', '7th']);
+  const all = texts(ops);
+  const ordinals = all.filter(op => /^(ST|ND|RD|TH)$/.test(op.text)).map(op => all[all.indexOf(op) - 1].text + op.text);
+  expect(ordinals).toEqual(['1ST', '2ND', '3RD', '4TH', '5TH', '5TH', '7TH', '7TH']);
   const boxes = cards(8);
   const border = (i: number) => ops.find(op => op.kind === 'rect' && op.stroke && op.x === boxes[i].x && op.y === boxes[i].y) as Kind<'rect'>;
   expect(border(0).stroke).toBe(palette.gold);
@@ -105,7 +106,7 @@ test('a long tag shrinks to fit its card, and is cut short only at the smallest 
   const tooLong = 'x'.repeat(60);
   const ops = layout(data({ top8: [player(1, 'Tofu', undefined, 'SEA'), player(2, long), player(3, tooLong)] }), tools());
   const boxes = cards(3);
-  const room = boxes[0].w - 70 * 0.62 * 1.9 - 24;
+  const room = boxes[0].w - 70 * 1.42 - 32;
 
   const short = text(ops, 'Tofu')!;
   const sponsor = text(ops, 'SEA')!;
@@ -116,12 +117,12 @@ test('a long tag shrinks to fit its card, and is cut short only at the smallest 
 
   const tag = text(ops, long)!;
   expect(fontSize(tag)).toBeLessThan(46);
-  expect(fontSize(tag)).toBeGreaterThanOrEqual(24);
+  expect(fontSize(tag)).toBeGreaterThanOrEqual(20);
   expect(measure(long, tag.font)).toBeLessThanOrEqual(room);
   expect(measure(long, tag.font.replace(/\d+px/, `${fontSize(tag) + 1}px`))).toBeGreaterThan(room);
 
   const cut = texts(ops).find(op => op.text.endsWith('…'))!;
-  expect(fontSize(cut)).toBe(24);
+  expect(fontSize(cut)).toBe(20);
   expect(cut.text.length).toBeLessThan(tooLong.length);
   expect(measure(cut.text, cut.font)).toBeLessThanOrEqual(room);
   expect(measure(cut.text + 'x', cut.font)).toBeGreaterThan(room);
@@ -178,6 +179,33 @@ test('a small picture is never drawn over two and a half times its size', () => 
   expect([r.w, r.h]).toEqual([160, 160]);
 });
 
+test('a placement is an octagon in the card’s colour that rises out of the name’s bar, over the render', () => {
+  const d = data({ top8: [player(1, 'Ann', [[1, 14]], 'SEA'), player(2, 'Bo', [[1, 5]])] });
+  const ops = layout(d, tools({ '/renders/1.webp': shape(400, 700) }));
+  const [box] = cards(2);
+  const bar = box.y + box.h - 70;
+  const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly');
+  expect(badges.map(op => op.fill)).toEqual([palette.gold, palette.accent]);
+  const [badge] = badges;
+  expect(badge.points).toHaveLength(8);
+  const ys = badge.points.map(([, y]) => y), xs = badge.points.map(([x]) => x);
+  expect(Math.min(...ys)).toBeCloseTo(bar - 70 * 0.42 - 5, 5);
+  expect(Math.max(...ys)).toBeCloseTo(bar + 70 - 5, 5);
+  expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(Math.max(...ys) - Math.min(...ys), 5);
+  expect(Math.min(...xs)).toBeGreaterThan(box.x);
+  expect(ops.indexOf(badge)).toBeGreaterThan(ops.indexOf(images(ops)[0]));
+
+  const numeral = ops[ops.indexOf(badge) + 1] as Kind<'text'>, ending = ops[ops.indexOf(badge) + 2] as Kind<'text'>;
+  expect([numeral.text, ending.text]).toEqual(['1', 'ST']);
+  expect([numeral.color, ending.color]).toEqual([palette.onAccent, palette.onAccent]);
+  expect(fontSize(ending)).toBeLessThan(fontSize(numeral));
+  expect(numeral.x).toBeGreaterThan(Math.min(...xs));
+  expect(ending.x + measure('ST', ending.font)).toBeLessThan(Math.max(...xs));
+  // The sponsor is in the card's colour, on the dark bar.
+  expect(text(ops, 'SEA')?.color).toBe(palette.gold);
+  expect(text(ops, 'SEA')!.x).toBeGreaterThan(Math.max(...xs));
+});
+
 test('a card’s main is a render in the card’s light, behind the name, and the others are stock icons, the more played the bigger', () => {
   const shapes = { '/renders/1.webp': shape(400, 700), '/characters/2.webp': shape(64, 64), '/characters/3.webp': shape(64, 64) };
   const d = data({ top8: [player(1, 'Ann', [[1, 14], [2, 6], [3, 2]]), player(2, 'Bo', [[1, 5]])] });
@@ -190,8 +218,9 @@ test('a card’s main is a render in the card’s light, behind the name, and th
   expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1.webp'], box, bar + 28, 0.4) });
   expect(mains[0].y + mains[0].h).toBeGreaterThan(bar);
   expect(mains[1].clip).toEqual(second);
-  const nameBar = ops.findIndex(op => op.kind === 'rect' && op.fill === palette.text && op.y === bar);
+  const nameBar = ops.findIndex(op => op.kind === 'rect' && op.fill === alpha(palette.bg, 0.8) && op.y === bar);
   expect(ops.indexOf(mains[0])).toBeLessThan(nameBar);
+  expect(text(ops, 'Ann')?.color).toBe(palette.text);
 
   const icons = images(ops).filter(op => op.src.startsWith('/characters/'));
   expect(icons.map(op => op.src)).toEqual(['/characters/2.webp', '/characters/3.webp']);
@@ -240,10 +269,14 @@ test('redemption’s winner has a near-square card in its blue, and 2nd and 3rd 
   // Only its main: the sidebar has no room for the others' icons.
   expect(images(ops).some(op => op.src === '/characters/1295.webp')).toBe(false);
 
+  const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly' && op.fill === palette.redemption);
+  expect(badges).toHaveLength(3);
+  expect(Math.min(...badges[0].points.map(([, y]) => y))).toBeLessThan(bar);
+  expect(Math.min(...badges[1].points.map(([, y]) => y))).toBe(card.y + card.h + 10 + 8);
   const rows = ['Pete', 'Troll'].map(tag => text(ops, tag)!);
   expect(rows[0].y).toBeGreaterThan(card.y + card.h);
   expect(rows[1].y - rows[0].y).toBe(88);
-  expect(text(ops, 'KEXP')).toBeTruthy();
+  expect(text(ops, 'KEXP')?.color).toBe(palette.redemption);
   const [icon] = images(ops).filter(op => op.src === '/renders/1315.webp');
   expect(icon.grade).toBe(palette.redemption);
   expect(icon.clip).toMatchObject({ w: 78, h: 78, x: 440 - 36 - 78, y: card.y + card.h + 10 });

@@ -22,12 +22,13 @@ function recorder() {
   return { ctx: ctx as unknown as CanvasRenderingContext2D, calls };
 }
 
-test('draws rectangles, lines, text and images in order, each with its own settings', () => {
+test('draws rectangles, shapes, lines, text and images in order, each with its own settings', () => {
   const { ctx, calls } = recorder();
   const image = {} as CanvasImageSource;
   const ops: Op[] = [
     { kind: 'rect', x: 0, y: 0, w: 10, h: 20, fill: '#111111' },
     { kind: 'rect', x: 0, y: 0, w: 10, h: 20, fill: { from: [0, 0], to: [0, 20], stops: [[0, '#000000'], [1, '#ffffff']] }, stroke: '#222222', lineWidth: 2 },
+    { kind: 'poly', points: [[0, 0], [4, 0], [2, 3]], fill: '#555555', stroke: '#666666', lineWidth: 4 },
     { kind: 'lines', lines: [[0, 0, 5, 5]], color: '#333333' },
     { kind: 'text', text: '1st', x: 5, y: 6, font: 'italic 900 20px "Barlow Condensed", sans-serif', color: '#444444', align: 'center', spacing: 2 },
     { kind: 'image', src: '/a.webp', x: 1, y: 2, w: 3, h: 4, clip: { x: 0, y: 0, w: 2, h: 2 }, shadow: 10 },
@@ -41,6 +42,8 @@ test('draws rectangles, lines, text and images in order, each with its own setti
     'save', 'fillStyle = #111111', 'fillRect 0 0 10 20', 'restore',
     'save', 'stop 0 #000000', 'stop 1 #ffffff', 'fillStyle = {"gradient":[0,0,0,20]}', 'fillRect 0 0 10 20',
     'strokeStyle = #222222', 'lineWidth = 2', 'strokeRect 1 1 8 18', 'restore',
+    'save', 'beginPath', 'moveTo 0 0', 'lineTo 4 0', 'lineTo 2 3', 'closePath',
+    'strokeStyle = #666666', 'lineWidth = 4', 'stroke', 'fillStyle = #555555', 'fill', 'restore',
     'save', 'strokeStyle = #333333', 'lineWidth = 1', 'beginPath', 'moveTo 0 0', 'lineTo 5 5', 'stroke', 'restore',
     'save', 'font = italic 900 20px "Barlow Condensed", sans-serif', 'fillStyle = #444444', 'textAlign = center',
     'textBaseline = alphabetic', 'letterSpacing = 2px', 'fillText 1st 5 6', 'restore',

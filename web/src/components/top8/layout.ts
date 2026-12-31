@@ -42,6 +42,7 @@ export type Fill =
 export type Op =
   | ({ kind: 'rect'; fill?: Fill; stroke?: string; lineWidth?: number } & Rect)
   | { kind: 'lines'; lines: [number, number, number, number][]; color: string }
+  | { kind: 'poly'; points: [number, number][]; fill?: Fill; stroke?: string; lineWidth?: number }
   | { kind: 'text'; text: string; x: number; y: number; font: string; color: string; align?: 'center'; spacing?: number }
   | ({ kind: 'image'; src: string; clip?: Rect; shadow: number; grade?: string } & Rect);
 
@@ -139,6 +140,52 @@ function nameOps(p: Top8Player, box: Rect, size: number, min: number, colors: { 
   return { ops, size: s, text };
 }
 
+/** A square with its corners cut off, like the logo's. */
+function octagon(x: number, y: number, size: number): [number, number][] {
+  const cut = size * 0.27, far = size - cut;
+  return [[cut, 0], [far, 0], [size, cut], [size, far], [far, size], [cut, size], [0, far], [0, cut]].map(([px, py]) => [x + px, y + py]);
+}
+
+/** A placement in an octagon: a big numeral with its ending small beside it. */
+function badgeOps(placement: number, x: number, y: number, size: number, color: string, t: Tools): Op[] {
+  const { palette: c } = t;
+  const numeral = String(placement), ending = ordinal(placement).slice(numeral.length).toUpperCase();
+  const big = size * 0.6, small = big * 0.4;
+  const w = t.measure(numeral, font(900, big));
+  const left = x + (size - w - t.measure(ending, font(900, small))) / 2;
+  const baseline = y + size * 0.71;
+  return [
+    { kind: 'poly', points: octagon(x, y, size), fill: color, stroke: c.bg, lineWidth: 4 },
+    { kind: 'text', text: numeral, x: left, y: baseline, font: font(900, big), color: c.onAccent },
+    { kind: 'text', text: ending, x: left + w + big * 0.02, y: baseline - big * 0.36, font: font(900, small), color: c.onAccent },
+  ];
+}
+
+/** How far a card's badge stands above its name's bar, as a share of the bar's height. */
+const BADGE_RISE = 0.42;
+
+/** A player's name on a dark bar along the foot of their card, with their placement's badge rising out of it. */
+function plateOps(p: Top8Player, bar: Rect, color: string, t: Tools): Op[] {
+  const { palette: c } = t;
+  const badge = bar.h * (1 + BADGE_RISE);
+  const x = bar.x + 8;
+  return [
+    { kind: 'rect', ...bar, fill: alpha(c.bg, 0.8) },
+    { kind: 'rect', x: bar.x, y: bar.y, w: bar.w, h: 3, fill: color },
+    ...badgeOps(p.placement, x, bar.y + bar.h - badge - 5, badge, color, t),
+    ...nameOps(p, { ...bar, x: x + badge + 12, w: bar.w - badge - 32 }, Math.round(bar.h * 0.66), 20, { tag: c.text, sponsor: color }, t).ops,
+  ];
+}
+
+/** A player's placement and name in a row of the sidebar. */
+function rowOps(p: Top8Player, row: Rect, color: string, t: Tools): Op[] {
+  const badge = row.h - 16;
+  return [
+    ...badgeOps(p.placement, row.x + 8, row.y + 8, badge, color, t),
+    ...nameOps(p, { ...row, x: row.x + badge + 20, w: row.w - badge - 28 }, 36, 20, { tag: t.palette.text, sponsor: color }, t).ops,
+  ];
+}
+
 /** A player's other characters, as stock icons down the card's top right, the more played the bigger. */
 function secondaryOps(p: Top8Player, card: Rect, color: string, t: Tools): Op[] {
   const [main, ...others] = p.characters;
@@ -161,7 +208,6 @@ function secondaryOps(p: Top8Player, card: Rect, color: string, t: Tools): Op[] 
 function cardOps(p: Top8Player, card: Rect, barH: number, color: string, border: string, t: Tools): Op[] {
   const { palette: c } = t;
   const bar = { x: card.x, y: card.y + card.h - barH, w: card.w, h: barH };
-  const placeSize = barH * 0.62, placeW = placeSize * 1.9, tagSize = Math.round(barH * 0.66);
   const main = p.characters[0];
   const shape = main && t.shape(renderOf(main));
   const ops: Op[] = [
@@ -186,10 +232,7 @@ function cardOps(p: Top8Player, card: Rect, barH: number, color: string, border:
       fill: { from: [0, bar.y - shade], to: [0, bar.y], stops: [[0, alpha(c.bg, 0)], [1, alpha(c.bg, 0.8)]] },
     },
     ...secondaryOps(p, card, color, t),
-    { kind: 'rect', ...bar, fill: c.text },
-    { kind: 'rect', ...bar, w: placeW, fill: color },
-    { kind: 'text', text: ordinal(p.placement), x: bar.x + placeW / 2, y: bar.y + barH / 2 + placeSize * 0.35, font: font(900, placeSize), color: c.onAccent, align: 'center' },
-    ...nameOps(p, { ...bar, x: bar.x + placeW + 12, w: bar.w - placeW - 24 }, tagSize, 24, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
+    ...plateOps(p, bar, color, t),
     { kind: 'rect', ...card, stroke: border, lineWidth: 2 },
   );
   return ops;
@@ -284,13 +327,10 @@ function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: numbe
     const shape = main && t.shape(renderOf(main));
     const icon = { x: PAD + inner - R.row, y, w: R.row, h: R.row };
     ops.push(
-      { kind: 'rect', x: PAD, y, w: inner, h: R.row, fill: c.text },
-      { kind: 'rect', x: PAD, y, w: 84, h: R.row, fill: c.redemption },
-      { kind: 'text', text: ordinal(p.placement), x: PAD + 42, y: y + R.row / 2 + 14, font: font(900, 40), color: c.onAccent, align: 'center' },
-      ...nameOps(p, { x: PAD + 98, y, w: inner - 98 - R.row - 10, h: R.row }, 38, 20, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
-      { kind: 'rect', ...icon, fill: { from: [0, y], to: [0, y + R.row], stops: [[0, mix(c.bgTertiary, c.redemption, 0.25)], [1, c.bg]] } },
+      { kind: 'rect', x: PAD, y, w: inner, h: R.row, fill: { from: [0, y], to: [0, y + R.row], stops: [[0, mix(c.bgTertiary, c.redemption, 0.22)], [1, mix(c.bg, c.redemption, 0.06)]] } },
     );
     if (shape) ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, icon, y + R.row * 1.4, 1.15), clip: icon, shadow: 0, grade: c.redemption });
+    ops.push(...rowOps(p, { x: PAD, y, w: inner - R.row, h: R.row }, c.redemption, t));
   });
   return { ops, top };
 }
