@@ -284,6 +284,7 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 - **Colour is never the only signal:** a state also has a word, icon or shape (for colour-blind TOs, and for glances in bad light).
 - **Restraint:** at most one bright, saturated colour per card at a time.
 - **Selection** is shown by the row's or card's own background and border, not a stripe down one edge.
+- **No octagons:** "The Octagon" is only the tournament's name. Never use a literal octagon (a badge, frame, cut corners, a pattern) as a shape or motif, in the app or in anything it exports.
 - **No labels for the obvious:** a section whose content says what it is (the bracket) needs no heading; it keeps an accessible name.
 
 ### Type and numbers

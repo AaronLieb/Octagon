@@ -119,70 +119,71 @@ const ELLIPSIS = '…';
 
 interface Name { ops: Op[]; size: number; text: string }
 
-/** A sponsor and tag on one line, shrunk to fit, and cut short if it is still too long at the smallest size. */
+/** A sponsor's size beside a tag's. */
+const SPONSOR = 0.72;
+
+/** A tag with its sponsor before it. Too long, the sponsor goes, then the tag shrinks, then it is cut short. */
 function nameOps(p: Top8Player, box: Rect, size: number, min: number, colors: { tag: string; sponsor: string }, t: Tools): Name {
-  const sponsor = p.sponsor ?? '';
-  const width = (tag: string, s: number) =>
-    t.measure(tag, font(800, s)) + (sponsor ? t.measure(sponsor, font(700, s)) + s * 0.28 : 0);
+  const sponsorFont = font(700, Math.round(size * SPONSOR));
+  const lead = p.sponsor ? t.measure(p.sponsor, sponsorFont) + size * 0.24 : 0;
+  const width = (tag: string, s: number) => t.measure(tag, font(800, s));
+  if (p.sponsor && lead + width(p.tag, size) <= box.w) {
+    const y = box.y + box.h / 2 + size * 0.35;
+    return {
+      ops: [
+        { kind: 'text', text: p.sponsor, x: box.x, y, font: sponsorFont, color: colors.sponsor },
+        { kind: 'text', text: p.tag, x: box.x + lead, y, font: font(800, size), color: colors.tag },
+      ],
+      size, text: p.tag,
+    };
+  }
   let s = size;
   while (s > min && width(p.tag, s) > box.w) s -= 1;
   let tag = p.tag;
   while (tag.length > 1 && width(tag === p.tag ? tag : tag + ELLIPSIS, s) > box.w) tag = tag.slice(0, -1).trimEnd();
   const text = tag === p.tag ? tag : tag + ELLIPSIS;
-  const y = box.y + box.h / 2 + s * 0.35;
-  const ops: Op[] = [];
-  let x = box.x;
-  if (sponsor) {
-    ops.push({ kind: 'text', text: sponsor, x, y, font: font(700, s), color: colors.sponsor });
-    x += t.measure(sponsor, font(700, s)) + s * 0.28;
-  }
-  ops.push({ kind: 'text', text, x, y, font: font(800, s), color: colors.tag });
-  return { ops, size: s, text };
+  return { ops: [{ kind: 'text', text, x: box.x, y: box.y + box.h / 2 + s * 0.35, font: font(800, s), color: colors.tag }], size: s, text };
 }
 
-/** A square with its corners cut off, like the logo's. */
-function octagon(x: number, y: number, size: number): [number, number][] {
-  const cut = size * 0.27, far = size - cut;
-  return [[cut, 0], [far, 0], [size, cut], [size, far], [far, size], [cut, size], [0, far], [0, cut]].map(([px, py]) => [x + px, y + py]);
-}
-
-/** A placement in an octagon: a big numeral with its ending small beside it. */
-function badgeOps(placement: number, x: number, y: number, size: number, color: string, t: Tools): Op[] {
-  const { palette: c } = t;
+/** A placement as a slanted block rising from the foot of `box`, at its left: a big numeral with its ending small beside it. Returns its width. */
+function badgeOps(placement: number, box: Rect, color: string, t: Tools): { ops: Op[]; w: number } {
   const numeral = String(placement), ending = ordinal(placement).slice(numeral.length).toUpperCase();
-  const big = size * 0.6, small = big * 0.4;
-  const w = t.measure(numeral, font(900, big));
-  const left = x + (size - w - t.measure(ending, font(900, small))) / 2;
-  const baseline = y + size * 0.71;
-  return [
-    { kind: 'poly', points: octagon(x, y, size), fill: color, stroke: c.bg, lineWidth: 4 },
-    { kind: 'text', text: numeral, x: left, y: baseline, font: font(900, big), color: c.onAccent },
-    { kind: 'text', text: ending, x: left + w + big * 0.02, y: baseline - big * 0.36, font: font(900, small), color: c.onAccent },
-  ];
+  const big = box.h * 0.72, small = big * 0.36;
+  const numeralWidth = t.measure(numeral, font(900, big));
+  const slant = box.h * 0.2, w = 12 + numeralWidth + t.measure(ending, font(900, small)) + 10 + slant;
+  const bottom = box.y + box.h, baseline = box.y + box.h * 0.79;
+  return {
+    w,
+    ops: [
+      { kind: 'poly', points: [[box.x, box.y], [box.x + w, box.y], [box.x + w - slant, bottom], [box.x, bottom]], fill: color },
+      { kind: 'text', text: numeral, x: box.x + 12, y: baseline, font: font(900, big), color: t.palette.onAccent },
+      { kind: 'text', text: ending, x: box.x + 12 + numeralWidth + big * 0.02, y: baseline - big * 0.4, font: font(900, small), color: t.palette.onAccent },
+    ],
+  };
 }
 
-/** How far a card's badge stands above its name's bar, as a share of the bar's height. */
-const BADGE_RISE = 0.42;
+/** How far a card's placement stands above its name's bar, as a share of the bar's height. */
+const BADGE_RISE = 0.36;
 
-/** A player's name on a dark bar along the foot of their card, with their placement's badge rising out of it. */
+/** A player's name on a dark bar along the foot of their card, with their placement rising out of it. */
 function plateOps(p: Top8Player, bar: Rect, color: string, t: Tools): Op[] {
   const { palette: c } = t;
-  const badge = bar.h * (1 + BADGE_RISE);
-  const x = bar.x + 8;
+  const rise = bar.h * BADGE_RISE;
+  const badge = badgeOps(p.placement, { x: bar.x, y: bar.y - rise, w: 0, h: bar.h + rise }, color, t);
   return [
     { kind: 'rect', ...bar, fill: alpha(c.bg, 0.8) },
     { kind: 'rect', x: bar.x, y: bar.y, w: bar.w, h: 3, fill: color },
-    ...badgeOps(p.placement, x, bar.y + bar.h - badge - 5, badge, color, t),
-    ...nameOps(p, { ...bar, x: x + badge + 12, w: bar.w - badge - 32 }, Math.round(bar.h * 0.66), 20, { tag: c.text, sponsor: color }, t).ops,
+    ...badge.ops,
+    ...nameOps(p, { ...bar, x: bar.x + badge.w + 4, w: bar.w - badge.w - 14 }, Math.round(bar.h * 0.6), 20, { tag: c.text, sponsor: color }, t).ops,
   ];
 }
 
 /** A player's placement and name in a row of the sidebar. */
 function rowOps(p: Top8Player, row: Rect, color: string, t: Tools): Op[] {
-  const badge = row.h - 16;
+  const badge = badgeOps(p.placement, row, color, t);
   return [
-    ...badgeOps(p.placement, row.x + 8, row.y + 8, badge, color, t),
-    ...nameOps(p, { ...row, x: row.x + badge + 20, w: row.w - badge - 28 }, 36, 20, { tag: t.palette.text, sponsor: color }, t).ops,
+    ...badge.ops,
+    ...nameOps(p, { ...row, x: row.x + badge.w + 4, w: row.w - badge.w - 12 }, 36, 20, { tag: t.palette.text, sponsor: color }, t).ops,
   ];
 }
 
@@ -253,10 +254,13 @@ function backgroundOps({ palette: c }: Tools): Op[] {
   ];
 }
 
+/** Where the tournament is found, as players type it. */
+export const LINK = 'start.gg/octagon';
+
 /** The sidebar's sizes: smaller when redemption's results share it. */
 const HEAD = {
-  roomy: { logo: 350, top8: 150, title: 52, date: 30, entrants: 84, label: 38 },
-  compact: { logo: 226, top8: 98, title: 46, date: 26, entrants: 60, label: 30 },
+  roomy: { logo: 368, title: 54, date: 30, entrants: 84, label: 38 },
+  compact: { logo: 262, title: 50, date: 26, entrants: 60, label: 30 },
 };
 
 /** The logo, "TOP 8", the tournament, its day and its entrants, from `top` down, and where they end. */
@@ -273,23 +277,24 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
     return baseline;
   };
 
-  const heading = line(m.top8, m.top8 * 0.2);
-  ops.push(
-    { kind: 'text', text: 'TOP', x: PAD + 2, y: heading, font: font(900, m.top8), color: c.text },
-    { kind: 'text', text: '8', x: PAD + 2 + t.measure('TOP ', font(900, m.top8)), y: heading, font: font(900, m.top8), color: c.accent },
-  );
-
   // "The Octagon #104": the number stands out.
   const [, before, number] = /^(.*?)\s*(#\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
   const title = before.toUpperCase();
   let size = m.title;
   const titleWidth = (s: number) => t.measure(title, font(800, s)) + (number ? t.measure(` ${number}`, font(800, s)) : 0);
   while (size > 24 && titleWidth(size) > inner) size -= 1;
-  const named = line(m.title, m.title * 0.34);
+
+  const heading = line(size, size * 0.3);
+  ops.push(
+    { kind: 'text', text: 'TOP', x: PAD + 2, y: heading, font: font(900, size), color: c.text },
+    { kind: 'text', text: '8', x: PAD + 2 + t.measure('TOP ', font(900, size)), y: heading, font: font(900, size), color: c.accent },
+  );
+  const named = line(size, m.title * 0.34);
   ops.push({ kind: 'text', text: title, x: PAD + 2, y: named, font: font(800, size), color: c.text });
   if (number) ops.push({ kind: 'text', text: number, x: PAD + 2 + t.measure(`${title} `, font(800, size)), y: named, font: font(800, size), color: c.accent });
 
-  ops.push({ kind: 'text', text: dateText(data.startAt).toUpperCase(), x: PAD, y: line(m.date, m.date * 0.7), font: font(600, m.date), color: c.textSecondary, spacing: 4 });
+  ops.push({ kind: 'text', text: dateText(data.startAt).toUpperCase(), x: PAD, y: line(m.date, m.date * 0.4), font: font(600, m.date), color: c.textSecondary, spacing: 4 });
+  ops.push({ kind: 'text', text: LINK.toUpperCase(), x: PAD, y: line(m.date, m.date * 0.7), font: font(600, m.date), color: mix(c.textSecondary, c.accent, 0.6), spacing: 4 });
 
   const rule = alpha(c.text, 0.12);
   const entrants = String(data.entrants);

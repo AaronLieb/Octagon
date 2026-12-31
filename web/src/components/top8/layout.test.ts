@@ -67,6 +67,15 @@ test('the sidebar names the tournament, its day and its entrants, and no longer 
   expect(text(ops, 'REDEMPTION')).toBeUndefined();
 });
 
+test('“TOP 8” is as big as the tournament’s name, shrunk with it', () => {
+  for (const d of [data(), data({ redemption: [player(1, 'Mossy')] }), data({ name: 'Emerald City Regional' })]) {
+    const ops = layout(d, tools());
+    const title = texts(ops).find(op => op.text === 'THE OCTAGON' || op.text === 'EMERALD CITY REGIONAL')!;
+    expect(fontSize(text(ops, 'TOP')!)).toBe(fontSize(title));
+    expect(fontSize(text(ops, '8')!)).toBe(fontSize(title));
+  }
+});
+
 test('without redemption the sidebar’s items are bigger and sit in its middle; with it they are smaller, above it', () => {
   const sidebar = (d: Top8Response) => {
     const ops = layout(d, tools());
@@ -75,8 +84,9 @@ test('without redemption the sidebar’s items are bigger and sit in its middle;
     return { ops, logo, top8: fontSize(text(ops, 'TOP')!), bottom: Math.max(...rules.map(op => op.y + op.h)) };
   };
   const alone = sidebar(data());
-  expect(alone.top8).toBe(150);
-  expect(alone.logo.w).toBe(350);
+  expect(alone.top8).toBe(54);
+  expect(alone.logo.w).toBe(368);
+  expect(text(alone.ops, 'START.GG/OCTAGON')).toBeTruthy();
   // As much room above the logo's picture as below the last rule.
   expect(alone.logo.y + 10).toBeCloseTo(HEIGHT - alone.bottom - 10, 5);
 
@@ -84,6 +94,7 @@ test('without redemption the sidebar’s items are bigger and sit in its middle;
   expect(shared.top8).toBeLessThan(alone.top8);
   expect(shared.logo.w).toBeLessThan(alone.logo.w);
   expect(shared.logo.y).toBeGreaterThanOrEqual(6);
+  expect(text(shared.ops, 'START.GG/OCTAGON')).toBeTruthy();
   const heading = text(shared.ops, 'REDEMPTION')!;
   expect(shared.bottom).toBeLessThan(heading.y - 38);
 });
@@ -101,22 +112,27 @@ test('the day is the tournament’s own, whatever the time zone here', () => {
   expect(dateText(undefined)).toBe('');
 });
 
-test('a long tag shrinks to fit its card, and is cut short only at the smallest size', () => {
+/** How wide a placement's block is in a box this tall, with the test's measure. */
+const badgeWidth = (h: number) => 12 + 0.36 * h * 0.72 + 2 * 0.36 * h * 0.72 * 0.36 + 10 + h * 0.2;
+
+test('a sponsor is smaller than its tag, on its line; a long tag shrinks to fit, and is cut short only at the smallest size', () => {
   const long = 'TheLegendOfBallardLocks';
   const tooLong = 'x'.repeat(60);
   const ops = layout(data({ top8: [player(1, 'Tofu', undefined, 'SEA'), player(2, long), player(3, tooLong)] }), tools());
   const boxes = cards(3);
-  const room = boxes[0].w - 70 * 1.42 - 32;
+  const badge = badgeWidth(70 * 1.36);
+  const room = boxes[0].w - badge - 14;
 
   const short = text(ops, 'Tofu')!;
   const sponsor = text(ops, 'SEA')!;
-  expect(fontSize(short)).toBe(46);
-  expect(fontSize(sponsor)).toBe(46);
-  expect(sponsor.x).toBeCloseTo(boxes[0].x + boxes[0].w - room - 12, 5);
-  expect(short.x).toBeCloseTo(sponsor.x + measure('SEA', sponsor.font) + 46 * 0.28, 5);
+  expect(fontSize(short)).toBe(42);
+  expect(fontSize(sponsor)).toBe(30);
+  expect(sponsor.y).toBe(short.y);
+  expect(sponsor.x).toBeCloseTo(boxes[0].x + badge + 4, 5);
+  expect(short.x).toBeCloseTo(sponsor.x + measure('SEA', sponsor.font) + 42 * 0.24, 5);
 
   const tag = text(ops, long)!;
-  expect(fontSize(tag)).toBeLessThan(46);
+  expect(fontSize(tag)).toBeLessThan(42);
   expect(fontSize(tag)).toBeGreaterThanOrEqual(20);
   expect(measure(long, tag.font)).toBeLessThanOrEqual(room);
   expect(measure(long, tag.font.replace(/\d+px/, `${fontSize(tag) + 1}px`))).toBeGreaterThan(room);
@@ -126,6 +142,18 @@ test('a long tag shrinks to fit its card, and is cut short only at the smallest 
   expect(cut.text.length).toBeLessThan(tooLong.length);
   expect(measure(cut.text, cut.font)).toBeLessThanOrEqual(room);
   expect(measure(cut.text + 'x', cut.font)).toBeGreaterThan(room);
+});
+
+test('a sponsor that doesn’t fit beside its tag is left out, before the tag is shrunk', () => {
+  const fits = 'x'.repeat(15), over = 'x'.repeat(17);
+  const ops = layout(data({ top8: [player(1, fits, undefined, 'SEA'), player(2, over, undefined, 'PNW'), player(3, 'Tofu', undefined, 'UW')] }), tools());
+  const [box] = cards(3);
+  expect(text(ops, 'SEA')).toBeUndefined();
+  expect(fontSize(text(ops, fits)!)).toBe(42);
+  expect(text(ops, fits)!.x).toBeCloseTo(box.x + badgeWidth(70 * 1.36) + 4, 5);
+  expect(text(ops, 'PNW')).toBeUndefined();
+  expect(fontSize(text(ops, over)!)).toBeLessThan(42);
+  expect(text(ops, 'UW')).toBeTruthy();
 });
 
 test('a secondary is sized by its share of the games, between 40% and 62% of the main', () => {
@@ -179,7 +207,7 @@ test('a small picture is never drawn over two and a half times its size', () => 
   expect([r.w, r.h]).toEqual([160, 160]);
 });
 
-test('a placement is an octagon in the card’s colour that rises out of the name’s bar, over the render', () => {
+test('a placement is a slanted block in the card’s colour that rises out of the name’s bar, over the render', () => {
   const d = data({ top8: [player(1, 'Ann', [[1, 14]], 'SEA'), player(2, 'Bo', [[1, 5]])] });
   const ops = layout(d, tools({ '/renders/1.webp': shape(400, 700) }));
   const [box] = cards(2);
@@ -187,23 +215,25 @@ test('a placement is an octagon in the card’s colour that rises out of the nam
   const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly');
   expect(badges.map(op => op.fill)).toEqual([palette.gold, palette.accent]);
   const [badge] = badges;
-  expect(badge.points).toHaveLength(8);
-  const ys = badge.points.map(([, y]) => y), xs = badge.points.map(([x]) => x);
-  expect(Math.min(...ys)).toBeCloseTo(bar - 70 * 0.42 - 5, 5);
-  expect(Math.max(...ys)).toBeCloseTo(bar + 70 - 5, 5);
-  expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(Math.max(...ys) - Math.min(...ys), 5);
-  expect(Math.min(...xs)).toBeGreaterThan(box.x);
+  const width = badgeWidth(70 * 1.36);
+  const [topLeft, topRight, bottomRight, bottomLeft] = badge.points;
+  expect(topLeft).toEqual([box.x, bar - 70 * 0.36]);
+  expect(bottomLeft).toEqual([box.x, box.y + box.h]);
+  expect(topRight[0]).toBeCloseTo(box.x + width, 5);
+  expect(topRight[1]).toBe(topLeft[1]);
+  expect(bottomRight[0]).toBeLessThan(topRight[0]);
+  expect(bottomRight[1]).toBe(bottomLeft[1]);
   expect(ops.indexOf(badge)).toBeGreaterThan(ops.indexOf(images(ops)[0]));
 
   const numeral = ops[ops.indexOf(badge) + 1] as Kind<'text'>, ending = ops[ops.indexOf(badge) + 2] as Kind<'text'>;
   expect([numeral.text, ending.text]).toEqual(['1', 'ST']);
   expect([numeral.color, ending.color]).toEqual([palette.onAccent, palette.onAccent]);
   expect(fontSize(ending)).toBeLessThan(fontSize(numeral));
-  expect(numeral.x).toBeGreaterThan(Math.min(...xs));
-  expect(ending.x + measure('ST', ending.font)).toBeLessThan(Math.max(...xs));
+  expect(numeral.x).toBeGreaterThan(box.x);
+  expect(ending.x + measure('ST', ending.font)).toBeLessThan(bottomRight[0]);
   // The sponsor is in the card's colour, on the dark bar.
   expect(text(ops, 'SEA')?.color).toBe(palette.gold);
-  expect(text(ops, 'SEA')!.x).toBeGreaterThan(Math.max(...xs));
+  expect(text(ops, 'SEA')!.x).toBeGreaterThan(topRight[0]);
 });
 
 test('a card’s main is a render in the card’s light, behind the name, and the others are stock icons, the more played the bigger', () => {
@@ -272,7 +302,7 @@ test('redemption’s winner has a near-square card in its blue, and 2nd and 3rd 
   const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly' && op.fill === palette.redemption);
   expect(badges).toHaveLength(3);
   expect(Math.min(...badges[0].points.map(([, y]) => y))).toBeLessThan(bar);
-  expect(Math.min(...badges[1].points.map(([, y]) => y))).toBe(card.y + card.h + 10 + 8);
+  expect(Math.min(...badges[1].points.map(([, y]) => y))).toBe(card.y + card.h + 10);
   const rows = ['Pete', 'Troll'].map(tag => text(ops, tag)!);
   expect(rows[0].y).toBeGreaterThan(card.y + card.h);
   expect(rows[1].y - rows[0].y).toBe(88);
