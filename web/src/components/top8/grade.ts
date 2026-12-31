@@ -44,7 +44,7 @@ export function grade(image: HTMLImageElement, color: string, dark: string): HTM
     ctx.fillRect(0, 0, w, h);
   };
   wash('multiply', '#dcdcdc');
-  wash('saturation', '#808080', 0.18);
+  wash('saturation', '#808080', 0.30);
   wash('soft-light', color, 0.2);
   wash('color', color, 0.04);
 
