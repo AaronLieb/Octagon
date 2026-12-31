@@ -4,6 +4,7 @@ import { elapsed, LONG_SET_MS, useNow } from '../SetList';
 import { COL, layoutBracket, SET_H, withoutUnplayedReset } from './layout';
 import { findPlayer, predictor, setsOf } from './predict';
 import { CallingContext, CallLabel } from '../calling';
+import { FitTag } from './FitTag';
 import { usePolling } from '../../../utils/usePolling';
 import { useTournament } from '../../../utils/tournament';
 import { ordinal } from '../../Results';
@@ -14,13 +15,6 @@ const EVENT_KEY = 'report-bracket-event';
 const PREDICTIONS_KEY = 'report-bracket-predictions';
 const RESULTS_REFRESH_MS = 30_000;
 const REDEMPTION = 'redemption-bracket';
-
-/** A tag's size class: long tags shrink before they're cut off. */
-export function tagSize(name: string): string {
-  if (name.length > 15) return 'longer';
-  if (name.length > 11) return 'long';
-  return '';
-}
 
 /** Whether a player in both sets reached `later` after losing `lost`. */
 function after(later: BracketSet, lost: BracketSet, laterPhases: globalThis.Set<string>): boolean {
@@ -184,7 +178,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     return (
       <span key={i} className={`bk-slot ${slot.player ? '' : 'empty'} ${likely ? 'predicted' : ''} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`}>
         <span className="bk-seed">{shown && seed ? seed : ''}</span>
-        <span className={`bk-tag ${tagSize(shown?.name ?? '')}`} title={shown?.name}>{shown?.name ?? ''}</span>
+        <FitTag name={shown?.name ?? ''} />
         {placed && <span className="bk-placed">Out · {ordinal(placed)}</span>}
         <span className="bk-score">{set.state === COMPLETED ? set.scores?.[i] ?? (won ? 'W' : '') : ''}</span>
       </span>

@@ -1,15 +1,5 @@
-import { knockedOut, tagSize } from './Bracket';
+import { knockedOut } from './Bracket';
 import { fourPlayers, p, set } from './fixtures';
-
-test.each([
-  ['Ace', ''],
-  ['ElevenChars', ''],
-  ['TwelveCharsX', 'long'],
-  ['FifteenCharsXYZ', 'long'],
-  ['SixteenCharsWXYZ', 'longer'],
-])('tagSize(%s) is %j', (name, size) => {
-  expect(tagSize(name)).toBe(size);
-});
 
 describe('knockedOut', () => {
   const lost = set('l1', -1, 'LR1', [{ ...p('Dee', 4), from: 'w1' }, { ...p('Cal', 3), from: 'w2' }], { state: 3, winner: 2 });

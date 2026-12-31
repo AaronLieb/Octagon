@@ -249,11 +249,11 @@
   font-weight: 500;
 }
 
-.bk-tag.long {
+.bk-tag[data-fit='1'] {
   font-size: 0.72rem;
 }
 
-.bk-tag.longer {
+.bk-tag[data-fit='2'] {
   font-size: 0.66rem;
 }
 
