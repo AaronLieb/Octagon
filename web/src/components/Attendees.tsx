@@ -290,7 +290,7 @@ const Attendees: React.FC = () => {
               },
               ...(redemption ? [{
                 key: 'redemption',
-                label: redemption.name,
+                label: 'Redemption',
                 render: (a: Attendee) => {
                   const pending = moving[a.id]?.event === REDEMPTION;
                   const inRedemption = inEvent(a, REDEMPTION);

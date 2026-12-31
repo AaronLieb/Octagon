@@ -447,6 +447,12 @@ describe('redemption', () => {
     expect(screen.queryByRole('button', { name: /Offer redemption/ })).not.toBeInTheDocument();
   });
 
+  test("heads its column Redemption, whatever the event's name", async () => {
+    await renderPage();
+    expect(screen.getByRole('columnheader', { name: 'Redemption' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Redemption Bracket' })).not.toBeInTheDocument();
+  });
+
   test('is only offered when the tournament has a redemption bracket', async () => {
     events = [singles];
     await renderPage();
