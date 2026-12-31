@@ -331,5 +331,6 @@ A screen is done when:
 - [ ] It works at 320 px, at 200% zoom, by keyboard alone, and with a screen reader's names.
 - [ ] Colours come from tokens, meet contrast, and never carry meaning alone.
 - [ ] Two TOs acting on it at once can't overwrite each other, and the loser is told why.
+- [ ] Nothing moves under the pointer or focus when data arrives, search results included (Stable targets).
 - [ ] It has unit tests by role and name, and an end-to-end test of its top task (`scripts/e2e.sh`, `web/e2e`), with a screenshot for layouts that have broken before.
 
