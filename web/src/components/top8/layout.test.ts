@@ -77,7 +77,7 @@ test('the sidebar names the tournament, its day, its place, its link and its ent
   expect(place.y).toBeGreaterThan(day.y + fontSize(place));
   // The link stands a little apart from the grey lines.
   expect(link.y - place.y).toBeGreaterThan(place.y - day.y + 8);
-  expect([day, place, link].map(op => [op.x, op.align])).toEqual([[220, 'center'], [220, 'center'], [220, 'center']]);
+  expect([day, place, link].map(op => [op.x, op.align])).toEqual([[36, undefined], [36, undefined], [36, undefined]]);
   expect(measure(place.text, place.font) + 3 * place.text.length).toBeLessThanOrEqual(368);
   expect(text(ops, 'TOP')).toBeUndefined();
   expect(text(ops, 'REDEMPTION')).toBeUndefined();
@@ -91,7 +91,7 @@ test('without redemption the sidebar’s items are bigger and sit above its midd
     return { ops, logo, title: fontSize(text(ops, 'THE OCTAGON')!), bottom: Math.max(...rules.map(op => op.y + op.h)) };
   };
   const alone = sidebar(data());
-  expect(alone.title).toBe(78);
+  expect(alone.title).toBe(60);
   expect(alone.logo.w).toBe(400);
   // Less room above the logo than below the last rule.
   expect(alone.logo.y).toBeGreaterThan(40);
@@ -99,9 +99,8 @@ test('without redemption the sidebar’s items are bigger and sit above its midd
   expect(fontSize(text(alone.ops, 'OCTOPUS BAR, SEATTLE')!)).toBe(40);
 
   const shared = sidebar(data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] }));
-  expect(shared.title).toBeLessThan(alone.title);
-  expect(shared.title).toBe(72);
-  expect(shared.logo.w).toBe(330);
+  expect(shared.title).toBe(60);
+  expect(shared.logo.w).toBe(372);
   expect(shared.logo.y).toBe(-10);
   for (const name of ['DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON']) {
     const line = texts(shared.ops).find(op => op.text === name && op.x < 440)!;
@@ -112,24 +111,33 @@ test('without redemption the sidebar’s items are bigger and sit above its midd
   expect(shared.bottom).toBeLessThan(heading.y - 36);
 });
 
-test('the tournament’s number has its own line under its name, as big, and nothing in the sidebar collides', () => {
+test('the tournament’s number follows its name on one line, as big, within the sidebar, and nothing in it collides', () => {
   for (const d of [data(), data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] })]) {
     const ops = layout(d, tools());
     const side = texts(ops).filter(op => op.x < 440 && !/^(\d|ST|ND|RD|TH|Mossy|Pete|Troll)$/.test(op.text) || op.text === '47');
     const name = text(ops, 'THE OCTAGON')!, number = text(ops, '104')!;
     expect(fontSize(number)).toBe(fontSize(name));
-    expect([name.x, number.x]).toEqual([220, 220]);
-    expect([name.align, number.align]).toEqual(['center', 'center']);
-    expect(number.y).toBeGreaterThan(name.y + fontSize(name) * 0.7);
-    expect(measure(name.text, name.font)).toBeLessThanOrEqual(368);
+    expect(number.text).not.toContain('#');
+    expect([name.x, name.align, number.align]).toEqual([36, undefined, undefined]);
+    expect(number.y).toBe(name.y);
+    expect(number.x).toBe(36 + measure('THE OCTAGON ', name.font));
+    expect(number.x + measure(number.text, number.font)).toBeLessThanOrEqual(36 + 368);
     const logo = images(ops).find(op => op.src === '/octagon-logo.png')!;
     expect(name.y - fontSize(name) * 0.7).toBeGreaterThanOrEqual(logo.y + logo.h * 0.9);
     // Each line's capitals start below the line before.
-    const lines = side.filter(op => op.text !== 'ENTRANTS').sort((a, b) => a.y - b.y);
-    expect(lines.map(op => op.text)).toEqual(['THE OCTAGON', '104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', ...(d.redemption.length ? ['REDEMPTION'] : [])]);
+    const lines = side.filter(op => op.text !== 'ENTRANTS' && op.text !== '104').sort((a, b) => a.y - b.y);
+    expect(lines.map(op => op.text)).toEqual(['THE OCTAGON', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', ...(d.redemption.length ? ['REDEMPTION'] : [])]);
     lines.slice(1).forEach((line, i) => expect(line.y - fontSize(line) * 0.72).toBeGreaterThan(lines[i].y));
     expect(lines[lines.length - 1].y).toBeLessThan(HEIGHT - 36);
   }
+});
+
+test('a long name with a number shrinks until both fit the sidebar on one line', () => {
+  const ops = layout(data({ name: 'The Octagon Championship #104' }), tools());
+  const name = text(ops, 'THE OCTAGON CHAMPIONSHIP')!, number = text(ops, '104')!;
+  expect(fontSize(name)).toBeLessThan(60);
+  expect(number.y).toBe(name.y);
+  expect(number.x + measure(number.text, number.font)).toBeLessThanOrEqual(36 + 368);
 });
 
 test('a tournament named without a number is shown whole, shrunk to the sidebar', () => {
@@ -433,7 +441,13 @@ test('with fewer than three finishers, redemption’s rows stay at the sidebar�
   const sidebar = (redemption: Top8Player[]) => {
     const ops = layout(data({ redemption }), tools());
     const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly' && op.fill === palette.redemption);
-    return { last: badges[badges.length - 1].points[3][1], heading: text(ops, 'REDEMPTION')!.y, logo: images(ops).find(op => op.src === '/octagon-logo.png')!.y };
+    const rules = ops.filter((op): op is Kind<'rect'> => op.kind === 'rect' && op.h === 2 && op.x === 36 && op.w === 368).map(op => op.y);
+    const link = texts(ops).find(op => op.text === 'START.GG/OCTAGON' && op.x < 440)!;
+    const heading = text(ops, 'REDEMPTION')!;
+    return {
+      last: badges[badges.length - 1].points[3][1], heading: heading.y, logo: images(ops).find(op => op.src === '/octagon-logo.png')!.y,
+      above: Math.min(...rules) - link.y, below: heading.y - fontSize(heading) * 0.7 - (Math.max(...rules) + 2),
+    };
   };
   const three = sidebar([player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')]);
   const two = sidebar([player(1, 'Mossy'), player(2, 'Pete')]);
@@ -441,6 +455,13 @@ test('with fewer than three finishers, redemption’s rows stay at the sidebar�
   expect([one.last, two.last, three.last]).toEqual([HEIGHT - 34, HEIGHT - 34, HEIGHT - 34]);
   expect([two.heading - three.heading, one.heading - two.heading]).toEqual([94, 94]);
   expect([one.logo, two.logo]).toEqual([three.logo, three.logo]);
+  // The entrants are midway between the link and redemption's heading.
+  for (const side of [one, two, three]) {
+    expect(side.above).toBeGreaterThan(40);
+    expect(Math.abs(side.above - side.below)).toBeLessThan(4);
+  }
+  expect(one.above).toBeGreaterThan(two.above + 40);
+  expect(two.above).toBeGreaterThan(three.above + 40);
 });
 
 test('players with no characters reported are the ones the graphic can’t show', () => {

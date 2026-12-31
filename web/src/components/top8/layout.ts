@@ -295,14 +295,17 @@ export const PLACE = 'Octopus Bar, Seattle';
 
 /** The sidebar's sizes: smaller when redemption's results share it. */
 const HEAD = {
-  roomy: { logo: 400, title: 78, line: 40, entrants: 84, label: 38 },
-  compact: { logo: 330, title: 72, line: 38, entrants: 62, label: 31 },
+  roomy: { logo: 400, title: 60, line: 40, entrants: 84, label: 38 },
+  compact: { logo: 372, title: 60, line: 38, entrants: 62, label: 31 },
 };
 
 const linkColor = (c: Palette) => mix(c.textSecondary, c.accent, 0.6);
 
-/** The logo, the tournament, its day, its place and its entrants, from `top` down, and where they end. */
-function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools): { ops: Op[]; bottom: number } {
+/**
+ * The logo, the tournament, its day, its place and its entrants, from `top` down, and where they end.
+ * With a `floor`, the entrants are in the middle of the room between the link and it.
+ */
+function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools, floor?: number): { ops: Op[]; bottom: number } {
   const { palette: c } = t;
   const inner = SIDE - 2 * PAD;
   const ops: Op[] = [{ kind: 'image', src: LOGO, x: (SIDE - m.logo) / 2, y: top, w: m.logo, h: m.logo, shadow: 20 }];
@@ -317,23 +320,25 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
 
   // "The Octagon #104": the number stands out, without its sign.
   const [, before, number] = /^(.*?)\s*#(\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
-  const middle = PAD + inner / 2;
   const title = before.toUpperCase();
   let size = m.title;
-  while (size > 24 && t.measure(title, upright(800, size)) > inner) size -= 1;
-  // The number has a line of its own: beside the name, both would be a third smaller.
-  ops.push({ kind: 'text', text: title, x: middle, y: line(size, size * (number ? 0.16 : 0.36)), font: upright(800, size), color: c.text, align: 'center' });
-  if (number) ops.push({ kind: 'text', text: number, x: middle, y: line(size, size * 0.36), font: upright(800, size), color: c.accent, align: 'center' });
+  const titleWidth = (s: number) => t.measure(number ? `${title} ${number}` : title, upright(800, s));
+  while (size > 24 && titleWidth(size) > inner) size -= 1;
+  const named = line(size, size * 0.4);
+  ops.push({ kind: 'text', text: title, x: PAD, y: named, font: upright(800, size), color: c.text });
+  if (number) ops.push({ kind: 'text', text: number, x: PAD + t.measure(`${title} `, upright(800, size)), y: named, font: upright(800, size), color: c.accent });
 
   const lines: [string, string][] = [[dateText(data.startAt), c.textSecondary], [PLACE, c.textSecondary], [LINK, linkColor(c)]];
+  let linked = y;
   lines.forEach(([text, color], i) => {
     // The link stands a little apart from the day and the place.
-    const gap = [0.42, 0.72, 0.75][i];
-    ops.push({ kind: 'text', text: text.toUpperCase(), x: middle, y: line(m.line, m.line * gap), font: upright(600, m.line), color, spacing: 2, align: 'center' });
+    linked = line(m.line, m.line * [0.42, 0.72, 0.75][i]);
+    ops.push({ kind: 'text', text: text.toUpperCase(), x: PAD, y: linked, font: upright(600, m.line), color, spacing: 2 });
   });
 
   const rule = alpha(c.text, 0.12);
   const entrants = String(data.entrants);
+  if (floor !== undefined) y = Math.max(y, linked + (floor - linked - (4 + m.entrants * 1.22)) / 2);
   ops.push({ kind: 'rect', x: PAD, y, w: inner, h: 2, fill: rule });
   y += m.entrants * 0.26;
   const count = line(m.entrants, m.entrants * 0.26);
@@ -348,12 +353,15 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
 /** The stock icons are 64 px: this is as big as they stay sharp beside the names. */
 const REDEMPTION = { heading: 50, row: 84, icon: 72, badge: 84, gap: 10 };
 
+/** Where redemption's heading starts, above this many rows. */
+const redemptionTop = (rows: number) => HEIGHT - PAD + 2 - REDEMPTION.heading - rows * (REDEMPTION.row + REDEMPTION.gap) + REDEMPTION.gap;
+
 /** Redemption's top three as rows at the sidebar's foot, each with its main's stock icon. */
 function redemptionOps(players: Top8Player[], t: Tools): Op[] {
   const { palette: c } = t;
   const inner = SIDE - 2 * PAD;
   const R = REDEMPTION;
-  const top = HEIGHT - PAD + 2 - R.heading - players.length * (R.row + R.gap) + R.gap;
+  const top = redemptionTop(players.length);
   const heading = t.measure('REDEMPTION', upright(900, 36), 1);
   const ops: Op[] = [
     { kind: 'text', text: 'REDEMPTION', x: PAD, y: top + 30, font: upright(900, 36), color: c.redemption, spacing: 1 },
@@ -387,7 +395,8 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
     return [...panel, ...headOps(data, (HEIGHT - height) * 0.3, HEAD.roomy, t).ops];
   }
   // The logo's picture starts a little below its top edge.
-  return [...panel, ...headOps(data, -10, HEAD.compact, t).ops, ...redemptionOps(data.redemption, t)];
+  // Redemption's heading has its capitals a little below where it starts.
+  return [...panel, ...headOps(data, -10, HEAD.compact, t, redemptionTop(data.redemption.length) + 5).ops, ...redemptionOps(data.redemption, t)];
 }
 
 /** The margin under the cards holds the link. */
