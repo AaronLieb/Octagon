@@ -11,7 +11,6 @@ import (
 
 	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/cache"
-	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/played"
 	"github.com/AaronLieb/octagon/startgg"
 	"github.com/AaronLieb/octagon/tournament"
@@ -51,6 +50,9 @@ type setsHandler struct {
 	seeds   *memo[tournament.Seeds]
 	side    *memo[[]tournament.Event]
 	session *sessionHandler
+	manual  *manualGames
+	// bestOf is what a set is played to, as the Stream page has it.
+	bestOf func(tournament.Set) int
 }
 
 // sideTTL is short because a TO can add a side bracket during the night.
@@ -66,6 +68,8 @@ func newSetsHandler(session *sessionHandler) *setsHandler {
 		seeds:   newMemo[tournament.Seeds](seedsTTL),
 		side:    newMemo[[]tournament.Event](sideTTL),
 		session: session,
+		manual:  newManualGames(),
+		bestOf:  tournament.DefaultBestOf,
 	}
 }
 
@@ -361,24 +365,13 @@ func (h *setsHandler) report(c *gin.Context) {
 		return
 	}
 
-	games := make([]tournament.GameResult, len(req.Games))
-	for i, game := range req.Games {
-		p1CharID, _ := characters.GetCharacterID(game.P1Char)
-		p2CharID, _ := characters.GetCharacterID(game.P2Char)
-		games[i] = tournament.GameResult{
-			Winner:   int(game.Winner),
-			P1Char:   game.P1Char,
-			P2Char:   game.P2Char,
-			P1CharID: p1CharID,
-			P2CharID: p2CharID,
-			P1Stocks: game.P1Stocks,
-			P2Stocks: game.P2Stocks,
-		}
+	for _, game := range req.Games {
 		if game.P1Stocks < 0 || game.P2Stocks < 0 || game.P1Stocks > maxStocks || game.P2Stocks > maxStocks {
 			badRequest(c, fmt.Sprintf("a player has 0 to %d stocks left", maxStocks))
 			return
 		}
 	}
+	games := gameResultsOf(req.Games)
 
 	if req.DQ < 0 || req.DQ > 2 {
 		badRequest(c, "dq must be 1 or 2")
@@ -424,6 +417,17 @@ func (h *setsHandler) report(c *gin.Context) {
 		return
 	}
 
+	var manual *manualSet
+	var merged []wire.Game
+	if req.Watcher && req.DQ == 0 {
+		manual = h.manual.set(set.ID)
+		manual.saving.Lock()
+		defer manual.saving.Unlock()
+		var final bool
+		merged, final = manual.fromWatcher(req.Games, !req.Progress, toWin(h.bestOf(set)))
+		games, req.Progress = gameResultsOf(merged), !final
+	}
+
 	// Finish even if the browser disconnects, so a set isn't left reset with no result.
 	ctx := context.WithoutCancel(c.Request.Context())
 	switch {
@@ -442,6 +446,11 @@ func (h *setsHandler) report(c *gin.Context) {
 	if err != nil {
 		serverError(c, "report set", err)
 		return
+	}
+	if manual != nil && req.Progress {
+		manual.merged = merged
+	} else if !req.Progress {
+		h.manual.forget(set.ID)
 	}
 	if req.DQ == 0 {
 		rememberCharacters(set, games)

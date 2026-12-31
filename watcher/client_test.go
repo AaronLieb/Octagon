@@ -76,7 +76,7 @@ func TestClient(t *testing.T) {
 	if err := c.Save(ctx, set, games, false); err != nil {
 		t.Fatal(err)
 	}
-	if reported["setId"] != 3.0 || reported["entrant1"] != 55.0 {
+	if reported["setId"] != 3.0 || reported["entrant1"] != 55.0 || reported["watcher"] != true {
 		t.Errorf("reported %v", reported)
 	}
 	if got := fmt.Sprint(reported["games"]); got != "[map[p1Char:Mario p2Char:Fox p2Stocks:2 winner:2] map[p1Char: p1Stocks:3 p2Char: winner:1]]" {

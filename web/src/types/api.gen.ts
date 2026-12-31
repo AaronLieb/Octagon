@@ -115,6 +115,7 @@ export interface ReportSetRequest {
   progress?: boolean;
   resetLater?: boolean;
   games: GameResult[];
+  watcher?: boolean;
 }
 
 export interface StartSetRequest {
@@ -159,6 +160,8 @@ export interface StreamPage {
   streamId: number;
   current: Set | null;
   games: GameResult[];
+  manual: ManualGame[];
+  watched: GameResult[] | null;
   swapped: boolean;
   queue: Set[];
   sets: Set[];
@@ -242,6 +245,27 @@ export interface WatcherAnswer {
   play?: number[];
   clear?: number;
   bestOf?: number;
+}
+
+export interface ManualGame {
+  game: number;
+  winner?: Entrant;
+  p1Stocks?: number;
+  p2Stocks?: number;
+  p1Char?: string;
+  p2Char?: string;
+}
+
+export interface ManualRequest {
+  setId: number;
+  entrant1: number;
+  entrant2: number;
+  games: ManualGame[];
+}
+
+export interface ManualResponse {
+  games: GameResult[];
+  manual: ManualGame[];
 }
 
 export interface FinishRequest {

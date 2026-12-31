@@ -85,7 +85,7 @@ func (c *Client) Progress(ctx context.Context, set Set) ([]Game, error) {
 
 // Save saves a set's games so far, or with final reports it.
 func (c *Client) Save(ctx context.Context, set Set, games []Game, final bool) error {
-	body := wire.ReportSetRequest{SetID: set.ID, Entrant1: set.Entrant1, Entrant2: set.Entrant2, Progress: !final, Games: make([]wire.Game, len(games))}
+	body := wire.ReportSetRequest{SetID: set.ID, Entrant1: set.Entrant1, Entrant2: set.Entrant2, Progress: !final, Watcher: true, Games: make([]wire.Game, len(games))}
 	for i, g := range games {
 		body.Games[i] = wire.Game{Winner: wire.Entrant(g.Winner), P1Char: g.P1Char, P2Char: g.P2Char, P1Stocks: g.Stocks[0], P2Stocks: g.Stocks[1]}
 	}

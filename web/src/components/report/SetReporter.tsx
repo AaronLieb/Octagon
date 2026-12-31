@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { COMPLETED, READY_STATES, Set, Character, GameResult, GamesResponse, ReportSetRequest, ResetSetRequest, StartSetRequest, AssignStreamRequest, Stream } from '../../types';
+import { COMPLETED, READY_STATES, Set, Character, GameResult, GamesResponse, ManualGame, ReportSetRequest, ResetSetRequest, StartSetRequest, AssignStreamRequest, Stream } from '../../types';
 import { CharacterIcon } from './CharacterIcon';
 import { ListSearch } from './ListSearch';
 import { roundLabel } from './SetList';
@@ -9,6 +9,7 @@ import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
 import { CallLabel, useCalling } from './calling';
 import { notify } from '../../utils/notifications';
+import { ManualChange, withEntered } from '../stream/manual';
 
 interface SetReporterProps {
   set: Set;
@@ -23,6 +24,18 @@ interface SetReporterProps {
   onCall?: () => Promise<void>;
   /** The set was reset or marked called on start.gg from here. */
   onChanged?: () => void;
+  /** The Stream page's set: what the TO changes is saved at once as entered by hand, and wins over the watcher. */
+  manual?: Manual;
+}
+
+/** The set on stream's games, and what was entered by hand over the watcher's. */
+export interface Manual {
+  games: GameResult[];
+  entered: ManualGame[];
+  /** The games without what was entered by hand, null if not known. */
+  watched: GameResult[] | null;
+  /** Saves what was entered by hand, all of it. */
+  onEnter: (entered: ManualGame[]) => void;
 }
 
 /** A reset or report waiting on the TO: start.gg will also reset later sets. */
@@ -69,7 +82,7 @@ export function withWinner(games: GameResult[], i: number, winner: 1 | 2): GameR
 
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall, onChanged }: SetReporterProps) {
+export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall, onChanged, manual }: SetReporterProps) {
   const [callingHere, setCalling] = useState(false);
   const queue = useCalling(set.id);
   const calling = callingHere || queue.calling;
@@ -85,7 +98,10 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       setCalling(false);
     }
   };
-  const [games, setGames] = useState<GameResult[]>([]);
+  const [typed, setGames] = useState<GameResult[]>([]);
+  const games = manual ? manual.games : typed;
+  const entered = (n: number) => manual?.entered.find(m => m.game === n);
+  const enter = (n: number, change: ManualChange) => manual?.onEnter(withEntered(manual.entered, n, change));
   const [stream, setStream] = useState<Stream | null>(set.stream ?? null);
   // The games last saved to start.gg, to show whether the stream is up to date.
   const [saved, setSaved] = useState<GameResult[]>([]);
@@ -149,6 +165,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   // Carry on from a score saved earlier, here or anywhere else. A reported
   // set opens with its games and characters, to edit them.
   useEffect(() => {
+    if (manual) return;
     let active = true;
     const query = new URLSearchParams({ entrant1: String(set.entrant1), entrant2: String(set.entrant2) });
     api<GamesResponse>(`/api/sets/${set.id}/games?${query}`).then(
@@ -165,7 +182,8 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       () => {}, // if they can't be loaded, start from 0 - 0
     );
     return () => { active = false; };
-  }, [set.id, set.entrant1, set.entrant2, set.state]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- manual is a new object on every refresh; only whether there is one matters
+  }, [set.id, set.entrant1, set.entrant2, set.state, !!manual]);
 
   const changeStream = async (next: Stream | null) => {
     const previous = stream;
@@ -180,7 +198,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   };
 
   const saveProgress = async () => {
-    if (!stream || dq || submittingRef.current) return;
+    if (!stream || dq || manual || submittingRef.current) return;
     submittingRef.current = true;
     setSubmitting(true);
     setError('');
@@ -198,21 +216,25 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
 
   const addGame = (winner: 1 | 2) => {
     if (games.length >= MAX_GAMES || setDecided(games) || dq || submittingRef.current) return;
-    setGames([...games, { winner, ...defaults }]);
+    if (manual) enter(games.length + 1, { winner, p1Stocks: 0, p2Stocks: 0 });
+    else setGames([...games, { winner, ...defaults }]);
     setError('');
   };
 
   const changeWinner = (i: number, winner: 1 | 2) => {
     const changed = withWinner(games, i, winner);
     if (!changed || games[i].winner === winner || dq || submittingRef.current) return;
-    setGames(changed);
+    if (manual) enter(i + 1, { winner, p1Stocks: 0, p2Stocks: 0 });
+    else setGames(changed);
     setError('');
   };
 
   const undo = () => {
     if (submittingRef.current) return;
     if (dq) setDQ(null);
-    else setGames(games.slice(0, -1));
+    else if (manual) {
+      if (entered(games.length)?.winner) enter(games.length, { winner: 0 });
+    } else setGames(games.slice(0, -1));
     setError('');
   };
 
@@ -225,7 +247,15 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     if (!selectingChar) return;
     const field = charField(selectingChar.player);
     setDefaults({ ...defaults, [field]: char.name });
-    setGames(games.map((g, i) => (i === selectingChar.gameIndex || !g[field] ? { ...g, [field]: char.name } : g)));
+    if (manual) {
+      let next = withEntered(manual.entered, selectingChar.gameIndex + 1, { [field]: char.name });
+      games.forEach((g, i) => {
+        if (!g[field]) next = withEntered(next, i + 1, { [field]: char.name });
+      });
+      manual.onEnter(next);
+    } else {
+      setGames(games.map((g, i) => (i === selectingChar.gameIndex || !g[field] ? { ...g, [field]: char.name } : g)));
+    }
     setSelectingChar(null);
   };
 
@@ -323,7 +353,9 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
 
   const renderCell = (i: number, player: 1 | 2) => {
     const game = games[i];
-    const char = (game || defaults)[charField(player)];
+    const field = charField(player);
+    const byHand = entered(i + 1);
+    const char = game ? game[field] : byHand?.[field] || defaults[field];
     const name = playerName(player);
     const closed = !game && setDecided(games);
     const status = game ? (game.winner === player ? 'win' : 'loss') : closed ? 'closed' : defaults.p1Char || defaults.p2Char ? 'pending' : '';
@@ -349,6 +381,25 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             <div className="char-placeholder">?</div>
           )}
         </button>
+        {manual && (byHand?.[field] || (game?.winner === player && byHand?.winner)) && (
+          <div className="manual-tags">
+            {byHand?.[field] && (
+              <ManualTag
+                what={`character for ${name} in game ${i + 1}`}
+                watcher={manual.watched?.[i]?.[field]}
+                onClear={() => enter(i + 1, { [field]: '' })}
+              />
+            )}
+            {game?.winner === player && byHand?.winner && (
+              <ManualTag
+                what={`result of game ${i + 1}`}
+                watcher={manual.watched?.[i] && playerName(manual.watched[i].winner)}
+                onClear={() => enter(i + 1, { winner: 0 })}
+                label="Win by hand"
+              />
+            )}
+          </div>
+        )}
         <div
           className="game-click-area"
           aria-disabled={!clickable || undefined}
@@ -388,7 +439,9 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         {embedded ? (
           <>
             <h2>Report by hand</h2>
-            <span className="header-note">Click who won each game.</span>
+            <span className="header-note">
+              {manual ? <>Saved as you go. <span aria-hidden="true">✎</span> marks what you entered: it wins over the watcher.</> : 'Click who won each game.'}
+            </span>
             <button type="button" className="header-close" aria-label="Close" onClick={onBack}>×</button>
           </>
         ) : (
@@ -460,7 +513,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           <span><kbd>Shift+D</kbd>/<kbd>Shift+K</kbd> P2 Char</span>
           <span><kbd>Backspace</kbd> Undo</span>
           <span><kbd>Enter</kbd> Submit</span>
-          {stream && <span><kbd>S</kbd> Save progress</span>}
+          {stream && !manual && <span><kbd>S</kbd> Save progress</span>}
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
         {confirm ? (
@@ -484,11 +537,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             className="btn btn-secondary"
             onMouseDown={e => e.preventDefault()}
             onClick={undo}
-            disabled={submitting || (!dq && games.length === 0)}
+            disabled={submitting || (!dq && (manual ? !entered(games.length)?.winner : games.length === 0))}
+            title={manual && !dq && games.length > 0 && !entered(games.length)?.winner ? 'Undo takes back a game entered by hand: change a game the watcher saw by clicking its winner' : undefined}
           >
             Undo
           </button>
-          {stream && (
+          {stream && !manual && (
             <button
               type="button"
               className={`btn btn-secondary save-progress-btn ${unsaved ? 'unsaved' : ''}`}
@@ -526,6 +580,33 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
         </button>
       </div>
     </div>
+  );
+}
+
+interface ManualTagProps {
+  /** What was entered, for the clear button's name: "result of game 2". */
+  what: string;
+  /** The watcher's value, if it has one. */
+  watcher?: string;
+  onClear: () => void;
+  label?: string;
+}
+
+function ManualTag({ what, watcher, onClear, label = 'By hand' }: ManualTagProps) {
+  const back = watcher ? `back to the watcher's ${watcher}` : "back to the watcher's, which it doesn't have yet";
+  return (
+    <span className="manual-tag" title={`Entered by hand. Clear it to go ${back}.`}>
+      <span aria-hidden="true">✎</span> {label}
+      <button
+        type="button"
+        className="manual-clear"
+        aria-label={`Clear the ${what} entered by hand: ${back}`}
+        onMouseDown={e => e.preventDefault()}
+        onClick={onClear}
+      >
+        ×
+      </button>
+    </span>
   );
 }
 

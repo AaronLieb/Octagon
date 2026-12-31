@@ -98,6 +98,21 @@ type ReportSetRequest struct {
 	// to, when the winner changes and one of those has started.
 	ResetLater bool   `json:"resetLater,omitempty"`
 	Games      []Game `json:"games"`
+	// Watcher means the stream watcher sent it: what a TO entered by hand wins over its games.
+	Watcher bool `json:"watcher,omitempty"`
+}
+
+// ManualGame is what a TO entered by hand for a game of the set on stream: it wins over the watcher.
+type ManualGame struct {
+	// Game counts from 1.
+	Game int `json:"game"`
+	// Winner is 0 to leave the result to the watcher; the stocks go with it, both 0 if unknown.
+	Winner   Entrant `json:"winner,omitempty"`
+	P1Stocks int     `json:"p1Stocks,omitempty"`
+	P2Stocks int     `json:"p2Stocks,omitempty"`
+	// P1Char and P2Char are start.gg names, "" to leave them to the watcher.
+	P1Char string `json:"p1Char,omitempty"`
+	P2Char string `json:"p2Char,omitempty"`
 }
 
 type GamesResponse struct {
@@ -112,6 +127,11 @@ type StreamResponse struct {
 	// Current is the set the watcher reports: in progress, or next.
 	Current *Set   `json:"current"`
 	Games   []Game `json:"games"`
+	// Manual is what a TO entered by hand for Current, which wins over Watched.
+	Manual []ManualGame `json:"manual"`
+	// Watched are the games Manual goes over: the watcher's last report, else
+	// start.gg's before the first game entered by hand; null if neither.
+	Watched []Game `json:"watched" ts:"nullable"`
 	// Swapped means Current's entrant 1 plays on the right of the screen.
 	Swapped bool  `json:"swapped"`
 	Queue   []Set `json:"queue"`

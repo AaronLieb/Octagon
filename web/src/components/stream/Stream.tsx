@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AssignStreamRequest, BestOfRequest, ClearRequest, Clip, FinishRequest, FutureSet, FutureStreamRequest, FutureStreamResponse, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
+import { AssignStreamRequest, BestOfRequest, ClearRequest, Clip, FinishRequest, FutureSet, FutureStreamRequest, FutureStreamResponse, ManualGame, ManualRequest, ManualResponse, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
 import { Freshness } from '../common/Freshness';
 import { ErrorMessage, LoadingSpinner } from '../common/LoadingError';
 import { SetReporter } from '../report/SetReporter';
+import { mergeManual } from './manual';
 import { NeedsYou } from './NeedsYou';
 import { OnStream } from './OnStream';
 import { Queue } from './Queue';
@@ -104,6 +105,21 @@ export function Stream() {
   const clearClips = (setId: number) => {
     update(v => (v.watcher ? { ...v, watcher: { ...v.watcher, clips: [], clipsOf: 0 } } : v));
     act("Couldn't clear the replays", () => post('/api/stream/watchers/clear', { streamId: value?.streamId ?? 0, setId } satisfies ClearRequest));
+  };
+
+  // Saves go one at a time, so the last one entered is the one start.gg keeps.
+  const entering = useRef<Promise<void>>(Promise.resolve());
+  const enterByHand = (set: Set, entered: ManualGame[]) => {
+    update(v => (v.current?.id === set.id ? { ...v, manual: entered, games: mergeManual(v.watched ?? v.games, entered), watched: v.watched ?? v.games } : v));
+    entering.current = entering.current.then(async () => {
+      try {
+        const saved = await post<ManualResponse>('/api/stream/manual', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, games: entered } satisfies ManualRequest);
+        update(v => (v.current?.id === set.id ? { ...v, games: saved.games, manual: saved.manual } : v));
+      } catch (err) {
+        notify('error', `Couldn't save what you entered for ${set.player1.name} vs ${set.player2.name}: ${errorMessage(err)}`);
+        refresh();
+      }
+    });
   };
 
   const stream = value?.streams.find(s => s.id === value.streamId);
@@ -206,6 +222,7 @@ export function Stream() {
                   key={value.current.id}
                   set={value.current}
                   embedded
+                  manual={{ games: value.games, entered: value.manual ?? [], watched: value.watched ?? null, onEnter: entered => value.current && enterByHand(value.current, entered) }}
                   onBack={() => setReporting(0)}
                   onReported={() => {
                     setReporting(0);

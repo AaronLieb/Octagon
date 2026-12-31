@@ -2,6 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Stream } from './Stream';
 import { Clip, FutureSet, Set, StreamPage, WatcherStatus } from '../../types';
+import { mergeManual } from './manual';
+import { latestNotice } from '../../utils/notifications';
 
 const set = (id: number, p1: string, p2: string, extra: Partial<Set> = {}): Set => ({
   id, entrant1: id * 10 + 1, entrant2: id * 10 + 2, state: 1, round: 'Winners Round 2', isRedemption: false,
@@ -19,7 +21,7 @@ const status = ({ clips = [], ...change }: WatcherChange): WatcherStatus => ({
 });
 
 const page = ({ watcher, ...change }: Partial<Omit<StreamPage, 'watcher'>> & { watcher?: WatcherChange | null } = {}): StreamPage => ({
-  streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), games: [], swapped: false,
+  streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), games: [], manual: [], watched: null, swapped: false,
   queue: [set(2, 'Carol', 'Dan')], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })], future: [],
   watcher: watcher ? status(watcher) : null, ...change,
 });
@@ -29,10 +31,14 @@ const won = (...winners: (1 | 2)[]) => winners.map(winner => ({ winner, p1Char: 
 let posts: { path: string; body: any }[];
 function serve(...answers: StreamPage[]) {
   posts = [];
+  // The API merges what was entered by hand over the first page's games.
+  const watched = answers[0].watched ?? answers[0].games;
   const fetchMock = vi.fn(async (url: any, init?: any) => {
     const path = new URL(String(url)).pathname;
     if (init?.method === 'POST') {
-      posts.push({ path, body: JSON.parse(init.body) });
+      const body = JSON.parse(init.body);
+      posts.push({ path, body });
+      if (path === '/api/stream/manual') return { ok: true, json: async () => ({ games: mergeManual(watched, body.games), manual: body.games }) };
       return { ok: true, json: async () => ({}) };
     }
     if (path.endsWith('/games')) return { ok: true, json: async () => ({ games: [] }) };
@@ -139,7 +145,8 @@ test('reports an unsure game by hand', async () => {
   expect(screen.queryByRole('region', { name: 'Report by hand' })).not.toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button', { name: 'Report game 2' }));
   const reporter = screen.getByRole('region', { name: 'Report by hand' });
-  expect(within(reporter).getByText('Click who won each game.')).toBeInTheDocument();
+  expect(within(reporter).getByText(/Saved as you go/)).toHaveTextContent('Saved as you go. ✎ marks what you entered: it wins over the watcher.');
+  expect(within(reporter).queryByRole('button', { name: 'Save Progress' })).not.toBeInTheDocument();
   expect(within(reporter).queryByRole('group', { name: 'Stream' })).not.toBeInTheDocument();
   await userEvent.click(within(reporter).getByRole('button', { name: 'Close' }));
   expect(screen.queryByRole('region', { name: 'Report by hand' })).not.toBeInTheDocument();
@@ -503,4 +510,84 @@ test('clears the set\'s replays from the menu, once confirmed', async () => {
   expect(posts[0]).toEqual({ path: '/api/stream/watchers/clear', body: { streamId: 5, setId: 1 } });
   expect(screen.queryByRole('region', { name: 'Replays' })).not.toBeInTheDocument();
   confirm.mockRestore();
+});
+
+const fromWatcher = [{ winner: 1 as const, p1Char: 'Captain Falcon', p2Char: 'Palutena', p1Stocks: 2 }];
+
+test('a character entered by hand is saved at once, marked, and can be given back to the watcher', async () => {
+  serve(page({ games: fromWatcher, watched: fromWatcher }));
+  render(<Stream />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Game 1: Alice won. Correct it' }));
+  const reporter = screen.getByRole('region', { name: 'Report by hand' });
+  expect(within(reporter).queryByText(/By hand/)).not.toBeInTheDocument();
+
+  await userEvent.click(within(reporter).getByLabelText('Game 1 character for Bob'));
+  await userEvent.click(await screen.findByText('Captain Falcon'));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/manual', body: { setId: 1, entrant1: 11, entrant2: 12, games: [{ game: 1, p2Char: 'Captain Falcon' }] } });
+  const report = screen.getByRole('region', { name: 'Report by hand' });
+  expect(within(report).getByLabelText('Game 1 character for Bob')).toHaveTextContent('Captain Falcon');
+  const clear = within(report).getByRole('button', { name: "Clear the character for Bob in game 1 entered by hand: back to the watcher's Palutena" });
+  expect(clear.closest('.manual-tag')).toHaveTextContent('✎ By hand');
+
+  await userEvent.click(clear);
+  await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1].body.games).toEqual([]);
+  expect(within(report).getByLabelText('Game 1 character for Bob')).toHaveTextContent('Palutena');
+  expect(within(report).queryByText(/By hand/)).not.toBeInTheDocument();
+});
+
+test('a result entered by hand wins over the watcher, and Undo gives it back', async () => {
+  serve(page({ games: fromWatcher, watched: fromWatcher }));
+  render(<Stream />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Game 1: Alice won. Correct it' }));
+  const reporter = screen.getByRole('region', { name: 'Report by hand' });
+  const undo = within(reporter).getByRole('button', { name: 'Undo' });
+  expect(undo).toBeDisabled();
+
+  await userEvent.click(within(reporter).getAllByText('Bob', { selector: '.player-label' })[0]);
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].body.games).toEqual([{ game: 1, winner: 2, p1Stocks: 0, p2Stocks: 0 }]);
+  expect(within(reporter).getByText('0 - 1')).toBeInTheDocument();
+  expect(within(reporter).getByRole('button', { name: "Clear the result of game 1 entered by hand: back to the watcher's Alice" })
+    .closest('.manual-tag')).toHaveTextContent('Win by hand');
+
+  await userEvent.click(within(reporter).getAllByText('Alice', { selector: '.player-label' })[1]);
+  await waitFor(() => expect(posts).toHaveLength(2));
+  expect(posts[1].body.games).toEqual([{ game: 1, winner: 2, p1Stocks: 0, p2Stocks: 0 }, { game: 2, winner: 1, p1Stocks: 0, p2Stocks: 0 }]);
+
+  await userEvent.click(undo);
+  await waitFor(() => expect(posts).toHaveLength(3));
+  expect(posts[2].body.games).toEqual([{ game: 1, winner: 2, p1Stocks: 0, p2Stocks: 0 }]);
+  await userEvent.click(undo);
+  await waitFor(() => expect(posts).toHaveLength(4));
+  expect(posts[3].body.games).toEqual([]);
+  expect(within(reporter).getByText('1 - 0')).toBeInTheDocument();
+  expect(undo).toBeDisabled();
+});
+
+test('shows what was entered by hand before, from the API', async () => {
+  serve(page({
+    games: [{ ...fromWatcher[0], p1Char: 'Palutena' }], watched: fromWatcher, manual: [{ game: 1, p1Char: 'Palutena' }],
+  }));
+  render(<Stream />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Game 1: Alice won. Correct it' }));
+  const reporter = screen.getByRole('region', { name: 'Report by hand' });
+  expect(within(reporter).getByLabelText('Game 1 character for Alice')).toHaveTextContent('Palutena');
+  expect(within(reporter).getByRole('button', { name: "Clear the character for Alice in game 1 entered by hand: back to the watcher's Captain Falcon" })).toBeInTheDocument();
+});
+
+test("says when what was entered by hand is refused, and shows the API's games again", async () => {
+  const fetchMock = serve(page({ games: fromWatcher, watched: fromWatcher }));
+  const answer = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url: any, init?: any) => {
+    if (init?.method === 'POST') return { ok: false, status: 400, json: async () => ({ error: 'enter who won game 2 before game 3' }) };
+    return answer(url, init);
+  });
+  render(<Stream />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Game 1: Alice won. Correct it' }));
+  const reporter = screen.getByRole('region', { name: 'Report by hand' });
+  await userEvent.click(within(reporter).getAllByText('Bob', { selector: '.player-label' })[0]);
+  await waitFor(() => expect(latestNotice()?.text).toBe("Couldn't save what you entered for Alice vs Bob: enter who won game 2 before game 3"));
+  await waitFor(() => expect(within(reporter).getByText('1 - 0')).toBeInTheDocument());
 });

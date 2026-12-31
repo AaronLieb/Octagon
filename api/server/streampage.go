@@ -54,7 +54,7 @@ func (h *streamHandler) get(c *gin.Context) {
 		return
 	}
 
-	out := wire.StreamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []wire.Game{}, Queue: []wire.Set{}, Sets: []wire.Set{}, Future: futureResponses(result.future, result.plans), Warning: result.warning}
+	out := wire.StreamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []wire.Game{}, Manual: []wire.ManualGame{}, Queue: []wire.Set{}, Sets: []wire.Set{}, Future: futureResponses(result.future, result.plans), Warning: result.warning}
 	want, _ := strconv.Atoi(c.Query("stream"))
 	for _, s := range out.Streams {
 		if s.ID == want || out.StreamID == 0 {
@@ -86,6 +86,7 @@ func (h *streamHandler) get(c *gin.Context) {
 		out.Current = &response
 		h.watchers.onStream(s.ID, [2]int{s.Player1.ID, s.Player2.ID})
 		out.Swapped = h.watchers.sides(out.StreamID, s.ID)
+		out.Manual, out.Watched = h.sets.manual.of(s.ID)
 		if s.State == tournament.StateInProgress {
 			games, err := h.sets.games.get(ctx, strconv.Itoa(s.ID), func(ctx context.Context) ([]tournament.GameResult, error) {
 				return tournament.FetchSavedGames(ctx, s)
@@ -186,6 +187,7 @@ func (h *streamHandler) finish(c *gin.Context) {
 		serverError(c, "report set", err)
 		return
 	}
+	h.sets.manual.forget(set.ID)
 	log.Info("Set finished from the stream page", "set", set.ID, "games", len(games))
 	c.JSON(http.StatusOK, finishResponse{Message: "Set reported", Games: gameResults(games)})
 }
