@@ -465,14 +465,6 @@
   white-space: nowrap;
 }
 
-.report-busy {
-  margin-bottom: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--warn);
-  border-radius: 8px;
-  color: var(--warn);
-  background: var(--warn-soft);
-}
 
 .call-spinner {
   display: inline-block;

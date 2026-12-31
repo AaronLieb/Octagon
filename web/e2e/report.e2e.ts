@@ -42,13 +42,13 @@ test('calling every ready set at once calls each once and moves them to in progr
   }
 });
 
-test('while start.gg refuses requests the bracket stays, the page says so, and calls go through after', async ({ page, fake }) => {
+test('while start.gg refuses requests the bracket stays, a notice says so, and calls go through after', async ({ page, fake }) => {
   test.setTimeout(90_000);
   await openOn(page, '/report');
   await expect(bracketSets(page)).toHaveCount(38);
 
   await fake.fail('*', { status: 429, forMs: 12_000 });
-  await expect(page.locator('.report-busy')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.toast', { hasText: 'start.gg is limiting' })).toBeVisible({ timeout: 20_000 });
   await expect(bracketSets(page)).toHaveCount(38);
   await expect(page.getByRole('button', { name: 'Report alieb vs test14, WR2' })).toBeVisible();
 
@@ -58,7 +58,6 @@ test('while start.gg refuses requests the bracket stays, the page says so, and c
   await expect(bracketSets(page)).toHaveCount(38);
 
   await expect(playing(page).getByRole('button', { name: /Report test2 vs test18/ })).toBeVisible({ timeout: 45_000 });
-  await expect(page.locator('.report-busy')).toBeHidden({ timeout: 30_000 });
   await expect(bracketSets(page)).toHaveCount(38);
   expect((await fake.set('octagon-200', 'test2', 'test18')).state).toBe(2);
   const sent = (await fake.calls('StartSet')).filter(c => c.status === 200);

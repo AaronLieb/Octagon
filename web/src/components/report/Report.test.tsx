@@ -4,11 +4,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
 import { FOLLOW_UP_MS, REFRESH_MS, SETTING_UP_MS } from './useSets';
-import { elapsed } from './SetList';
+import { BUSY_NOTICE, elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 import { fourPlayers, p as bracketPlayer, set as bracketSet } from './bracket/fixtures';
-import { latestNotice } from '../../utils/notifications';
+import { latestNotice, notices } from '../../utils/notifications';
 
 const makeSet = (id: number, p1: string, p2: string, more: Partial<Set> = {}): Set => ({
   id, player1: { name: p1, id: id * 10 }, player2: { name: p2, id: id * 10 + 1 },
@@ -307,14 +307,33 @@ describe('calling sets', () => {
     expect(count(/In progress/)).toBe('2');
   });
 
-  test('says a call is queued while start.gg is busy, and that the list may be behind', async () => {
+  test('says a call is queued while start.gg is busy, and notifies once that the list may be behind', async () => {
     getSets.mockResolvedValue(ok({ sets: [alice, carol], busy: true }));
     start.mockReturnValueOnce(new Promise(() => {}));
     renderReport();
     await tick(0);
-    expect(screen.getByText(/start.gg is limiting how often Octagon can ask it/)).toBeInTheDocument();
+    expect(latestNotice()).toMatchObject({ tone: 'warn', text: BUSY_NOTICE });
+    expect(screen.queryByText(/start.gg is limiting/)).not.toBeInTheDocument();
     await act(async () => { fireEvent.click(callButton()); });
     expect(callButton()).toHaveTextContent('Queued');
+    await tick(REFRESH_MS);
+    expect(notices().filter(n => n.text === BUSY_NOTICE)).toHaveLength(1);
+  });
+
+  test('says it again when start.gg limits requests again, but not straight away', async () => {
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], busy: true }));
+    renderReport();
+    await tick(0);
+    getSets.mockResolvedValue(ok({ sets: [alice, carol] }));
+    await tick(REFRESH_MS);
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], busy: true }));
+    await tick(REFRESH_MS);
+    expect(notices().filter(n => n.text === BUSY_NOTICE)).toHaveLength(1);
+    getSets.mockResolvedValue(ok({ sets: [alice, carol] }));
+    await tick(3 * 60_000);
+    getSets.mockResolvedValue(ok({ sets: [alice, carol], busy: true }));
+    await tick(REFRESH_MS);
+    expect(notices().filter(n => n.text === BUSY_NOTICE)).toHaveLength(2);
   });
 
   test('sets start.gg gave a while ago show as old as they are', async () => {

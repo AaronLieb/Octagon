@@ -191,9 +191,9 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - `payments.json` is keyed by full tournament slug and player ID, never a short slug: `octagon` is a different tournament each week (not checked).
 - Pages that must stay current load with `usePolling` and show their age with `Freshness`. When a refresh fails, keep showing the last data.
 - A page opened again shows what it last loaded while it loads the latest: `usePolling` and pages that load their own data keep it in `utils/lastSeen.ts`. `setupTests.ts` empties it before each test.
-- `GET /api/sets` reports `busy` while start.gg's queue holds requests; the page says so and a clicked Call button shows it is queued (`report/calling.tsx`).
+- `GET /api/sets` reports `busy` while start.gg's queue holds requests; the Run page notifies once (not again within two minutes, in any tab) and a clicked Call button shows it is queued (`report/calling.tsx`).
 - Notices of what just happened (a report saved or failed, seeds published) go to the notification hub through `notify(tone, text)` (`utils/notifications.ts`), never inline. It is kept in localStorage, so every tab shares it. Tests read it with `latestNotice()`.
-- What stays true until something changes (a load error, start.gg busy, "Needs you") stays on the page, not in a notice.
+- What stays true until something changes (a load error, "Needs you") stays on the page, not in a notice. start.gg being busy is the exception: a notice, as the queued Call buttons show it on the page.
 - Design and UX rules for the web app (users, top tasks, what must stay visible, keys, colour meanings) are in `web/DESIGN.md`. Read it before designing or building a page.
 - Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--live`), never colour codes.
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.

@@ -5,6 +5,7 @@ import { Freshness } from '../common/Freshness';
 import { CallLabel, useCalling } from './calling';
 import { NavSlot } from '../common/NavSlots';
 import { NavSearch } from '../common/NavSearch';
+import { notices, notify } from '../../utils/notifications';
 import './SetList.css';
 
 interface SetListProps {
@@ -65,6 +66,22 @@ const byStartTime = (a: Set, b: Set) =>
   (a.startedAt ? Date.parse(a.startedAt) : Infinity) - (b.startedAt ? Date.parse(b.startedAt) : Infinity);
 
 const waitingLabel = (names: string[]) => `${names.join(', ')} waiting`;
+
+export const BUSY_NOTICE = 'start.gg is limiting how often Octagon can ask it, so the sets may be a little behind. Calls and reports wait their turn and go through in order.';
+/** Another tab, or a quick return of the limit, doesn't say it again within this long. */
+const BUSY_REPEAT_MS = 2 * 60_000;
+
+/** Says once, as a notice, that start.gg has started limiting requests. */
+function useBusyNotice(busy: boolean) {
+  const was = useRef(false);
+  useEffect(() => {
+    if (busy && !was.current) {
+      const said = notices().some(n => n.text === BUSY_NOTICE && Date.now() - Date.parse(n.at) < BUSY_REPEAT_MS);
+      if (!said) notify('warn', BUSY_NOTICE);
+    }
+    was.current = busy;
+  }, [busy]);
+}
 
 /** Whether keys typed now go into a field, so a page's single-letter keys must not act. */
 function typingIn(el: Element | null): boolean {
@@ -183,6 +200,7 @@ export function SetList({
   includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
   const now = useNow();
+  useBusyNotice(!!busy);
   const [query, setQuery] = useState('');
   // Highlight a set rather than a position, because the list changes while it is
   // open. Nothing is highlighted until the TO searches or uses the arrow keys.
@@ -358,11 +376,6 @@ export function SetList({
       )}
       {error && <ErrorMessage message={sets ? `${error}. This list may be out of date.` : error} />}
       {warning && <ErrorMessage message={warning} />}
-      {busy && (
-        <div className="report-busy" role="status">
-          start.gg is limiting how often Octagon can ask it, so this may be a little behind. Calls and reports wait their turn and go through in order.
-        </div>
-      )}
 
       {building.length > 0 && (
         <div className="bracket-status" aria-label="Brackets">

@@ -151,7 +151,8 @@ Every set is in exactly one state, and every view shows it the same way:
   - Ones start.gg can't undo (start a bracket, remove a player with sets) confirm first, with the confirm button naming the action.
 - **Transient vs. standing messages:**
   - Notices of what just happened go to the notification hub (`notify()`, `common/NotificationHub.tsx`), in the corner, never inline.
-  - What stays true until something changes (load errors, start.gg busy, a set no longer open, a score that isn't valid yet) stays on the page, next to what it affects.
+  - What stays true until something changes (load errors, a set no longer open, a score that isn't valid yet) stays on the page, next to what it affects.
+  - start.gg limiting requests is a notice, raised once when it starts; the calls it holds up still say "Queued" on the page.
 
 ### Loading, empty and error states
 
