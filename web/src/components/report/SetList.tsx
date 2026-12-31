@@ -346,8 +346,15 @@ export function SetList({
       )}
 
       <div className="report-toolbar">
-        <label className="completed-toggle">
-          <input type="checkbox" checked={includeCompleted} onChange={e => onIncludeCompletedChange(e.target.checked)} />
+        <label className={`completed-toggle${includeCompleted ? ' on' : ''}`}>
+          <input
+            type="checkbox"
+            role="switch"
+            className="visually-hidden"
+            checked={includeCompleted}
+            onChange={e => onIncludeCompletedChange(e.target.checked)}
+          />
+          <span className="track" aria-hidden="true"><span className="knob" /></span>
           Show completed
         </label>
       </div>

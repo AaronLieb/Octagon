@@ -85,11 +85,73 @@
 .completed-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  position: relative;
+  min-height: 34px;
+  padding: 4px 12px 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background-color: var(--bg-secondary);
   font-size: 14px;
+  font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.completed-toggle:hover {
+  border-color: var(--secondary-hover);
+  color: var(--text-primary);
+}
+
+.completed-toggle.on {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--text-primary);
+}
+
+.completed-toggle .track {
+  display: flex;
+  flex-shrink: 0;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 999px;
+  background-color: var(--secondary);
+  transition: background-color 0.15s;
+}
+
+.completed-toggle .knob {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background-color: var(--text-primary);
+  transition: transform 0.15s;
+}
+
+.completed-toggle.on .track {
+  background-color: var(--accent);
+}
+
+.completed-toggle.on .knob {
+  background-color: var(--on-accent);
+  transform: translateX(12px);
+}
+
+.completed-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .completed-toggle,
+  .completed-toggle .track,
+  .completed-toggle .knob {
+    transition: none;
+  }
 }
 
 

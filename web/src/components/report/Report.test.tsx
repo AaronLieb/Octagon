@@ -204,6 +204,29 @@ test('a reported set leaves the list at once and stays gone', async () => {
   expect(getSets.mock.calls.length).toBeGreaterThan(calls);
 });
 
+test('the Show completed switch shows its state and adds a Completed column', async () => {
+  renderReport();
+  await screen.findByRole('heading', { name: /Ready to call/ });
+  const toggle = screen.getByRole('switch', { name: 'Show completed' });
+  expect(toggle).not.toBeChecked();
+  expect(toggle.closest('label')).not.toHaveClass('on');
+  expect(screen.queryByRole('region', { name: /Completed/ })).not.toBeInTheDocument();
+
+  const done = makeSet(3, 'Eve', 'Fay', { state: 3 });
+  getSets.mockResolvedValue(ok({ sets: [alice, carol, done] }));
+  fireEvent.click(toggle);
+  await tick(0);
+  expect(toggle).toBeChecked();
+  expect(toggle.closest('label')).toHaveClass('on');
+  expect(String(getSets.mock.calls.at(-1)![0])).toContain('includeCompleted=true');
+  expect(count(/Completed/)).toBe('1');
+
+  fireEvent.click(toggle);
+  await tick(0);
+  expect(toggle).not.toBeChecked();
+  expect(screen.queryByRole('region', { name: /Completed/ })).not.toBeInTheDocument();
+});
+
 describe('keys and Needs you', () => {
   const key = (k: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key: k, ...more });
 
