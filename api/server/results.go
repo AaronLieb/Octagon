@@ -46,15 +46,22 @@ func newResultsHandler() *resultsHandler {
 	return &resultsHandler{slugs: newMemo[string](slugTTL), events: newMemo[results.Event](setsTTL)}
 }
 
-// event reads singles' or redemption's standings in the tournament with the short slug.
-func (h *resultsHandler) event(ctx context.Context, short string, redemption bool) (results.Event, error) {
+func (h *resultsHandler) eventSlug(ctx context.Context, short string, redemption bool) (string, error) {
 	tournamentSlug, err := h.slugs.get(ctx, short, func(ctx context.Context) (string, error) {
 		return startgg.GetTournamentSlug(ctx, short)
 	})
 	if err != nil {
-		return results.Event{}, fmt.Errorf("resolving the tournament: %w", err)
+		return "", fmt.Errorf("resolving the tournament: %w", err)
 	}
-	slug := startgg.EventSlug(tournamentSlug, startgg.EventName(redemption))
+	return startgg.EventSlug(tournamentSlug, startgg.EventName(redemption)), nil
+}
+
+// event reads singles' or redemption's standings in the tournament with the short slug.
+func (h *resultsHandler) event(ctx context.Context, short string, redemption bool) (results.Event, error) {
+	slug, err := h.eventSlug(ctx, short, redemption)
+	if err != nil {
+		return results.Event{}, err
+	}
 	return h.events.get(ctx, slug, func(ctx context.Context) (results.Event, error) {
 		return results.Fetch(ctx, slug)
 	})

@@ -591,6 +591,30 @@ export interface ResultsResponse {
   standings: ResultStanding[];
 }
 
+export interface Top8Character {
+  id: number;
+  games: number;
+}
+
+export interface Top8Player {
+  id: string;
+  placement: number;
+  tag: string;
+  sponsor?: string;
+  characters: Top8Character[];
+}
+
+export interface Top8Response {
+  name: string;
+  slug: string;
+  startAt?: string;
+  entrants: number;
+  finished: boolean;
+  top8: Top8Player[];
+  redemption: Top8Player[];
+  redemptionUnfinished?: boolean;
+}
+
 export interface RedemptionOffer {
   playerId: string;
   name: string;

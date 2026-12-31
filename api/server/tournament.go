@@ -30,9 +30,7 @@ func newTournamentHandler() *tournamentHandler {
 
 func (h *tournamentHandler) get(c *gin.Context) {
 	short := tournamentParam(c)
-	info, err := h.info.get(c.Request.Context(), short, func(ctx context.Context) (*tournamentInfo, error) {
-		return fetchTournamentInfo(ctx, short)
-	})
+	info, err := h.fetch(c.Request.Context(), short)
 	if err != nil {
 		serverError(c, "get tournament", err)
 		return
@@ -42,6 +40,12 @@ func (h *tournamentHandler) get(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, info)
+}
+
+func (h *tournamentHandler) fetch(ctx context.Context, short string) (*tournamentInfo, error) {
+	return h.info.get(ctx, short, func(ctx context.Context) (*tournamentInfo, error) {
+		return fetchTournamentInfo(ctx, short)
+	})
 }
 
 func fetchTournamentInfo(ctx context.Context, short string) (*tournamentInfo, error) {
