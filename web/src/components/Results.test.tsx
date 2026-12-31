@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Results, { ordinal, sprText } from './Results';
 import { ResultStanding, ResultsResponse } from '../types';
 
+vi.mock('./top8/paint', () => ({ paint: async () => {} }));
+
 const originalFetch = global.fetch;
 const ok = (body: any) => ({ ok: true, json: async () => body });
 const standing = (name: string, more: Partial<ResultStanding>): ResultStanding => ({
@@ -88,4 +90,31 @@ test('sprText', () => {
   expect(sprText(standing('A', { placement: 5, seed: 9, spr: 2, sprFinal: false }))).toBe('≥ +2');
   expect(sprText(standing('A', { placement: 5, seed: 2, spr: -2, sprFinal: false }))).toBe('');
   expect(sprText(standing('A', { seed: 2 }))).toBe('');
+});
+
+test('offers the top 8 graphic once singles is finished, also while redemption is shown', async () => {
+  render(<Results />);
+  await tick(0);
+  const button = screen.getByRole('button', { name: 'Top 8 graphic' });
+  expect(button).toBeDisabled();
+  expect(button).toHaveAttribute('title', 'Ready once every set of Ultimate Singles is reported');
+
+  singles.finished = true;
+  await tick(15_000);
+  expect(button).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Redemption Bracket' }));
+  await tick(0);
+  expect(button).toBeEnabled();
+
+  get.mockImplementation(async (url: string) => ok(url.includes('/top8')
+    ? { name: 'The Octagon #104', slug: 'octagon-104', entrants: 3, finished: true, top8: [], redemption: [] }
+    : redemption));
+  fireEvent.click(button);
+  await tick(0);
+  expect(screen.getByRole('dialog', { name: 'Top 8 graphic' })).toBeInTheDocument();
+  expect(get.mock.calls.some(([url]) => url.includes('/api/results/top8?tournament='))).toBe(true);
+
+  fireEvent.click(screen.getByRole('button', { name: /^Close/ }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

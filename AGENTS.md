@@ -92,7 +92,7 @@ go tool genqlient              # in startgg/ or startgg/prod/, after editing a .
 
 - `scripts/check.sh` runs gofmt, go vet, shellcheck, golangci-lint (`.golangci.yml`), `go test -race ./...`, govulncheck, and in web/ typecheck, lint, test and build. Run it before committing. CI (`.github/workflows/check.yml`) runs the same script on every push and pull request.
 - A pre-commit hook (`scripts/install-hooks.sh`) runs the fast part (`scripts/check.sh --fast`).
-- `scripts/e2e.sh` runs the end-to-end tests (`web/e2e`, Playwright): the API binary and the built web app in Chromium, against a fake start.gg (`startgg/startggtest/fakeserver`, whose fixtures are in its `testdata`), each test with a fresh API, HOME and cache. Run it after changes to web/ or api/; CI runs it as a second job. Ratings are cached before the API starts, so Firebase is never asked. Screenshots (`web/e2e/screenshots`) are compared only on macOS, where they were made: after a meant change to the bracket's look, `scripts/e2e.sh bracket --update-snapshots` and review them.
+- `scripts/e2e.sh` runs the end-to-end tests (`web/e2e`, Playwright): the API binary and the built web app in Chromium, against a fake start.gg (`startgg/startggtest/fakeserver`, whose fixtures are in its `testdata`), each test with a fresh API, HOME and cache. Fixtures load in file-name order and IDs follow it, so a new one must sort after the others (`past-octagon-188.json`, a finished Octagon with characters and sponsors). Run it after changes to web/ or api/; CI runs it as a second job. Ratings are cached before the API starts, so Firebase is never asked. Screenshots (`web/e2e/screenshots`) are compared only on macOS, where they were made: after a meant change to the bracket's look, `scripts/e2e.sh bracket --update-snapshots` and review them.
 - A bug fix needs a test that fails without it.
 - Don't loosen a lint rule or a test's expectation to make a change pass. Say so to the user instead.
 - Don't add `//nolint` or `eslint-disable` without a reason on the same line.
@@ -201,6 +201,8 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Design and UX rules for the web app (users, top tasks, what must stay visible, keys, colour meanings) are in `web/DESIGN.md`. Read it before designing or building a page.
 - Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--live`), never colour codes.
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.
+- The top 8 graphic (`web/src/components/top8`) is drawn on a canvas, not from HTML: `layout.ts` turns `GET /api/results/top8` into drawing operations (pure, tested), `draw.ts` draws them, `paint.ts` loads the fonts (Barlow Condensed, from `@fontsource`) and images first. Its colours are the CSS variables, read when it is drawn.
+- `GET /api/results/top8` reads every game of singles and redemption (`results.FetchCharacters`, about 15 requests for a big Octagon), and only once singles is finished. A player with no character reported blocks the download: the dialog names them.
 
 ## Cache
 

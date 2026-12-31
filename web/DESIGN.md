@@ -110,7 +110,7 @@ Organise the app by what the TO is doing, not by start.gg's data model.
 - **Players**: check-in, payments, notes, adding and removing players. Home before the start.
 - **Setup**: seeding with its check, conflicts and biases, starting brackets. Several events (singles, redemption, side brackets) are tabs within it, not separate pages.
 - **Stream**: the stream computer's screen, built to sit beside OBS and the Twitch chat. It is also a second place to call and report from when both TOs are working.
-- **Results**: placements, SPR, payouts; live during the night, final at the end.
+- **Results**: placements, SPR, payouts; live during the night, final at the end. Once singles is finished, the top 8 graphic to post: a 1920×1080 PNG, checked in a preview before it is downloaded.
 
 Rules:
 

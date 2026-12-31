@@ -4,6 +4,8 @@ import { usePolling } from '../utils/usePolling';
 import { ErrorMessage, LoadingSpinner } from './common/LoadingError';
 import { ResultStanding, ResultsResponse } from '../types';
 import { Freshness } from './common/Freshness';
+import { ordinal } from '../utils/ordinal';
+import { Top8Graphic } from './top8/Top8Graphic';
 import './Results.css';
 
 const REFRESH_MS = 15_000;
@@ -13,12 +15,7 @@ const EVENTS = [
   { redemption: true, name: 'Redemption Bracket' },
 ];
 
-/** 1st, 2nd, 3rd, 4th, 11th, 21st… */
-export function ordinal(n: number) {
-  const tens = n % 100;
-  const suffix = tens >= 11 && tens <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
-  return `${n}${suffix}`;
-}
+export { ordinal };
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
@@ -52,6 +49,14 @@ const Results: React.FC = () => {
   const query = new URLSearchParams({ tournament, redemption: String(redemption) });
   const { value, error, refreshing, updatedAt } = usePolling<ResultsResponse>(`/api/results?${query}`, `${tournament} ${redemption}`, REFRESH_MS);
 
+  const [graphic, setGraphic] = useState(false);
+  // Singles' end is remembered while redemption is shown: the graphic is of singles.
+  const [finished, setFinished] = useState({ tournament, singles: false });
+  const singlesFinished = redemption ? finished.tournament === tournament && finished.singles : !!value?.finished;
+  if (!redemption && value && (finished.tournament !== tournament || finished.singles !== value.finished)) {
+    setFinished({ tournament, singles: value.finished });
+  }
+
   const standings = value?.standings ?? [];
   const stillIn = standings.filter(s => s.status === 'winners' || s.status === 'losers').length;
 
@@ -61,6 +66,15 @@ const Results: React.FC = () => {
         <h1>Results</h1>
         {refreshing && value && <span className="refreshing" aria-label="Refreshing" />}
         <Freshness updatedAt={updatedAt} error={error} />
+        <button
+          type="button"
+          className="btn btn-secondary top8-open"
+          disabled={!singlesFinished}
+          title={singlesFinished ? undefined : 'Ready once every set of Ultimate Singles is reported'}
+          onClick={() => setGraphic(true)}
+        >
+          Top 8 graphic
+        </button>
         <div className="event-switch" role="group" aria-label="Event">
           {EVENTS.map(e => (
             <button
@@ -75,6 +89,8 @@ const Results: React.FC = () => {
           ))}
         </div>
       </div>
+
+      {graphic && <Top8Graphic tournament={tournament} onClose={() => setGraphic(false)} />}
 
       {error && <ErrorMessage message={value ? `${error}. These results may be out of date.` : error} />}
       {!value && !error && <LoadingSpinner />}
