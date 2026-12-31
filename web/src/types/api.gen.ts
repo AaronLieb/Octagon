@@ -42,6 +42,7 @@ export interface Set {
   startedAt?: string;
   waiting?: string[];
   stream?: Stream;
+  bestOf?: number;
 }
 
 export interface GameResult {
@@ -211,6 +212,7 @@ export interface WatcherAnswer {
   replayed?: number;
   play?: number[];
   clear?: number;
+  bestOf?: number;
 }
 
 export interface FinishRequest {
@@ -231,6 +233,15 @@ export interface SwapRequest {
 
 export interface SwapResponse {
   swapped: boolean;
+}
+
+export interface BestOfRequest {
+  setId: number;
+  bestOf: number;
+}
+
+export interface BestOfResponse {
+  bestOf: number;
 }
 
 export interface ReplayedRequest {

@@ -83,6 +83,7 @@ func New() *gin.Engine {
 	r.POST("/api/stream/finish", stream.finish)
 	r.POST("/api/stream/watchers", watching.post)
 	r.POST("/api/stream/watchers/swap", watching.swap)
+	r.POST("/api/stream/watchers/bestof", watching.setBestOf)
 	r.POST("/api/stream/watchers/play", watching.play)
 	r.POST("/api/stream/watchers/clear", watching.clear)
 	r.POST("/api/stream/watchers/replayed", watching.replay)

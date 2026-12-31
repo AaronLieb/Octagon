@@ -76,12 +76,13 @@ func (h *streamHandler) get(c *gin.Context) {
 
 	var current *tournament.Set
 	for i, s := range tournament.StreamOrder(result.sets, out.StreamID, queue) {
+		response := newSetResponse(s)
+		response.BestOf = h.watchers.bestOfSet(s)
 		if i > 0 {
-			out.Queue = append(out.Queue, newSetResponse(s))
+			out.Queue = append(out.Queue, response)
 			continue
 		}
 		current = &s
-		response := newSetResponse(s)
 		out.Current = &response
 		h.watchers.onStream(s.ID, [2]int{s.Player1.ID, s.Player2.ID})
 		out.Swapped = h.watchers.sides(out.StreamID, s.ID)
@@ -128,6 +129,7 @@ func (h *streamHandler) ended(ctx context.Context, streamID int, current *tourna
 		}
 		seen.ended = &wire.EndedSet{Set: newSetResponse(*last), Games: gameResults(games), Swapped: seen.swapped, Until: now.Add(streamBreak)}
 		seen.ended.Set.State = tournament.StateCompleted
+		seen.ended.Set.BestOf = h.watchers.bestOfSet(*last)
 	}
 	seen.set, seen.swapped = current, swapped
 	h.seen[streamID] = seen
@@ -145,7 +147,7 @@ type finishResponse struct {
 	Games   []wire.Game `json:"games"`
 }
 
-// finish reports a set with its saved games, for a best of 3 the watcher took for a best of 5.
+// finish reports a set with its saved games, for one the watcher didn't finish.
 func (h *streamHandler) finish(c *gin.Context) {
 	var req finishRequest
 	if !bindJSON(c, &req) {

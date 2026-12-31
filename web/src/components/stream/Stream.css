@@ -233,6 +233,11 @@
   font-weight: 700;
 }
 
+.best-of .btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+
 .on-stream-menu {
   margin-left: auto;
 }

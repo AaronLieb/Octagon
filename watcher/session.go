@@ -27,15 +27,21 @@ const (
 	retryEvery  = 10 * time.Second
 )
 
-// toWin takes every set to be a best of 5: start.gg's bestOf isn't set by
-// TOs, and a TO finishes a best of 3 from the stream page.
-const toWin = 3
-
 // Set is a set on the watcher's stream.
 type Set struct {
 	ID                 int
 	Entrant1, Entrant2 int
 	Player1, Player2   string
+	// BestOf is 3 or 5, from the API: start.gg's bestOf isn't set by TOs.
+	BestOf int
+}
+
+// toWin takes a set of unknown length, as from an older API, to be a best of 5.
+func (s Set) toWin() int {
+	if s.BestOf == 3 {
+		return 2
+	}
+	return 3
 }
 
 // Game is a game of a set.
@@ -204,6 +210,7 @@ func (s *Session) adopt(ctx context.Context) {
 		return
 	}
 	if s.set != nil && s.set.ID == set.ID && !s.done {
+		s.set.BestOf = set.BestOf
 		s.catchUp(ctx)
 		return
 	}
@@ -318,7 +325,7 @@ func (s *Session) over() bool {
 	for _, g := range s.games {
 		wins[g.Winner]++
 	}
-	return max(wins[1], wins[2]) >= toWin
+	return max(wins[1], wins[2]) >= s.set.toWin()
 }
 
 func (s *Session) save(ctx context.Context, now time.Time) {
@@ -344,6 +351,18 @@ func (s *Session) save(ctx context.Context, now time.Time) {
 			log.Info("Set reported", "set", s.set.ID, "games", s.winners())
 			s.playClips()
 		}
+	}
+}
+
+// playTo takes what a TO said the set is played to, 0 for nothing, and reports the set if that ends it.
+func (s *Session) playTo(ctx context.Context, bestOf int, now time.Time) {
+	if s.set == nil || bestOf == 0 || bestOf == s.set.BestOf {
+		return
+	}
+	s.set.BestOf = bestOf
+	log.Info("A TO says how many games the set is", "set", s.set.ID, "bestOf", bestOf)
+	if !s.done && !s.pending && s.problem == "" && len(s.games) > 0 && s.over() {
+		s.save(ctx, now)
 	}
 }
 
@@ -632,6 +651,7 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 		log.Info("A TO says the game was replayed; carrying on", "set", s.set.ID, "game", s.unsure)
 		s.problem, s.unsure = "", 0
 	}
+	s.playTo(ctx, settings.BestOf, now)
 	if s.set == nil || settings.Swapped == s.swapped {
 		return
 	}

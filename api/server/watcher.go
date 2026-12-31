@@ -10,6 +10,7 @@ import (
 	"github.com/AaronLieb/octagon/api/wire"
 	"github.com/AaronLieb/octagon/characters"
 	"github.com/AaronLieb/octagon/played"
+	"github.com/AaronLieb/octagon/tournament"
 	"github.com/charmbracelet/log"
 	"github.com/gin-gonic/gin"
 )
@@ -28,6 +29,7 @@ type watchers struct {
 	cleared  map[int]int                // by stream, until the watcher hears
 	players  map[int][2]int             // by set
 	guessed  map[int]sides              // by set
+	bestOf   map[int]int                // by set, as a TO said
 	now      func() time.Time
 }
 
@@ -38,7 +40,7 @@ type sides struct {
 func newWatchers() *watchers {
 	return &watchers{
 		statuses: map[int]wire.WatcherStatus{}, swapped: map[int]bool{}, replayed: map[int]int{}, picked: map[int][]int{}, cleared: map[int]int{},
-		players: map[int][2]int{}, guessed: map[int]sides{}, now: time.Now,
+		players: map[int][2]int{}, guessed: map[int]sides{}, bestOf: map[int]int{}, now: time.Now,
 	}
 }
 
@@ -107,7 +109,7 @@ func (w *watchers) post(c *gin.Context) {
 	w.statuses[s.StreamID] = s
 	play := w.picked[s.StreamID]
 	delete(w.picked, s.StreamID)
-	c.JSON(http.StatusOK, wire.WatcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear})
+	c.JSON(http.StatusOK, wire.WatcherAnswer{Swapped: s.Swapped, Replayed: replayed, Play: play, Clear: clear, BestOf: w.bestOf[s.SetID]})
 }
 
 func (w *watchers) active() int {
@@ -138,6 +140,45 @@ func (w *watchers) sides(streamID, setID int) bool {
 	}
 	s := w.statuses[streamID]
 	return s.SetID == setID && s.Swapped
+}
+
+// bestOfSet is what the set is played to: as a TO said, else by its event.
+func (w *watchers) bestOfSet(set tournament.Set) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if n, ok := w.bestOf[set.ID]; ok {
+		return n
+	}
+	return tournament.DefaultBestOf(set)
+}
+
+type bestOfRequest struct {
+	SetID  int `json:"setId"`
+	BestOf int `json:"bestOf"`
+}
+
+type bestOfResponse struct {
+	BestOf int `json:"bestOf"`
+}
+
+func (w *watchers) setBestOf(c *gin.Context) {
+	var req bestOfRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	if req.SetID <= 0 {
+		badRequest(c, "unknown set")
+		return
+	}
+	if req.BestOf != 3 && req.BestOf != 5 {
+		badRequest(c, "a set is a best of 3 or 5")
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.bestOf[req.SetID] = req.BestOf
+	log.Info("Best of set", "set", req.SetID, "bestOf", req.BestOf)
+	c.JSON(http.StatusOK, bestOfResponse{BestOf: req.BestOf})
 }
 
 type swapResponse struct {

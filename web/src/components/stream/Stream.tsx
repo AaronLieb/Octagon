@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AssignStreamRequest, ClearRequest, Clip, FinishRequest, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
+import { AssignStreamRequest, BestOfRequest, ClearRequest, Clip, FinishRequest, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
@@ -73,6 +73,11 @@ export function Stream() {
     // A TO has said which way round they are: nothing left to check.
     update(v => ({ ...v, swapped, watcher: v.watcher && { ...v.watcher, checkSides: false } }));
     act("Couldn't swap the players", () => post('/api/stream/watchers/swap', { setId: set.id, swapped } satisfies SwapRequest));
+  };
+
+  const setBestOf = (set: Set, bestOf: 3 | 5) => {
+    update(v => (v.current?.id === set.id ? { ...v, current: { ...v.current, bestOf } } : v));
+    act("Couldn't change the set's length", () => post('/api/stream/watchers/bestof', { setId: set.id, bestOf } satisfies BestOfRequest));
   };
 
   const replayed = (set: Set, game: number) => {
@@ -149,6 +154,7 @@ export function Stream() {
                 watcher={null}
                 reporting={0}
                 onSwap={swap}
+                onBestOf={setBestOf}
                 onFinish={finish}
                 onRemove={set => putOn(set, 0)}
                 onReport={() => {}}
@@ -162,6 +168,7 @@ export function Stream() {
               watcher={value.watcher}
               reporting={reporting}
               onSwap={swap}
+              onBestOf={setBestOf}
               onFinish={finish}
               onRemove={set => putOn(set, 0)}
               onReport={game => setReporting(game || value.games.length + 1)}

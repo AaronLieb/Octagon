@@ -1,7 +1,7 @@
 import React from 'react';
 import { COMPLETED, GameResult, IN_PROGRESS, Set, WatcherStatus } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
-import { scoreProblem, setDecided } from '../report/SetReporter';
+import { scoreProblem } from '../report/SetReporter';
 import { Stocks } from './Stocks';
 import { clock, useNow } from './time';
 
@@ -14,6 +14,7 @@ interface Props {
   /** The game whose report is open, 0 for none. */
   reporting: number;
   onSwap: (set: Set, swapped: boolean) => void;
+  onBestOf: (set: Set, bestOf: BestOf) => void;
   onFinish: (set: Set) => void;
   onRemove: (set: Set) => void;
   /** Opens the report by hand at a game, counted from 1. */
@@ -22,9 +23,14 @@ interface Props {
   ended?: boolean;
 }
 
-/** Every set is taken to be a best of 5. */
-const MAX_GAMES = 5;
+type BestOf = 3 | 5;
 const CALLED = 6;
+
+/** A set the API sends without its length is taken as a best of 5, as the watcher takes it. */
+const bestOfSet = (set: Set): BestOf => (set.bestOf === 3 ? 3 : 5);
+
+const decided = (games: GameResult[], toWin: number) =>
+  games.filter(g => g.winner === 1).length >= toWin || games.filter(g => g.winner === 2).length >= toWin;
 
 /** The menu item that reports the set at its score, for a set played as a best of 3. */
 function finishItem(set: Set, games: GameResult[], onFinish: (set: Set) => void) {
@@ -37,7 +43,7 @@ function finishItem(set: Set, games: GameResult[], onFinish: (set: Set) => void)
 }
 
 /** The set being played on stream, or next to be: the one the watcher reports. */
-export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFinish, onRemove, onReport, ended }: Props) {
+export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onBestOf, onFinish, onRemove, onReport, ended }: Props) {
   const now = useNow();
   if (!set) {
     return (
@@ -57,6 +63,8 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
   const mine = watcher && watcher.setId === set.id && !done ? watcher : null;
   // The game being played: the left of the screen, then the right.
   const live = mine?.playing ? mine : null;
+  const bestOf = bestOfSet(set);
+  const toWin = (bestOf + 1) / 2;
   const onFor = set.startedAt ? Math.floor((now - Date.parse(set.startedAt)) / 60_000) : null;
 
   return (
@@ -75,7 +83,24 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
           {set.pool && <span className="tag pool">{set.pool}</span>}
           {set.round}
         </span>
-        <span className="muted">Best of 5 · first to 3</span>
+        {ended ? (
+          <span className="muted">Best of {bestOf}</span>
+        ) : (
+          <div className="segmented best-of" role="group" aria-label="Best of">
+            {([3, 5] as const).map(n => (
+              <button
+                key={n}
+                type="button"
+                className={`btn btn-secondary ${n === bestOf ? 'chosen' : ''}`}
+                aria-pressed={n === bestOf}
+                title={`Best of ${n}: the watcher reports the set once someone wins ${(n + 1) / 2}`}
+                onClick={() => n !== bestOf && onBestOf(set, n)}
+              >
+                Bo{n}
+              </button>
+            ))}
+          </div>
+        )}
         {onFor !== null && onFor >= 0 && !done && <span className="muted">· on for {onFor} min</span>}
         {!ended && <span className="on-stream-menu">
           <MoreMenu
@@ -94,7 +119,7 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
           <span className="score-big" title="Games won, as saved on start.gg">
             {started ? <>{leftWins}<span className="score-dash">–</span>{rightWins}</> : 'vs'}
           </span>
-          {caption(games, mine) && <span className="score-caption">{caption(games, mine)}</span>}
+          {caption(games, toWin, mine) && <span className="score-caption">{caption(games, toWin, mine)}</span>}
         </div>
         <Side side="right" name={right.name} live={live} />
       </div>
@@ -106,8 +131,8 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
       </div>}
 
       <ol className="game-cards" aria-label="Games">
-        {Array.from({ length: MAX_GAMES }, (_, i) => (
-          <GameCard key={i} n={i + 1} set={set} games={games} watcher={mine} now={now} chosen={reporting === i + 1} onReport={ended ? undefined : onReport} />
+        {Array.from({ length: Math.max(bestOf, games.length) }, (_, i) => (
+          <GameCard key={i} n={i + 1} set={set} games={games} toWin={toWin} watcher={mine} now={now} chosen={reporting === i + 1} onReport={ended ? undefined : onReport} />
         ))}
       </ol>
       {!ended && <p className="game-cards-hint">Click a game to report or correct the set by hand.</p>}
@@ -116,9 +141,9 @@ export function OnStream({ set, games, swapped, watcher, reporting, onSwap, onFi
 }
 
 /** Under the score: the game in play, or the one waiting on a TO. */
-function caption(games: GameResult[], watcher: WatcherStatus | null) {
+function caption(games: GameResult[], toWin: number, watcher: WatcherStatus | null) {
   const next = games.length + 1;
-  if (setDecided(games)) return 'Set decided';
+  if (decided(games, toWin)) return 'Set decided';
   if (watcher?.unsure === next) return `Game ${next} not reported`;
   if (watcher?.playing) return `Game ${next} in play`;
   return '';
@@ -149,6 +174,8 @@ interface GameCardProps {
   n: number;
   set: Set;
   games: GameResult[];
+  /** The wins that decide the set. */
+  toWin: number;
   watcher: WatcherStatus | null;
   now: number;
   chosen: boolean;
@@ -156,9 +183,10 @@ interface GameCardProps {
   onReport?: (game: number) => void;
 }
 
-function GameCard({ n, set, games, watcher, now, chosen, onReport }: GameCardProps) {
+function GameCard({ n, set, games, toWin, watcher, now, chosen, onReport }: GameCardProps) {
   const game = games[n - 1];
-  const next = n === games.length + 1 && !setDecided(games);
+  const over = decided(games, toWin);
+  const next = n === games.length + 1 && !over;
   const length = watcher?.lengths?.[n - 1];
 
   if (game && !onReport) {
@@ -253,7 +281,7 @@ function GameCard({ n, set, games, watcher, now, chosen, onReport }: GameCardPro
   return (
     <li className="game-card later">
       <span className="game-card-top"><span>Game {n}</span></span>
-      <span className="game-card-note">{setDecided(games) ? 'Not needed' : 'If needed'}</span>
+      <span className="game-card-note">{over ? 'Not needed' : 'If needed'}</span>
     </li>
   );
 }

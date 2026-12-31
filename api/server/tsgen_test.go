@@ -72,6 +72,8 @@ var wireTypes = []wireType{
 	wt[finishResponse]("FinishResponse"),
 	wt[swapRequest]("SwapRequest"),
 	wt[swapResponse]("SwapResponse"),
+	wt[bestOfRequest]("BestOfRequest"),
+	wt[bestOfResponse]("BestOfResponse"),
 	wt[replayedRequest]("ReplayedRequest"),
 	wt[replayedResponse]("ReplayedResponse"),
 	wt[playRequest]("PlayRequest"),

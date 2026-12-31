@@ -97,6 +97,56 @@ func TestStreamPage(t *testing.T) {
 	}
 }
 
+func TestStreamPageBestOf(t *testing.T) {
+	streamFake(t, handlers{"GetReportableSets": perEvent(
+		startggtest.JSON(sets(onStream(1, 2, 5), onStream(3, 1, 5))),
+		startggtest.JSON(sets(onStream(4, 1, 6), onStream(8, 1, 6))),
+	)})
+	r := New()
+
+	var got wire.StreamResponse
+	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
+	if got.Current == nil || got.Current.ID != 1 || got.Current.BestOf != 5 || len(got.Queue) != 1 || got.Queue[0].BestOf != 5 {
+		t.Fatalf("current %+v, queue %+v; want singles sets 1 and 3 as best of 5", got.Current, got.Queue)
+	}
+	serve(t, r, "GET", "/api/stream?stream=6", "", http.StatusOK, &got)
+	if got.Current == nil || got.Current.ID != 4 || got.Current.BestOf != 3 || len(got.Queue) != 1 || got.Queue[0].BestOf != 3 {
+		t.Fatalf("current %+v, queue %+v; want redemption sets 4 and 8 as best of 3", got.Current, got.Queue)
+	}
+
+	var answer wire.WatcherAnswer
+	serve(t, r, "POST", "/api/stream/watchers", `{"streamId":5,"setId":1}`, http.StatusOK, &answer)
+	if answer.BestOf != 0 {
+		t.Errorf("watcher told best of %d before a TO said, want 0", answer.BestOf)
+	}
+
+	var changed struct{ BestOf int }
+	serve(t, r, "POST", "/api/stream/watchers/bestof", `{"setId":1,"bestOf":3}`, http.StatusOK, &changed)
+	serve(t, r, "POST", "/api/stream/watchers/bestof", `{"setId":8,"bestOf":5}`, http.StatusOK, nil)
+	if changed.BestOf != 3 {
+		t.Errorf("answered best of %d, want 3", changed.BestOf)
+	}
+	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
+	if got.Current.BestOf != 3 || got.Queue[0].BestOf != 5 {
+		t.Errorf("set 1 best of %d, set 3 best of %d; want a TO's 3, and 5 for the set they left", got.Current.BestOf, got.Queue[0].BestOf)
+	}
+	serve(t, r, "GET", "/api/stream?stream=6", "", http.StatusOK, &got)
+	if got.Current.BestOf != 3 || got.Queue[0].BestOf != 5 {
+		t.Errorf("set 4 best of %d, set 8 best of %d; want 3 for the set a TO left, and their 5", got.Current.BestOf, got.Queue[0].BestOf)
+	}
+	serve(t, r, "POST", "/api/stream/watchers", `{"streamId":5,"setId":1}`, http.StatusOK, &answer)
+	if answer.BestOf != 3 {
+		t.Errorf("watcher told best of %d, want the TO's 3", answer.BestOf)
+	}
+
+	serve(t, r, "POST", "/api/stream/watchers/bestof", `{"setId":1,"bestOf":4}`, http.StatusBadRequest, nil)
+	serve(t, r, "POST", "/api/stream/watchers/bestof", `{"setId":0,"bestOf":3}`, http.StatusBadRequest, nil)
+	serve(t, r, "GET", "/api/stream?stream=5", "", http.StatusOK, &got)
+	if got.Current.BestOf != 3 {
+		t.Errorf("set 1 best of %d after refused changes, want 3", got.Current.BestOf)
+	}
+}
+
 func TestStreamPageWithoutStreams(t *testing.T) {
 	setup(t, handlers{
 		"GetReportableSets":    perEvent(startggtest.JSON(sets(setNode(1, 1))), startggtest.JSON(sets())),
@@ -151,11 +201,11 @@ func TestFinishSet(t *testing.T) {
 
 func TestStreamShowsTheSetThatEndedForAMinute(t *testing.T) {
 	setup(t, handlers{"GetSetGames": gamesSaved(1, 2, 1, 1)})
-	h := newStreamHandler(nil, nil)
+	h := newStreamHandler(nil, newWatchers())
 	now := time.Date(2026, 12, 22, 21, 0, 0, 0, time.UTC)
 	h.now = func() time.Time { return now }
 	ctx := context.Background()
-	playing := tournament.Set{ID: 1, Entrant1: 11, Entrant2: 22, State: tournament.StateInProgress, Player1: tournament.Player{Name: "Alice"}}
+	playing := tournament.Set{ID: 1, Entrant1: 11, Entrant2: 22, State: tournament.StateInProgress, Player1: tournament.Player{Name: "Alice"}, Event: "redemption-bracket"}
 	next := tournament.Set{ID: 3, Entrant1: 31, Entrant2: 32, State: tournament.StateReady}
 
 	if got := h.ended(ctx, 5, &playing, true, []tournament.Set{playing, next}); got != nil {
@@ -164,8 +214,8 @@ func TestStreamShowsTheSetThatEndedForAMinute(t *testing.T) {
 	// Set 1 is reported: it shows, with its games and sides, for a minute.
 	now = now.Add(time.Second)
 	got := h.ended(ctx, 5, &next, false, []tournament.Set{next})
-	if got == nil || got.Set.ID != 1 || !got.Swapped || len(got.Games) != 4 || !got.Until.Equal(now.Add(streamBreak)) {
-		t.Fatalf("ended = %+v, want set 1, swapped, its 4 games, until a minute from now", got)
+	if got == nil || got.Set.ID != 1 || !got.Swapped || len(got.Games) != 4 || got.Set.BestOf != 3 || !got.Until.Equal(now.Add(streamBreak)) {
+		t.Fatalf("ended = %+v, want set 1, swapped, its 4 games, a best of 3, until a minute from now", got)
 	}
 	now = now.Add(streamBreak - time.Second)
 	if got := h.ended(ctx, 5, &next, false, []tournament.Set{next}); got == nil || got.Set.ID != 1 {
@@ -179,7 +229,7 @@ func TestStreamShowsTheSetThatEndedForAMinute(t *testing.T) {
 
 func TestStreamSetTakenOffDidntEnd(t *testing.T) {
 	setup(t, nil)
-	h := newStreamHandler(nil, nil)
+	h := newStreamHandler(nil, newWatchers())
 	ctx := context.Background()
 	playing := tournament.Set{ID: 1, State: tournament.StateInProgress}
 	next := tournament.Set{ID: 3, State: tournament.StateReady}

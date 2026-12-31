@@ -26,13 +26,21 @@ type fakeOctagon struct {
 	replayed int
 	play     []int // clips a TO picked, sent with the next status only
 	clear    int   // a set whose clips a TO deleted, sent with the next status only
+	bestOf   int   // what a TO said the set is, 0 for nothing
 
 	saves    []save
 	last     []Game
 	statuses []Status
 }
 
-func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) { return f.set, f.onStage, nil }
+// OnStream answers as the API does, with a TO's best of over the event's.
+func (f *fakeOctagon) OnStream(context.Context) (Set, bool, error) {
+	set := f.set
+	if f.bestOf != 0 {
+		set.BestOf = f.bestOf
+	}
+	return set, f.onStage, nil
+}
 
 func (f *fakeOctagon) Progress(context.Context, Set) ([]Game, error) {
 	return slices.Clone(f.saved), nil
@@ -56,7 +64,7 @@ func (f *fakeOctagon) Status(_ context.Context, s Status) (Settings, error) {
 	f.statuses = append(f.statuses, s)
 	play, clear := f.play, f.clear
 	f.play, f.clear = nil, 0
-	return Settings{Swapped: f.swapped, Replayed: f.replayed, Play: play, Clear: clear}, nil
+	return Settings{Swapped: f.swapped, Replayed: f.replayed, Play: play, Clear: clear, BestOf: f.bestOf}, nil
 }
 
 type fakeClipper struct {
@@ -134,7 +142,7 @@ func TestSessionReportsASet(t *testing.T) {
 	at = game(s, at, 0)
 	game(s, at, 0)
 
-	// Every set is a best of 5.
+	// The set's length isn't known, so it is a best of 5.
 	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1, 1}, true}}
 	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
 		t.Errorf("saves = %v, want %v", api.saves, want)
@@ -146,6 +154,88 @@ func TestSessionReportsASet(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Error("no replays played at the end of the set")
+	}
+}
+
+func TestSessionReportsABestOf3AtTwoWins(t *testing.T) {
+	tests := []struct {
+		name  string
+		sides []int // each game's winner's side
+		want  []save
+	}{
+		{"2-0", []int{0, 0}, []save{{[]int{1}, false}, {[]int{1, 1}, true}}},
+		{"2-1", []int{0, 1, 1}, []save{{[]int{1}, false}, {[]int{1, 2}, false}, {[]int{1, 2, 2}, true}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			api := newFake()
+			api.set.BestOf = 3
+			s := NewSession(api, nil, 5)
+			at := t0
+			for _, side := range tt.sides {
+				at = game(s, at, side)
+			}
+			if fmt.Sprint(api.saves) != fmt.Sprint(tt.want) {
+				t.Errorf("saves = %v, want %v", api.saves, tt.want)
+			}
+		})
+	}
+}
+
+func TestSessionDoesntReportABestOf5AtTwoWins(t *testing.T) {
+	api := newFake()
+	api.set.BestOf = 5
+	s := NewSession(api, nil, 5)
+	at := t0
+	for _, side := range []int{0, 1, 0} {
+		at = game(s, at, side)
+	}
+	want := []save{{[]int{1}, false}, {[]int{1, 2}, false}, {[]int{1, 2, 1}, false}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Fatalf("saves at 2-1 = %v, want %v", api.saves, want)
+	}
+	game(s, at, 0)
+	want = append(want, save{[]int{1, 2, 1, 1}, true})
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves at 3-1 = %v, want %v", api.saves, want)
+	}
+}
+
+func TestSessionReportsOnceATOSaysBestOf3(t *testing.T) {
+	api := newFake()
+	api.set.BestOf = 5
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	at = game(s, at, 0)
+	s.Tick(context.Background(), at)
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Fatalf("saves = %v, want %v", api.saves, want)
+	}
+
+	api.bestOf = 3
+	s.Tick(context.Background(), at.Add(statusEvery))
+	want = append(want, save{[]int{1, 1}, true})
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves after a TO said best of 3 = %v, want %v", api.saves, want)
+	}
+	s.Tick(context.Background(), at.Add(2*statusEvery))
+	if len(api.saves) != len(want) {
+		t.Errorf("saves = %v, want the set reported once", api.saves)
+	}
+}
+
+func TestSessionTakesATOsBestOf5OverTheEvents(t *testing.T) {
+	api := newFake()
+	api.set.BestOf = 3
+	api.bestOf = 5
+	s := NewSession(api, nil, 5)
+	at := game(s, t0, 0)
+	at = game(s, at, 0)
+	game(s, at, 0)
+	want := []save{{[]int{1}, false}, {[]int{1, 1}, false}, {[]int{1, 1, 1}, true}}
+	if fmt.Sprint(api.saves) != fmt.Sprint(want) {
+		t.Errorf("saves = %v, want %v", api.saves, want)
 	}
 }
 

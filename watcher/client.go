@@ -66,7 +66,7 @@ func (c *Client) OnStream(ctx context.Context) (Set, bool, error) {
 		return Set{}, false, err
 	}
 	s := a.Current
-	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name}, true, nil
+	return Set{ID: s.ID, Entrant1: s.Entrant1, Entrant2: s.Entrant2, Player1: s.Player1.Name, Player2: s.Player2.Name, BestOf: s.BestOf}, true, nil
 }
 
 // Progress returns the games saved on a set.

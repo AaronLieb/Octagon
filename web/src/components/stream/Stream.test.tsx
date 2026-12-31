@@ -170,6 +170,50 @@ test('swaps sides', async () => {
   expect(within(onStream).getByTitle('On the left of the screen')).toHaveTextContent('Bob');
 });
 
+test('marks the set on stream a best of 3', async () => {
+  serve(page({ current: set(1, 'Alice', 'Bob', { state: 2, bestOf: 5 }), games: won(1, 1) }),
+    page({ current: set(1, 'Alice', 'Bob', { state: 2, bestOf: 3 }), games: won(1, 1) }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  const bestOf = within(onStream).getByRole('group', { name: 'Best of' });
+  expect(within(bestOf).getByRole('button', { name: 'Bo5' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(bestOf).getByRole('button', { name: 'Bo3' })).toHaveAttribute('aria-pressed', 'false');
+  const games = within(onStream).getByRole('list', { name: 'Games' });
+  expect(within(games).getAllByRole('listitem')).toHaveLength(5);
+  expect(within(onStream).queryByText('Set decided')).not.toBeInTheDocument();
+
+  await userEvent.click(within(bestOf).getByRole('button', { name: 'Bo3' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/bestof', body: { setId: 1, bestOf: 3 } });
+  expect(within(bestOf).getByRole('button', { name: 'Bo3' })).toHaveAttribute('aria-pressed', 'true');
+  expect(within(games).getAllByRole('listitem')).toHaveLength(3);
+  expect(within(games).getAllByRole('listitem')[2]).toHaveTextContent('Game 3Not needed');
+  expect(within(onStream).getByText('Set decided')).toBeInTheDocument();
+});
+
+test('marks a best of 3 set on stream a best of 5', async () => {
+  serve(page({ current: set(1, 'Alice', 'Bob', { state: 2, bestOf: 3, isRedemption: true }) }),
+    page({ current: set(1, 'Alice', 'Bob', { state: 2, bestOf: 5, isRedemption: true }) }));
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  const bestOf = within(onStream).getByRole('group', { name: 'Best of' });
+  expect(within(bestOf).getByRole('button', { name: 'Bo3' })).toHaveAttribute('aria-pressed', 'true');
+  await userEvent.click(within(bestOf).getByRole('button', { name: 'Bo3' }));
+  expect(posts).toHaveLength(0);
+
+  await userEvent.click(within(bestOf).getByRole('button', { name: 'Bo5' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/stream/watchers/bestof', body: { setId: 1, bestOf: 5 } });
+  expect(within(onStream).getByRole('list', { name: 'Games' }).children).toHaveLength(5);
+});
+
+test('takes a set without its length for a best of 5', async () => {
+  serve(page());
+  render(<Stream />);
+  const onStream = await screen.findByRole('region', { name: 'On stream' });
+  expect(within(onStream).getByRole('button', { name: 'Bo5' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test("asks a TO to check the sides when the characters don't say who is who", async () => {
   const unsure = { ...watching, playing: true, games: [], checkSides: true, characters: ['Palutena', 'Captain Falcon'] as [string, string] };
   serve(page({ watcher: unsure }), page({ swapped: true, watcher: { ...unsure, swapped: true, checkSides: false } }));

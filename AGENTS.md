@@ -210,7 +210,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 ## Operations
 
 - Production runs as the systemd service `octagon`. Deploy with `scripts/deploy.sh` on the server (it tests, builds, restarts and rolls back if `GET /api/health` doesn't answer); `scripts/rollback.sh` puts the last build back.
-- Watcher statuses and swaps, the Stream page's break after a set, and every memo are in memory and lost on restart: don't deploy during an event. `deploy.sh` refuses while `GET /api/health` counts a running watcher, unless `--force`.
+- Watcher statuses, swaps and best-ofs, the Stream page's break after a set, and every memo are in memory and lost on restart: don't deploy during an event. `deploy.sh` refuses while `GET /api/health` counts a running watcher, unless `--force`.
 - The production server needs the saved Octagons (`octagon awards download`, into `awards/` in the config directory) or the watcher has no history to tell sides by.
 - `octagon conflicts create` and `octagon rating bias add` match names against `players.json`: run `octagon cache populate` once first.
 - `stream` commands don't open the cache, so other commands can run beside the watcher.
@@ -234,7 +234,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - After a change to `hud/`'s networks, save the reads again: `octagon stream test --save-reads cmd/stream/testdata/<vod>.reads.gz media/<vod>.mp4` (about 45 min for SS203), then `-update`. Surenesses are saved exactly: the decoder's runs tie, so rounding changes its output.
 - For the same reason, round each product in `watcher/decode.go` on its own (`float64(a*b)`): arm64 fuses `a*b+c` into one multiply-add, and the golden output would then differ from CI's amd64 and the stream PC's.
 - The watcher reports through the Octagon API (`OCTAGON_API`), never straight to start.gg.
-- Every set is taken to be a best of 5; a TO finishes a best of 3 from the Stream page.
+- A set is a best of 5 in Ultimate Singles and a best of 3 elsewhere (`tournament.DefaultBestOf`) unless a TO marks it on the Stream page (kept in memory, like swaps). The watcher hears it from the API and reports the set at 2 or 3 wins; a TO can still finish a set by hand.
 - The VS screen's ROY is taken to be Fire Emblem's Roy, and a Mii a Mii Brawler (`characters.FromScreen`).
 - Retrain `hud`'s networks (`tools/hud`) after a game update that changes the HUD; `go test ./hud` checks the Go reader against PyTorch on saved crops.
 - OBS can't make transitions over its WebSocket: a TO adds the `Replay Stinger` transition once, and `octagon stream setup` points it at its file.

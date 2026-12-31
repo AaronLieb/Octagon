@@ -72,6 +72,8 @@ type Set struct {
 	StartedAt *time.Time `json:"startedAt,omitempty"`
 	Waiting   []string   `json:"waiting,omitempty"`
 	Stream    *Stream    `json:"stream,omitempty"`
+	// BestOf is 3 or 5 on the stream page, as a TO said or else by event; 0 elsewhere.
+	BestOf int `json:"bestOf,omitempty"`
 }
 
 // Game is a game of a set.
@@ -202,4 +204,6 @@ type WatcherAnswer struct {
 	// Play and Clear are each sent once; Clear is a set whose clips to delete.
 	Play  []int `json:"play,omitempty"`
 	Clear int   `json:"clear,omitempty"`
+	// BestOf is 3 or 5 if a TO said what the set is played to, else 0.
+	BestOf int `json:"bestOf,omitempty"`
 }

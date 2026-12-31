@@ -31,7 +31,7 @@ func TestClient(t *testing.T) {
 				t.Errorf("stream %q", q.Get("stream"))
 			}
 			w.Write([]byte(`{"streams":[{"id":5,"name":"satellitesmash"}],"current":
-				{"id":3,"state":2,"entrant1":55,"entrant2":66,"player1":{"name":"Alice"},"player2":{"name":"Bob"}}}`))
+				{"id":3,"state":2,"entrant1":55,"entrant2":66,"player1":{"name":"Alice"},"player2":{"name":"Bob"},"bestOf":3}}`))
 		case "GET /api/sets/3/games":
 			if r.URL.RawQuery != "entrant1=55&entrant2=66" {
 				t.Errorf("games query %q", r.URL.RawQuery)
@@ -47,7 +47,7 @@ func TestClient(t *testing.T) {
 			}
 			w.Write([]byte(`{"message":"Progress saved"}`))
 		case "POST /api/stream/watchers":
-			w.Write([]byte(`{"swapped":true,"play":[4],"clear":3}`))
+			w.Write([]byte(`{"swapped":true,"play":[4],"clear":3,"bestOf":5}`))
 		default:
 			t.Errorf("unexpected %s %s", r.Method, r.URL)
 		}
@@ -65,8 +65,8 @@ func TestClient(t *testing.T) {
 	}
 	c.SetStream(5)
 	set, ok, err := c.OnStream(ctx)
-	if err != nil || !ok || set.ID != 3 || set.Player1 != "Alice" {
-		t.Fatalf("on stream %+v %v %v; want set 3", set, ok, err)
+	if want := (Set{ID: 3, Entrant1: 55, Entrant2: 66, Player1: "Alice", Player2: "Bob", BestOf: 3}); err != nil || !ok || set != want {
+		t.Fatalf("on stream %+v %v %v; want %+v", set, ok, err, want)
 	}
 	games, err := c.Progress(ctx, set)
 	if want := (Game{Winner: 2, Stocks: [2]int{0, 2}, P1Char: "Mario", P2Char: "Fox"}); err != nil || len(games) != 1 || games[0] != want {
@@ -85,7 +85,7 @@ func TestClient(t *testing.T) {
 	if err := c.Save(ctx, set, games, true); !errors.Is(err, ErrReported) {
 		t.Errorf("save of a reported set: %v, want ErrReported", err)
 	}
-	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || !settings.Swapped || fmt.Sprint(settings.Play) != "[4]" || settings.Clear != 3 {
+	if settings, err := c.Status(ctx, Status{StreamID: 5, SetID: 3}); err != nil || !settings.Swapped || fmt.Sprint(settings.Play) != "[4]" || settings.Clear != 3 || settings.BestOf != 5 {
 		t.Errorf("status %+v %v", settings, err)
 	}
 
