@@ -20,7 +20,8 @@ fi
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); if (a<22||(a===22&&b<22)||a===23||(a===24&&b<15)) {console.error(`Node ${process.versions.node} is too old: the web tests need 22.22 or 24.15 or newer (nvm install 24)`); process.exit(1)}'
 
 if ! $force; then
-  watchers=$(curl -fsS "$health" 2>/dev/null | sed -nE 's/.*"watchers":([0-9]+).*/\1/p')
+  # A server without /api/health (older, or down) has no watchers to drop.
+  watchers=$(curl -fsS "$health" 2>/dev/null | sed -nE 's/.*"watchers":([0-9]+).*/\1/p' || true)
   if [[ "${watchers:-0}" -gt 0 ]]; then
     echo "A stream watcher is running ($watchers): deploying would drop the Stream page's swaps and break. Run with --force to deploy anyway."
     exit 1
