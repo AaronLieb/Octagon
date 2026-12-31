@@ -50,7 +50,7 @@ export function elapsed(startedAt: string, now: number): string {
   if (Number.isNaN(minutes)) return '';
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${Math.floor(minutes / 60)} h`;
 }
 
 export function useNow(everyMs = 15_000) {

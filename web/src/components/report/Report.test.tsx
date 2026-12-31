@@ -579,7 +579,9 @@ describe('how long sets have been going', () => {
     const started = '2026-12-16T22:00:00-08:00';
     expect(elapsed(started, at + 30_000)).toBe('just now');
     expect(elapsed(started, at + 12 * 60_000 + 59_000)).toBe('12 min');
-    expect(elapsed(started, at + 65 * 60_000)).toBe('1 h 5 min');
+    expect(elapsed(started, at + 60 * 60_000)).toBe('1 h');
+    expect(elapsed(started, at + 65 * 60_000)).toBe('1 h');
+    expect(elapsed(started, at + 4.5 * 60 * 60_000)).toBe('4 h');
   });
 
   test('shown on sets in progress, and kept current', async () => {
