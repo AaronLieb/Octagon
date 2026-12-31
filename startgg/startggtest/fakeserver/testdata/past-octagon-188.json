@@ -1,0 +1,413 @@
+{
+ "number": 188,
+ "name": "The Octagon #188",
+ "startAt": "2026-10-05T18:30:00-07:00",
+ "timezone": "America/Los_Angeles",
+ "streams": [
+  "neturtle"
+ ],
+ "players": [
+  {
+   "tag": "Rainshadow",
+   "prefix": "SEA",
+   "rating": 2300
+  },
+  {
+   "tag": "Tofu",
+   "rating": 2250
+  },
+  {
+   "tag": "Ferryboat",
+   "prefix": "PNW",
+   "rating": 2200
+  },
+  {
+   "tag": "Geoduck",
+   "rating": 2150
+  },
+  {
+   "tag": "TheLegendOfBallardLocks",
+   "rating": 2100
+  },
+  {
+   "tag": "Drizzle",
+   "rating": 2050
+  },
+  {
+   "tag": "Sasquatch",
+   "prefix": "UW",
+   "rating": 2000
+  },
+  {
+   "tag": "Orca",
+   "rating": 1950
+  },
+  {
+   "tag": "Mossy",
+   "rating": 1900
+  },
+  {
+   "tag": "Pike Place Pete",
+   "prefix": "KEXP",
+   "rating": 1850
+  },
+  {
+   "tag": "Fremont Troll",
+   "rating": 1800
+  },
+  {
+   "tag": "Chinook",
+   "rating": 1750
+  }
+ ],
+ "events": [
+  {
+   "slug": "ultimate-singles",
+   "name": "Ultimate Singles",
+   "layout": "bracket",
+   "start": true,
+   "results": [
+    {
+     "winner": "Orca",
+     "loser": "Mossy",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T19:00:00-07:00",
+     "characters": [
+      [1331, 1338],
+      [1331, 1338],
+      [1331, 1338]
+     ]
+    },
+    {
+     "winner": "TheLegendOfBallardLocks",
+     "loser": "Chinook",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T19:04:00-07:00",
+     "characters": [
+      [1296, 1289],
+      [1296, 1289],
+      [1339, 1289],
+      [1296, 1289]
+     ]
+    },
+    {
+     "winner": "Sasquatch",
+     "loser": "Pike Place Pete",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T19:08:00-07:00",
+     "characters": [
+      [1280, 1315],
+      [1407, 1315],
+      [1280, 1295],
+      [1407, 1315],
+      [1280, 1315]
+     ]
+    },
+    {
+     "winner": "Drizzle",
+     "loser": "Fremont Troll",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T19:12:00-07:00",
+     "characters": [
+      [1795, 1406],
+      [1795, 1406],
+      [1795, 1406]
+     ]
+    },
+    {
+     "winner": "Rainshadow",
+     "loser": "Orca",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T19:16:00-07:00",
+     "characters": [
+      [1766, 1331],
+      [1766, 1331],
+      [1747, 1331],
+      [1766, 1331]
+     ]
+    },
+    {
+     "winner": "Geoduck",
+     "loser": "TheLegendOfBallardLocks",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T19:20:00-07:00",
+     "characters": [
+      [1846, 1296],
+      [1846, 1339],
+      [1846, 1296],
+      [1846, 1296],
+      [1846, 1339]
+     ]
+    },
+    {
+     "winner": "Tofu",
+     "loser": "Sasquatch",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T19:24:00-07:00",
+     "characters": [
+      [1316, 1407],
+      [1316, 1280],
+      [1316, 1407]
+     ]
+    },
+    {
+     "winner": "Ferryboat",
+     "loser": "Drizzle",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T19:28:00-07:00",
+     "characters": [
+      [1323, 1795],
+      [1323, 1795],
+      [1405, 1795],
+      [1323, 1795]
+     ]
+    },
+    {
+     "winner": "Rainshadow",
+     "loser": "Geoduck",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T19:32:00-07:00",
+     "characters": [
+      [1453, 1846],
+      [1766, 1846],
+      [1747, 1846],
+      [1766, 1846],
+      [1766, 1846]
+     ]
+    },
+    {
+     "winner": "Tofu",
+     "loser": "Ferryboat",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T19:36:00-07:00",
+     "characters": [
+      [1316, 1323],
+      [1316, 1405],
+      [1316, 1323]
+     ]
+    },
+    {
+     "winner": "Rainshadow",
+     "loser": "Tofu",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T19:40:00-07:00",
+     "characters": [
+      [1747, 1316],
+      [1766, 1316],
+      [1453, 1316],
+      [1766, 1316]
+     ]
+    },
+    {
+     "winner": "Drizzle",
+     "loser": "Mossy",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T19:44:00-07:00",
+     "characters": [
+      [1795, 1338],
+      [1795, 1338],
+      [1795, 1338],
+      [1795, 1338],
+      [1795, 1338]
+     ]
+    },
+    {
+     "winner": "Sasquatch",
+     "loser": "Chinook",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T19:48:00-07:00",
+     "characters": [
+      [1280, 1289],
+      [1407, 1289],
+      [1280, 1289]
+     ]
+    },
+    {
+     "winner": "TheLegendOfBallardLocks",
+     "loser": "Pike Place Pete",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T19:52:00-07:00",
+     "characters": [
+      [1296, 1295],
+      [1296, 1315],
+      [1339, 1315],
+      [1296, 1295]
+     ]
+    },
+    {
+     "winner": "Orca",
+     "loser": "Fremont Troll",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T19:56:00-07:00",
+     "characters": [
+      [1331, 1406],
+      [1331, 1406],
+      [1331, 1406],
+      [1331, 1406],
+      [1331, 1406]
+     ]
+    },
+    {
+     "winner": "Drizzle",
+     "loser": "Sasquatch",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T20:00:00-07:00",
+     "characters": [
+      [1795, 1407],
+      [1795, 1280],
+      [1795, 1407]
+     ]
+    },
+    {
+     "winner": "TheLegendOfBallardLocks",
+     "loser": "Orca",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T20:04:00-07:00",
+     "characters": [
+      [1296, 1331],
+      [1339, 1331],
+      [1296, 1331],
+      [1296, 1331]
+     ]
+    },
+    {
+     "winner": "Geoduck",
+     "loser": "Drizzle",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T20:08:00-07:00",
+     "characters": [
+      [1846, 1795],
+      [1846, 1795],
+      [1846, 1795],
+      [1846, 1795],
+      [1846, 1795]
+     ]
+    },
+    {
+     "winner": "Ferryboat",
+     "loser": "TheLegendOfBallardLocks",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T20:12:00-07:00",
+     "characters": [
+      [1323, 1339],
+      [1405, 1296],
+      [1323, 1296]
+     ]
+    },
+    {
+     "winner": "Ferryboat",
+     "loser": "Geoduck",
+     "score": [3, 1],
+     "startedAt": "2026-10-05T20:16:00-07:00",
+     "characters": [
+      [1323, 1846],
+      [1405, 1846],
+      [1323, 1846],
+      [1323, 1846]
+     ]
+    },
+    {
+     "winner": "Tofu",
+     "loser": "Ferryboat",
+     "score": [3, 2],
+     "startedAt": "2026-10-05T20:20:00-07:00",
+     "characters": [
+      [1316, 1405],
+      [1316, 1323],
+      [1316, 1323],
+      [1316, 1405],
+      [1316, 1323]
+     ]
+    },
+    {
+     "winner": "Rainshadow",
+     "loser": "Tofu",
+     "score": [3, 0],
+     "startedAt": "2026-10-05T20:24:00-07:00",
+     "characters": [
+      [1747, 1316],
+      [1766, 1316],
+      [1766, 1316]
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "redemption-bracket",
+   "name": "Redemption Bracket",
+   "layout": "bracket",
+   "players": [
+    "Mossy",
+    "Pike Place Pete",
+    "Fremont Troll",
+    "Chinook"
+   ],
+   "start": true,
+   "results": [
+    {
+     "winner": "Mossy",
+     "loser": "Chinook",
+     "score": [2, 0],
+     "startedAt": "2026-10-05T20:28:00-07:00",
+     "characters": [
+      [1338, 1289],
+      [1338, 1289]
+     ]
+    },
+    {
+     "winner": "Pike Place Pete",
+     "loser": "Fremont Troll",
+     "score": [2, 1],
+     "startedAt": "2026-10-05T20:32:00-07:00",
+     "characters": [
+      [1315, 1406],
+      [1315, 1406],
+      [1295, 1406]
+     ]
+    },
+    {
+     "winner": "Mossy",
+     "loser": "Pike Place Pete",
+     "score": [2, 0],
+     "startedAt": "2026-10-05T20:36:00-07:00",
+     "characters": [
+      [1338, 1315],
+      [1338, 1315]
+     ]
+    },
+    {
+     "winner": "Fremont Troll",
+     "loser": "Chinook",
+     "score": [2, 1],
+     "startedAt": "2026-10-05T20:40:00-07:00",
+     "characters": [
+      [1406, 1289],
+      [1406, 1289],
+      [1406, 1289]
+     ]
+    },
+    {
+     "winner": "Pike Place Pete",
+     "loser": "Fremont Troll",
+     "score": [2, 0],
+     "startedAt": "2026-10-05T20:44:00-07:00",
+     "characters": [
+      [1295, 1406],
+      [1315, 1406]
+     ]
+    },
+    {
+     "winner": "Mossy",
+     "loser": "Pike Place Pete",
+     "score": [2, 1],
+     "startedAt": "2026-10-05T20:48:00-07:00",
+     "characters": [
+      [1338, 1315],
+      [1338, 1295],
+      [1338, 1315]
+     ]
+    }
+   ]
+  }
+ ]
+}

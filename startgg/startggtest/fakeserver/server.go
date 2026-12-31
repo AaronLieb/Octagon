@@ -58,6 +58,7 @@ type fixture struct {
 	Streams  []string `json:"streams"`
 	Players  []struct {
 		Tag    string  `json:"tag"`
+		Prefix string  `json:"prefix"` // a sponsor, shown before the tag in their entrant's name
 		First  string  `json:"first"`
 		Last   string  `json:"last"`
 		Rating float64 `json:"rating"`
@@ -73,6 +74,8 @@ type fixture struct {
 			Loser     string `json:"loser"`
 			Score     [2]int `json:"score"` // the winner's, then the loser's
 			StartedAt string `json:"startedAt"`
+			// Characters are the winner's and the loser's in each game, by start.gg's IDs.
+			Characters [][2]int `json:"characters"`
 		} `json:"results"`
 		// Queued are put on the stream's queue, not called.
 		Queued  [][2]string `json:"queued"`
@@ -94,6 +97,7 @@ func (s *server) reset() error {
 	if err != nil {
 		return err
 	}
+	// IDs are given in this order: a fixture that sorts before the others changes theirs.
 	sort.Strings(files)
 	id := newIDs()
 	var ts []*tourney
@@ -132,7 +136,7 @@ func load(file string, id *ids) (*tourney, error) {
 	}
 	byTag := map[string]*participant{}
 	for _, p := range f.Players {
-		person := &participant{id: id.new("participant"), playerID: id.new("player"), userID: id.new("user"), tag: p.Tag, first: p.First, last: p.Last, rating: p.Rating}
+		person := &participant{id: id.new("participant"), playerID: id.new("player"), userID: id.new("user"), tag: p.Tag, prefix: p.Prefix, first: p.First, last: p.Last, rating: p.Rating}
 		t.people = append(t.people, person)
 		byTag[p.Tag] = person
 	}
@@ -174,6 +178,9 @@ func load(file string, id *ids) (*tourney, error) {
 				g := game{order: i + 1, winner: winner.id}
 				if i < r.Score[1] {
 					g.winner = otherEntrant(st, winner.id)
+				}
+				if i < len(r.Characters) {
+					g.selections = [][2]int{{winner.id, r.Characters[i][0]}, {otherEntrant(st, winner.id), r.Characters[i][1]}}
 				}
 				games = append(games, g)
 			}

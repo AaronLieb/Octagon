@@ -89,7 +89,7 @@ func entrantNode(en *entrant) any {
 	if en == nil {
 		return nil
 	}
-	return obj{"id": en.id, "name": en.p.tag, "participants": []obj{{"player": playerOf(en.p)}}}
+	return obj{"id": en.id, "name": en.name(), "participants": []obj{{"player": playerOf(en.p)}}}
 }
 
 func tournamentNode(t *tourney) obj {

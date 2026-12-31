@@ -39,6 +39,7 @@ type participant struct {
 	playerID int
 	userID   int
 	tag      string
+	prefix   string
 	first    string
 	last     string
 	rating   float64 // 0 for a player SchuStats doesn't rate
@@ -60,6 +61,13 @@ type event struct {
 type entrant struct {
 	id int
 	p  *participant
+}
+
+func (en *entrant) name() string {
+	if en.p.prefix != "" {
+		return en.p.prefix + " | " + en.p.tag
+	}
+	return en.p.tag
 }
 
 type phase struct {
