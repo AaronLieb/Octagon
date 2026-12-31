@@ -109,6 +109,30 @@
   color: var(--text-secondary);
 }
 
+.drink-wheel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+}
+
+.drink-wheel h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.drink-wheel p {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
 .redemption-switch {
   display: flex;
   width: 34px;

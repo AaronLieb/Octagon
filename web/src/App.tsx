@@ -9,10 +9,12 @@ import { Login } from './components/Login';
 import { NavBar } from './components/NavBar';
 import { NotificationHub } from './components/common/NotificationHub';
 import { NavSlotsProvider } from './components/common/NavSlots';
+import { DrinkWheel } from './components/wheel/DrinkWheel';
 
 function App() {
   return (
     <Routes>
+      <Route path="/wheel" element={<DrinkWheel />} />
       <Route path="*" element={
         <NavSlotsProvider>
           <NavBar />

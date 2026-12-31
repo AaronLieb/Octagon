@@ -50,3 +50,27 @@ test('offers redemption to players knocked out of singles, until they are in', a
   await expect(page.locator('tbody tr')).toHaveCount(0);
   await expect(page.getByText('No one right now.')).toBeVisible();
 });
+
+test('players who brought a setup are kept, and the free drink wheel picks one of them', async ({ page }) => {
+  await openOn(page, '/attendees');
+  for (const tag of ['alieb', 'test2', 'test7']) {
+    const setup = page.getByRole('checkbox', { name: `${tag} brought a setup` });
+    await setup.check();
+    await expect(setup).toBeEnabled();
+  }
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: 'test2 brought a setup' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'test3 brought a setup' })).not.toBeChecked();
+  const panel = page.getByRole('region', { name: 'Free drink' });
+  await expect(panel).toContainText('3 players brought a setup.');
+
+  const popupOpened = page.waitForEvent('popup');
+  await panel.getByRole('button', { name: 'Open the free drink wheel' }).click();
+  const wheel = await popupOpened;
+  await wheel.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(wheel).toHaveTitle('Free drink wheel');
+  await expect(wheel.getByRole('navigation')).toBeHidden();
+  await expect(wheel.getByRole('img', { name: 'Wheel of alieb, test2, test7' })).toBeVisible();
+  await wheel.getByRole('button', { name: 'Spin' }).click();
+  await expect(wheel.getByRole('status', { name: /^(alieb|test2|test7) wins a free drink$/ })).toBeVisible();
+});

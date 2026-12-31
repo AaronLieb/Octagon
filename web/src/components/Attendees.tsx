@@ -13,6 +13,7 @@ import { Attendee, AttendeesResponse, EventRequest, Payment, RedemptionOffer, Re
 import { ordinal } from './Results';
 import './Attendees.css';
 import { notify } from '../utils/notifications';
+import { DrinkWheelLauncher } from './wheel/DrinkWheelLauncher';
 
 export const REFRESH_MS = 15_000;
 // The server asks start.gg at most once a minute anyway.
@@ -341,6 +342,7 @@ const Attendees: React.FC = () => {
             ]}
             keyExtractor={(a) => a.id}
           />
+          <DrinkWheelLauncher tournament={tournament} attendees={attendees} />
         </div>
         <PaymentBreakdown attendees={attendees} standings={results?.standings} />
       </div>

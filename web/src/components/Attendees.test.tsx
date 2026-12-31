@@ -212,6 +212,35 @@ describe('brought a setup', () => {
   });
 });
 
+describe('free drink wheel', () => {
+  const panel = () => screen.getByRole('region', { name: 'Free drink' });
+
+  test('counts who brought a setup, from everyone whatever the view', async () => {
+    server = server.map(a => ({ ...a, setup: a.gamerTag !== 'Alice' }));
+    await renderPage();
+    await click(view(/Redemption 2/));
+    expect(panel()).toHaveTextContent('2 players brought a setup.');
+    server = server.map(a => ({ ...a, setup: a.gamerTag === 'Alice' }));
+    await tick(REFRESH_MS);
+    expect(panel()).toHaveTextContent('1 player brought a setup.');
+  });
+
+  test('says how to use it before anyone is ticked', async () => {
+    await renderPage();
+    expect(panel()).toHaveTextContent('Tick “Setup” for everyone who brought one, then spin for who gets a free drink.');
+  });
+
+  test("opens in its own window, for the page's tournament", async () => {
+    const focus = vi.fn();
+    const open = vi.spyOn(window, 'open').mockReturnValue({ focus } as unknown as Window);
+    localStorage.setItem('tournament', 'octagon-7');
+    await renderPage();
+    await click(within(panel()).getByRole('button', { name: 'Open the free drink wheel' }));
+    expect(open).toHaveBeenCalledWith('/wheel?tournament=octagon-7', 'octagon-drink-wheel', 'popup,width=900,height=900');
+    expect(focus).toHaveBeenCalled();
+  });
+});
+
 describe('notes', () => {
   const notes = (tag: string) => screen.getByLabelText(`Notes for ${tag}`) as HTMLInputElement;
   const type = (tag: string, text: string) => {
