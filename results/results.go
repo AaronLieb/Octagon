@@ -63,8 +63,10 @@ type Seed struct {
 type Standing struct {
 	PlayerID string
 	Tag      string
-	Seed     int // 0 if they have none
-	Status   Status
+	// Name is their entrant's name, with any sponsor prefix; empty until they are in a set.
+	Name   string
+	Seed   int // 0 if they have none
+	Status Status
 	// Placement is their final placement if out or champion, and the worst they
 	// can finish if still in. 0 until the bracket starts.
 	Placement int
@@ -114,7 +116,7 @@ func Compute(sets []Set, seeds []Seed, started bool) []Standing {
 		byPhase[s.Phase] = append(byPhase[s.Phase], s)
 		for _, slot := range s.Slots {
 			if e := slot.Entrant; e != nil {
-				add(e.PlayerID, e.Tag)
+				add(e.PlayerID, e.Tag).Name = e.Name
 				entrantOf[e.PlayerID] = e.ID
 				if last, ok := lastPhase[e.PlayerID]; !ok || s.Phase > last {
 					lastPhase[e.PlayerID] = s.Phase

@@ -12,6 +12,7 @@ type (
 	EventEntrant  = GetUsersForEventEventEntrantsEntrantConnectionNodesEntrant
 	StandingEntry = GetEntrantsOutEventEntrantsEntrantConnectionNodesEntrant
 	EventSet      = GetSetsEventSetsSetConnectionNodesSet
+	SetWithGames  = GetEventSetsWithGamesEventSetsSetConnectionNodesSet
 	Seed          = GetSeedsPaginatedEventPhasesPhaseSeedsSeedConnectionNodesSeed
 )
 
@@ -100,6 +101,22 @@ func AllStandings(ctx context.Context, eventSlug string) ([]StandingEntry, error
 func AllSets(ctx context.Context, eventSlug string) ([]EventSet, error) {
 	return collectPages(func(page int) ([]EventSet, int, error) {
 		resp, err := GetSets(ctx, eventSlug, page)
+		if err != nil {
+			return nil, 0, err
+		}
+		s := resp.Event.Sets
+		return s.Nodes, s.PageInfo.TotalPages, nil
+	})
+}
+
+// setsWithGamesPerPage keeps a page of sets with their games under start.gg's 1000 objects
+// a request, even if every set on it goes to game 5.
+const setsWithGamesPerPage = 20
+
+// AllSetsWithGames returns every set in an event with its games and the characters chosen in them.
+func AllSetsWithGames(ctx context.Context, eventID ID) ([]SetWithGames, error) {
+	return collectPages(func(page int) ([]SetWithGames, int, error) {
+		resp, err := GetEventSetsWithGames(ctx, eventID, page, setsWithGamesPerPage)
 		if err != nil {
 			return nil, 0, err
 		}
