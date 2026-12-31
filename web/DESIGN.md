@@ -7,14 +7,16 @@ Read it before designing or building any page. When a design decision isn't cove
 ## Who uses it
 
 - **The TO (tournament organizer)** runs The Octagon, a weekly Super Smash Bros. Ultimate bracket in Seattle: roughly 30–75 players, about 60–180 sets a night. They are the primary user, and they're always short on time.
-- **Co-TOs.** Two or three people often run a night together, each with the app open on their own device: one at the desk reporting, one calling sets, one at the door or the stream. Everyone sees everyone's changes.
-- **The stream operator** runs the Stream page beside OBS, often on the stream PC, while watching the stream itself.
-- Players never use the app. They see its effects: sets called on start.gg, scores reported, seeds published, the stream.
+- **Two TOs, one primary.** One TO runs the night; the second sometimes works alongside on the other computer. Everyone sees everyone's changes, and both may act on the same sets at once.
+- Players never use the app. They walk up to the TO desk to report their scores. They see its effects: sets called on start.gg, scores reported, seeds published, the stream.
 
 ### Where and how
 
 - A loud, crowded venue. The TO is interrupted constantly: a player asking where they are, a score being shouted, a controller problem. Every screen must survive being glanced at for one second and left mid-task.
-- A laptop at the TO desk is the main device. Phones are used while walking the venue: checking who's next, calling a set, reporting a score a player gives in passing. Every action must work on a phone with one thumb, even if the laptop is faster.
+- **Two computers, side by side.** The TO desk has a reporting computer, and the stream desk next to it has the stream computer, within arm's reach. Both have octagon.beer open, sometimes both in use at once: the reporting computer on Run, the stream computer on Stream beside OBS.
+- **Computer first.** Every TO task is designed for a keyboard and mouse on those two screens.
+- **Phones are secondary, but supported.** No one TOs from a phone today, but it must keep working. The phone tasks that matter most are adding and removing players, seeding, and conflicts; everything else must still be possible there, but needn't be fast.
+- There are no setups (stations) to track, and no separate door: check-in and payment happen at the TO desk.
 - Dim lighting: a dark theme, high contrast, nothing that glares.
 - The venue's network is unreliable, and start.gg is slow and rate-limited (80 requests a minute; `startgg/limit.go` queues past it). The app must always say what it's waiting for, and never lose a change it was given.
 
@@ -23,7 +25,7 @@ Read it before designing or building any page. When a design decision isn't cove
 | Phase | When | What the TO does | How often |
 |---|---|---|---|
 | Before | days before | Check registrations; add conflicts ("keep apart", "must play") and rating biases | a few times a week |
-| Door | ~1 h before the start | Check players in and take payment ($10, $15, free); add walk-ins; fix tags; remove no-shows | once per player, in a rush |
+| Check-in | ~1 h before the start, at the TO desk | Check players in and take payment ($10, $15, free); add walk-ins; fix tags; remove no-shows | once per player, in a rush |
 | Seeding | just before the start | Generate seeds; read the check (unrated players, not checked in, conflicts); move seeds by hand; publish | 1–3 times per event |
 | Start | the start | Start the bracket (or the pools) | once per event |
 | Running | 2–4 hours | **Call sets** as setups free up; **report sets** as players come to the desk; put sets on stream; chase no-shows and DQ them; answer "when do I play?" | **100+ calls and 100+ reports a night**, often several a minute |
@@ -106,9 +108,9 @@ Organise the app by what the TO is doing, not by start.gg's data model.
 **Recommended structure, for the redesign to confirm or replace:**
 
 - **Run**: the running phase in one place: the attention queue, the sets to call, the sets in progress, the bracket, reporting. The home screen once a bracket has started.
-- **Door**: check-in, payments, notes, adding and removing players. Home before the start.
+- **Players**: check-in, payments, notes, adding and removing players. Home before the start.
 - **Setup**: seeding with its check, conflicts and biases, starting brackets. Several events (singles, redemption, side brackets) are tabs within it, not separate pages.
-- **Stream**: the stream operator's screen, built to sit beside OBS and the Twitch chat.
+- **Stream**: the stream computer's screen, built to sit beside OBS and the Twitch chat. It is also a second place to call and report from when both TOs are working.
 - **Results**: placements, SPR, payouts; live during the night, final at the end.
 
 Rules:
@@ -161,7 +163,7 @@ Every view designs all four states: loading, empty, error and loaded.
 
 ### Density and layout
 
-- **Density:** dense on the laptop (the TO wants to see many sets at once), roomy on the phone (thumb targets of at least 44 px).
+- **Density:** dense on the computers (the TO wants to see many sets at once), roomy on the phone (touch targets of at least 44 px).
 - **No hover-only information:** anything on hover is also reachable by tap or focus.
 - **Lists:**
   - Lists that change while being read (sets moving between states) animate their moves briefly (under 200 ms), so the eye can follow.
@@ -170,7 +172,7 @@ Every view designs all four states: loading, empty, error and loaded.
 
 ## Keyboard
 
-Keys make the laptop fast for the top tasks. They are shortcuts to visible controls: every key does exactly what a visible button, menu item or link does, and that control shows its key (in its label or tooltip, as `<kbd>`). Nothing can only be done by key.
+Keys make the computers fast for the top tasks. They are shortcuts to visible controls: every key does exactly what a visible button, menu item or link does, and that control shows its key (in its label or tooltip, as `<kbd>`). Nothing can only be done by key.
 
 ### Rules
 
@@ -194,7 +196,7 @@ Keys make the laptop fast for the top tasks. They are shortcuts to visible contr
 | `/` | Focus search on this page | the page's search field |
 | `?` | Show the keys for this page | "Keyboard shortcuts" in the header's menu |
 | `g` then `r` | Go to Run | navigation |
-| `g` then `d` | Go to Door | navigation |
+| `g` then `p` | Go to Players | navigation |
 | `g` then `s` | Go to Setup | navigation |
 | `g` then `t` | Go to Stream | navigation |
 | `g` then `x` | Go to Results | navigation |
@@ -226,7 +228,7 @@ These are kept from today's reporter, which TOs already know.
 | `x` | DQ: opens the DQ confirmation | "DQ" beside the player |
 | `Esc` | Back to the list (the entry is kept) | the back button |
 
-### Door
+### Players
 
 | Key | Action | Equivalent control |
 |---|---|---|
@@ -294,12 +296,12 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 
 ## Devices
 
-- **Laptop (1280 px and up):** the full Run screen. The attention queue, the sets to call, the sets in progress and the bracket are visible together.
-- **Tablet and phone:**
-  - Run collapses to the attention queue and the set lists; the bracket is a tap away.
-  - The reporter fits one screen without scrolling.
-  - Every action stays.
-- **Stream PC:** the Stream page shares the screen with OBS, so it must work in a half-width window (about 960 px), with the Twitch chat beside or below.
+- **Reporting computer (1280 px and up):** the full Run screen. The attention queue, the sets to call, the sets in progress and the bracket are visible together. Design here first.
+- **Stream computer:** the Stream page shares the screen with OBS, so it must work in a half-width window (about 960 px), with the Twitch chat beside or below. Run must also work in that window, for when the second TO uses it.
+- **Two computers at once:** a change on one shows on the other within a refresh; neither holds state the other needs (a half-entered report lives on the computer it's entered on).
+- **Phone:**
+  - Players, seeding and conflicts are designed for the phone too: one-thumb reach, no hover, a layout made for it rather than the desktop squeezed.
+  - The rest (Run, Stream, Results) must work and lose no action, but may be the desktop layout reflowed.
 
 ## Checking a design
 
@@ -314,12 +316,3 @@ A screen is done when:
 - [ ] Two TOs acting on it at once can't overwrite each other, and the loser is told why.
 - [ ] It has unit tests by role and name, and an end-to-end test of its top task (`scripts/e2e.sh`, `web/e2e`), with a screenshot for layouts that have broken before.
 
-## Assumptions to confirm
-
-These shape the design and come from how the app is used today, not from the TOs directly:
-
-- How many TOs usually run a night, and how they split the work (desk, calling, door, stream).
-- Whether phones are really used during the night, and for which tasks.
-- Whether players report at the desk, or a TO walks to setups.
-- Whether setups (stations) should be tracked, so "call the next set" can say where.
-- Whether the door and the desk are the same laptop.
