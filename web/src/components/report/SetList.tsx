@@ -309,11 +309,9 @@ export function SetList({
   );
   const nothingOpen = sets !== null && sets.length === 0;
   const searching = query.trim() !== '';
-  const runningLong = open
-    .filter(s => STARTED_STATES.includes(s.state) && s.startedAt && now - Date.parse(s.startedAt) > LONG_SET_MS)
-    .sort(byStartTime);
+  // Sets waiting on a report, however long, aren't here: In progress lists them and marks the long ones.
   const toStart = nothingOpen ? startable : [];
-  const needing = runningLong.length + toStart.length;
+  const needing = toStart.length;
 
   return (
     <div className="report-board">
@@ -339,14 +337,6 @@ export function SetList({
           <h2 id="needs-heading">Needs you <span className="count">{needing}</span> <kbd aria-hidden="true">N</kbd></h2>
           <ul>
             {toStart.map(event => <li key={event.event}><StartBracket event={event} onStart={onStartBracket} /></li>)}
-            {runningLong.map(set => (
-              <li key={set.id} className="needs-item">
-                <span><strong>{set.player1.name} vs {set.player2.name}</strong> has run {elapsed(set.startedAt!, now)}</span>
-                <button type="button" className="btn btn-warn" onClick={() => onSelectSet(set)} aria-label={`Report ${set.player1.name} vs ${set.player2.name}`}>
-                  Report
-                </button>
-              </li>
-            ))}
           </ul>
         </section>
       )}

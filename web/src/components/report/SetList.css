@@ -52,22 +52,6 @@
   list-style: none;
 }
 
-.needs-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 4px 4px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background-color: var(--bg-primary);
-  font-size: 14px;
-}
-
-.needs-item .btn {
-  padding: 5px 12px;
-  font-size: 13px;
-}
-
 .set-tags kbd {
   margin-left: 4px;
 }

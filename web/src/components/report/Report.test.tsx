@@ -261,19 +261,23 @@ describe('keys and Needs you', () => {
     expect(search).not.toHaveFocus();
   });
 
-  test('lists a set running long, which N reaches and Report opens', async () => {
+  test('leaves a set waiting to be reported, even one running long, to In progress', async () => {
     const long = makeSet(3, 'Eve', 'Fay', { startedAt: new Date(Date.now() - 27 * 60_000).toISOString() });
     getSets.mockResolvedValue(ok({ sets: [alice, carol, long] }));
     renderReport();
     await tick(0);
+    expect(screen.queryByRole('region', { name: /Needs you/ })).not.toBeInTheDocument();
+    expect(within(column(/In progress/)).getByText('27 min')).toHaveClass('long');
+  });
+
+  test('lists a bracket to start, which N reaches', async () => {
+    getSets.mockResolvedValue(ok({ sets: [], startable: [{ event: 'redemption-bracket', title: 'Redemption Bracket' }] }));
+    renderReport();
+    await tick(0);
     const needs = screen.getByRole('region', { name: /Needs you/ });
-    expect(needs).toHaveTextContent('Eve vs Fay has run 27 min');
-    expect(needs).not.toHaveTextContent('Alice');
+    expect(within(needs).getByRole('heading')).toHaveTextContent('Needs you 1');
     key('n');
-    const open = within(needs).getByRole('button', { name: 'Report Eve vs Fay' });
-    expect(open).toHaveFocus();
-    fireEvent.click(open);
-    expect(await screen.findByRole('heading', { name: /WR1/ })).toBeInTheDocument();
+    expect(within(needs).getByRole('button', { name: 'Start bracket' })).toHaveFocus();
   });
 
   test('has nothing to show when nothing needs the TO', async () => {

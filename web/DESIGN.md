@@ -43,13 +43,12 @@ On every screen, without scrolling or opening anything:
 1. **Which tournament it is,** by name and night, and its phase (checking in, seeding, running, done). A TO with last week's Octagon open must notice at once.
 2. **What needs the TO right now**, as one queue, with a count. For example:
    - sets ready to call with nobody calling them
-   - sets running long (over 25 minutes)
    - a watcher that's unsure of sides or of a game
    - a score start.gg keeps refusing
    - a bracket ready to start (the Top 16, redemption)
    - players not checked in when seeding
 
-   Each entry has its action right there.
+   Each entry has its action right there. Sets waiting to be reported, long ones included, aren't in it: players bring their scores to the desk, and the sets in progress list them, marking the long ones.
 3. **Whether the data is current**: how old it is when it's old, and when start.gg is busy or unreachable. Amber over 30 s or after a failed refresh (`Freshness`).
 4. **Anything in flight**: a call or report that hasn't reached start.gg yet ("Calling…", "Queued") stays visibly pending until it has.
 
@@ -135,7 +134,7 @@ Every set is in exactly one state, and every view shows it the same way:
 | Called | called on start.gg, not started | Report, Reset (rare) |
 | On stream (queued) | on a stream's queue, not called | Call, Remove from stream |
 | In progress | being played (and on stream, if it is) | Report; Mark as called, Reset (rare) |
-| Long | in progress over 25 minutes | Report, and check on it |
+| Long | in progress over 25 minutes, marked in the sets in progress | Report, and check on it |
 | Reported | done | Edit score; Reset (rare) |
 
 - **Pending variants:** "Calling…", "Queued" and "Reporting…" are their own state, shown on the set itself.
