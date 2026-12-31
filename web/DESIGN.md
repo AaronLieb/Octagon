@@ -277,7 +277,7 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 | warn | needs attention soon (long set, data getting old, unsure watcher) |
 | danger | an error, or an action that removes |
 | live | the stream: a set on stream, its tag, the Stream page's set and games in play (red) |
-| redemption, side brackets | which event a set or player belongs to |
+| redemption (blue), side brackets | which event a set or player belongs to; never violet, which is for actions |
 | neutral greys | everything else |
 
 - **Contrast:** text and the meaningful marks meet WCAG AA contrast on the dark background (4.5:1 for text, 3:1 for marks and control borders), in every state including hover and disabled.
