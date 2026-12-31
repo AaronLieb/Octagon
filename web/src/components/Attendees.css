@@ -83,6 +83,32 @@
   width: 40%;
 }
 
+.setup-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.setup-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ok);
+  cursor: pointer;
+}
+
+.setup-check input:disabled {
+  cursor: progress;
+}
+
+/* The column's heading says it on the computer; phones have no headings. */
+.setup-word {
+  display: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 .redemption-switch {
   display: flex;
   width: 34px;
@@ -344,6 +370,23 @@
     grid-area: 1 / 3 / 3 / 4;
   }
 
+  /* Under the redemption switch, so the tag keeps its room. */
+  .attendees td.col-redemption:has(+ td.col-setup) {
+    grid-area: 1 / 3 / 2 / 4;
+    align-self: end;
+  }
+
+  .attendees td.col-setup {
+    grid-area: 1 / 3 / 3 / 4;
+    align-self: center;
+  }
+
+  .attendees td.col-redemption + td.col-setup {
+    grid-area: 2 / 3 / 3 / 4;
+    align-self: start;
+    padding-top: 4px;
+  }
+
   /* Bigger, for fingers. */
   .redemption-switch {
     width: 44px;
@@ -360,6 +403,20 @@
     width: 36px;
     height: 36px;
     font-size: 18px;
+  }
+
+  .setup-check {
+    gap: 4px;
+    min-height: 24px;
+  }
+
+  .setup-check input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .setup-word {
+    display: block;
   }
 
   .attendees td.col-remove {

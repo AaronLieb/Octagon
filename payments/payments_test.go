@@ -98,6 +98,40 @@ func TestSetNotes(t *testing.T) {
 	}
 }
 
+func TestSetSetup(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(SetSetup(slug, "1", true))
+	must(Set(slug, "1", Ten))
+	must(SetNotes(slug, "1", "Switch 2"))
+	must(SetSetup(slug, "2", true))
+	must(SetSetup(slug, "3", true))
+	must(SetSetup(slug, "3", false))
+	must(SetSetup("tournament/octagon-2", "1", true))
+
+	got, err := ForTournament(slug)
+	want := map[string]Record{"1": {Payment: Ten, Notes: "Switch 2", Setup: true}, "2": {Setup: true}}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+	must(Set(slug, "1", None)) // undoing a check-in keeps the setup
+	if got, _ := ForTournament(slug); got["1"] != (Record{Notes: "Switch 2", Setup: true}) {
+		t.Errorf("got %v after undoing the check-in", got["1"])
+	}
+	if err := SetSetup("octagon", "1", true); err == nil {
+		t.Error("saved a setup under a short slug")
+	}
+	data, err := os.ReadFile(filepath.Join(config.GetConfigPath(), file))
+	if err != nil || !strings.Contains(string(data), `"2": {`+"\n"+`      "setup": true`) {
+		t.Errorf("file holds %s, %v", data, err)
+	}
+}
+
 // Records saved as a bare payment, before notes, must still load.
 func TestReadsTheOldFormat(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())

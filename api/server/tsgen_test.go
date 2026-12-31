@@ -94,6 +94,7 @@ var wireTypes = []wireType{
 	wt[attendeesResponse]("AttendeesResponse"),
 	wt[paymentRequest]("PaymentRequest"),
 	wt[notesRequest]("NotesRequest"),
+	wt[setupRequest]("SetupRequest"),
 	wt[eventRequest]("EventRequest"),
 	wt[eventResponse]("EventResponse"),
 	wt[removeResponse]("RemoveResponse"),

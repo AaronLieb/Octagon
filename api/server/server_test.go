@@ -602,11 +602,11 @@ func TestAttendeesAndPayments(t *testing.T) {
 		router.ServeHTTP(w, httptest.NewRequest(method, path, strings.NewReader(body)))
 		return w.Code, w.Body.String()
 	}
-	expectRecord := func(payment, notes string) {
+	expectRecord := func(payment, notes string, setup bool) {
 		t.Helper()
 		// Large IDs must not come back as "2.3456789e+07".
 		want := `{"attendees":[{"id":"23456789","gamerTag":"Alice","firstName":"Al","lastName":"Ice","playerId":"1234567",` +
-			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `"}],` +
+			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"}],"payment":"` + payment + `","notes":"` + notes + `","setup":` + fmt.Sprint(setup) + `}],` +
 			`"events":[{"name":"Ultimate Singles","slug":"ultimate-singles"},{"name":"Redemption Bracket","slug":"redemption-bracket"}],` +
 			`"slug":"tournament/octagon-1","tournament":"Octagon"}`
 		if code, got := send("GET", "/api/attendees", ""); code != http.StatusOK || got != want {
@@ -614,18 +614,25 @@ func TestAttendeesAndPayments(t *testing.T) {
 		}
 	}
 
-	expectRecord("", "")
+	expectRecord("", "", false)
 	for _, payment := range []string{"15", "unpaid", ""} {
 		body := `{"tournament":"tournament/octagon-1","playerId":"1234567","payment":"` + payment + `"}`
 		if code, got := send("PUT", "/api/attendees/payment", body); code != http.StatusOK {
 			t.Fatalf("saving %q: %d %s", payment, code, got)
 		}
-		expectRecord(payment, "")
+		expectRecord(payment, "", false)
 	}
 	if code, got := send("PUT", "/api/attendees/notes", `{"tournament":"tournament/octagon-1","playerId":"1234567","notes":"owes $5"}`); code != http.StatusOK {
 		t.Fatalf("saving notes: %d %s", code, got)
 	}
-	expectRecord("", "owes $5")
+	expectRecord("", "owes $5", false)
+	if code, got := send("PUT", "/api/attendees/setup", `{"tournament":"tournament/octagon-1","playerId":"1234567","setup":true}`); code != http.StatusOK {
+		t.Fatalf("saving setup: %d %s", code, got)
+	}
+	expectRecord("", "owes $5", true)
+	if code, _ := send("PUT", "/api/attendees/setup", `{"tournament":"octagon","playerId":"1234567","setup":true}`); code == http.StatusOK {
+		t.Error("saved a setup under a short slug")
+	}
 	if n := len(fake.Calls("GetParticipants")); n != 1 {
 		t.Errorf("asked start.gg %d times, want 1", n)
 	}

@@ -1,5 +1,5 @@
 // Package payments records who has been checked in to a tournament, how they paid,
-// and the TOs' notes about them.
+// who brought a setup, and the TOs' notes about them.
 package payments
 
 import (
@@ -30,6 +30,7 @@ const (
 type Record struct {
 	Payment Payment `json:"payment,omitempty"`
 	Notes   string  `json:"notes,omitempty"`
+	Setup   bool    `json:"setup,omitempty"` // brought a setup
 }
 
 // UnmarshalJSON also accepts a bare payment like "15", the format before notes.
@@ -79,6 +80,11 @@ func SetNotes(tournamentSlug, playerID, notes string) error {
 		return fmt.Errorf("notes can't be longer than %d characters", maxNotes)
 	}
 	return update(tournamentSlug, playerID, func(r *Record) { r.Notes = notes })
+}
+
+// SetSetup records whether a player brought a setup, who need not be checked in.
+func SetSetup(tournamentSlug, playerID string, setup bool) error {
+	return update(tournamentSlug, playerID, func(r *Record) { r.Setup = setup })
 }
 
 // update needs the full slug: a short one like "octagon" moves to another

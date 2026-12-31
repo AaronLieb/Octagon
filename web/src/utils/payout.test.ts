@@ -3,7 +3,7 @@ import { dollars, payout } from './payout';
 
 const people = (n: number, payment: Payment, ...events: string[]): Attendee[] =>
   Array.from({ length: n }, (_, i) => ({
-    id: String(i), gamerTag: '', firstName: '', lastName: '', playerId: String(i), payment, notes: '',
+    id: String(i), gamerTag: '', firstName: '', lastName: '', playerId: String(i), payment, notes: '', setup: false,
     events: (events.length ? events : ['ultimate-singles']).map(slug => ({ slug, name: slug })),
   }));
 

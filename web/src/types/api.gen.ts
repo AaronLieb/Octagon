@@ -328,6 +328,7 @@ export interface Attendee {
   events: TournamentEvent[];
   payment: Payment;
   notes: string;
+  setup: boolean;
 }
 
 export interface AttendeesResponse {
@@ -347,6 +348,12 @@ export interface NotesRequest {
   tournament: string;
   playerId: string;
   notes: string;
+}
+
+export interface SetupRequest {
+  tournament: string;
+  playerId: string;
+  setup: boolean;
 }
 
 export interface EventRequest {

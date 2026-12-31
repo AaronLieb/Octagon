@@ -55,6 +55,7 @@ const Attendees: React.FC = () => {
   };
   // Changes being saved, by player ID. They cover whatever a refresh brings meanwhile.
   const [saving, setSaving] = useState<Record<string, Payment>>({});
+  const [savingSetup, setSavingSetup] = useState<Record<string, boolean>>({});
   // Players whose entry in an event is being changed, by participant ID: the
   // event, and whether they're going into it.
   const [moving, setMoving] = useState<Record<string, { event: string; in: boolean }>>({});
@@ -71,7 +72,8 @@ const Attendees: React.FC = () => {
 
   const attendees = value.attendees
     .filter(a => !(Date.now() - (removed[a.id] ?? -Infinity) < REMOVED_MS))
-    .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a));
+    .map(a => (a.playerId in saving ? { ...a, payment: saving[a.playerId] } : a))
+    .map(a => (a.playerId in savingSetup ? { ...a, setup: savingSetup[a.playerId] } : a));
   const redemption = value.events?.find(e => e.slug === REDEMPTION);
   const sideBrackets = (value.events ?? []).filter(e => e.slug !== MAIN && e.slug !== REDEMPTION);
   const offerRows = [
@@ -90,7 +92,7 @@ const Attendees: React.FC = () => {
   // Redemption may not exist in another tournament.
   const [shownView, , shown] = views.find(([v]) => v === view) ?? views[0];
 
-  const save = async (attendee: Attendee, field: 'payment' | 'notes', change: Partial<Attendee>): Promise<boolean> => {
+  const save = async (attendee: Attendee, field: 'payment' | 'notes' | 'setup', change: Partial<Attendee>): Promise<boolean> => {
     const { playerId } = attendee;
     try {
       await api(`/api/attendees/${field}`, {
@@ -114,6 +116,13 @@ const Attendees: React.FC = () => {
     setSaving(s => ({ ...s, [playerId]: payment }));
     await save(attendee, 'payment', { payment });
     setSaving(({ [playerId]: _, ...rest }) => rest);
+  };
+
+  const saveSetup = async (attendee: Attendee, setup: boolean) => {
+    const { playerId } = attendee;
+    setSavingSetup(s => ({ ...s, [playerId]: setup }));
+    await save(attendee, 'setup', { setup });
+    setSavingSetup(({ [playerId]: _, ...rest }) => rest);
   };
 
   const setEvent = async (attendee: Attendee, event: TournamentEvent, inEvent: boolean) => {
@@ -303,6 +312,22 @@ const Attendees: React.FC = () => {
                   );
                 }
               }] : []),
+              {
+                key: 'setup',
+                label: 'Setup',
+                render: (a) => (
+                  <label className="setup-check" title="Brought a setup">
+                    <input
+                      type="checkbox"
+                      checked={a.setup}
+                      aria-label={`${a.gamerTag} brought a setup`}
+                      disabled={a.playerId in savingSetup}
+                      onChange={e => saveSetup(a, e.target.checked)}
+                    />
+                    <span className="setup-word" aria-hidden="true">Setup</span>
+                  </label>
+                )
+              },
               {
                 key: 'notes',
                 label: 'Notes',

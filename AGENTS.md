@@ -38,7 +38,7 @@ seeding/         seeding from ratings and conflicts
 ratings/         SchuStats ratings via Firebase
 results/         live placements, SPR, records
 awards/          statistics over many Octagons
-payments/        check-ins, payments, notes
+payments/        check-ins, payments, who brought a setup, notes
 players/         everyone who has entered an Octagon, with old tags
 played/          characters each player has played (tells the watcher who is on which side)
 characters/      character metadata and name matching

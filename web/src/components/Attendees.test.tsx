@@ -8,7 +8,7 @@ import { latestNotice } from '../utils/notifications';
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
 const redemption = { slug: 'redemption-bracket', name: 'Redemption Bracket' };
 const makeAttendee = (id: string, gamerTag: string, more: Partial<Attendee> = {}): Attendee => ({
-  id: `p${id}`, gamerTag, firstName: 'First', lastName: 'Last', playerId: id, events: [singles], payment: '', notes: '', ...more,
+  id: `p${id}`, gamerTag, firstName: 'First', lastName: 'Last', playerId: id, events: [singles], payment: '', notes: '', setup: false, ...more,
 });
 
 const originalFetch = global.fetch;
@@ -171,6 +171,45 @@ test('an answer from before a change does not undo it', async () => {
   await click(payment('Alice', '$10'));
   await act(async () => finish(ok({ slug: 'tournament/octagon-7', attendees: old })));
   expect(payment('Alice', '$10')).toHaveAttribute('aria-pressed', 'true');
+});
+
+describe('brought a setup', () => {
+  const setup = (tag: string) => screen.getByRole('checkbox', { name: `${tag} brought a setup` });
+
+  test('is ticked in one click, saved under the full slug, and unticked', async () => {
+    await renderPage();
+    expect(setup('Alice')).not.toBeChecked();
+    await click(setup('Alice'));
+    expect(put.mock.calls[0][0]).toMatch(/\/api\/attendees\/setup$/);
+    expect(JSON.parse(put.mock.calls[0][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', setup: true });
+    expect(setup('Alice')).toBeChecked();
+    expect(server[0].setup).toBe(true);
+
+    await click(setup('Alice'));
+    expect(JSON.parse(put.mock.calls[1][1].body)).toEqual({ tournament: 'tournament/octagon-7', playerId: '1', setup: false });
+    expect(setup('Alice')).not.toBeChecked();
+  });
+
+  test('shows as ticked while it saves, and goes back if saving fails', async () => {
+    await renderPage();
+    let finish: (r: any) => void = () => {};
+    put.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await click(setup('Bob'));
+    expect(setup('Bob')).toBeChecked();
+    expect(setup('Bob')).toBeDisabled();
+    await act(async () => finish({ ok: false, json: async () => ({ error: 'disk full' }) }));
+    expect(setup('Bob')).not.toBeChecked();
+    expect(setup('Bob')).toBeEnabled();
+    expect(latestNotice()?.text).toBe("Bob's setup not saved: disk full");
+  });
+
+  test("shows other TOs' ticks", async () => {
+    await renderPage();
+    server = server.map(a => ({ ...a, setup: a.gamerTag === 'Cat' }));
+    await tick(REFRESH_MS);
+    expect(setup('Cat')).toBeChecked();
+    expect(setup('Bob')).not.toBeChecked();
+  });
 });
 
 describe('notes', () => {

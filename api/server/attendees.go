@@ -26,6 +26,7 @@ type attendee struct {
 	Events    []event          `json:"events"`
 	Payment   payments.Payment `json:"payment"` // empty if not checked in
 	Notes     string           `json:"notes"`
+	Setup     bool             `json:"setup"` // brought a setup
 }
 
 type event = startgg.EventInfo
@@ -99,6 +100,7 @@ func (h *attendeesHandler) list(c *gin.Context) {
 			Events:    events,
 			Payment:   records[playerID].Payment,
 			Notes:     records[playerID].Notes,
+			Setup:     records[playerID].Setup,
 		}
 	}
 
@@ -147,6 +149,24 @@ func setNotes(c *gin.Context) {
 		return
 	}
 	acknowledge(c, "Notes saved")
+}
+
+type setupRequest struct {
+	Tournament string `json:"tournament"`
+	PlayerID   string `json:"playerId"`
+	Setup      bool   `json:"setup"`
+}
+
+func setSetup(c *gin.Context) {
+	var req setupRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	if err := payments.SetSetup(req.Tournament, req.PlayerID, req.Setup); err != nil {
+		serverError(c, "save setup", err)
+		return
+	}
+	acknowledge(c, "Setup saved")
 }
 
 func getCharacters(c *gin.Context) {
