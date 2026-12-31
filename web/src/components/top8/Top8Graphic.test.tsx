@@ -11,7 +11,7 @@ vi.mock('./paint', () => ({ paint: vi.fn() }));
 const originalFetch = global.fetch;
 const originalToBlob = HTMLCanvasElement.prototype.toBlob;
 const ok = (body: unknown) => ({ ok: true, json: async () => body });
-const player = (placement: number, tag: string, characters = [{ id: 1302, games: 3 }]): Top8Player => ({ id: tag, placement, tag, characters });
+const player = (placement: number, tag: string, characters = [{ id: 1302, games: 3, costume: 1 }]): Top8Player => ({ id: tag, placement, tag, characters });
 
 let top8: Top8Response;
 let get: Mock;
@@ -71,8 +71,8 @@ test('can’t be downloaded until every player shown has a character, and says h
   expect(problem).toHaveTextContent('On the Run page, turn on Show completed, open one of their sets, pick the characters they played and report it again.');
   expect(downloadButton()).toBeDisabled();
 
-  top8.top8[1].characters = [{ id: 1331, games: 2 }];
-  top8.redemption[0].characters = [{ id: 1338, games: 2 }];
+  top8.top8[1].characters = [{ id: 1331, games: 2, costume: 1 }];
+  top8.redemption[0].characters = [{ id: 1338, games: 2, costume: 1 }];
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
   await settle();
   expect(screen.queryByText(/No characters are reported/)).not.toBeInTheDocument();

@@ -594,6 +594,13 @@ export interface ResultsResponse {
 export interface Top8Character {
   id: number;
   games: number;
+  costume: number;
+}
+
+export interface AltRequest {
+  playerId: string;
+  character: number;
+  costume: number;
 }
 
 export interface Top8Player {

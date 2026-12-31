@@ -1,8 +1,9 @@
 # Statement coverage by package, from scripts/coverage-ratchet.sh --update.
 # The check fails if a package drops more than 0.5 points below its line.
 . 0.0
+alts 97.1
 api 0.0
-api/server 90.2
+api/server 90.3
 api/wire 0.0
 awards 84.8
 brackets 100.0

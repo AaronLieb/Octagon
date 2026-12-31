@@ -97,6 +97,7 @@ func New() *gin.Engine {
 	results := newResultsHandler()
 	r.GET("/api/results", results.get)
 	r.GET("/api/results/top8", newTop8Handler(results, tournament).get)
+	r.PUT("/api/alts", setAlt)
 	r.GET("/api/redemption/offers", (&redemptionHandler{results: results, attendees: attendees}).offers)
 	r.GET("/api/health", newHealthHandler(watching).get)
 	return r

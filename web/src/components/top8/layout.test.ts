@@ -17,7 +17,7 @@ const tools = (shapes: Record<string, Shape> = {}, more: Partial<Tools> = {}): T
 const shape = (w: number, h: number, fill = 0.5, cx = 0.5): Shape => ({ w, h, fill, cx, cy: 0.5 });
 
 const player = (placement: number, tag: string, characters: [number, number][] = [[1302, 5]], sponsor?: string): Top8Player => ({
-  id: tag, placement, tag, sponsor, characters: characters.map(([id, games]) => ({ id, games })),
+  id: tag, placement, tag, sponsor, characters: characters.map(([id, games]) => ({ id, games, costume: 1 })),
 });
 
 const data = (more: Partial<Top8Response> = {}): Top8Response => ({

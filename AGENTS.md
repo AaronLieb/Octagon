@@ -41,6 +41,7 @@ awards/          statistics over many Octagons
 payments/        check-ins, payments, who brought a setup, notes
 players/         everyone who has entered an Octagon, with old tags
 played/          characters each player has played (tells the watcher who is on which side)
+alts/            the costume (alt) each player uses for each character, for the top 8 graphic
 characters/      character metadata and name matching
 hud/             reads SSBU's HUD from a frame (embedded networks in hud/models)
 watcher/         turns HUD reads into games (Tracker) and reports a set (Session)
@@ -75,7 +76,7 @@ OBS_WS_ADDR=localhost:4455          # stream watcher
 OBS_WS_PASS=
 ```
 
-The config directory (`~/.config/octagon`) also holds the files that must last: players, conflicts, biases, payments, stream plans, saved Octagons and the start.gg login.
+The config directory (`~/.config/octagon`) also holds the files that must last: players, conflicts, biases, payments, stream plans, costumes (`alts.json`), saved Octagons and the start.gg login.
 
 ## Commands
 

@@ -4,12 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/AaronLieb/octagon/api/wire"
+	"github.com/AaronLieb/octagon/config"
 	"github.com/AaronLieb/octagon/startgg/startggtest"
 )
 
@@ -115,18 +118,91 @@ func TestTop8(t *testing.T) {
 	want := top8Response{
 		Name: "The Octagon #136", Slug: "octagon-136", Entrants: 3, Finished: true,
 		Top8: []top8Player{
-			{ID: "10", Placement: 1, Tag: "Ann", Sponsor: "TS", Characters: []top8Character{{ID: 1766, Games: 3}, {ID: 1747, Games: 2}, {ID: 1295, Games: 1}}},
+			{ID: "10", Placement: 1, Tag: "Ann", Sponsor: "TS", Characters: []top8Character{{ID: 1766, Games: 3, Costume: 1}, {ID: 1747, Games: 2, Costume: 1}, {ID: 1295, Games: 1, Costume: 1}}},
 			{ID: "20", Placement: 2, Tag: "Bo", Characters: []top8Character{}},
-			{ID: "30", Placement: 3, Tag: "Cy", Characters: []top8Character{{ID: 1331, Games: 1}}},
+			{ID: "30", Placement: 3, Tag: "Cy", Characters: []top8Character{{ID: 1331, Games: 1, Costume: 1}}},
 		},
 		Redemption: []top8Player{
-			{ID: "40", Placement: 1, Tag: "Dee", Characters: []top8Character{{ID: 1338, Games: 1}}},
+			{ID: "40", Placement: 1, Tag: "Dee", Characters: []top8Character{{ID: 1338, Games: 1, Costume: 1}}},
 			{ID: "50", Placement: 2, Tag: "Eli", Characters: []top8Character{}},
 			{ID: "60", Placement: 3, Tag: "Flo", Characters: []top8Character{}},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
+	}
+}
+
+func TestTop8DrawsTheSavedCostumes(t *testing.T) {
+	singles := threePlayers(1, [3]string{"TS | Ann", "Bo", "Cy"}, true)
+	redemption := threePlayers(4, [3]string{"Dee", "Eli", "Flo"}, true)
+	setup(t, top8Handlers(singles, redemption))
+	for _, body := range []string{
+		`{"playerId":"10","character":1766,"costume":7}`,
+		`{"playerId":"10","character":1295,"costume":3}`,
+		`{"playerId":"40","character":1338,"costume":2}`,
+		// Another player's Steve, which isn't Ann's.
+		`{"playerId":"30","character":1766,"costume":5}`,
+	} {
+		var got wire.Message
+		request(t, "PUT", "/api/alts", body, http.StatusOK, &got)
+		if got.Message != "Costume saved" {
+			t.Errorf("PUT %s = %q, want Costume saved", body, got.Message)
+		}
+	}
+
+	var got top8Response
+	request(t, "GET", "/api/results/top8?tournament=octagon", "", http.StatusOK, &got)
+	ann := []top8Character{{ID: 1766, Games: 3, Costume: 7}, {ID: 1747, Games: 2, Costume: 1}, {ID: 1295, Games: 1, Costume: 3}}
+	if !reflect.DeepEqual(got.Top8[0].Characters, ann) {
+		t.Errorf("Ann's characters = %+v, want %+v", got.Top8[0].Characters, ann)
+	}
+	cy := []top8Character{{ID: 1331, Games: 1, Costume: 1}}
+	if !reflect.DeepEqual(got.Top8[2].Characters, cy) {
+		t.Errorf("Cy's characters = %+v, want %+v", got.Top8[2].Characters, cy)
+	}
+	dee := []top8Character{{ID: 1338, Games: 1, Costume: 2}}
+	if !reflect.DeepEqual(got.Redemption[0].Characters, dee) {
+		t.Errorf("Dee's characters = %+v, want %+v", got.Redemption[0].Characters, dee)
+	}
+}
+
+func TestSetAltRefuses(t *testing.T) {
+	for _, tt := range []struct{ name, body, want string }{
+		{"no player", `{"character":1302,"costume":2}`, "the request has no playerId"},
+		{"no costume", `{"playerId":"10","character":1302}`, "the request has no costume"},
+		{"an unknown character", `{"playerId":"10","character":9999,"costume":2}`, "That character isn't known"},
+		{"costume 9", `{"playerId":"10","character":1302,"costume":9}`, "That character has no such costume"},
+		{"a Mii's second costume", `{"playerId":"10","character":1311,"costume":2}`, "That character has no such costume"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			setup(t, nil)
+			var got wire.Error
+			request(t, "PUT", "/api/alts", tt.body, http.StatusBadRequest, &got)
+			if !strings.HasPrefix(got.Error, tt.want) {
+				t.Errorf("error = %q, want one starting %q", got.Error, tt.want)
+			}
+		})
+	}
+}
+
+func TestTop8FailsOnAnInvalidCostumesFile(t *testing.T) {
+	setup(t, top8Handlers(threePlayers(1, [3]string{"Ann", "Bo", "Cy"}, true), ""))
+	path := filepath.Join(config.GetConfigPath(), "alts.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var got wire.Error
+	request(t, "GET", "/api/results/top8?tournament=octagon", "", http.StatusInternalServerError, &got)
+	if !strings.Contains(got.Error, "alts.json is not valid JSON") {
+		t.Errorf("error = %q, want it to name alts.json", got.Error)
+	}
+	request(t, "PUT", "/api/alts", `{"playerId":"10","character":1302,"costume":2}`, http.StatusInternalServerError, &got)
+	if data, _ := os.ReadFile(path); string(data) != "{" {
+		t.Errorf("alts.json = %s, want it untouched", data)
 	}
 }
 

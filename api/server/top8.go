@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/AaronLieb/octagon/alts"
 	"github.com/AaronLieb/octagon/results"
 	"github.com/gin-gonic/gin"
 )
@@ -43,6 +44,8 @@ type top8Player struct {
 type top8Character struct {
 	ID    int `json:"id"`
 	Games int `json:"games"`
+	// Costume is the one the TO chose for this player and character, 1 to 8: 1 if none was chosen.
+	Costume int `json:"costume"`
 }
 
 type top8Handler struct {
@@ -69,7 +72,7 @@ func placed(event results.Event, places int) bool {
 }
 
 // players are an event's best players with the characters they played in it.
-func (h *top8Handler) players(ctx context.Context, short string, redemption bool, event results.Event, places int) ([]top8Player, error) {
+func (h *top8Handler) players(ctx context.Context, short string, redemption bool, event results.Event, places int, costumes alts.Alts) ([]top8Player, error) {
 	slug, err := h.results.eventSlug(ctx, short, redemption)
 	if err != nil {
 		return nil, err
@@ -90,7 +93,7 @@ func (h *top8Handler) players(ctx context.Context, short string, redemption bool
 			if i == top8Characters {
 				break
 			}
-			p.Characters = append(p.Characters, top8Character{ID: c.Character, Games: c.Games})
+			p.Characters = append(p.Characters, top8Character{ID: c.Character, Games: c.Games, Costume: costumes.Of(s.PlayerID, c.Character)})
 		}
 		out = append(out, p)
 	}
@@ -122,7 +125,12 @@ func (h *top8Handler) get(c *gin.Context) {
 		c.JSON(http.StatusOK, out)
 		return
 	}
-	if out.Top8, err = h.players(ctx, short, false, singles, top8Places); err != nil {
+	costumes, err := alts.All()
+	if err != nil {
+		serverError(c, "read the saved costumes", err)
+		return
+	}
+	if out.Top8, err = h.players(ctx, short, false, singles, top8Places, costumes); err != nil {
 		serverError(c, "fetch the top 8's characters", err)
 		return
 	}
@@ -133,7 +141,7 @@ func (h *top8Handler) get(c *gin.Context) {
 	}
 	switch {
 	case placed(redemption, redemptionPlaces):
-		if out.Redemption, err = h.players(ctx, short, true, redemption, redemptionPlaces); err != nil {
+		if out.Redemption, err = h.players(ctx, short, true, redemption, redemptionPlaces, costumes); err != nil {
 			serverError(c, "fetch redemption's characters", err)
 			return
 		}
