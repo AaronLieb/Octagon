@@ -131,7 +131,7 @@
 }
 
 .on-stream:not(.empty-card) {
-  border: 1px solid var(--stream);
+  border: 1px solid var(--live);
   border-radius: 14px;
   background: var(--bg-secondary);
   overflow: hidden;
@@ -172,8 +172,8 @@
 }
 
 .state-pill {
-  background: var(--stream-soft);
-  color: var(--stream);
+  background: var(--live-soft);
+  color: var(--live);
   letter-spacing: 0.02em;
 }
 
@@ -193,14 +193,14 @@
   align-items: center;
   gap: 12px 16px;
   padding: 14px 18px;
-  border: 1px solid var(--stream);
+  border: 1px solid var(--live);
   border-radius: 14px;
-  background: var(--stream-soft);
+  background: var(--live-soft);
 }
 
 .stream-break-clock {
   min-width: 64px;
-  color: var(--stream);
+  color: var(--live);
   font-size: 28px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -460,13 +460,13 @@ button.game-card.chosen {
 }
 
 .game-card.playing {
-  background: var(--stream-soft);
-  box-shadow: inset 0 0 0 1.5px var(--stream);
+  background: var(--live-soft);
+  box-shadow: inset 0 0 0 1.5px var(--live);
 }
 
 .game-card.playing .game-card-top,
 .game-card.playing .game-card-action {
-  color: var(--stream);
+  color: var(--live);
 }
 
 .game-card.next {
@@ -762,7 +762,7 @@ button.game-card.chosen {
 }
 
 .stream-chat-header a {
-  color: var(--stream);
+  color: var(--live);
   font-weight: 400;
   text-decoration: none;
 }
@@ -838,7 +838,7 @@ button.game-card.chosen {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--stream);
+  color: var(--live);
   font-size: 13px;
   font-weight: 600;
 }

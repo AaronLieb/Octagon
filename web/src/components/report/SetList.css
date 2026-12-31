@@ -329,13 +329,13 @@
 }
 
 .tag.stream {
-  background-color: var(--stream-soft);
-  color: var(--stream);
+  background-color: var(--live-soft);
+  color: var(--live);
 }
 
 .tag.stream::before {
   content: '● ';
-  color: var(--stream);
+  color: var(--live);
 }
 
 .tag.stream.queued {

@@ -27,14 +27,12 @@
   --danger-soft: rgba(248, 113, 113, 0.15);
   --error-bg: #7f1d1d;
   --error-border: #991b1b;
-  /* Pink: the redemption bracket. */
-  --redemption: #f0abfc;
-  --redemption-soft: rgba(240, 171, 252, 0.15);
-  /* Sky: on stream. */
-  --stream: #7dd3fc;
-  --stream-soft: rgba(125, 211, 252, 0.15);
-  /* Bright red: a set live on stream, in the bracket. */
+  /* Blue: the redemption bracket. */
+  --redemption: #7dd3fc;
+  --redemption-soft: rgba(125, 211, 252, 0.15);
+  /* Bright red: the stream. */
   --live: #f87171;
+  --live-soft: rgba(248, 113, 113, 0.15);
 }
 
 body {

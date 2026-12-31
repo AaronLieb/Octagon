@@ -195,7 +195,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Notices of what just happened (a report saved or failed, seeds published) go to the notification hub through `notify(tone, text)` (`utils/notifications.ts`), never inline. It is kept in localStorage, so every tab shares it. Tests read it with `latestNotice()`.
 - What stays true until something changes (a load error, start.gg busy, "Needs you") stays on the page, not in a notice.
 - Design and UX rules for the web app (users, top tasks, what must stay visible, keys, colour meanings) are in `web/DESIGN.md`. Read it before designing or building a page.
-- Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--stream`, `--live`), never colour codes.
+- Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--live`), never colour codes.
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.
 
 ## Cache
