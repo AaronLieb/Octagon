@@ -339,11 +339,14 @@ export function SetList({
 
       {pools.length > 1 && (
         <div className="filter-chips pool-filter" role="group" aria-label="Pool">
-          {['', ...pools].map(p => (
-            <button key={p} type="button" aria-pressed={p === pool} onClick={() => choosePool(p)}>
-              {p || 'All'} <span className="count">{open.filter(s => !p || s.pool === p).length}</span>
-            </button>
-          ))}
+          {['', ...pools].map(p => {
+            const n = open.filter(s => !p || s.pool === p).length;
+            return (
+              <button key={p} type="button" aria-pressed={p === pool} onClick={() => choosePool(p)}>
+                {p || 'All'} <span className="count">{n}<span className="visually-hidden">{n === 1 ? ' set' : ' sets'}</span></span>
+              </button>
+            );
+          })}
         </div>
       )}
 

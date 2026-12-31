@@ -472,7 +472,7 @@ describe('pools', () => {
     getSets.mockResolvedValue(ok({ sets: [pool1, pool2, pool2Going] }));
     const { unmount } = renderReport();
     await tick(0);
-    expect(within(poolFilter()!).getAllByRole('button').map(b => b.textContent)).toEqual(['All 3', 'Pool 1 1', 'Pool 2 2']);
+    expect(within(poolFilter()!).getAllByRole('button').map(b => b.textContent)).toEqual(['All 3 sets', 'Pool 1 1 set', 'Pool 2 2 sets']);
     expect(chip(/All/)).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Report Eve vs Fay' })).toHaveTextContent('Pool 1');
 

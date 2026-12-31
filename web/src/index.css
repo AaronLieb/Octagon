@@ -382,7 +382,13 @@ input[type="checkbox"] {
 }
 
 .filter-chips .count {
-  margin-left: 2px;
+  min-width: 20px;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  text-align: center;
 }
