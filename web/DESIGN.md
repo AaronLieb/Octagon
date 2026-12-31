@@ -196,13 +196,13 @@ Keys make the computers fast for the top tasks. They are shortcuts to visible co
 - **Typing fields:** keys don't act while focus is in a text field, except `Esc` (leave the field) and `Enter` (submit it).
 - **No single key for destructive or public actions.** DQ, remove, publish, start a bracket and undo a call open their confirmation; the key never acts on its own.
 - **Modifiers:** single letters are for the context the TO is in. `⌘`/`Ctrl` combinations are only for the browser-like actions below.
-- **Collisions:** never override a browser or OS shortcut (`⌘R`, `⌘W`, `⌘L`, `⌘F` stays the browser's find). The one exception is `⌘O`, the search, in place of Open File, which a TO never uses here.
+- **Collisions:** never override a browser or OS shortcut (`⌘R`, `⌘W`, `⌘L`, `⌘F` stays the browser's find).
 - **Discoverable:**
   - `?` shows every key for the current page.
   - The command menu lists every action with its key.
   - Phones have no keys, so the controls must be enough there.
 - **No key is both a page's and a prefix:** `g` starts navigation everywhere, so no page uses `g` alone.
-- **Typing fields come first:** global single keys (`n`, `/`, `?`, `g`) do nothing while a field has focus.
+- **Typing fields come first:** global single keys (`f`, `n`, `/`, `?`, `g`) do nothing while a field has focus.
 - **Shown inline:** a key sits inside the control it triggers (a button, a search box, a section heading), as a `<kbd>` badge.
 - **One layout of keys,** the same on every page where a context repeats (a list of sets behaves the same in Run, Stream and Results).
 
@@ -210,7 +210,7 @@ Keys make the computers fast for the top tasks. They are shortcuts to visible co
 
 | Key | Action | Equivalent control |
 |---|---|---|
-| `⌘O` / `Ctrl+O` | Command menu: search players, sets and actions | the search field in the header |
+| `f` | Search players, sets and actions | the search field in the header |
 | `/` | Focus search on this page | the page's search field |
 | `?` | Show the keys for this page | "Keyboard shortcuts" in the header's menu |
 | `g` then `r` | Go to Run | navigation |

@@ -12,25 +12,25 @@ const PAGES: [string, string, string[]][] = [
   ['/results', 'Results', ['/results']],
 ];
 
-/** Whether a key press is ⌘O, or Ctrl+O off a Mac: by the key's place, so any layout works. */
-export const isSearchKey = (e: KeyboardEvent) =>
-  (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyO' || e.key.toLowerCase() === 'o');
+/** Whether keys typed now go into a field, where F is a letter, not a shortcut. */
+const typingIn = (el: Element | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
 
 export function NavBar() {
   const location = useLocation();
 
-  // On every page, before anything else sees it, so the browser's Open File never opens.
+  // F goes to the page's search, wherever the page is, unless typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!isSearchKey(e)) return;
-      e.preventDefault();
-      e.stopPropagation();
+      if (e.key.toLowerCase() !== 'f' || e.metaKey || e.ctrlKey || e.altKey || typingIn(document.activeElement)) return;
       const input = document.querySelector<HTMLInputElement>('.nav-slot-search input');
-      input?.focus();
-      input?.select();
+      if (!input) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
     };
-    window.addEventListener('keydown', onKey, { capture: true });
-    return () => window.removeEventListener('keydown', onKey, { capture: true });
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
   }, []);
   const searchRef = useNavSlotRef('search');
   const statusRef = useNavSlotRef('status');

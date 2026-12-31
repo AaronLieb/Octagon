@@ -1,4 +1,4 @@
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from './NavBar';
 import { NavSlot, NavSlotsProvider } from './common/NavSlots';
@@ -60,24 +60,36 @@ test('shows which tournament the pages are about', async () => {
   expect(await screen.findByRole('button', { name: 'Tournament: Octagon #193' })).toHaveTextContent('Tue, Dec 22 · octagon-193');
 });
 
-test('⌘O goes to the page\'s search on any page, and the browser never opens a file', () => {
+test('F goes to the page\'s search, but types an f while typing', () => {
   render(
     <MemoryRouter initialEntries={['/report']}>
       <NavSlotsProvider>
         <NavBar />
         <NavSlot name="search"><input aria-label="Page search" /></NavSlot>
+        <input aria-label="Notes" />
       </NavSlotsProvider>
     </MemoryRouter>,
   );
-  const press = createEvent.keyDown(document.body, { key: 'o', code: 'KeyO', metaKey: true });
+  const search = screen.getByRole('textbox', { name: 'Page search' });
+  const press = createEvent.keyDown(document.body, { key: 'f' });
   fireEvent(document.body, press);
   expect(press.defaultPrevented).toBe(true);
-  expect(screen.getByRole('textbox', { name: 'Page search' })).toHaveFocus();
+  expect(search).toHaveFocus();
+
+  const notes = screen.getByRole('textbox', { name: 'Notes' });
+  act(() => notes.focus());
+  const typed = createEvent.keyDown(notes, { key: 'f' });
+  fireEvent(notes, typed);
+  expect(typed.defaultPrevented).toBe(false);
+  expect(notes).toHaveFocus();
 });
 
-test('⌘O does nothing but stop the browser on a page without a search', () => {
+test('F does nothing on a page without a search, and ⌘F stays the browser\'s find', () => {
   renderAt('/stream');
-  const press = createEvent.keyDown(document.body, { key: 'o', code: 'KeyO', ctrlKey: true });
+  const press = createEvent.keyDown(document.body, { key: 'f' });
   fireEvent(document.body, press);
-  expect(press.defaultPrevented).toBe(true);
+  expect(press.defaultPrevented).toBe(false);
+  const find = createEvent.keyDown(document.body, { key: 'f', metaKey: true });
+  fireEvent(document.body, find);
+  expect(find.defaultPrevented).toBe(false);
 });
