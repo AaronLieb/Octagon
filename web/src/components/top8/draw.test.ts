@@ -1,5 +1,5 @@
 import { draw } from './draw';
-import { Op } from './layout';
+import { Op, gradedKey } from './layout';
 
 /** A canvas context that writes down what is drawn on it. */
 function recorder() {
@@ -32,8 +32,9 @@ test('draws rectangles, lines, text and images in order, each with its own setti
     { kind: 'text', text: '1st', x: 5, y: 6, font: 'italic 900 20px "Barlow Condensed", sans-serif', color: '#444444', align: 'center', spacing: 2 },
     { kind: 'image', src: '/a.webp', x: 1, y: 2, w: 3, h: 4, clip: { x: 0, y: 0, w: 2, h: 2 }, shadow: 10 },
     { kind: 'image', src: '/missing.webp', x: 1, y: 2, w: 3, h: 4, shadow: 0 },
+    { kind: 'image', src: '/a.webp', x: 5, y: 6, w: 7, h: 8, shadow: 0, grade: '#a78bfa' },
   ];
-  draw(ctx, ops, new Map([['/a.webp', image]]));
+  draw(ctx, ops, new Map([['/a.webp', image], [gradedKey('/a.webp', '#a78bfa'), image]]));
 
   expect(calls).toEqual([
     'clearRect 0 0 1920 1080',
@@ -43,8 +44,9 @@ test('draws rectangles, lines, text and images in order, each with its own setti
     'save', 'strokeStyle = #333333', 'lineWidth = 1', 'beginPath', 'moveTo 0 0', 'lineTo 5 5', 'stroke', 'restore',
     'save', 'font = italic 900 20px "Barlow Condensed", sans-serif', 'fillStyle = #444444', 'textAlign = center',
     'textBaseline = alphabetic', 'letterSpacing = 2px', 'fillText 1st 5 6', 'restore',
-    'save', 'beginPath', 'rect 0 0 2 2', 'clip', 'shadowColor = rgba(0, 0, 0, 0.55)', 'shadowBlur = 10', 'shadowOffsetY = 7',
+    'save', 'beginPath', 'rect 0 0 2 2', 'clip', 'shadowColor = rgba(0, 0, 0, 0.6)', 'shadowBlur = 10', 'shadowOffsetY = 7',
     'drawImage image 1 2 3 4', 'restore',
     'save', 'restore',
+    'save', 'drawImage image 5 6 7 8', 'restore',
   ]);
 });

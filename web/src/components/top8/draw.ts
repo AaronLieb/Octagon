@@ -1,4 +1,4 @@
-import { Fill, HEIGHT, Op, WIDTH } from './layout';
+import { Fill, HEIGHT, Op, WIDTH, gradedKey } from './layout';
 
 function fillStyle(ctx: CanvasRenderingContext2D, fill: Fill): string | CanvasGradient {
   if (typeof fill === 'string') return fill;
@@ -46,7 +46,7 @@ export function draw(ctx: CanvasRenderingContext2D, ops: Op[], images: Map<strin
         ctx.fillText(op.text, op.x, op.y);
         break;
       case 'image': {
-        const image = images.get(op.src);
+        const image = images.get(op.grade ? gradedKey(op.src, op.grade) : op.src);
         if (!image) break;
         if (op.clip) {
           ctx.beginPath();
@@ -54,7 +54,7 @@ export function draw(ctx: CanvasRenderingContext2D, ops: Op[], images: Map<strin
           ctx.clip();
         }
         if (op.shadow) {
-          ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
           ctx.shadowBlur = op.shadow;
           ctx.shadowOffsetY = op.shadow * 0.7;
         }

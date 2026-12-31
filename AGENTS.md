@@ -201,7 +201,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Design and UX rules for the web app (users, top tasks, what must stay visible, keys, colour meanings) are in `web/DESIGN.md`. Read it before designing or building a page.
 - Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--live`), never colour codes.
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.
-- The top 8 graphic (`web/src/components/top8`) is drawn on a canvas, not from HTML: `layout.ts` turns `GET /api/results/top8` into drawing operations (pure, tested), `draw.ts` draws them, `paint.ts` loads the fonts (Barlow Condensed, from `@fontsource`) and images first. Its colours are the CSS variables, read when it is drawn.
+- The top 8 graphic (`web/src/components/top8`) is drawn on a canvas, not from HTML: `layout.ts` turns `GET /api/results/top8` into drawing operations (pure, tested), `draw.ts` draws them, `paint.ts` loads the fonts (Barlow Condensed, from `@fontsource`) and images first, and `grade.ts` measures each render (so every main is zoomed to cover the same share of its card) and lights it in its card's colour. Its colours are the CSS variables, read when it is drawn.
 - `GET /api/results/top8` reads every game of singles and redemption (`results.FetchCharacters`, about 15 requests for a big Octagon), and only once singles is finished. A player with no character reported blocks the download: the dialog names them.
 
 ## Cache

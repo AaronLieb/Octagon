@@ -24,6 +24,15 @@ export interface Palette {
 export interface Rect { x: number; y: number; w: number; h: number }
 export interface Size { w: number; h: number }
 
+/** An image's size, and where its picture is within it. */
+export interface Shape extends Size {
+  /** The share of its pixels that aren't see-through. */
+  fill: number;
+  /** The middle of those pixels, from 0 at the left and top to 1. */
+  cx: number;
+  cy: number;
+}
+
 type Stops = [at: number, color: string][];
 export type Fill =
   | string
@@ -34,12 +43,12 @@ export type Op =
   | ({ kind: 'rect'; fill?: Fill; stroke?: string; lineWidth?: number } & Rect)
   | { kind: 'lines'; lines: [number, number, number, number][]; color: string }
   | { kind: 'text'; text: string; x: number; y: number; font: string; color: string; align?: 'center'; spacing?: number }
-  | ({ kind: 'image'; src: string; clip?: Rect; shadow: number } & Rect);
+  | ({ kind: 'image'; src: string; clip?: Rect; shadow: number; grade?: string } & Rect);
 
 export interface Tools {
   palette: Palette;
-  /** An image's own size, if it loaded. */
-  size: (src: string) => Size | undefined;
+  /** An image's shape, if it loaded. */
+  shape: (src: string) => Shape | undefined;
   measure: (text: string, font: string, spacing?: number) => number;
 }
 
@@ -61,17 +70,41 @@ export const font = (weight: 600 | 700 | 800 | 900, size: number) =>
 /** The faces the graphic is drawn in, to load before drawing. */
 export const FONTS = [font(900, 100), font(800, 100), font(700, 100), font(600, 100)];
 
-export const renderOf = (c: Top8Character) => (c.id === RANDOM ? `/characters/${c.id}.webp` : `/renders/${c.id}.webp`);
+export const iconOf = (c: Top8Character) => `/characters/${c.id}.webp`;
+export const renderOf = (c: Top8Character) => (c.id === RANDOM ? iconOf(c) : `/renders/${c.id}.webp`);
 
-/** Every image the graphic draws. */
+/** What an image is kept under once drawn in a colour's light. */
+export const gradedKey = (src: string, grade: string) => `${src} ${grade}`;
+
+/** Every image the graphic draws: a main is a render, the others stock icons. */
 export function sources(data: Top8Response): string[] {
-  const players = [...data.top8, ...data.redemption.map(p => ({ ...p, characters: p.characters.slice(0, 1) }))];
-  return [LOGO, ...new Set(players.flatMap(p => p.characters.map(renderOf)))];
+  const mains = [...data.top8, ...data.redemption].flatMap(p => p.characters.slice(0, 1).map(renderOf));
+  const others = data.top8.flatMap(p => p.characters.slice(1).map(iconOf));
+  return [LOGO, ...new Set([...mains, ...others])];
 }
 
 /** A secondary's size beside the main: by its share of the games, between 40% and 62%. */
 export function secondaryScale(games: number, mainGames: number) {
   return Math.max(0.4, Math.min(0.62, Math.sqrt(games / mainGames) * 0.75));
+}
+
+/** The stock icons are 64 px: drawn much bigger, they blur. */
+const ICON = 128;
+
+/** Random's stock icon, the one main that isn't a render, blurs if drawn much bigger. */
+const MAX_SCALE = 2.5;
+
+/**
+ * Where a render goes in a box so that every character reads as the same size: its
+ * picture covers the same share of the box whatever the render's own outline, and
+ * what overflows is cut off, at the sides and at the feet but never at the head.
+ */
+export function zoom(shape: Shape, box: Rect, floor: number, cover: number): Rect {
+  const area = shape.w * shape.h * shape.fill;
+  const k = Math.min(Math.sqrt((box.w * box.h * cover) / area), (box.h * 1.45) / shape.h, (box.w * 2.1) / shape.w, MAX_SCALE);
+  const w = shape.w * k, h = shape.h * k;
+  const x = w <= box.w ? box.x + (box.w - w) / 2 : Math.min(box.x, Math.max(box.x + box.w - w, box.x + box.w / 2 - shape.cx * w));
+  return { x, y: Math.max(box.y + 8, floor - h), w, h };
 }
 
 /** The tournament's day where it was held, like "October 5, 2026". */
@@ -106,29 +139,22 @@ function nameOps(p: Top8Player, box: Rect, size: number, min: number, colors: { 
   return { ops, size: s, text };
 }
 
-/** A player's characters in a card's art: the main biggest, the others in front of it at the bottom right. */
-function artOps(p: Top8Player, art: Rect, t: Tools): Op[] {
-  const [main, ...others] = p.characters.map(c => ({ ...c, src: renderOf(c), size: t.size(renderOf(c)) }));
+/** A player's other characters, as stock icons down the card's top right, the more played the bigger. */
+function secondaryOps(p: Top8Player, card: Rect, color: string, t: Tools): Op[] {
+  const [main, ...others] = p.characters;
   const ops: Op[] = [];
-  if (main?.size) {
-    const k = Math.min((art.w * (others.length ? 0.9 : 0.96)) / main.size.w, (art.h * 1.15) / main.size.h);
-    const w = main.size.w * k, h = main.size.h * k;
-    const left = others.length ? Math.max(-art.w * 0.04, (art.w * 0.84 - w) / 2) : (art.w - w) / 2;
-    // Heads stay in the card: a tall render is cut at the feet, a short one stands on the name.
-    const top = h > art.h ? 6 : art.h - h;
-    ops.push({ kind: 'image', src: main.src, x: art.x + left, y: art.y + top, w, h, clip: art, shadow: 14 });
-  }
-  let right = art.x + art.w - 6;
-  const secondaries: Op[] = [];
+  let y = card.y + 12;
   for (const c of others) {
-    if (!c.size) continue;
-    const s = secondaryScale(c.games, main.games);
-    const k = Math.min((art.h * s * 0.8) / c.size.h, (art.w * s * 0.95) / c.size.w);
-    const w = c.size.w * k, h = c.size.h * k;
-    secondaries.unshift({ kind: 'image', src: c.src, x: right - w, y: art.y + art.h - h, w, h, clip: art, shadow: 10 });
-    right -= w * 0.7;
+    if (!t.shape(iconOf(c))) continue;
+    const size = Math.round(ICON * secondaryScale(c.games, main.games));
+    const x = card.x + card.w - 12 - size;
+    ops.push(
+      { kind: 'rect', x, y, w: size, h: size, fill: alpha(t.palette.bg, 0.72), stroke: alpha(color, 0.7), lineWidth: 2 },
+      { kind: 'image', src: iconOf(c), x: x + 5, y: y + 5, w: size - 10, h: size - 10, shadow: 0 },
+    );
+    y += size + 8;
   }
-  return [...ops, ...secondaries];
+  return ops;
 }
 
 function cardOps(p: Top8Player, card: Rect, barH: number, t: Tools): Op[] {
@@ -136,19 +162,37 @@ function cardOps(p: Top8Player, card: Rect, barH: number, t: Tools): Op[] {
   const color = p.placement === 1 ? c.gold : c.accent;
   const bar = { x: card.x, y: card.y + card.h - barH, w: card.w, h: barH };
   const placeSize = barH * 0.62, placeW = placeSize * 1.9, tagSize = Math.round(barH * 0.66);
-  return [
+  const main = p.characters[0];
+  const shape = main && t.shape(renderOf(main));
+  const ops: Op[] = [
     {
       kind: 'rect', ...card,
       fill: { from: [0, card.y], to: [0, card.y + card.h], stops: [[0, alpha(color, 0.22)], [0.6, alpha(c.bgTertiary, 0.55)], [1, alpha(c.bg, 0.2)]] },
     },
+    {
+      kind: 'rect', ...card,
+      fill: { center: [card.x + card.w / 2, card.y + card.h * 0.42], radius: card.w * 0.75, stops: [[0, alpha(color, 0.26)], [1, alpha(color, 0)]] },
+    },
     { kind: 'text', text: String(p.placement), x: card.x + 10, y: card.y + card.h * 0.4, font: font(900, card.h * 0.5), color: alpha(c.text, 0.08) },
-    ...artOps(p, { x: card.x, y: card.y + 10, w: card.w, h: card.h - barH - 10 }, t),
+  ];
+  if (shape) {
+    // The name lies over the render's feet.
+    ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, card, bar.y + barH * 0.4, 0.4), clip: card, shadow: 18, grade: color });
+  }
+  const shade = card.h * 0.36;
+  ops.push(
+    {
+      kind: 'rect', x: card.x, y: bar.y - shade, w: card.w, h: shade,
+      fill: { from: [0, bar.y - shade], to: [0, bar.y], stops: [[0, alpha(c.bg, 0)], [1, alpha(c.bg, 0.8)]] },
+    },
+    ...secondaryOps(p, card, color, t),
     { kind: 'rect', ...bar, fill: c.text },
     { kind: 'rect', ...bar, w: placeW, fill: color },
     { kind: 'text', text: ordinal(p.placement), x: bar.x + placeW / 2, y: bar.y + barH / 2 + placeSize * 0.35, font: font(900, placeSize), color: c.onAccent, align: 'center' },
     ...nameOps(p, { ...bar, x: bar.x + placeW + 12, w: bar.w - placeW - 24 }, tagSize, 24, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
     { kind: 'rect', ...card, stroke: p.placement === 1 ? c.gold : alpha(c.accent, 0.3), lineWidth: 2 },
-  ];
+  );
+  return ops;
 }
 
 const SIDE = 440;
@@ -199,7 +243,7 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
   );
 
   if (data.redemption.length > 0) {
-    const CHIP = 64, GAP = 10;
+    const CHIP = 80, GAP = 10;
     const top = HEIGHT - PAD + 2 - data.redemption.length * (CHIP + GAP);
     const heading = t.measure('REDEMPTION', font(900, 38), 1);
     ops.push(
@@ -209,19 +253,16 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
     data.redemption.forEach((p, i) => {
       const y = top + GAP + i * (CHIP + GAP);
       const main = p.characters[0];
-      const size = main && t.size(renderOf(main));
+      const shape = main && t.shape(renderOf(main));
+      const icon = { x: PAD + inner - CHIP, y, w: CHIP, h: CHIP };
       ops.push(
         { kind: 'rect', x: PAD, y, w: inner, h: CHIP, fill: c.text },
-        { kind: 'rect', x: PAD, y, w: 74, h: CHIP, fill: c.redemption },
-        { kind: 'text', text: ordinal(p.placement), x: PAD + 37, y: y + CHIP / 2 + 12, font: font(900, 34), color: c.onAccent, align: 'center' },
-        ...nameOps(p, { x: PAD + 86, y, w: inner - 86 - CHIP - 10, h: CHIP }, 34, 20, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
-        { kind: 'rect', x: PAD + inner - CHIP, y, w: CHIP, h: CHIP, fill: c.bgTertiary },
+        { kind: 'rect', x: PAD, y, w: 84, h: CHIP, fill: c.redemption },
+        { kind: 'text', text: ordinal(p.placement), x: PAD + 42, y: y + CHIP / 2 + 14, font: font(900, 40), color: c.onAccent, align: 'center' },
+        ...nameOps(p, { x: PAD + 98, y, w: inner - 98 - CHIP - 10, h: CHIP }, 38, 20, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
+        { kind: 'rect', ...icon, fill: { from: [0, y], to: [0, y + CHIP], stops: [[0, mix(c.bgTertiary, c.redemption, 0.25)], [1, c.bg]] } },
       );
-      if (main && size) {
-        const k = Math.min((CHIP - 4) / size.w, (CHIP - 4) / size.h);
-        const w = size.w * k, h = size.h * k;
-        ops.push({ kind: 'image', src: renderOf(main), x: PAD + inner - CHIP / 2 - w / 2, y: y + CHIP - h, w, h, shadow: 0 });
-      }
+      if (shape) ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, icon, y + CHIP * 1.4, 1.15), clip: icon, shadow: 0, grade: c.redemption });
     });
   }
   return ops;

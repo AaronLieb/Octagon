@@ -1,6 +1,7 @@
 import { Top8Response } from '../../types';
 import { draw } from './draw';
-import { FONTS, Palette, layout, sources } from './layout';
+import { grade, shapeOf } from './grade';
+import { FONTS, Palette, Shape, gradedKey, layout, sources } from './layout';
 
 const VARIABLES: Record<keyof Palette, string> = {
   bg: '--bg-primary',
@@ -35,15 +36,24 @@ export async function paint(canvas: HTMLCanvasElement, data: Top8Response) {
   // The canvas draws a fallback font, without saying so, for a face that hasn't loaded.
   await Promise.all(FONTS.map(face => document.fonts.load(face)));
   const loaded = await Promise.all(sources(data).map(loadImage));
-  const images = new Map(loaded.filter(found => found !== null));
+  const images = new Map<string, CanvasImageSource>();
+  const shapes = new Map<string, Shape>();
+  for (const [src, image] of loaded.filter(found => found !== null)) {
+    images.set(src, image);
+    shapes.set(src, shapeOf(image));
+  }
   const measure = (text: string, face: string, spacing = 0) => {
     ctx.font = face;
     ctx.letterSpacing = `${spacing}px`;
     return ctx.measureText(text).width;
   };
-  const size = (src: string) => {
-    const image = images.get(src);
-    return image && { w: image.naturalWidth, h: image.naturalHeight };
-  };
-  draw(ctx, layout(data, { palette: readPalette(), size, measure }), images);
+  const palette = readPalette();
+  const ops = layout(data, { palette, shape: src => shapes.get(src), measure });
+  for (const op of ops) {
+    const image = images.get(op.kind === 'image' ? op.src : '');
+    if (op.kind !== 'image' || !op.grade || !(image instanceof HTMLImageElement)) continue;
+    const key = gradedKey(op.src, op.grade);
+    if (!images.has(key)) images.set(key, grade(image, op.grade, palette.bg));
+  }
+  draw(ctx, ops, images);
 }

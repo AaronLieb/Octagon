@@ -1,5 +1,5 @@
 import { Top8Player, Top8Response } from '../../types';
-import { HEIGHT, Op, Palette, Tools, WIDTH, alpha, cards, dateText, layout, mix, secondaryScale, sources, withoutCharacters } from './layout';
+import { HEIGHT, Op, Palette, Shape, Tools, WIDTH, alpha, cards, dateText, gradedKey, layout, mix, secondaryScale, sources, withoutCharacters, zoom } from './layout';
 
 const palette: Palette = {
   bg: '#000000', bgTertiary: '#222222', text: '#ffffff', textSecondary: '#aaaaaa',
@@ -8,7 +8,9 @@ const palette: Palette = {
 
 /** Every character is 0.36 of its font size wide, about Barlow Condensed's. */
 const measure = (text: string, font: string) => text.length * Number(/(\d+(\.\d+)?)px/.exec(font)![1]) * 0.36;
-const tools = (sizes: Record<string, { w: number; h: number }> = {}): Tools => ({ palette, measure, size: src => sizes[src] });
+const tools = (shapes: Record<string, Shape> = {}): Tools => ({ palette, measure, shape: src => shapes[src] });
+/** An image whose picture fills `fill` of it, around its middle unless said. */
+const shape = (w: number, h: number, fill = 0.5, cx = 0.5): Shape => ({ w, h, fill, cx, cy: 0.5 });
 
 const player = (placement: number, tag: string, characters: [number, number][] = [[1302, 5]], sponsor?: string): Top8Player => ({
   id: tag, placement, tag, sponsor, characters: characters.map(([id, games]) => ({ id, games })),
@@ -110,61 +112,112 @@ test('a secondary is sized by its share of the games, between 40% and 62% of the
   expect(secondaryScale(6, 10)).toBeGreaterThan(secondaryScale(3, 10));
 });
 
-test('a player’s main is drawn biggest, and the others smaller in front, by games played', () => {
-  const sizes = { '/renders/1.webp': { w: 400, h: 700 }, '/renders/2.webp': { w: 400, h: 700 }, '/renders/3.webp': { w: 400, h: 700 } };
-  const ops = layout(data({ top8: [player(1, 'Ann', [[1, 14], [2, 6], [3, 2]])] }), tools(sizes));
-  const [box] = cards(1);
-  const drawn = images(ops).filter(op => op.src.startsWith('/renders/'));
-  // Drawn back to front: the main, then the least played, then the second most.
-  expect(drawn.map(op => op.src)).toEqual(['/renders/1.webp', '/renders/3.webp', '/renders/2.webp']);
-  const [main, third, second] = drawn;
-  expect(main.h).toBeGreaterThan(second.h);
-  expect(second.h).toBeGreaterThan(third.h);
-  expect(second.h / third.h).toBeCloseTo(secondaryScale(6, 14) / secondaryScale(2, 14), 5);
-  const art = { top: box.y + 10, bottom: box.y + box.h - 70 };
-  for (const op of drawn) {
-    expect(op.clip).toEqual({ x: box.x, y: art.top, w: box.w, h: art.bottom - art.top });
-    expect(op.w / op.h).toBeCloseTo(400 / 700, 5);
-  }
-  // A tall main is cut at the feet; the others stand on the name bar, at the right.
-  expect(main.y).toBe(art.top + 6);
-  expect(main.y + main.h).toBeGreaterThan(art.bottom);
-  expect(second.y + second.h).toBe(art.bottom);
-  expect(second.x + second.w).toBe(box.x + box.w - 6);
-  expect(third.x + third.w).toBeLessThan(second.x + second.w);
+test('every main covers the same share of its card, whatever its render’s outline', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const covered = (sh: Shape) => {
+    const r = zoom(sh, box, 480, 0.4);
+    return r.w * r.h * sh.fill;
+  };
+  // A wide render with empty corners, a compact one and a small one.
+  expect(covered(shape(768, 500, 0.3))).toBeCloseTo(300 * 500 * 0.4, 5);
+  expect(covered(shape(600, 600, 0.75))).toBeCloseTo(300 * 500 * 0.4, 5);
+  expect(covered(shape(256, 300, 0.6))).toBeCloseTo(300 * 500 * 0.4, 5);
 });
 
-test('a short, wide main stands on the name bar, centred', () => {
-  const ops = layout(data({ top8: [player(1, 'Ann', [[1, 3]])] }), tools({ '/renders/1.webp': { w: 700, h: 300 } }));
-  const [box] = cards(1);
-  const [main] = images(ops).filter(op => op.src === '/renders/1.webp');
-  expect(main.y + main.h).toBe(box.y + box.h - 70);
-  expect(main.x + main.w / 2).toBeCloseTo(box.x + box.w / 2, 5);
-  expect(main.w).toBeCloseTo(box.w * 0.96, 5);
+test('a wide render is cut at the sides, around the middle of its picture', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const middle = zoom(shape(768, 500, 0.3), box, 480, 0.4);
+  expect(middle.w).toBeGreaterThan(box.w);
+  expect(middle.x + middle.w / 2).toBeCloseTo(box.x + box.w / 2, 5);
+  expect(middle.w / middle.h).toBeCloseTo(768 / 500, 5);
+
+  const left = zoom(shape(768, 500, 0.3, 0.3), box, 480, 0.4);
+  expect(left.x + 0.3 * left.w).toBeCloseTo(box.x + box.w / 2, 5);
+  // The picture is never pulled so far that the card shows past its edge.
+  expect(zoom(shape(768, 500, 0.3, 0.05), box, 480, 0.4).x).toBe(box.x);
+  expect(zoom(shape(768, 500, 0.3, 0.95), box, 480, 0.4).x + middle.w).toBeCloseTo(box.x + box.w, 5);
+});
+
+test('a tall render is cut at the feet, never the head, and a short one stands on the floor', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const tall = zoom(shape(250, 768, 0.3), box, 480, 0.4);
+  expect(tall.y).toBe(box.y + 8);
+  expect(tall.y + tall.h).toBeGreaterThan(box.y + box.h);
+  expect(tall.h).toBeLessThanOrEqual(box.h * 1.45 + 0.001);
+  expect(tall.x + tall.w / 2).toBeCloseTo(box.x + box.w / 2, 5);
+
+  const short = zoom(shape(500, 400, 0.9), box, 480, 0.4);
+  expect(short.y + short.h).toBeCloseTo(480, 5);
+  expect(short.w).toBeLessThanOrEqual(box.w);
+});
+
+test('a small picture is never drawn over two and a half times its size', () => {
+  const r = zoom(shape(64, 64, 0.6), { x: 0, y: 0, w: 333, h: 540 }, 500, 0.4);
+  expect([r.w, r.h]).toEqual([160, 160]);
+});
+
+test('a card’s main is a render in the card’s light, behind the name, and the others are stock icons, the more played the bigger', () => {
+  const shapes = { '/renders/1.webp': shape(400, 700), '/characters/2.webp': shape(64, 64), '/characters/3.webp': shape(64, 64) };
+  const d = data({ top8: [player(1, 'Ann', [[1, 14], [2, 6], [3, 2]]), player(2, 'Bo', [[1, 5]])] });
+  const ops = layout(d, tools(shapes));
+  const [box, second] = cards(2);
+  const bar = box.y + box.h - 70;
+
+  const mains = images(ops).filter(op => op.src === '/renders/1.webp');
+  expect(mains.map(op => op.grade)).toEqual([palette.gold, palette.accent]);
+  expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1.webp'], box, bar + 28, 0.4) });
+  expect(mains[0].y + mains[0].h).toBeGreaterThan(bar);
+  expect(mains[1].clip).toEqual(second);
+  const nameBar = ops.findIndex(op => op.kind === 'rect' && op.fill === palette.text && op.y === bar);
+  expect(ops.indexOf(mains[0])).toBeLessThan(nameBar);
+
+  const icons = images(ops).filter(op => op.src.startsWith('/characters/'));
+  expect(icons.map(op => op.src)).toEqual(['/characters/2.webp', '/characters/3.webp']);
+  expect(icons.every(op => op.grade === undefined && op.w === op.h)).toBe(true);
+  const [more, less] = icons;
+  expect(more.w).toBe(Math.round(128 * secondaryScale(6, 14)) - 10);
+  expect(less.w).toBe(Math.round(128 * secondaryScale(2, 14)) - 10);
+  expect(more.w).toBeGreaterThan(less.w);
+  // Never much over the icons' own 64 px, down the top right corner.
+  expect(more.w).toBeLessThanOrEqual(72);
+  expect(more.x + more.w).toBe(box.x + box.w - 17);
+  expect(less.x + less.w).toBe(box.x + box.w - 17);
+  expect(less.y).toBeGreaterThan(more.y + more.h);
+  expect(less.y + less.h).toBeLessThan(bar);
 });
 
 test('Random is drawn from its stock icon, and an image that didn’t load is left out', () => {
   const d = data({ top8: [player(1, 'Ann', [[1746, 3], [1302, 1]])] });
-  expect(sources(d)).toEqual(['/octagon-logo.png', '/characters/1746.webp', '/renders/1302.webp']);
-  const ops = layout(d, tools({ '/characters/1746.webp': { w: 64, h: 64 } }));
+  expect(sources(d)).toEqual(['/octagon-logo.png', '/characters/1746.webp', '/characters/1302.webp']);
+  const ops = layout(d, tools({ '/characters/1746.webp': shape(64, 64) }));
   expect(images(ops).map(op => op.src)).toEqual(['/characters/1746.webp', '/octagon-logo.png']);
+});
+
+test('an image drawn in a colour’s light is kept apart from the plain one', () => {
+  expect(gradedKey('/renders/1.webp', '#a78bfa')).not.toBe(gradedKey('/renders/1.webp', '#fbbf24'));
+  expect(gradedKey('/renders/1.webp', '#a78bfa')).not.toBe('/renders/1.webp');
 });
 
 test('redemption’s top 3 are listed in the sidebar with their mains', () => {
   const redemption = [player(1, 'Mossy', [[1338, 4], [1295, 1]]), player(2, 'Pete', [[1315, 2]], 'KEXP'), player(3, 'Troll', [[1406, 2]])];
   const d = data({ redemption });
   expect(sources(d)).toEqual(['/octagon-logo.png', '/renders/1302.webp', '/renders/1338.webp', '/renders/1315.webp', '/renders/1406.webp']);
-  const ops = layout(d, tools({ '/renders/1338.webp': { w: 300, h: 600 } }));
-  expect(text(ops, 'REDEMPTION')?.color).toBe(palette.redemption);
+  const ops = layout(d, tools({ '/renders/1338.webp': shape(300, 600) }));
+  const heading = text(ops, 'REDEMPTION')!;
+  expect(heading.color).toBe(palette.redemption);
+  // Clear of the entrants above it.
+  expect(heading.y - 38).toBeGreaterThan(702);
   const names = ['Mossy', 'Pete', 'Troll'].map(name => text(ops, name)!);
   expect(names.every(op => op.x < 440)).toBe(true);
-  expect(names[0].y).toBeLessThan(names[1].y);
-  expect(names[1].y).toBeLessThan(names[2].y);
+  expect(names[1].y - names[0].y).toBe(90);
+  expect(names[2].y - names[1].y).toBe(90);
   expect(names[2].y).toBeLessThan(HEIGHT - 36);
   expect(text(ops, 'KEXP')).toBeTruthy();
   const [icon] = images(ops).filter(op => op.src === '/renders/1338.webp');
-  expect(icon.h).toBe(60);
-  expect(icon.x + icon.w).toBeLessThanOrEqual(440 - 36);
+  expect(icon.grade).toBe(palette.redemption);
+  expect(icon.clip).toMatchObject({ w: 80, h: 80, x: 440 - 36 - 80 });
+  expect(icon.h).toBeCloseTo(80 * 1.45, 5);
+  expect(icon.y).toBe(icon.clip!.y + 8);
 });
 
 test('players with no characters reported are the ones the graphic can’t show', () => {
