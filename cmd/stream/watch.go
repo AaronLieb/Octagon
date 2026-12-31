@@ -21,7 +21,7 @@ func WatchCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "watch",
 		Usage:     "Watch the game in OBS and report the stream's sets",
-		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--local] [--no-replays]",
+		UsageText: "octagon stream watch --source \"Game Capture\" [--stream name] [--local] [--no-replays] [--no-camera]",
 		Description: `Reads each player's percent and stocks from the game source in OBS, and
 reports each game of the set on the stream to start.gg as it ends, then the
 set. A game is won on a last KO, or when the clock runs out (--timer), by
@@ -42,6 +42,12 @@ rise in percent, and when the set is reported they play on the Replays
 scene that octagon stream setup makes, under a big REPLAY plate, before
 switching back. Without that scene, or with --no-replays, no clips are saved.
 
+About 5 seconds after a game that doesn't end the set, OBS goes from the game
+scene (--game-scene) to the players' camera (--camera-scene), and back as the
+next game starts. It switches only between those two: on any other scene, OBS
+is left alone. After a game the watcher can't call, it stays on the game.
+--no-camera turns this off.
+
 Needs OBS's WebSocket server (OBS_WS_ADDR, OBS_WS_PASS) and the Octagon API
 (OCTAGON_API, like https://user:password@octagon.beer; default
 http://localhost:8080). With --local it reports to the Octagon API running on
@@ -53,6 +59,9 @@ this computer (./start-dev.sh, on PORT or 8080) whatever OCTAGON_API says.`,
 			&cli.StringFlag{Name: "replay-scene", Value: obs.ReplayScene, Usage: "OBS scene to play replays on"},
 			&cli.StringFlag{Name: "replay-media", Value: obs.ReplayMedia, Usage: "media source on the replay scene to play them in"},
 			&cli.BoolFlag{Name: "no-replays", Usage: "save and play no clips"},
+			&cli.StringFlag{Name: "game-scene", Value: obs.GameScene, Usage: "OBS scene showing the game"},
+			&cli.StringFlag{Name: "camera-scene", Value: obs.CameraScene, Usage: "OBS scene showing the players, for between games"},
+			&cli.BoolFlag{Name: "no-camera", Usage: "don't switch to the players between games"},
 			&cli.FloatFlag{Name: "fps", Aliases: []string{"f"}, Value: 5, Usage: "screenshots a second"},
 			&cli.IntFlag{Name: "width", Aliases: []string{"w"}, Value: 960, Usage: "width screenshots are taken at"},
 			&cli.DurationFlag{Name: "timer", Value: 7 * time.Minute, Usage: "the game clock of the ruleset: when it runs out, more stocks wins, then lower percent (0: leave timeouts to a TO)"},
@@ -90,6 +99,14 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 		}
 	}
 
+	var switcher watcher.Scenes
+	if !cmd.Bool("no-camera") {
+		switcher, err = pickScenes(cmd.String("game-scene"), cmd.String("camera-scene"), obs.HasScene)
+		if err != nil {
+			return err
+		}
+	}
+
 	base := apiBase(cmd.Bool("local"))
 	client, err := watcher.NewClient(base, cmd.String("tournament"))
 	if err != nil {
@@ -107,6 +124,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 
 	log.Info("Watching", "source", source, "tournament", cmd.String("tournament"), "stream", stream.Name, "replays", scene != "")
 	session := watcher.NewSession(api, clipper, stream.ID)
+	session.UseScenes(switcher)
 	tracker := watcher.Tracker{Timer: cmd.Duration("timer")}
 	every := time.Duration(float64(time.Second) / cmd.Float("fps"))
 	tick := time.NewTicker(every)

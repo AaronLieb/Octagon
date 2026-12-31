@@ -30,6 +30,10 @@ const (
 	afterGame   = 2 * time.Second
 	statusEvery = 2 * time.Second
 	retryEvery  = 10 * time.Second
+	// cameraAfter counts from when the HUD went, goneAfter before the
+	// tracker calls the game.
+	cameraAfter = 5 * time.Second
+	sceneRetry  = 2 * time.Second
 )
 
 // Set is a set on the watcher's stream.
@@ -80,6 +84,21 @@ type Clipper interface {
 	Play(clips []Clip) error
 	Delete(file string) error
 }
+
+// Scenes switches the stream between the game and the players' camera. Each
+// method leaves a scene a TO picked alone.
+type Scenes interface {
+	ShowCamera() error
+	ShowGame() error
+}
+
+type shot int
+
+const (
+	noShot shot = iota
+	cameraShot
+	gameShot
+)
 
 // Clip is a saved moment of a set.
 type Clip struct {
@@ -157,6 +176,10 @@ type Session struct {
 	replay    sync.Mutex // held while replays play
 	replaying bool       // guarded by mu
 
+	scenes  Scenes // nil to leave the scenes alone
+	shot    shot   // the switch still to make
+	shotDue time.Time
+
 	lastStatus, lastTry time.Time
 }
 
@@ -164,6 +187,9 @@ type Session struct {
 func NewSession(api Octagon, clipper Clipper, streamID int) *Session {
 	return &Session{api: api, clipper: clipper, streamID: streamID, autoPlay: autoPlay}
 }
+
+// UseScenes shows the players' camera between the games of a set.
+func (s *Session) UseScenes(scenes Scenes) { s.scenes = scenes }
 
 // Seen takes each side's percent, left then right, for the stream page.
 // A rise in the percent of a combo's victim, while its clip is due, means
@@ -183,6 +209,8 @@ func (s *Session) Handle(ctx context.Context, events []Event) {
 		switch e.Kind {
 		case GameStarted:
 			s.playing, s.started, s.stocks, s.fighters = true, e.At, [2]int{e.Stocks, e.Stocks}, e.Characters
+			s.switchTo(gameShot, e.At)
+			s.switchScene(e.At) // first, as the API can be slow
 			s.adopt(ctx)
 		case StockLost:
 			s.stocks[e.Side] = e.Stocks
@@ -299,6 +327,41 @@ func (s *Session) won(ctx context.Context, e Event) {
 	s.games = append(s.games, s.watched(len(s.games)))
 	log.Info("Game won", "set", s.set.ID, "entrant", s.games[len(s.games)-1].Winner, "stocks", left, "onTime", e.OnTime, "games", s.winners())
 	s.save(ctx, e.At)
+	if !s.done && !s.over() {
+		s.switchTo(cameraShot, e.At.Add(cameraAfter-goneAfter))
+	}
+}
+
+func (s *Session) switchTo(to shot, due time.Time) {
+	if s.scenes != nil {
+		s.shot, s.shotDue = to, due
+	}
+}
+
+// switchScene makes the switch that is due. Replays go back to the scene they
+// came from when they end, so it waits for them.
+func (s *Session) switchScene(now time.Time) {
+	if s.shot == noShot || now.Before(s.shotDue) {
+		return
+	}
+	if s.shot == cameraShot && (s.done || s.over()) {
+		s.shot = noShot // a TO ended the set since
+		return
+	}
+	if !s.replay.TryLock() {
+		return
+	}
+	defer s.replay.Unlock()
+	show := s.scenes.ShowGame
+	if s.shot == cameraShot {
+		show = s.scenes.ShowCamera
+	}
+	if err := show(); err != nil {
+		log.Warn("Couldn't switch scenes; will try again: or switch in OBS", "err", err)
+		s.shotDue = now.Add(sceneRetry)
+		return
+	}
+	s.shot = noShot
 }
 
 func (s *Session) entrant(side int) int {
@@ -609,7 +672,7 @@ func cutAfter(from, until, saved time.Time) time.Duration {
 	return saved.Sub(until)
 }
 
-// Tick saves due clips, retries saves and sends the status.
+// Tick saves due clips, retries saves, switches scenes and sends the status.
 func (s *Session) Tick(ctx context.Context, now time.Time) {
 	s.mu.Lock()
 	due, next := !s.clipDue.IsZero() && !now.Before(s.clipDue), s.next
@@ -629,6 +692,7 @@ func (s *Session) Tick(ctx context.Context, now time.Time) {
 	if s.pending && now.Sub(s.lastTry) >= retryEvery {
 		s.save(ctx, now)
 	}
+	s.switchScene(now)
 
 	if now.Sub(s.lastStatus) >= statusEvery {
 		s.lastStatus = now

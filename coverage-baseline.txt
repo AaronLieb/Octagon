@@ -18,7 +18,7 @@ cmd/internal/cliutil 93.3
 cmd/login 22.2
 cmd/rating 42.9
 cmd/report 70.2
-cmd/stream 43.5
+cmd/stream 44.4
 config 71.6
 conflicts 96.6
 hud 84.7
