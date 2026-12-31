@@ -79,8 +79,8 @@ export const font: Type = (weight, size) => `italic ${upright(weight, size)}`;
 /** The faces the graphic is drawn in, to load before drawing. */
 export const FONTS = [font(900, 100), font(800, 100), font(700, 100), upright(900, 100), upright(800, 100), upright(700, 100), upright(600, 100)];
 
-export const iconOf = (c: Top8Character) => `/characters/${c.id}.webp`;
-export const renderOf = (c: Top8Character) => (c.id === RANDOM ? iconOf(c) : `/renders/${c.id}.webp`);
+export const iconOf = (c: Top8Character) => (c.id === RANDOM ? `/characters/${c.id}.webp` : `/characters/${c.id}/1.webp`);
+export const renderOf = (c: Top8Character) => (c.id === RANDOM ? iconOf(c) : `/renders/${c.id}/1.webp`);
 
 /** What an image is kept under once drawn in a colour's light. */
 export const gradedKey = (src: string, grade: string) => `${src} ${grade}`;

@@ -10,7 +10,7 @@ export interface Face {
 const face = (x: number, y: number, size: number, span?: number): Face => ({ x, y, size, span });
 
 /**
- * Every render's face, read off the render by eye, by character id. Two characters in
+ * Every character's face in its first costume's render, read off by eye, by character id. Two characters in
  * one render have one face around both (Ice Climbers, Duck Hunt), or, where each face
  * is small, one face's size and the span of both (Pyra and Mythra).
  */
@@ -72,7 +72,7 @@ export const FACES: Record<number, Face> = {
   1333: face(0.42, 0.32, 0.38),
   1334: face(0.33, 0.3, 0.38),
   1335: face(0.47, 0.28, 0.38),
-  1336: face(0.6, 0.1, 0.11),
+  1336: face(0.63, 0.1, 0.11),
   1337: face(0.53, 0.22, 0.2),
   1338: face(0.65, 0.22, 0.3),
   1339: face(0.62, 0.25, 0.25),

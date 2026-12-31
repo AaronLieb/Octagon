@@ -51,7 +51,7 @@ web/             React + TypeScript frontend (Vite, Vitest); see web/package.jso
   e2e/           end-to-end tests (Playwright), run by scripts/e2e.sh
 tools/           Python: hud/ trains hud's networks (see its README), obs/ draws replay assets,
                  smash_percentage_extractor/ crops percents from videos,
-                 renders/ downloads the characters' full-body renders
+                 renders/ downloads the characters' full-body renders and stock icons, in every costume
 ```
 
 ## Setup
@@ -228,7 +228,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - A player has at most one rating bias (`config.SaveBias` replaces it), measured in placement groups, applied by `seeding.applyBiases`.
 - Side brackets are every event other than singles and redemption (`tournament.SideEvents`). Each costs a request per refresh.
 - Redemption is offered to start only with `tournament.MinRedemptionEntrants` entrants.
-- Adding a character to `characters.Characters` needs its 64x64 stock icon at `web/public/characters/<id>.webp`, and its full-body render at `web/public/renders/<id>.webp` (`tools/renders/fetch.py`; Random has none), with its face in `web/src/components/top8/faces.ts`.
+- Adding a character to `characters.Characters` needs its 64x64 stock icon at `web/public/characters/<id>.webp`, and, for each costume 1 to 8, its full-body render at `web/public/renders/<id>/<costume>.webp` and stock icon at `web/public/characters/<id>/<costume>.webp` (`tools/renders/fetch.py`; Random has none), with its face in `web/src/components/top8/faces.ts`.
 - `cmd/attendees add` is broken (the public API can't register players) and only warns; registration goes through `startgg/prod`.
 
 ## Stream watcher

@@ -1,6 +1,6 @@
 import { Top8Player, Top8Response } from '../../types';
 import { HEIGHT, Op, Palette, Shape, Tools, WIDTH, alpha, cards, dateText, gradedKey, layout, mix, secondaryScale, sources, withoutCharacters, zoom } from './layout';
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { FACES } from './faces';
 
 const palette: Palette = {
@@ -284,10 +284,16 @@ test('what is above a face is cut before the face sinks down the card', () => {
   expect(r.y + 0.3 * r.h).toBeCloseTo(box.y + 0.3 * box.h, 5);
 });
 
-test('every render has a face', () => {
-  const renders = readdirSync('public/renders').map(name => Number(name.replace('.webp', ''))).sort();
+test('every character has a render and a stock icon for each of its costumes, and every render a face', () => {
+  const renders = readdirSync('public/renders').map(Number).sort();
   expect(renders.length).toBeGreaterThan(80);
   expect(Object.keys(FACES).map(Number).sort()).toEqual(renders);
+  for (const id of renders) {
+    const count = Array.from({ length: [1311, 1414, 1415].includes(id) ? 1 : 8 }, (_, i) => `${i + 1}.webp`);
+    expect(readdirSync(`public/renders/${id}`).sort()).toEqual(count);
+    expect(readdirSync(`public/characters/${id}`).sort()).toEqual(count);
+    expect(existsSync(`public/characters/${id}.webp`)).toBe(true);
+  }
   for (const { x, y, size } of Object.values(FACES)) {
     expect(Math.min(x, y, size)).toBeGreaterThan(0);
     expect(Math.max(x, y, size)).toBeLessThan(1);
@@ -319,7 +325,7 @@ test('a small picture is never drawn over two and a half times its size', () => 
 
 test('a placement is a slanted block in the card’s colour that rises out of the name’s bar, over the render', () => {
   const d = data({ top8: [player(1, 'Ann', [[1, 14]], 'SEA'), player(2, 'Bo', [[1, 5]])] });
-  const ops = layout(d, tools({ '/renders/1.webp': shape(400, 700) }));
+  const ops = layout(d, tools({ '/renders/1/1.webp': shape(400, 700) }));
   const [box] = cards(2);
   const bar = box.y + box.h - 70;
   const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly');
@@ -348,15 +354,15 @@ test('a placement is a slanted block in the card’s colour that rises out of th
 });
 
 test('a card’s main is a render in the card’s light, behind the name, and the others are stock icons, the more played the bigger', () => {
-  const shapes = { '/renders/1.webp': shape(400, 700), '/characters/2.webp': shape(64, 64), '/characters/3.webp': shape(64, 64) };
+  const shapes = { '/renders/1/1.webp': shape(400, 700), '/characters/2/1.webp': shape(64, 64), '/characters/3/1.webp': shape(64, 64) };
   const d = data({ top8: [player(1, 'Ann', [[1, 14], [2, 6], [3, 2]]), player(2, 'Bo', [[1, 5]])] });
   const ops = layout(d, tools(shapes));
   const [box, second] = cards(2);
   const bar = box.y + box.h - 70;
 
-  const mains = images(ops).filter(op => op.src === '/renders/1.webp');
+  const mains = images(ops).filter(op => op.src === '/renders/1/1.webp');
   expect(mains.map(op => op.grade)).toEqual([palette.accent, palette.accent]);
-  expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1.webp'], box, box.y + box.h, 0.4) });
+  expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1/1.webp'], box, box.y + box.h, 0.4) });
   expect(mains[0].y + mains[0].h).toBeGreaterThan(bar);
   expect(mains[1].clip).toEqual(second);
   const nameBar = ops.findIndex(op => op.kind === 'rect' && op.fill === alpha(palette.bg, 0.8) && op.y === bar);
@@ -364,7 +370,7 @@ test('a card’s main is a render in the card’s light, behind the name, and th
   expect(text(ops, 'Ann')?.color).toBe(palette.text);
 
   const icons = images(ops).filter(op => op.src.startsWith('/characters/'));
-  expect(icons.map(op => op.src)).toEqual(['/characters/2.webp', '/characters/3.webp']);
+  expect(icons.map(op => op.src)).toEqual(['/characters/2/1.webp', '/characters/3/1.webp']);
   expect(icons.every(op => op.grade === undefined && op.w === op.h)).toBe(true);
   const [more, less] = icons;
   expect(more.w).toBe(Math.round(128 * secondaryScale(6, 14)) - 10);
@@ -380,21 +386,21 @@ test('a card’s main is a render in the card’s light, behind the name, and th
 
 test('Random is drawn from its stock icon, and an image that didn’t load is left out', () => {
   const d = data({ top8: [player(1, 'Ann', [[1746, 3], [1302, 1]])] });
-  expect(sources(d)).toEqual(['/octagon-logo.png', '/characters/1746.webp', '/characters/1302.webp']);
+  expect(sources(d)).toEqual(['/octagon-logo.png', '/characters/1746.webp', '/characters/1302/1.webp']);
   const ops = layout(d, tools({ '/characters/1746.webp': shape(64, 64) }));
   expect(images(ops).map(op => op.src)).toEqual(['/characters/1746.webp', '/octagon-logo.png']);
 });
 
 test('an image drawn in a colour’s light is kept apart from the plain one', () => {
-  expect(gradedKey('/renders/1.webp', '#a78bfa')).not.toBe(gradedKey('/renders/1.webp', '#fbbf24'));
-  expect(gradedKey('/renders/1.webp', '#a78bfa')).not.toBe('/renders/1.webp');
+  expect(gradedKey('/renders/1/1.webp', '#a78bfa')).not.toBe(gradedKey('/renders/1/1.webp', '#fbbf24'));
+  expect(gradedKey('/renders/1/1.webp', '#a78bfa')).not.toBe('/renders/1/1.webp');
 });
 
 test('redemption’s top three are equal rows with their mains’ stock icons, upright', () => {
   const redemption = [player(1, 'Mossy', [[1338, 4], [1295, 1]], 'SEA'), player(2, 'Pete', [[1315, 2]], 'KEXP'), player(3, 'Troll', [[1406, 2]])];
   const d = data({ redemption });
-  expect(sources(d)).toEqual(['/octagon-logo.png', '/renders/1302.webp', '/characters/1338.webp', '/characters/1315.webp', '/characters/1406.webp']);
-  const shapes = Object.fromEntries([1338, 1315, 1295].map(id => [`/characters/${id}.webp`, shape(64, 64)]));
+  expect(sources(d)).toEqual(['/octagon-logo.png', '/renders/1302/1.webp', '/characters/1338/1.webp', '/characters/1315/1.webp', '/characters/1406/1.webp']);
+  const shapes = Object.fromEntries([1338, 1315, 1295].map(id => [`/characters/${id}/1.webp`, shape(64, 64)]));
   const ops = layout(d, tools(shapes));
   const heading = text(ops, 'REDEMPTION')!;
   expect(heading.color).toBe(palette.redemption);
@@ -429,7 +435,7 @@ test('redemption’s top three are equal rows with their mains’ stock icons, u
 
   const icons = images(ops).filter(op => op.src.startsWith('/characters/'));
   // Only mains, and the one whose icon didn't load is left out.
-  expect(icons.map(op => op.src)).toEqual(['/characters/1338.webp', '/characters/1315.webp']);
+  expect(icons.map(op => op.src)).toEqual(['/characters/1338/1.webp', '/characters/1315/1.webp']);
   for (const [i, icon] of icons.entries()) {
     expect(icon).toMatchObject({ w: 72, h: 72, x: 440 - 36 - 72 - 6, y: tops[i] + 6, shadow: 0 });
     expect(icon.grade).toBeUndefined();
