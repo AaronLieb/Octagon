@@ -276,8 +276,7 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 | ok | done, paid, won |
 | warn | needs attention soon (long set, data getting old, unsure watcher) |
 | danger | an error, or an action that removes |
-| live | being played now |
-| stream | on stream |
+| live | the stream: a set on stream, its tag, the Stream page's set and games in play (red) |
 | redemption, side brackets | which event a set or player belongs to |
 | neutral greys | everything else |
 
