@@ -203,7 +203,7 @@ Keys make the computers fast for the top tasks. They are shortcuts to visible co
   - Phones have no keys, so the controls must be enough there.
 - **No key is both a page's and a prefix:** `g` starts navigation everywhere, so no page uses `g` alone.
 - **Typing fields come first:** global single keys (`n`, `/`, `?`, `g`) do nothing while a field has focus.
-- **Shown inline:** a key sits inside the control it triggers (a button, a search box, a section heading), as a `<kbd>` badge that looks the same everywhere, whatever the control's colour.
+- **Shown inline:** a key sits inside the control it triggers (a button, a search box, a section heading), as a `<kbd>` badge.
 - **One layout of keys,** the same on every page where a context repeats (a list of sets behaves the same in Run, Stream and Results).
 
 ### Global
