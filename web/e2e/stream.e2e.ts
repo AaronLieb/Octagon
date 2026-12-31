@@ -21,3 +21,23 @@ test('the Stream page shows the set on stream, and what the watcher sees of it',
   await expect(onStream.getByLabel('test13: 120%')).toBeVisible();
   await expect(onStream.getByText('Game 1 in play')).toBeVisible();
 });
+
+test('a set still waiting on a player can be queued on stream, and taken off', async ({ page }) => {
+  await openOn(page, '/stream');
+  const stream = await (await page.request.get('/api/stream?tournament=octagon')).json();
+  const future = stream.future.find((s: { stream?: unknown; slots: { player?: unknown }[] }) => !s.stream && s.slots.some(slot => slot.player));
+  expect(future).toBeTruthy();
+  const known = future.slots.find((slot: { player?: { name: string } }) => slot.player).player.name;
+
+  const add = page.getByRole('region', { name: 'Add to queue' });
+  await add.getByRole('searchbox').fill(`${known} ${future.round}`);
+  const row = add.getByRole('listitem').filter({ hasText: 'Waiting on players' }).first();
+  await row.getByRole('button', { name: 'Queue' }).click();
+
+  const later = page.getByRole('list', { name: 'Waiting on players' });
+  await expect(later.getByRole('listitem')).toHaveCount(1);
+  await expect(later).toContainText(known);
+  await later.getByRole('button', { name: /^More for / }).click();
+  await page.getByRole('menuitem', { name: 'Take off stream' }).click();
+  await expect(later).toHaveCount(0);
+});

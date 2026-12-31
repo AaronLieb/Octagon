@@ -60,9 +60,13 @@ var wireTypes = []wireType{
 	wt[resetSetRequest]("ResetSetRequest"),
 	wt[startBracketRequest]("StartBracketRequest"),
 	wt[assignStreamRequest]("AssignStreamRequest"),
+	wt[futureStreamRequest]("FutureStreamRequest"),
+	wt[futureStreamResponse]("FutureStreamResponse"),
 
 	wt[wire.StreamResponse]("StreamPage"),
 	wt[wire.EndedSet]("EndedSet"),
+	wt[wire.FutureSet]("FutureSet"),
+	wt[wire.FutureSlot]("FutureSlot"),
 	wt[wire.WatcherStatus]("WatcherStatus"),
 	wt[wire.ClipKind]("ClipKind"),
 	wt[wire.Clip]("Clip"),

@@ -54,7 +54,7 @@ func (h *streamHandler) get(c *gin.Context) {
 		return
 	}
 
-	out := wire.StreamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []wire.Game{}, Queue: []wire.Set{}, Sets: []wire.Set{}, Warning: result.warning}
+	out := wire.StreamResponse{Streams: h.sets.tournamentStreams(ctx, tournamentSlug), Games: []wire.Game{}, Queue: []wire.Set{}, Sets: []wire.Set{}, Future: futureResponses(result.future, result.plans), Warning: result.warning}
 	want, _ := strconv.Atoi(c.Query("stream"))
 	for _, s := range out.Streams {
 		if s.ID == want || out.StreamID == 0 {

@@ -74,7 +74,7 @@ OBS_WS_ADDR=localhost:4455          # stream watcher
 OBS_WS_PASS=
 ```
 
-The config directory (`~/.config/octagon`) also holds the files that must last: players, conflicts, biases, payments, saved Octagons and the start.gg login.
+The config directory (`~/.config/octagon`) also holds the files that must last: players, conflicts, biases, payments, stream plans, saved Octagons and the start.gg login.
 
 ## Commands
 
@@ -165,6 +165,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Edit `.graphql` files and run `go tool genqlient`; never edit `generated.go`. If a documented field is missing from `schema.graphql`, download the schema again.
 - start.gg answers an unknown slug with `null`, not an error; `GetTournamentSlug` turns it into one.
 - Before a bracket starts, set IDs are `preview_…` and can't be reported (`tournament.FetchReportableSets` skips them). After it starts, start.gg takes up to a minute to make the sets.
+- A set still waiting on a player goes on a stream through `tournament.PlanStream`: if start.gg refuses it, the stream is saved in `stream-plans.json` (by full tournament slug) and every sets fetch applies it once both players are in (`tournament.ApplyStreamPlans`). Sets with preview IDs can't be planned: their IDs change when the phase starts.
 - Sets come in call order, not play order. `Set.bestOf` isn't set by TOs: don't use it.
 - `resetSet` takes a set's players out of the sets they went on to. It refuses while one of those has started, unless `resetDependentSets`, which resets them too: the API answers `resets_later_sets` and the TO confirms (`tournament.ResetSet`, `startgg/startggtest/fakeserver/reset_test.go`).
 - A completed set can't be reported again without a reset. A new score with the same winner goes through `updateBracketSet` instead, which keeps later sets; it refuses a new winner.

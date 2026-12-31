@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Stream } from './Stream';
-import { Clip, Set, StreamPage, WatcherStatus } from '../../types';
+import { Clip, FutureSet, Set, StreamPage, WatcherStatus } from '../../types';
 
 const set = (id: number, p1: string, p2: string, extra: Partial<Set> = {}): Set => ({
   id, entrant1: id * 10 + 1, entrant2: id * 10 + 2, state: 1, round: 'Winners Round 2', isRedemption: false,
@@ -20,7 +20,7 @@ const status = ({ clips = [], ...change }: WatcherChange): WatcherStatus => ({
 
 const page = ({ watcher, ...change }: Partial<Omit<StreamPage, 'watcher'>> & { watcher?: WatcherChange | null } = {}): StreamPage => ({
   streams, streamId: 5, current: set(1, 'Alice', 'Bob', { state: 2 }), games: [], swapped: false,
-  queue: [set(2, 'Carol', 'Dan')], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })],
+  queue: [set(2, 'Carol', 'Dan')], sets: [set(3, 'Erin', 'Frank'), set(4, 'Gus', 'Hal', { stream: streams[1] })], future: [],
   watcher: watcher ? status(watcher) : null, ...change,
 });
 
@@ -282,6 +282,41 @@ test('a set on another stream can be moved here', async () => {
   const row = within(add).getByText('Gus vs Hal').closest('li') as HTMLElement;
   expect(within(row).getByText('neturtle')).toBeInTheDocument();
   expect(within(row).getByRole('button', { name: 'Move here' })).toBeInTheDocument();
+});
+
+const waiting = (id: number, extra: Partial<FutureSet> = {}): FutureSet => ({
+  id, round: 'Winners Semi-Final', isRedemption: false,
+  slots: [{ player: { name: 'Ivy', id: 91 } }, { source: 'Winner of Erin vs Frank' }], ...extra,
+});
+
+test('queues a set still waiting on a player', async () => {
+  serve(page({ future: [waiting(8)] }));
+  render(<Stream />);
+  const add = await screen.findByRole('region', { name: 'Add to queue' });
+  await userEvent.type(within(add).getByRole('searchbox'), 'winner of erin');
+  const row = within(add).getByText('Winner of Erin vs Frank').closest('li') as HTMLElement;
+  expect(row).toHaveTextContent('Ivy vs Winner of Erin vs Frank');
+  expect(within(row).getByText('Waiting on players')).toBeInTheDocument();
+  await userEvent.click(within(row).getByRole('button', { name: 'Queue' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/sets/stream/future', body: { tournament: 'octagon', setId: 8, streamId: 5 } });
+});
+
+test('shows sets waiting on players at the end of the queue, and takes them off', async () => {
+  serve(page({ future: [waiting(8, { stream: streams[0], planned: true }), waiting(9, { stream: streams[1] }), waiting(10)] }));
+  render(<Stream />);
+  const queue = await screen.findByRole('region', { name: 'Queue' });
+  expect(within(queue).getByRole('heading')).toHaveTextContent('1 queued, 1 waiting on players');
+  const later = within(queue).getByRole('list', { name: 'Waiting on players' });
+  expect(within(later).getAllByRole('listitem')).toHaveLength(1);
+  expect(later).toHaveTextContent('2Winners Semi-Final');
+  expect(later).toHaveTextContent('Ivy vs Winner of Erin vs Frank');
+  expect(within(later).getByText('Goes on stream once both players are in')).toBeInTheDocument();
+
+  await userEvent.click(within(later).getByRole('button', { name: 'More for Ivy vs Winner of Erin vs Frank' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Take off stream' }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]).toEqual({ path: '/api/sets/stream/future', body: { tournament: 'octagon', setId: 8, streamId: 0 } });
 });
 
 test('picks a stream and remembers it', async () => {

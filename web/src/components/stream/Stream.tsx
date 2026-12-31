@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AssignStreamRequest, BestOfRequest, ClearRequest, Clip, FinishRequest, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
+import { AssignStreamRequest, BestOfRequest, ClearRequest, Clip, FinishRequest, FutureSet, FutureStreamRequest, FutureStreamResponse, PlayRequest, ReplayedRequest, Set, StreamPage, SwapRequest, WatcherStatus } from '../../types';
 import { errorMessage, post } from '../../utils/api';
 import { usePolling } from '../../utils/usePolling';
 import { useTournament } from '../../utils/tournament';
@@ -65,6 +65,12 @@ export function Stream() {
   const putOn = (set: Set, id: number) =>
     act(id ? "Couldn't queue the set" : "Couldn't take the set off stream", () =>
       post('/api/sets/stream', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2, streamId: id } satisfies AssignStreamRequest));
+
+  const putFutureOn = (set: FutureSet, id: number) =>
+    act(id ? "Couldn't queue the set" : "Couldn't take the set off stream", async () => {
+      const answer = await post<FutureStreamResponse>('/api/sets/stream/future', { tournament, setId: set.id, streamId: id } satisfies FutureStreamRequest);
+      if (answer?.planned) notify('info', answer.message);
+    });
 
   const finish = (set: Set) =>
     act("Couldn't finish the set", () => post('/api/stream/finish', { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 } satisfies FinishRequest));
@@ -216,6 +222,9 @@ export function Stream() {
               now={now}
               onQueue={set => putOn(set, stream.id)}
               onRemove={set => putOn(set, 0)}
+              future={value.future}
+              onQueueFuture={set => putFutureOn(set, stream.id)}
+              onRemoveFuture={set => putFutureOn(set, 0)}
             />
           </div>
           <aside className="stream-side">

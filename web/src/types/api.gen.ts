@@ -143,6 +143,17 @@ export interface AssignStreamRequest {
   streamId: number;
 }
 
+export interface FutureStreamRequest {
+  tournament?: string;
+  setId: number;
+  streamId: number;
+}
+
+export interface FutureStreamResponse {
+  message: string;
+  planned: boolean;
+}
+
 export interface StreamPage {
   streams: Stream[];
   streamId: number;
@@ -151,6 +162,7 @@ export interface StreamPage {
   swapped: boolean;
   queue: Set[];
   sets: Set[];
+  future: FutureSet[];
   ended?: EndedSet;
   watcher: WatcherStatus | null;
   warning?: string;
@@ -161,6 +173,23 @@ export interface EndedSet {
   games: GameResult[];
   swapped: boolean;
   until: string;
+}
+
+export interface FutureSet {
+  id: number;
+  round: string;
+  isRedemption: boolean;
+  event?: string;
+  sideBracket?: string;
+  pool?: string;
+  slots: [FutureSlot, FutureSlot];
+  stream?: Stream;
+  planned?: boolean;
+}
+
+export interface FutureSlot {
+  player?: Player;
+  source?: string;
 }
 
 export interface WatcherStatus {

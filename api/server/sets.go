@@ -42,6 +42,7 @@ func gameResults(games []tournament.GameResult) []wire.Game {
 }
 
 type setsHandler struct {
+	plans   streamPlans
 	slugs   *memo[string]
 	sets    *memo[tournament.EventSets]
 	streams *memo[[]tournament.Stream]
@@ -95,6 +96,8 @@ type tournamentSets struct {
 	building  []string // events start.gg is still making the sets of
 	startable []eventRef
 	brackets  []eventBracket
+	future    []tournament.FutureSet
+	plans     []tournament.StreamPlan
 	warning   string
 	// fetchedAt is the oldest event's fetch time: old when start.gg failed and stale sets were served.
 	fetchedAt time.Time
@@ -190,6 +193,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 		events[i].name, events[i].title = e.Slug, e.Name
 	}
 	results := make([]tournament.EventSets, len(events))
+	all := make([][]tournament.Set, len(events)) // with the completed sets
 	errs := make([]error, len(events))
 	fetched := make([]time.Time, len(events))
 
@@ -220,7 +224,12 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 				for j := range results[i].Sets {
 					results[i].Sets[j].SideBracket = event.title
 				}
+				results[i].Future = slices.Clone(results[i].Future)
+				for j := range results[i].Future {
+					results[i].Future[j].SideBracket = event.title
+				}
 			}
+			all[i] = results[i].Sets
 			if !includeCompleted {
 				results[i].Sets = slices.DeleteFunc(slices.Clone(results[i].Sets), func(s tournament.Set) bool {
 					return s.State == tournament.StateCompleted
@@ -241,6 +250,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 			out.fetchedAt = fetched[i]
 		}
 		out.sets = append(out.sets, results[i].Sets...)
+		out.future = append(out.future, results[i].Future...)
 		if withBrackets && len(results[i].Bracket) > 0 {
 			out.brackets = append(out.brackets, eventBracket{Event: event.name, Title: event.title, Sets: bracketResult(results[i].Bracket)})
 		}
@@ -259,6 +269,7 @@ func (h *setsHandler) fetch(ctx context.Context, tournamentSlug string, includeC
 		return tournamentSets{}, errors.Join(errs...)
 	}
 	tournament.SortForCalling(out.sets)
+	out.plans = h.applyStreamPlans(ctx, tournamentSlug, slices.Concat(all...), out.sets)
 	return out, nil
 }
 

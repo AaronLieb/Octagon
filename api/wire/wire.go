@@ -116,10 +116,34 @@ type StreamResponse struct {
 	Swapped bool  `json:"swapped"`
 	Queue   []Set `json:"queue"`
 	Sets    []Set `json:"sets"`
+	// Future are the sets still waiting on a player, on any stream or none.
+	Future []FutureSet `json:"future"`
 	// Ended is the set that just finished on the stream, shown for a while before Current.
 	Ended   *EndedSet      `json:"ended,omitempty"`
 	Watcher *WatcherStatus `json:"watcher"`
 	Warning string         `json:"warning,omitempty"`
+}
+
+// FutureSet is a set still waiting on a player, which can go on a stream ahead of time.
+type FutureSet struct {
+	ID           int    `json:"id"`
+	Round        string `json:"round"`
+	IsRedemption bool   `json:"isRedemption"`
+	Event        string `json:"event,omitempty"`
+	SideBracket  string `json:"sideBracket,omitempty"`
+	Pool         string `json:"pool,omitempty"`
+	// Slots are player 1's side, then player 2's.
+	Slots  [2]FutureSlot `json:"slots"`
+	Stream *Stream       `json:"stream,omitempty"`
+	// Planned means start.gg wouldn't take Stream yet: the API puts the set on it once both players are in.
+	Planned bool `json:"planned,omitempty"`
+}
+
+// FutureSlot is one side of a FutureSet.
+type FutureSlot struct {
+	Player *Player `json:"player,omitempty"`
+	// Source is where the player comes from, like "Winner of Alice vs Bob", until they are known.
+	Source string `json:"source,omitempty"`
 }
 
 type EndedSet struct {

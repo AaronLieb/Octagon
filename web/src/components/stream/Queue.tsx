@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { IN_PROGRESS, Set, Stream } from '../../types';
+import { FutureSet, IN_PROGRESS, Set, Stream } from '../../types';
 import { MoreMenu } from '../common/MoreMenu';
+import { FutureCards, FutureResults, futureMatches } from './FutureSets';
+import { Round } from './Round';
 
 interface Props {
   stream: Stream;
@@ -11,22 +13,14 @@ interface Props {
   now: number;
   onQueue: (set: Set) => void;
   onRemove: (set: Set) => void;
+  /** Sets still waiting on a player, on any stream or none. */
+  future: FutureSet[];
+  onQueueFuture: (set: FutureSet) => void;
+  onRemoveFuture: (set: FutureSet) => void;
 }
 
 const CALLED = 6;
 const players = (set: Set) => `${set.player1.name} vs ${set.player2.name}`;
-
-function Round({ set, n }: { set: Set; n?: number }) {
-  return (
-    <span className="queue-round">
-      {n !== undefined && <span className="queue-n">{n}</span>}
-      {set.isRedemption && <span className="tag redemption">Redemption</span>}
-          {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
-      {set.pool && <span className="tag pool">{set.pool}</span>}
-      {set.round}
-    </span>
-  );
-}
 
 /** Whether a queued set can start: a player still in another set holds it up. */
 function readiness(set: Set, playing: Set[], now: number): { tone: 'ok' | 'warn' | 'plain'; text: string } {
@@ -44,16 +38,20 @@ function readiness(set: Set, playing: Set[], now: number): { tone: 'ok' | 'warn'
   return { tone: 'ok', text: 'Ready: both free' };
 }
 
-export function Queue({ stream, queue, sets, current, now, onQueue, onRemove }: Props) {
+export function Queue({ stream, queue, sets, current, now, onQueue, onRemove, future, onQueueFuture, onRemoveFuture }: Props) {
   const [search, setSearch] = useState('');
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   const shown = words.length === 0 ? [] : sets.filter(s => words.every(w => `${players(s)} ${s.round}`.toLowerCase().includes(w)));
+  const later = future.filter(s => s.stream?.id === stream.id);
+  const shownFuture = future.filter(s => s.stream?.id !== stream.id && futureMatches(s, words));
   const playing = [...(current ? [current] : []), ...sets, ...queue].filter(s => s.state === IN_PROGRESS);
 
   return (
     <section className="stream-card queue" aria-label="Queue">
-      <h2>Up next <span className="count">{queue.length === 0 ? 'nothing queued' : `${queue.length} queued`}</span></h2>
-      {queue.length === 0 ? (
+      <h2>
+        Up next <span className="count">{queue.length === 0 ? 'nothing queued' : `${queue.length} queued`}{later.length > 0 && `, ${later.length} waiting on players`}</span>
+      </h2>
+      {queue.length === 0 && later.length === 0 ? (
         <p className="stream-empty">Nothing else is queued on {stream.name}.</p>
       ) : (
         <ol className="queue-cards">
@@ -72,6 +70,7 @@ export function Queue({ stream, queue, sets, current, now, onQueue, onRemove }: 
           })}
         </ol>
       )}
+      <FutureCards sets={later} first={queue.length + 1} onRemove={onRemoveFuture} />
 
       <div className="queue-add" role="region" aria-label="Add to queue">
         <label htmlFor="queue-search" className="field-label">Add to the queue</label>
@@ -83,7 +82,7 @@ export function Queue({ stream, queue, sets, current, now, onQueue, onRemove }: 
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
-        {words.length > 0 && (shown.length === 0 ? (
+        {words.length > 0 && (shown.length === 0 && shownFuture.length === 0 ? (
           <p className="stream-empty">{sets.length === 0 ? 'Every set not finished is on this stream.' : 'No set matches.'}</p>
         ) : (
           <ul className="queue-results">
@@ -101,6 +100,7 @@ export function Queue({ stream, queue, sets, current, now, onQueue, onRemove }: 
                 </button>
               </li>
             ))}
+            <FutureResults sets={shownFuture} onQueue={onQueueFuture} />
           </ul>
         ))}
       </div>

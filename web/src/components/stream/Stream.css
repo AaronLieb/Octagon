@@ -665,6 +665,25 @@ button.game-card.chosen {
   color: var(--warn);
 }
 
+.queue-ready.plain {
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.future-cards {
+  margin-top: 8px;
+}
+
+.future-card {
+  border: 1px dashed var(--border-color);
+  background: transparent;
+}
+
+.queue-tbd {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
 .queue-add {
   display: flex;
   flex-direction: column;

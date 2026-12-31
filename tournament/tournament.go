@@ -88,6 +88,8 @@ type EventSets struct {
 	Startable      bool
 	StartablePhase string
 	Bracket        []BracketSet
+	// Future are the unfinished sets still waiting on a player.
+	Future []FutureSet
 }
 
 // MinRedemptionEntrants is how many players a redemption bracket needs before
@@ -133,6 +135,11 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 		}
 	}
 	SortForCalling(sets)
+	future := futureSets(nodes, pool, round)
+	for i := range future {
+		future[i].IsRedemption = isRedemption
+		future[i].Event = path.Base(eventSlug)
+	}
 
 	// Once the pools are over, the next phase's sets have players but keep preview IDs until it starts.
 	next := ""
@@ -156,6 +163,7 @@ func FetchEventSets(ctx context.Context, eventSlug string, includeCompleted bool
 			(!isRedemption || entrants >= MinRedemptionEntrants) || next != "",
 		StartablePhase: next,
 		Bracket:        bracketSets(nodes, pool, round),
+		Future:         future,
 	}, nil
 }
 
