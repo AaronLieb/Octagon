@@ -342,7 +342,7 @@ const Attendees: React.FC = () => {
             ]}
             keyExtractor={(a) => a.id}
           />
-          <DrinkWheelLauncher tournament={tournament} attendees={attendees} />
+          {shownView === 'everyone' && <DrinkWheelLauncher tournament={tournament} attendees={attendees} />}
         </div>
         <PaymentBreakdown attendees={attendees} standings={results?.standings} />
       </div>

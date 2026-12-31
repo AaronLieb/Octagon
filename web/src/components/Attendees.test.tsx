@@ -215,10 +215,17 @@ describe('brought a setup', () => {
 describe('free drink wheel', () => {
   const panel = () => screen.getByRole('region', { name: 'Free drink' });
 
-  test('counts who brought a setup, from everyone whatever the view', async () => {
-    server = server.map(a => ({ ...a, setup: a.gamerTag !== 'Alice' }));
+  test('shows only with everyone in view', async () => {
     await renderPage();
     await click(view(/Redemption 2/));
+    expect(screen.queryByRole('region', { name: 'Free drink' })).not.toBeInTheDocument();
+    await click(view(/Everyone/));
+    expect(panel()).toBeInTheDocument();
+  });
+
+  test('counts who brought a setup', async () => {
+    server = server.map(a => ({ ...a, setup: a.gamerTag !== 'Alice' }));
+    await renderPage();
     expect(panel()).toHaveTextContent('2 players brought a setup.');
     server = server.map(a => ({ ...a, setup: a.gamerTag === 'Alice' }));
     await tick(REFRESH_MS);
