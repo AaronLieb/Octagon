@@ -29,9 +29,9 @@ export function shapeOf(image: HTMLImageElement): Shape {
 }
 
 /**
- * A render lit as if it stood in the graphic: a little of its own colour taken out,
- * the card's colour washed over it, a light from the top left, and its feet sunk into
- * the dark of the background.
+ * A render lit as if it stood in the graphic: dimmed, a little of its own colour taken
+ * out, the card's colour washed over it, a light from the top left with shadow opposite,
+ * and its feet sunk into the dark of the background.
  */
 export function grade(image: HTMLImageElement, color: string, dark: string): HTMLCanvasElement {
   const w = image.naturalWidth, h = image.naturalHeight;
@@ -43,19 +43,25 @@ export function grade(image: HTMLImageElement, color: string, dark: string): HTM
     ctx.fillStyle = fill;
     ctx.fillRect(0, 0, w, h);
   };
+  wash('multiply', '#b4b4b4');
   wash('saturation', '#808080', 0.18);
   wash('soft-light', color, 0.2);
   wash('color', color, 0.04);
 
   const light = ctx.createLinearGradient(0, 0, w * 0.7, h * 0.7);
-  light.addColorStop(0, 'rgba(255, 255, 255, 0.34)');
+  light.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
   light.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
   light.addColorStop(1, 'rgba(255, 255, 255, 0)');
   wash('soft-light', light);
 
+  const shadow = ctx.createLinearGradient(w * 0.3, h * 0.2, w, h);
+  shadow.addColorStop(0, alpha(dark, 0));
+  shadow.addColorStop(1, alpha(dark, 0.45));
+  wash('multiply', shadow);
+
   const ground = ctx.createLinearGradient(0, h * 0.5, 0, h);
   ground.addColorStop(0, alpha(dark, 0));
-  ground.addColorStop(1, alpha(dark, 0.4));
+  ground.addColorStop(1, alpha(dark, 0.55));
   wash('multiply', ground);
   wash('source-over', ground, 0.3);
 

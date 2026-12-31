@@ -10,7 +10,6 @@ const VARIABLES: Record<keyof Palette, string> = {
   textSecondary: '--text-secondary',
   accent: '--accent',
   onAccent: '--on-accent',
-  gold: '--warn',
   redemption: '--redemption',
 };
 
