@@ -132,11 +132,11 @@ Every set is in exactly one state, and every view shows it the same way:
 |---|---|---|
 | Waiting | its players aren't known yet | none |
 | Ready | both players known, not called | Call |
-| Called | called on start.gg, not started | Report, Undo call (rare) |
+| Called | called on start.gg, not started | Report, Reset (rare) |
 | On stream (queued) | on a stream's queue, not called | Call, Remove from stream |
-| In progress | being played (and on stream, if it is) | Report |
+| In progress | being played (and on stream, if it is) | Report; Mark as called, Reset (rare) |
 | Long | in progress over 25 minutes | Report, and check on it |
-| Reported | done | Edit score |
+| Reported | done | Edit score; Reset (rare) |
 
 - **Pending variants:** "Calling…", "Queued" and "Reporting…" are their own state, shown on the set itself.
 - **Fixed colour and marks:** a state always has the same colour and mark, everywhere it appears.
@@ -148,7 +148,7 @@ Every set is in exactly one state, and every view shows it the same way:
 - **Undo and confirmation:**
   - Destructive or public actions (DQ, remove a player, publish seeds, start a bracket) show their effect before they happen ("Publishing 24 seeds to start.gg").
   - The easily undone ones offer undo afterwards.
-  - Ones start.gg can't undo (start a bracket, remove a player with sets) confirm first, with the confirm button naming the action.
+  - Ones start.gg can't undo (start a bracket, remove a player with sets, reset a set) confirm first, with the confirm button naming the action. When start.gg says a reset or a new winner also resets later sets that have started, that is a second confirmation, naming it: "Reset this and later sets".
 - **Transient vs. standing messages:**
   - Notices of what just happened go to the notification hub (`notify()`, `common/NotificationHub.tsx`), in the corner, never inline.
   - What stays true until something changes (load errors, a set no longer open, a score that isn't valid yet) stays on the page, next to what it affects.

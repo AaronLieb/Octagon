@@ -13,7 +13,7 @@
   --accent: #a78bfa;
   --accent-hover: #c4b5fd;
   --accent-soft: rgba(167, 139, 250, 0.15);
-  --on-accent: #15102e; /* text on violet, mint, amber */
+  --on-accent: #15102e; /* text on violet, mint, amber, red */
   --on-accent-soft: rgba(21, 16, 46, 0.3);
   /* Mint: paid, live, won, done. */
   --ok: #6ee7b7;
@@ -176,6 +176,15 @@ kbd {
 
 .btn-warn:hover {
   background-color: var(--warn-hover);
+}
+
+.btn-danger {
+  background-color: var(--danger);
+  color: var(--on-accent);
+}
+
+.btn-danger:hover {
+  filter: brightness(1.08);
 }
 
 .btn-success {

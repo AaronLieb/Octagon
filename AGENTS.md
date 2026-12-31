@@ -166,6 +166,8 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - start.gg answers an unknown slug with `null`, not an error; `GetTournamentSlug` turns it into one.
 - Before a bracket starts, set IDs are `preview_…` and can't be reported (`tournament.FetchReportableSets` skips them). After it starts, start.gg takes up to a minute to make the sets.
 - Sets come in call order, not play order. `Set.bestOf` isn't set by TOs: don't use it.
+- `resetSet` takes a set's players out of the sets they went on to. It refuses while one of those has started, unless `resetDependentSets`, which resets them too: the API answers `resets_later_sets` and the TO confirms (`tournament.ResetSet`, `startgg/startggtest/fakeserver/reset_test.go`).
+- A completed set can't be reported again without a reset. A new score with the same winner goes through `updateBracketSet` instead, which keeps later sets; it refuses a new winner.
 - `reportBracketSet` without a winner saves progress (`tournament.SaveProgress`) and replaces the games saved before; an empty game list is ignored.
 - A game's `entrant1Score`/`entrant2Score` are stocks left. Saving games again must send the stocks loaded, or they are wiped.
 - `POST /api/brackets/start` without `phase` only starts an event that hasn't started (`tournament.ErrAlreadyStarted`), so a late second click can't start the Top 16.

@@ -322,8 +322,28 @@ mutation StartSet($setId: ID!) {
   }
 }
 
-mutation ResetSet($setId: ID!) {
-  resetSet(setId: $setId, resetDependentSets: false) {
+# Replaces a completed set's games without changing its winner, which start.gg
+# allows without resetting it or the sets after it.
+mutation UpdateSetGames($setId: ID!, $winnerId: ID!, $gameData: [BracketSetGameDataInput]) {
+  updateBracketSet(setId: $setId, winnerId: $winnerId, gameData: $gameData) {
+    id
+    state
+  }
+}
+
+# Puts a set back to not started, with no winner or games. With resetDependentSets,
+# start.gg also resets the later sets its players went on to.
+mutation ResetSet($setId: ID!, $resetDependentSets: Boolean!) {
+  resetSet(setId: $setId, resetDependentSets: $resetDependentSets) {
+    id
+    state
+  }
+}
+
+# Marks a set called on start.gg, which tells its players to go to their setup,
+# before it is started.
+mutation MarkSetCalled($setId: ID!) {
+  markSetCalled(setId: $setId) {
     id
     state
   }

@@ -12,6 +12,7 @@ const (
 	notStarted = 1
 	inProgress = 2
 	completed  = 3
+	called     = 6
 )
 
 type tourney struct {

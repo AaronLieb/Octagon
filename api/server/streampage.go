@@ -178,7 +178,7 @@ func (h *streamHandler) finish(c *gin.Context) {
 		conflict(c, fmt.Sprintf("start.gg has the set at %d - %d, which can't finish it: someone needs 2 or 3 wins. Report it from the report page", p1, p2))
 		return
 	}
-	err = tournament.ReportSet(ctx, set, games)
+	err = tournament.ReportSet(ctx, set, games, false)
 	h.sets.changed()
 	if err != nil {
 		serverError(c, "report set", err)

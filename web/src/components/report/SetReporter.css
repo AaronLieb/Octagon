@@ -11,7 +11,7 @@
   margin-bottom: 15px;
 }
 
-.header button {
+.header > button:not(.more-button) {
   padding: 8px 16px;
   background: var(--accent);
   color: var(--on-accent);
@@ -21,7 +21,7 @@
   font-size: 14px;
 }
 
-.header button:hover {
+.header > button:not(.more-button):hover {
   background: var(--accent-hover);
 }
 
@@ -46,6 +46,14 @@
 .set-reporter .header .header-call {
   margin-left: auto;
   font-weight: 600;
+}
+
+.set-reporter .header .more-button {
+  margin-left: auto;
+}
+
+.set-reporter .header .header-call + .more-button {
+  margin-left: -10px;
 }
 
 .set-reporter .header .header-call:disabled {
@@ -307,6 +315,16 @@
 .actions {
   display: flex;
   gap: 10px;
+}
+
+.actions.confirm {
+  align-items: center;
+  min-height: 42px;
+}
+
+.confirm-text {
+  flex: 1;
+  color: var(--text-primary);
 }
 
 .submit-btn {

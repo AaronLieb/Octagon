@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { COMPLETED, Set, Character, GameResult, GamesResponse, ReportSetRequest, AssignStreamRequest, Stream } from '../../types';
+import { COMPLETED, READY_STATES, Set, Character, GameResult, GamesResponse, ReportSetRequest, ResetSetRequest, StartSetRequest, AssignStreamRequest, Stream } from '../../types';
 import { CharacterIcon } from './CharacterIcon';
 import { ListSearch } from './ListSearch';
 import { roundLabel } from './SetList';
-import { api, errorMessage, post } from '../../utils/api';
+import { api, errorCode, errorMessage, post } from '../../utils/api';
+import { MoreMenu } from '../common/MoreMenu';
 import { loadCharacters } from '../../utils/characters';
 import './SetReporter.css';
 import { CallLabel, useCalling } from './calling';
@@ -20,6 +21,16 @@ interface SetReporterProps {
   embedded?: boolean;
   /** Calls the set on start.gg, if it's ready and hasn't been called. Throws if that fails. */
   onCall?: () => Promise<void>;
+  /** The set was reset or marked called on start.gg from here. */
+  onChanged?: () => void;
+}
+
+/** A reset or report waiting on the TO: start.gg will also reset later sets. */
+interface Confirm {
+  kind: 'reset' | 'report';
+  /** Why it needs confirming, from start.gg when later sets would reset. */
+  message: string;
+  resetLater: boolean;
 }
 
 const MAX_GAMES = 5;
@@ -58,7 +69,7 @@ export function withWinner(games: GameResult[], i: number, winner: 1 | 2): GameR
 
 const charField = (player: 1 | 2) => (player === 1 ? 'p1Char' : 'p2Char');
 
-export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall }: SetReporterProps) {
+export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReported, embedded, onCall, onChanged }: SetReporterProps) {
   const [callingHere, setCalling] = useState(false);
   const queue = useCalling(set.id);
   const calling = callingHere || queue.calling;
@@ -85,6 +96,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const [selectingChar, setSelectingChar] = useState<{ player: 1 | 2; gameIndex: number } | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [showShortcuts, setShowShortcuts] = useState(() => localStorage.getItem(SHORTCUTS_KEY) === 'true');
   // State is stale inside the keydown listener, so a ref is what stops a second
   // Enter from reporting the set twice.
@@ -96,6 +108,13 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       // Leave browser shortcuts alone, and don't enter games from a held key.
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (selectingChar) return;
+      if (confirm) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setConfirm(null);
+        }
+        return;
+      }
       const target = e.target instanceof Element ? e.target : null;
       if (target?.closest('input, textarea')) return; // typing, e.g. a tournament name
       if (e.key === 'Enter' && target?.closest('button, a')) return; // pressing that button
@@ -217,7 +236,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
   const p2Wins = games.length - p1Wins;
   const problem = scoreProblem(games);
 
-  const submitSet = async () => {
+  const submitSet = async (resetLater = false) => {
     if (submittingRef.current) return;
     if (!dq && problem) {
       setError(problem);
@@ -227,12 +246,14 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
     submittingRef.current = true;
     setSubmitting(true);
     setError('');
+    setConfirm(null);
     try {
       await post('/api/sets/report', {
         setId: set.id,
         entrant1: set.entrant1,
         entrant2: set.entrant2,
         replace: set.state === COMPLETED,
+        ...(resetLater && { resetLater }),
         ...(dq ? { dq, games: [] } : { games }),
       } satisfies ReportSetRequest);
       const score = dq ? (dq === 1 ? `${set.player1.name} DQ'd` : `${set.player2.name} DQ'd`)
@@ -240,12 +261,55 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
       notify('ok', `Reported ${score}`);
       onReported();
     } catch (err) {
-      notify('error', `${players} not reported: ${errorMessage(err)}`);
+      if (errorCode(err) === 'resets_later_sets') {
+        setConfirm({ kind: 'report', message: errorMessage(err), resetLater: true });
+      } else {
+        notify('error', `${players} not reported: ${errorMessage(err)}`);
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
   };
+
+  const ids = { setId: set.id, entrant1: set.entrant1, entrant2: set.entrant2 };
+
+  const resetSet = async (resetLater: boolean) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setConfirm(null);
+    try {
+      await post('/api/sets/reset', { ...ids, ...(resetLater && { resetLater }) } satisfies ResetSetRequest);
+      notify('ok', `Reset ${players}`);
+      onChanged?.();
+    } catch (err) {
+      if (errorCode(err) === 'resets_later_sets') {
+        setConfirm({ kind: 'reset', message: errorMessage(err), resetLater: true });
+      } else {
+        notify('error', `${players} not reset: ${errorMessage(err)}`);
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const markCalled = async () => {
+    try {
+      await post('/api/sets/called', ids satisfies StartSetRequest);
+      notify('ok', `Marked ${players} called`);
+      onChanged?.();
+    } catch (err) {
+      notify('error', `${players} not marked called: ${errorMessage(err)}`);
+    }
+  };
+
+  const askReset = () => setConfirm({
+    kind: 'reset',
+    message: set.state === COMPLETED ? 'Resetting clears its result and games on start.gg.' : 'Resetting puts it back to not started.',
+    resetLater: false,
+  });
 
   if (selectingChar) {
     return (
@@ -337,6 +401,12 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
                 <CallLabel calling={calling} busy={queue.busy} />
               </button>
             )}
+            {onChanged && (
+              <MoreMenu label={`More for ${players}`} items={[
+                { label: 'Mark as called', onSelect: markCalled, disabled: set.state === COMPLETED || submitting },
+                { label: 'Reset set', onSelect: askReset, danger: true, disabled: READY_STATES.includes(set.state) || submitting },
+              ]} />
+            )}
           </>
         )}
       </div>
@@ -393,7 +463,21 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           {stream && <span><kbd>S</kbd> Save progress</span>}
         </div>}
         {error && <div className="error" role="alert">{error}</div>}
-        <div className="actions">
+        {confirm ? (
+          <div key="confirm" className="actions confirm" role="alertdialog" aria-labelledby="confirm-text">
+            <span id="confirm-text" className="confirm-text">{confirm.message}</span>
+            <button type="button" className="btn btn-secondary" onClick={() => setConfirm(null)}>Cancel</button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              disabled={submitting}
+              onClick={() => (confirm.kind === 'reset' ? resetSet(confirm.resetLater) : submitSet(true))}
+            >
+              {confirm.kind === 'report' ? 'Change winner and reset later sets' : confirm.resetLater ? 'Reset this and later sets' : 'Reset set'}
+            </button>
+          </div>
+        ) : (
+        <div key="actions" className="actions">
           {/* Not taking focus keeps Enter submitting after a click. */}
           <button
             type="button"
@@ -418,7 +502,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
           )}
           <button
             type="button"
-            onClick={submitSet}
+            onClick={() => submitSet()}
             className="submit-btn"
             disabled={submitting || (!dq && !!problem)}
             title={dq || !problem ? undefined : problem.includes('last game') ? problem.replace('Invalid score: t', 'T') : 'Enter a best-of-3 or best-of-5 win to submit'}
@@ -426,6 +510,7 @@ export function SetReporter({ set, streams = [], noLongerOpen, onBack, onReporte
             {submitting ? 'Submitting...' : dq ? `Submit DQ: ${playerName(dq === 1 ? 2 : 1)} wins` : 'Submit Set'}
           </button>
         </div>
+        )}
         <button
           type="button"
           className="shortcuts-toggle"

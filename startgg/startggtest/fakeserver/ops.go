@@ -38,6 +38,8 @@ var devOps = map[string]op{
 	"AssignStream":          assignStream,
 	"StartSet":              startSet,
 	"ResetSet":              resetSet,
+	"MarkSetCalled":         markSetCalled,
+	"UpdateSetGames":        updateSetGames,
 	"UpdateSeeding":         updateSeeding,
 }
 
@@ -519,6 +521,23 @@ func reportBracketSet(s *server, vars obj, dq bool) (any, error) {
 	if st.state == completed {
 		return nil, errors.New("cannot report a set that is already completed: reset it first")
 	}
+	games := gamesOf(vars)
+	winner := intVar(vars, "winnerId")
+	if winner == 0 {
+		if len(games) > 0 {
+			st.games = games
+			st.state = inProgress
+			if st.startedAt.IsZero() {
+				st.startedAt = time.Now()
+			}
+		}
+	} else if err := report(st, winner, games, dq); err != nil {
+		return nil, err
+	}
+	return obj{"reportBracketSet": []obj{{"id": st.id(), "state": st.state}}}, nil
+}
+
+func gamesOf(vars obj) []game {
 	var games []game
 	if list, ok := vars["gameData"].([]any); ok {
 		for _, raw := range list {
@@ -533,19 +552,7 @@ func reportBracketSet(s *server, vars obj, dq bool) (any, error) {
 			games = append(games, gm)
 		}
 	}
-	winner := intVar(vars, "winnerId")
-	if winner == 0 {
-		if len(games) > 0 {
-			st.games = games
-			st.state = inProgress
-			if st.startedAt.IsZero() {
-				st.startedAt = time.Now()
-			}
-		}
-	} else if err := report(st, winner, games, dq); err != nil {
-		return nil, err
-	}
-	return obj{"reportBracketSet": []obj{{"id": st.id(), "state": st.state}}}, nil
+	return games
 }
 
 func startSet(s *server, vars obj, _ bool) (any, error) {
@@ -566,14 +573,87 @@ func startSet(s *server, vars obj, _ bool) (any, error) {
 	return obj{"markSetInProgress": obj{"id": st.id(), "state": st.state}}, nil
 }
 
+// resetSet refuses, as start.gg does, while a set its players went on to has
+// started, unless resetDependentSets, which resets those too.
 func resetSet(s *server, vars obj, _ bool) (any, error) {
+	st, e := s.set(intVar(vars, "setId"))
+	if st == nil {
+		return nil, errors.New("set not found")
+	}
+	started := startedDependents(e, st)
+	if len(started) > 0 && vars["resetDependentSets"] != true {
+		return nil, fmt.Errorf("resetSet Resetting this set will also reset %d dependent sets. Please pass the argument resetDependentSets: true to this call in order to reset all dependent sets", len(started))
+	}
+	resetWithDependents(e, st)
+	return obj{"resetSet": obj{"id": st.id(), "state": st.state}}, nil
+}
+
+func resetWithDependents(e *event, st *set) {
+	for _, d := range startedDependents(e, st) {
+		resetWithDependents(e, d)
+	}
+	st.state, st.winner, st.games, st.dq = notStarted, 0, nil, false
+	st.group.update()
+}
+
+// startedDependents are the started sets a set's winner or loser plays next,
+// through any byes in between.
+func startedDependents(e *event, st *set) []*set {
+	var out []*set
+	for _, g := range e.groups() {
+		for _, d := range g.sets {
+			if d != st && d.state != notStarted && (feeds(d.slots[0], st) || feeds(d.slots[1], st)) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+func feeds(sl slot, from *set) bool {
+	if sl.kind != "set" {
+		return false
+	}
+	if sl.set == from {
+		return true
+	}
+	return sl.set.hasBye() && (feeds(sl.set.slots[0], from) || feeds(sl.set.slots[1], from))
+}
+
+func markSetCalled(s *server, vars obj, _ bool) (any, error) {
 	st, _ := s.set(intVar(vars, "setId"))
 	if st == nil {
 		return nil, errors.New("set not found")
 	}
-	st.state, st.winner, st.games, st.dq, st.startedAt = notStarted, 0, nil, false, time.Time{}
-	st.group.update()
-	return obj{"resetSet": obj{"id": st.id(), "state": st.state}}, nil
+	if err := playable(st); err != nil {
+		return nil, err
+	}
+	if st.state == completed {
+		return nil, errors.New("this set is already completed")
+	}
+	st.state = called
+	if st.startedAt.IsZero() {
+		st.startedAt = time.Now()
+	}
+	return obj{"markSetCalled": obj{"id": st.id(), "state": st.state}}, nil
+}
+
+// updateSetGames replaces a completed set's games, which start.gg allows only
+// without changing its winner.
+func updateSetGames(s *server, vars obj, _ bool) (any, error) {
+	st, _ := s.set(intVar(vars, "setId"))
+	if st == nil {
+		return nil, errors.New("set not found")
+	}
+	if st.state != completed {
+		return nil, errors.New("only a completed set's games can be updated")
+	}
+	if st.entrantIndex(intVar(vars, "winnerId")) != st.winner {
+		return nil, errors.New("updateBracketSet Set winner cannot be changed with this function. Use resetSet/reportBracketSet mutations instead")
+	}
+	st.games = gamesOf(vars)
+	st.dq = false
+	return obj{"updateBracketSet": obj{"id": st.id(), "state": st.state}}, nil
 }
 
 func assignStream(s *server, vars obj, _ bool) (any, error) {

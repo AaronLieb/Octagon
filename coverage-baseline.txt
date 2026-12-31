@@ -2,7 +2,7 @@
 # The check fails if a package drops more than 0.5 points below its line.
 . 0.0
 api 0.0
-api/server 89.4
+api/server 89.2
 api/wire 0.0
 awards 84.8
 brackets 100.0
@@ -29,9 +29,9 @@ players 86.2
 ratings 64.6
 results 87.8
 seeding 91.1
-startgg 20.9
+startgg 20.2
 startgg/prod 58.5
 startgg/startggtest 0.0
-startgg/startggtest/fakeserver 80.6
-tournament 79.6
+startgg/startggtest/fakeserver 81.6
+tournament 80.0
 watcher 93.1

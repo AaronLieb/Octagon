@@ -57,6 +57,7 @@ var wireTypes = []wireType{
 	wt[wire.GamesResponse]("GamesResponse"),
 	wt[wire.ReportSetRequest]("ReportSetRequest"),
 	wt[startSetRequest]("StartSetRequest"),
+	wt[resetSetRequest]("ResetSetRequest"),
 	wt[startBracketRequest]("StartBracketRequest"),
 	wt[assignStreamRequest]("AssignStreamRequest"),
 

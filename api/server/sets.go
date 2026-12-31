@@ -419,11 +419,15 @@ func (h *setsHandler) report(c *gin.Context) {
 	case req.Progress:
 		err = tournament.SaveProgress(ctx, set, games)
 	case req.DQ != 0:
-		err = tournament.ReportDQ(ctx, set, req.DQ)
+		err = tournament.ReportDQ(ctx, set, req.DQ, req.ResetLater)
 	default:
-		err = tournament.ReportSet(ctx, set, games)
+		err = tournament.ReportSet(ctx, set, games, req.ResetLater)
 	}
 	h.changed()
+	if n, ok := tournament.IsLaterSets(err); ok {
+		laterSets(c, n, "Changing the winner")
+		return
+	}
 	if err != nil {
 		serverError(c, "report set", err)
 		return
@@ -512,6 +516,85 @@ func (h *setsHandler) start(c *gin.Context) {
 		return
 	}
 	acknowledge(c, "Set started")
+}
+
+// markCalled tells a set's players to go to their setup, without starting it.
+func (h *setsHandler) markCalled(c *gin.Context) {
+	var req startSetRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	set, ok := h.fetchForChange(c, req.SetID, req.Entrant1, req.Entrant2)
+	if !ok {
+		return
+	}
+	if set.State == tournament.StateCompleted {
+		h.changed()
+		alreadyReported(c, "this set has already been reported")
+		return
+	}
+	err := tournament.MarkCalled(context.WithoutCancel(c.Request.Context()), set.ID)
+	h.changed()
+	if err != nil {
+		serverError(c, "mark set called", err)
+		return
+	}
+	acknowledge(c, "Set marked called")
+}
+
+type resetSetRequest struct {
+	SetID    int `json:"setId" binding:"required"`
+	Entrant1 int `json:"entrant1" binding:"required"`
+	Entrant2 int `json:"entrant2" binding:"required"`
+	// ResetLater resets the later sets its players went on to as well, when one has started.
+	ResetLater bool `json:"resetLater,omitempty"`
+}
+
+// reset puts a set back to not started, with no result or games.
+func (h *setsHandler) reset(c *gin.Context) {
+	var req resetSetRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+	set, ok := h.fetchForChange(c, req.SetID, req.Entrant1, req.Entrant2)
+	if !ok {
+		return
+	}
+	if !slices.Contains([]int{tournament.StateInProgress, tournament.StateCalled, tournament.StateCompleted}, set.State) {
+		h.changed()
+		acknowledge(c, "Set wasn't started")
+		return
+	}
+	err := tournament.ResetSet(context.WithoutCancel(c.Request.Context()), set.ID, req.ResetLater)
+	h.changed()
+	if n, ok := tournament.IsLaterSets(err); ok {
+		laterSets(c, n, "Resetting this set")
+		return
+	}
+	if err != nil {
+		serverError(c, "reset set", err)
+		return
+	}
+	acknowledge(c, "Set reset")
+}
+
+// fetchForChange refetches a set before changing it, and refuses if its players
+// aren't the ones the TO saw.
+func (h *setsHandler) fetchForChange(c *gin.Context, setID, entrant1, entrant2 int) (tournament.Set, bool) {
+	set, err := tournament.FetchSet(c.Request.Context(), setID)
+	if errors.Is(err, tournament.ErrSetNotFound) {
+		notFound(c, "this set no longer exists or is missing a player")
+		return set, false
+	}
+	if err != nil {
+		serverError(c, "fetch set", err)
+		return set, false
+	}
+	if set.Entrant1 != entrant1 || set.Entrant2 != entrant2 {
+		conflict(c, "the players in this set have changed. Check the list again")
+		return set, false
+	}
+	return set, true
 }
 
 type startBracketRequest struct {

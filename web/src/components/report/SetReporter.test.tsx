@@ -478,3 +478,101 @@ test("clicking a player's win enters the next game for them", () => {
   fireEvent.click(cells('Alice')[0]);
   expect(screen.getByText('2 - 1')).toBeInTheDocument();
 });
+
+describe('reset and mark called', () => {
+  const laterSets = (message: string) => ({ ok: false, status: 409, json: async () => ({ error: message, code: 'resets_later_sets' }) });
+  const openWithMenu = (props: Partial<Set> = {}) => {
+    const onChanged = vi.fn();
+    const onReported = vi.fn();
+    render(<SetReporter set={{ ...set, ...props }} onBack={vi.fn()} onReported={onReported} onChanged={onChanged} />);
+    return { onChanged, onReported };
+  };
+  const choose = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'More for Alice vs Bob' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+  const sent = (path: string) => report.mock.calls.filter(([url]) => String(url).endsWith(path)).map(([, init]) => JSON.parse(init.body));
+
+  test('the menu is only offered where the set can be changed', () => {
+    render(<SetReporter set={set} onBack={vi.fn()} onReported={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'More for Alice vs Bob' })).not.toBeInTheDocument();
+  });
+
+  test('marks a set called', async () => {
+    const { onChanged } = openWithMenu({ state: 1 });
+    choose('Mark as called');
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(sent('/api/sets/called')).toEqual([{ setId: 100, entrant1: 11, entrant2: 22 }]);
+    expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Marked Alice vs Bob called' });
+  });
+
+  test("a set that hasn't started can't be reset", () => {
+    openWithMenu({ state: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'More for Alice vs Bob' }));
+    expect(screen.getByRole('menuitem', { name: 'Reset set' })).toBeDisabled();
+  });
+
+  test("a reported set can't be called", () => {
+    openWithMenu({ state: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'More for Alice vs Bob' }));
+    expect(screen.getByRole('menuitem', { name: 'Mark as called' })).toBeDisabled();
+  });
+
+  test('resets only once confirmed', async () => {
+    const { onChanged } = openWithMenu({ state: 3 });
+    choose('Reset set');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Resetting clears its result and games on start.gg.');
+    expect(sent('/api/sets/reset')).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset set' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(sent('/api/sets/reset')).toEqual([{ setId: 100, entrant1: 11, entrant2: 22 }]);
+    expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'Reset Alice vs Bob' });
+  });
+
+  test('cancelling a reset sends nothing and keys work again', async () => {
+    const { onReported } = openWithMenu({ state: 2 });
+    choose('Reset set');
+    key('j');
+    key('Escape');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    key('j');
+    key('j');
+    key('Enter');
+    await waitFor(() => expect(onReported).toHaveBeenCalled());
+    expect(sent('/api/sets/reset')).toEqual([]);
+    expect(sent('/api/sets/report')[0].games).toHaveLength(2);
+  });
+
+  test('asks again before resetting later sets that have started', async () => {
+    const { onChanged } = openWithMenu({ state: 3 });
+    report.mockResolvedValueOnce(laterSets('Resetting this set also resets a later set that has started, and their results are lost'));
+    choose('Reset set');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset set' }));
+    await screen.findByRole('button', { name: 'Reset this and later sets' });
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('also resets a later set that has started');
+    expect(onChanged).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset this and later sets' }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(sent('/api/sets/reset')).toEqual([
+      { setId: 100, entrant1: 11, entrant2: 22 },
+      { setId: 100, entrant1: 11, entrant2: 22, resetLater: true },
+    ]);
+  });
+
+  test('asks before a new winner resets later sets', async () => {
+    const { onReported } = openWithMenu({ state: 3 });
+    report.mockImplementation(async (url: string, init: any) =>
+      String(url).endsWith('/api/sets/report') && !JSON.parse(init.body).resetLater
+        ? laterSets('Changing the winner also resets a later set that has started, and their results are lost')
+        : ok({}));
+    key('k');
+    key('k');
+    key('Enter');
+    const change = await screen.findByRole('button', { name: 'Change winner and reset later sets' });
+    expect(onReported).not.toHaveBeenCalled();
+    expect(latestNotice()).toBeUndefined();
+    fireEvent.click(change);
+    await waitFor(() => expect(onReported).toHaveBeenCalled());
+    expect(sent('/api/sets/report').map(b => [b.replace, b.resetLater])).toEqual([[true, undefined], [true, true]]);
+  });
+});

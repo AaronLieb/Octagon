@@ -13,6 +13,9 @@ const (
 	CodeAlreadyReported ErrorCode = "already_reported"
 	CodeBusy            ErrorCode = "busy"
 	CodeNotLoggedIn     ErrorCode = "not_logged_in"
+	// CodeResetsLaterSets means a change also resets later sets that have started:
+	// send it again with ResetLater to go ahead.
+	CodeResetsLaterSets ErrorCode = "resets_later_sets"
 )
 
 // Error is every error the API answers.
@@ -83,13 +86,16 @@ type Game struct {
 
 // ReportSetRequest carries the entrants the client saw, because winners are given as 1 or 2.
 type ReportSetRequest struct {
-	SetID    int    `json:"setId" binding:"required"`
-	Entrant1 int    `json:"entrant1" binding:"required"`
-	Entrant2 int    `json:"entrant2" binding:"required"`
-	Replace  bool   `json:"replace,omitempty"`
-	DQ       int    `json:"dq,omitempty"` // 1 or 2; Games is then ignored
-	Progress bool   `json:"progress,omitempty"`
-	Games    []Game `json:"games"`
+	SetID    int  `json:"setId" binding:"required"`
+	Entrant1 int  `json:"entrant1" binding:"required"`
+	Entrant2 int  `json:"entrant2" binding:"required"`
+	Replace  bool `json:"replace,omitempty"`
+	DQ       int  `json:"dq,omitempty"` // 1 or 2; Games is then ignored
+	Progress bool `json:"progress,omitempty"`
+	// ResetLater lets replacing a result reset the later sets its players went on
+	// to, when the winner changes and one of those has started.
+	ResetLater bool   `json:"resetLater,omitempty"`
+	Games      []Game `json:"games"`
 }
 
 type GamesResponse struct {

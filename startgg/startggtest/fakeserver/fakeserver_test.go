@@ -24,7 +24,10 @@ import (
 	"github.com/AaronLieb/octagon/tournament"
 )
 
-var fake *server
+var (
+	fake    *server
+	fakeAPI string
+)
 
 const singles = "tournament/octagon-200/event/ultimate-singles"
 
@@ -44,7 +47,8 @@ func TestMain(m *testing.M) {
 		defer srv.Close()
 		os.Setenv("HOME", home)
 		os.Setenv("STARTGG_API_KEY", Key)
-		os.Setenv("STARTGG_API_URL", srv.URL+"/gql/alpha")
+		fakeAPI = srv.URL + "/gql/alpha"
+		os.Setenv("STARTGG_API_URL", fakeAPI)
 		startggprod.URL, startggprod.RESTURL = srv.URL+"/api/-/gql", srv.URL+"/api/-/rest/"
 		if err := config.WriteJSONPrivate("startgg-session.json", startggprod.Session{Cookie: Cookie, User: "Fake TO"}); err != nil {
 			panic(err)
@@ -189,7 +193,7 @@ func TestCallReportAndStream(t *testing.T) {
 	if err != nil || len(saved) != 2 || saved[1].P2Stocks != 1 {
 		t.Errorf("saved games %+v, %v", saved, err)
 	}
-	if err := tournament.ReportSet(ctx, set, games); err != nil {
+	if err := tournament.ReportSet(ctx, set, games, false); err != nil {
 		t.Fatal(err)
 	}
 	set, err = tournament.FetchSet(ctx, set.ID)

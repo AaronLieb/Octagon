@@ -2037,6 +2037,32 @@ type GetUsersForEventResponse struct {
 // GetEvent returns GetUsersForEventResponse.Event, and is useful for accessing the field via an interface.
 func (v *GetUsersForEventResponse) GetEvent() GetUsersForEventEvent { return v.Event }
 
+// MarkSetCalledMarkSetCalledSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type MarkSetCalledMarkSetCalledSet struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns MarkSetCalledMarkSetCalledSet.Id, and is useful for accessing the field via an interface.
+func (v *MarkSetCalledMarkSetCalledSet) GetId() interface{} { return v.Id }
+
+// GetState returns MarkSetCalledMarkSetCalledSet.State, and is useful for accessing the field via an interface.
+func (v *MarkSetCalledMarkSetCalledSet) GetState() int { return v.State }
+
+// MarkSetCalledResponse is returned by MarkSetCalled on success.
+type MarkSetCalledResponse struct {
+	// Update a set to called state
+	MarkSetCalled MarkSetCalledMarkSetCalledSet `json:"markSetCalled"`
+}
+
+// GetMarkSetCalled returns MarkSetCalledResponse.MarkSetCalled, and is useful for accessing the field via an interface.
+func (v *MarkSetCalledResponse) GetMarkSetCalled() MarkSetCalledMarkSetCalledSet {
+	return v.MarkSetCalled
+}
+
 // RegisterForTournamentRegisterForTournamentParticipant includes the requested fields of the GraphQL type Participant.
 // The GraphQL type's documentation follows.
 //
@@ -2560,6 +2586,33 @@ type UpdateSeedingUpdatePhaseSeedingPhase struct {
 // GetId returns UpdateSeedingUpdatePhaseSeedingPhase.Id, and is useful for accessing the field via an interface.
 func (v *UpdateSeedingUpdatePhaseSeedingPhase) GetId() interface{} { return v.Id }
 
+// UpdateSetGamesResponse is returned by UpdateSetGames on success.
+type UpdateSetGamesResponse struct {
+	// Update game stats for a H2H bracket set. Set winner cannot be changed with
+	// this function, use the resetSet mutation instead.
+	UpdateBracketSet UpdateSetGamesUpdateBracketSet `json:"updateBracketSet"`
+}
+
+// GetUpdateBracketSet returns UpdateSetGamesResponse.UpdateBracketSet, and is useful for accessing the field via an interface.
+func (v *UpdateSetGamesResponse) GetUpdateBracketSet() UpdateSetGamesUpdateBracketSet {
+	return v.UpdateBracketSet
+}
+
+// UpdateSetGamesUpdateBracketSet includes the requested fields of the GraphQL type Set.
+// The GraphQL type's documentation follows.
+//
+// A set
+type UpdateSetGamesUpdateBracketSet struct {
+	Id    interface{} `json:"id"`
+	State int         `json:"state"`
+}
+
+// GetId returns UpdateSetGamesUpdateBracketSet.Id, and is useful for accessing the field via an interface.
+func (v *UpdateSetGamesUpdateBracketSet) GetId() interface{} { return v.Id }
+
+// GetState returns UpdateSetGamesUpdateBracketSet.State, and is useful for accessing the field via an interface.
+func (v *UpdateSetGamesUpdateBracketSet) GetState() int { return v.State }
+
 // __AssignStreamInput is used internally by genqlient
 type __AssignStreamInput struct {
 	SetId    interface{} `json:"setId"`
@@ -2792,6 +2845,14 @@ func (v *__GetUsersForEventInput) GetSlug() string { return v.Slug }
 // GetPage returns __GetUsersForEventInput.Page, and is useful for accessing the field via an interface.
 func (v *__GetUsersForEventInput) GetPage() int { return v.Page }
 
+// __MarkSetCalledInput is used internally by genqlient
+type __MarkSetCalledInput struct {
+	SetId interface{} `json:"setId"`
+}
+
+// GetSetId returns __MarkSetCalledInput.SetId, and is useful for accessing the field via an interface.
+func (v *__MarkSetCalledInput) GetSetId() interface{} { return v.SetId }
+
 // __RegisterForTournamentInput is used internally by genqlient
 type __RegisterForTournamentInput struct {
 	EventId  interface{} `json:"eventId"`
@@ -2834,11 +2895,15 @@ func (v *__ReportSetInput) GetGameData() []BracketSetGameDataInput { return v.Ga
 
 // __ResetSetInput is used internally by genqlient
 type __ResetSetInput struct {
-	SetId interface{} `json:"setId"`
+	SetId              interface{} `json:"setId"`
+	ResetDependentSets bool        `json:"resetDependentSets"`
 }
 
 // GetSetId returns __ResetSetInput.SetId, and is useful for accessing the field via an interface.
 func (v *__ResetSetInput) GetSetId() interface{} { return v.SetId }
+
+// GetResetDependentSets returns __ResetSetInput.ResetDependentSets, and is useful for accessing the field via an interface.
+func (v *__ResetSetInput) GetResetDependentSets() bool { return v.ResetDependentSets }
 
 // __SaveSetProgressInput is used internally by genqlient
 type __SaveSetProgressInput struct {
@@ -2871,6 +2936,22 @@ func (v *__UpdateSeedingInput) GetPhaseId() interface{} { return v.PhaseId }
 
 // GetSeedMapping returns __UpdateSeedingInput.SeedMapping, and is useful for accessing the field via an interface.
 func (v *__UpdateSeedingInput) GetSeedMapping() []UpdatePhaseSeedInfo { return v.SeedMapping }
+
+// __UpdateSetGamesInput is used internally by genqlient
+type __UpdateSetGamesInput struct {
+	SetId    interface{}               `json:"setId"`
+	WinnerId interface{}               `json:"winnerId"`
+	GameData []BracketSetGameDataInput `json:"gameData"`
+}
+
+// GetSetId returns __UpdateSetGamesInput.SetId, and is useful for accessing the field via an interface.
+func (v *__UpdateSetGamesInput) GetSetId() interface{} { return v.SetId }
+
+// GetWinnerId returns __UpdateSetGamesInput.WinnerId, and is useful for accessing the field via an interface.
+func (v *__UpdateSetGamesInput) GetWinnerId() interface{} { return v.WinnerId }
+
+// GetGameData returns __UpdateSetGamesInput.GameData, and is useful for accessing the field via an interface.
+func (v *__UpdateSetGamesInput) GetGameData() []BracketSetGameDataInput { return v.GameData }
 
 // The mutation executed by AssignStream.
 const AssignStream_Operation = `
@@ -4156,6 +4237,48 @@ func GetUsersForEvent(
 	return data_, err_
 }
 
+// The mutation executed by MarkSetCalled.
+const MarkSetCalled_Operation = `
+mutation MarkSetCalled ($setId: ID!) {
+	markSetCalled(setId: $setId) {
+		id
+		state
+	}
+}
+`
+
+// Marks a set called on start.gg, which tells its players to go to their setup,
+// before it is started.
+func MarkSetCalled(
+	ctx_ context.Context,
+	setId interface{},
+) (data_ *MarkSetCalledResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "MarkSetCalled",
+		Query:  MarkSetCalled_Operation,
+		Variables: &__MarkSetCalledInput{
+			SetId: setId,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &MarkSetCalledResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The mutation executed by RegisterForTournament.
 const RegisterForTournament_Operation = `
 mutation RegisterForTournament ($eventId: ID!, $regToken: String!) {
@@ -4285,23 +4408,27 @@ func ReportSet(
 
 // The mutation executed by ResetSet.
 const ResetSet_Operation = `
-mutation ResetSet ($setId: ID!) {
-	resetSet(setId: $setId, resetDependentSets: false) {
+mutation ResetSet ($setId: ID!, $resetDependentSets: Boolean!) {
+	resetSet(setId: $setId, resetDependentSets: $resetDependentSets) {
 		id
 		state
 	}
 }
 `
 
+// Puts a set back to not started, with no winner or games. With resetDependentSets,
+// start.gg also resets the later sets its players went on to.
 func ResetSet(
 	ctx_ context.Context,
 	setId interface{},
+	resetDependentSets bool,
 ) (data_ *ResetSetResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "ResetSet",
 		Query:  ResetSet_Operation,
 		Variables: &__ResetSetInput{
-			SetId: setId,
+			SetId:              setId,
+			ResetDependentSets: resetDependentSets,
 		},
 	}
 	var client_ graphql.Client
@@ -4437,6 +4564,52 @@ func UpdateSeeding(
 	}
 
 	data_ = &UpdateSeedingResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The mutation executed by UpdateSetGames.
+const UpdateSetGames_Operation = `
+mutation UpdateSetGames ($setId: ID!, $winnerId: ID!, $gameData: [BracketSetGameDataInput]) {
+	updateBracketSet(setId: $setId, winnerId: $winnerId, gameData: $gameData) {
+		id
+		state
+	}
+}
+`
+
+// Replaces a completed set's games without changing its winner, which start.gg
+// allows without resetting it or the sets after it.
+func UpdateSetGames(
+	ctx_ context.Context,
+	setId interface{},
+	winnerId interface{},
+	gameData []BracketSetGameDataInput,
+) (data_ *UpdateSetGamesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UpdateSetGames",
+		Query:  UpdateSetGames_Operation,
+		Variables: &__UpdateSetGamesInput{
+			SetId:    setId,
+			WinnerId: winnerId,
+			GameData: gameData,
+		},
+	}
+	var client_ graphql.Client
+
+	client_, err_ = GetClient(ctx_)
+	if err_ != nil {
+		return nil, err_
+	}
+
+	data_ = &UpdateSetGamesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

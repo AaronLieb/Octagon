@@ -357,7 +357,7 @@ func TestReportSet(t *testing.T) {
 	games[0].P1CharID = 1302
 	games[2].P2CharID = 1746
 
-	if err := ReportSet(context.Background(), set, games); err != nil {
+	if err := ReportSet(context.Background(), set, games, false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -386,7 +386,7 @@ func TestReportSetResetsCompletedSets(t *testing.T) {
 		fake := startggtest.Install(t, map[string]startggtest.Handler{
 			"ReportSet": startggtest.JSON(`{}`), "ResetSet": startggtest.JSON(`{}`),
 		})
-		if err := ReportSet(context.Background(), Set{ID: 1, State: state}, results(1, 1)); err != nil {
+		if err := ReportSet(context.Background(), Set{ID: 1, State: state}, results(1, 1), false); err != nil {
 			t.Fatal(err)
 		}
 		if reset := len(fake.Calls("ResetSet")) == 1; reset != (state == StateCompleted) {
@@ -403,7 +403,7 @@ func TestReportDQ(t *testing.T) {
 			"ReportDQ": startggtest.JSON(`{}`), "ResetSet": startggtest.JSON(`{}`),
 		})
 		set := Set{ID: 100, Entrant1: 11, Entrant2: 22, State: tt.state}
-		if err := ReportDQ(context.Background(), set, tt.player); err != nil {
+		if err := ReportDQ(context.Background(), set, tt.player, false); err != nil {
 			t.Fatal(err)
 		}
 		if got := fake.Calls("ReportDQ")[0].Vars["winnerId"]; got != float64(tt.winner) {
@@ -415,14 +415,14 @@ func TestReportDQ(t *testing.T) {
 	}
 
 	fake := startggtest.Install(t, nil)
-	if err := ReportDQ(context.Background(), Set{State: StateCompleted}, 3); err == nil || len(fake.Calls("ResetSet")) != 0 {
+	if err := ReportDQ(context.Background(), Set{State: StateCompleted}, 3, false); err == nil || len(fake.Calls("ResetSet")) != 0 {
 		t.Errorf("player 3: err = %v, want an error and no reset", err)
 	}
 }
 
 func TestReportSetInvalidScoreTouchesNothing(t *testing.T) {
 	fake := startggtest.Install(t, map[string]startggtest.Handler{"ResetSet": startggtest.JSON(`{}`)})
-	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1)); err == nil {
+	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1), false); err == nil {
 		t.Error("expected an error for a 1-0 score")
 	}
 	if len(fake.Calls("ResetSet")) != 0 {
@@ -432,7 +432,7 @@ func TestReportSetInvalidScoreTouchesNothing(t *testing.T) {
 
 func TestReportSetStopsIfResetFails(t *testing.T) {
 	fake := startggtest.Install(t, map[string]startggtest.Handler{"ResetSet": startggtest.Error(errors.New("boom"))})
-	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1, 1)); err == nil {
+	if err := ReportSet(context.Background(), Set{ID: 1, State: StateCompleted}, results(1, 1), false); err == nil {
 		t.Error("expected an error")
 	}
 	if len(fake.Calls("ReportSet")) != 0 {

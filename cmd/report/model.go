@@ -225,7 +225,7 @@ func (m Model) validateAndReportSet() error {
 	if err := tournament.ValidateSetScore(m.gameResults); err != nil {
 		return err
 	}
-	return tournament.ReportSet(m.ctx, m.selectedSet, m.gameResults)
+	return tournament.ReportSet(m.ctx, m.selectedSet, m.gameResults, false)
 }
 
 func (m Model) View() string {

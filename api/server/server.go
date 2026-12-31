@@ -4,6 +4,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -71,6 +72,8 @@ func New() *gin.Engine {
 	r.GET("/api/sets", sets.list)
 	r.POST("/api/sets/report", sets.report)
 	r.POST("/api/sets/start", sets.start)
+	r.POST("/api/sets/called", sets.markCalled)
+	r.POST("/api/sets/reset", sets.reset)
 	r.POST("/api/brackets/start", sets.startBracket)
 	r.POST("/api/sets/stream", sets.assignStream)
 	r.GET("/api/sets/:id/games", sets.savedGames)
@@ -111,6 +114,20 @@ func conflict(c *gin.Context, message string) {
 
 func alreadyReported(c *gin.Context, message string) {
 	c.JSON(http.StatusConflict, wire.Error{Error: message, Code: wire.CodeAlreadyReported})
+}
+
+// laterSets refuses a change that would also reset count later sets, until the TO agrees.
+func laterSets(c *gin.Context, count int, change string) {
+	sets := "later sets that have"
+	if count == 1 {
+		sets = "a later set that has"
+	} else if count > 1 {
+		sets = fmt.Sprintf("%d later sets that have", count)
+	}
+	c.JSON(http.StatusConflict, wire.Error{
+		Error: fmt.Sprintf("%s also resets %s started, and their results are lost", change, sets),
+		Code:  wire.CodeResetsLaterSets,
+	})
 }
 
 func acknowledge(c *gin.Context, message string) {

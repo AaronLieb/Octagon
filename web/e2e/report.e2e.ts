@@ -79,6 +79,26 @@ test('reporting a set sends its games and completes it', async ({ page, fake }) 
   await expect(page.locator(`.bk-set[data-set="${set.id}"] .bk-score`)).toHaveText(['3', '1']);
 });
 
+test('resetting a set whose next set has started asks twice, then resets both', async ({ page, fake }) => {
+  await openOn(page, '/report');
+  await ready(page).getByRole('button', { name: 'Call test2 vs test18' }).click();
+  await expect(playing(page).getByRole('button', { name: /Report test2 vs test18/ })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Report test11 vs test18, WR1' }).click();
+  await page.getByRole('button', { name: 'More for test11 vs test18' }).click();
+  await page.getByRole('menuitem', { name: 'Reset set' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Reset set' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('also resets a later set that has started');
+  expect((await fake.set('octagon-200', 'test11', 'test18')).state).toBe(3);
+  await page.getByRole('button', { name: 'Reset this and later sets' }).click();
+
+  await expect(page.locator('.toast', { hasText: 'Reset test11 vs test18' })).toBeVisible();
+  expect((await fake.set('octagon-200', 'test11', 'test18')).state).toBe(1);
+  await expect(playing(page).getByRole('button', { name: /Report test2 vs test18/ })).toBeHidden();
+  await expect(ready(page).getByRole('button', { name: 'Call test7 vs test11' })).toBeHidden();
+  expect((await fake.calls('ResetSet')).map(c => c.vars.resetDependentSets)).toEqual([false, true]);
+});
+
 test('starting redemption starts it on start.gg without publishing it, and its sets show', async ({ page, fake }) => {
   await openOn(page, '/report');
   await page.locator('.bracket-row', { hasText: 'Redemption Bracket' }).getByRole('button', { name: 'Start bracket' }).click();

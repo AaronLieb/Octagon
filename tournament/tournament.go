@@ -55,7 +55,9 @@ type Set struct {
 	// Waiting names the players already in a later set, waiting on this one.
 	Waiting []string
 
-	round int // start.gg's round number: negative in losers
+	round  int  // start.gg's round number: negative in losers
+	winner int  // the winning entrant's ID, once completed
+	dq     bool // completed by a DQ
 }
 
 type Player struct {
@@ -282,6 +284,8 @@ func parseSet(node startgg.ReportableSet) (Set, bool) {
 		State:     node.State,
 		StartedAt: unixTime(node.StartedAt),
 		round:     node.Round,
+		winner:    node.WinnerId,
+		dq:        node.DisplayScore == "DQ",
 		Stream:    parseStream(node.Stream),
 	}, true
 }
@@ -340,20 +344,29 @@ func ValidateSetScore(gameResults []GameResult) error {
 	return nil
 }
 
-// ReportSet reports a set's result to start.gg. A completed set is reset first
-// so that its result can be replaced.
-func ReportSet(ctx context.Context, set Set, gameResults []GameResult) error {
+// ReportSet reports a set's result to start.gg. A completed set with the same
+// winner only has its games replaced, which leaves the sets after it alone.
+// Otherwise a completed set is reset first, with the later sets its players
+// went on to if resetLater: see ResetSet.
+func ReportSet(ctx context.Context, set Set, gameResults []GameResult, resetLater bool) error {
 	// Validate before resetting, so a bad score can't wipe an existing result.
 	if err := ValidateSetScore(gameResults); err != nil {
-		return err
-	}
-	if err := resetIfCompleted(ctx, set); err != nil {
 		return err
 	}
 
 	winnerID := set.Entrant2
 	if p1Wins, p2Wins := countWins(gameResults); p1Wins > p2Wins {
 		winnerID = set.Entrant1
+	}
+
+	if set.State == StateCompleted && !set.dq && set.winner != 0 && set.winner == winnerID {
+		if _, err := startgg.UpdateSetGames(ctx, set.ID, winnerID, gameData(set, gameResults)); err != nil {
+			return fmt.Errorf("failed to update set: %w", err)
+		}
+		return nil
+	}
+	if err := resetIfCompleted(ctx, set, resetLater); err != nil {
+		return err
 	}
 
 	if _, err := startgg.ReportSet(ctx, set.ID, winnerID, gameData(set, gameResults)); err != nil {
@@ -364,7 +377,7 @@ func ReportSet(ctx context.Context, set Set, gameResults []GameResult) error {
 
 // ReportDQ reports that a player, 1 or 2, was disqualified from a set, so the other
 // one wins it. A completed set is reset first, as in ReportSet.
-func ReportDQ(ctx context.Context, set Set, player int) error {
+func ReportDQ(ctx context.Context, set Set, player int, resetLater bool) error {
 	var winnerID int
 	switch player {
 	case 1:
@@ -374,7 +387,7 @@ func ReportDQ(ctx context.Context, set Set, player int) error {
 	default:
 		return fmt.Errorf("can't disqualify player %d: must be 1 or 2", player)
 	}
-	if err := resetIfCompleted(ctx, set); err != nil {
+	if err := resetIfCompleted(ctx, set, resetLater); err != nil {
 		return err
 	}
 	if _, err := startgg.ReportDQ(ctx, set.ID, winnerID); err != nil {
@@ -391,15 +404,12 @@ func StartSet(ctx context.Context, setID int) error {
 	return nil
 }
 
-func resetIfCompleted(ctx context.Context, set Set) error {
+func resetIfCompleted(ctx context.Context, set Set, resetLater bool) error {
 	if set.State != StateCompleted {
 		return nil
 	}
 	log.Infof("Set %d is already completed, resetting before reporting", set.ID)
-	if _, err := startgg.ResetSet(ctx, set.ID); err != nil {
-		return fmt.Errorf("failed to reset set: %w", err)
-	}
-	return nil
+	return ResetSet(ctx, set.ID, resetLater)
 }
 
 func gameData(set Set, gameResults []GameResult) []startgg.BracketSetGameDataInput {

@@ -45,6 +45,13 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     refreshAfterChange();
   }, [refreshAfterChange]);
 
+  /** A set was reset or marked called: what this page did to it before no longer stands. */
+  const markChanged = useCallback((id: number) => {
+    reported.current.delete(id);
+    started.current.delete(id);
+    refreshAfterChange();
+  }, [refreshAfterChange]);
+
   /** Shows the set as being called until start.gg has it started, which can take a while when busy. Throws if that fails. */
   const startSet = useCallback(async (set: Set) => {
     if (callingNow.current.has(set.id)) return; // clicked again while on its way
@@ -102,6 +109,7 @@ export function useSets(tournament: string, includeCompleted: boolean) {
     startable: (value?.startable ?? []).filter(e => !startedBrackets.current.has(startKey(e))),
     refresh,
     markReported,
+    markChanged,
     startSet,
     startBracket,
   };
