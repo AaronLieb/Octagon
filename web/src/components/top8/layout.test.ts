@@ -1,5 +1,7 @@
 import { Top8Player, Top8Response } from '../../types';
-import { HEIGHT, Op, Palette, Shape, Tools, WIDTH, alpha, cards, dateText, gradedKey, layout, mix, secondaryScale, sources, withoutCharacters, zoom } from './layout';
+import { HEIGHT, Op, across, Palette, Shape, Tools, WIDTH, alpha, cards, dateText, gradedKey, layout, mix, secondaryScale, sources, withoutCharacters, zoom } from './layout';
+import { readdirSync } from 'node:fs';
+import { FACES } from './faces';
 
 const palette: Palette = {
   bg: '#000000', bgTertiary: '#222222', text: '#ffffff', textSecondary: '#aaaaaa',
@@ -8,7 +10,9 @@ const palette: Palette = {
 
 /** Every character is 0.36 of its font size wide, about Barlow Condensed's. */
 const measure = (text: string, font: string) => text.length * Number(/(\d+(\.\d+)?)px/.exec(font)![1]) * 0.36;
-const tools = (shapes: Record<string, Shape> = {}): Tools => ({ palette, measure, shape: src => shapes[src] });
+/** Ink as wide as the text's own width, unless a test says otherwise. */
+const ink: Tools['ink'] = (text, font) => ({ left: 0, right: measure(text, font) });
+const tools = (shapes: Record<string, Shape> = {}, more: Partial<Tools> = {}): Tools => ({ palette, measure, ink, shape: src => shapes[src], ...more });
 /** An image whose picture fills `fill` of it, around its middle unless said. */
 const shape = (w: number, h: number, fill = 0.5, cx = 0.5): Shape => ({ w, h, fill, cx, cy: 0.5 });
 
@@ -29,11 +33,14 @@ const images = (ops: Op[]) => ops.filter((op): op is Kind<'image'> => op.kind ==
 const text = (ops: Op[], value: string) => texts(ops).find(op => op.text === value);
 const fontSize = (op: Kind<'text'>) => Number(/(\d+(\.\d+)?)px/.exec(op.font)![1]);
 
-test('the cards are four across in two rows, inside the picture, the top row taller', () => {
+test('the cards are four across in two rows apart, in the picture’s middle, the top row taller', () => {
   const boxes = cards(8);
   expect(boxes).toHaveLength(8);
-  expect(boxes.slice(0, 4).map(b => b.y)).toEqual([44, 44, 44, 44]);
+  expect(boxes.slice(0, 4).map(b => b.y)).toEqual([63, 63, 63, 63]);
   expect(new Set(boxes.slice(4).map(b => b.y)).size).toBe(1);
+  expect([boxes[0].h, boxes[4].h]).toEqual([500, 410]);
+  expect(boxes[4].y - (boxes[0].y + boxes[0].h)).toBe(44);
+  expect(HEIGHT - (boxes[4].y + boxes[4].h)).toBe(boxes[0].y);
   expect(boxes[0].h).toBeGreaterThan(boxes[4].h);
   expect(boxes[4].x).toBe(boxes[0].x);
   for (const b of boxes) {
@@ -113,7 +120,7 @@ test('the day is the tournament’s own, whatever the time zone here', () => {
 });
 
 /** How wide a placement's block is in a box this tall, with the test's measure. */
-const badgeWidth = (h: number) => 12 + 0.36 * h * 0.72 + 2 * 0.36 * h * 0.72 * 0.36 + 10 + h * 0.2;
+const badgeWidth = (h: number) => 12 + 0.36 * h * 0.72 + h * 0.72 * 0.01 + 2 * 0.36 * h * 0.72 * 0.36 + 6 + h * 0.2;
 
 test('a sponsor is smaller than its tag, on its line; a long tag shrinks to fit, and is cut short only at the smallest size', () => {
   const long = 'TheLegendOfBallardLocks';
@@ -192,7 +199,7 @@ test('a wide render is cut at the sides, around the middle of its picture', () =
 test('a tall render is cut at the feet, never the head, and a short one stands on the floor', () => {
   const box = { x: 100, y: 50, w: 300, h: 500 };
   const tall = zoom(shape(250, 768, 0.3), box, 480, 0.4);
-  expect(tall.y).toBe(box.y + 8);
+  expect(tall.y).toBe(box.y + 30);
   expect(tall.y + tall.h).toBeGreaterThan(box.y + box.h);
   expect(tall.h).toBeLessThanOrEqual(box.h * 1.45 + 0.001);
   expect(tall.x + tall.w / 2).toBeCloseTo(box.x + box.w / 2, 5);
@@ -200,6 +207,82 @@ test('a tall render is cut at the feet, never the head, and a short one stands o
   const short = zoom(shape(500, 400, 0.9), box, 480, 0.4);
   expect(short.y + short.h).toBeCloseTo(480, 5);
   expect(short.w).toBeLessThanOrEqual(box.w);
+});
+
+test('a render with a small face is enlarged until the face is big enough, but only so far', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const sh = shape(600, 768, 0.3);
+  const even = zoom(sh, box, 550, 0.4);
+  const closer = zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.12, size: 0.12 });
+  expect(closer.h * 0.12).toBeCloseTo(0.17 * box.h, 5);
+  expect(closer.w / closer.h).toBeCloseTo(600 / 768, 5);
+  expect(zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.1, size: 0.05 }).h).toBeCloseTo(even.h * 1.6, 5);
+  // A face that is big already changes nothing.
+  expect(zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.3, size: 0.4 }).h).toBe(even.h);
+});
+
+test('a face is never cut off: not at the sides, not at the top, and not under the name', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const bar = 480;
+  for (const face of [{ x: 0.05, y: 0.1, size: 0.1 }, { x: 0.95, y: 0.1, size: 0.1 }, { x: 0.5, y: 0.03, size: 0.06 }, { x: 0.5, y: 0.7, size: 0.3 }, { x: 0.3, y: 0.45, size: 0.12 }]) {
+    for (const sh of [shape(768, 500, 0.3), shape(400, 768, 0.4), shape(768, 768, 0.6)]) {
+      const r = zoom(sh, box, 550, 0.4, face, bar);
+      const half = (face.size * r.h) / 2, x = r.x + face.x * r.w, y = r.y + face.y * r.h;
+      expect(x - half * 0.8).toBeGreaterThanOrEqual(box.x);
+      expect(x + half * 0.8).toBeLessThanOrEqual(box.x + box.w);
+      expect(y - half).toBeGreaterThanOrEqual(box.y);
+      expect(y + half).toBeLessThanOrEqual(bar);
+    }
+  }
+});
+
+test('what is above a face is cut before the face sinks down the card', () => {
+  const box = { x: 100, y: 50, w: 300, h: 500 };
+  const r = zoom(shape(600, 768, 0.3), box, 550, 0.4, { x: 0.5, y: 0.3, size: 0.1 });
+  expect(r.y).toBeLessThan(box.y);
+  expect(r.y + 0.3 * r.h).toBeCloseTo(box.y + 0.3 * box.h, 5);
+});
+
+test('every render has a face', () => {
+  const renders = readdirSync('public/renders').map(name => Number(name.replace('.webp', ''))).sort();
+  expect(renders.length).toBeGreaterThan(80);
+  expect(Object.keys(FACES).map(Number).sort()).toEqual(renders);
+  for (const { x, y, size } of Object.values(FACES)) {
+    expect(Math.min(x, y, size)).toBeGreaterThan(0);
+    expect(Math.max(x, y, size)).toBeLessThan(1);
+  }
+});
+
+test('a row shows a render’s whole width, cut above and below around its face', () => {
+  const box = { x: 300, y: 880, w: 100, h: 78 };
+  const tall = across(shape(500, 768), box, { x: 0.5, y: 0.5, size: 0.2 });
+  expect([tall.x, tall.w]).toEqual([box.x, box.w]);
+  expect(tall.h).toBeCloseTo(153.6, 5);
+  expect(tall.y + 0.5 * tall.h).toBeCloseTo(box.y + box.h / 2, 5);
+  // A face near the top or the foot leaves no gap in the row.
+  expect(across(shape(500, 768), box, { x: 0.5, y: 0.1, size: 0.1 }).y).toBe(box.y);
+  const low = across(shape(500, 768), box, { x: 0.5, y: 0.95, size: 0.1 });
+  expect(low.y + low.h).toBeCloseTo(box.y + box.h, 5);
+  const wide = across(shape(768, 400), box);
+  expect(wide.y + wide.h).toBeCloseTo(box.y + box.h, 5);
+});
+
+test('every placement’s ending is as far from its numeral’s ink, however wide the numeral’s own space', () => {
+  // A 4 whose ink stops short of its width up where the ending sits, and an ending whose ink starts late.
+  const uneven: Tools['ink'] = (text, font) => {
+    const w = measure(text, font);
+    if (text === '4') return { left: 0, right: w * 0.6 };
+    return /^\d$/.test(text) ? { left: 0, right: w * 1.1 } : { left: 3, right: w - 1 };
+  };
+  const ops = layout(data(), tools({}, { ink: uneven }));
+  const all = texts(ops);
+  const gaps = all.filter(op => /^(ST|ND|RD|TH)$/.test(op.text)).map(ending => {
+    const numeral = all[all.indexOf(ending) - 1];
+    const gap = ending.x + uneven(ending.text, ending.font, 0, 0).left - (numeral.x + uneven(numeral.text, numeral.font, 0, 0).right);
+    return gap / fontSize(numeral);
+  });
+  expect(gaps).toHaveLength(8);
+  for (const gap of gaps) expect(gap).toBeCloseTo(0.01, 5);
 });
 
 test('a small picture is never drawn over two and a half times its size', () => {
@@ -245,7 +328,7 @@ test('a card’s main is a render in the card’s light, behind the name, and th
 
   const mains = images(ops).filter(op => op.src === '/renders/1.webp');
   expect(mains.map(op => op.grade)).toEqual([palette.gold, palette.accent]);
-  expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1.webp'], box, bar + 28, 0.4) });
+  expect(mains[0]).toMatchObject({ clip: box, ...zoom(shapes['/renders/1.webp'], box, box.y + box.h, 0.4) });
   expect(mains[0].y + mains[0].h).toBeGreaterThan(bar);
   expect(mains[1].clip).toEqual(second);
   const nameBar = ops.findIndex(op => op.kind === 'rect' && op.fill === alpha(palette.bg, 0.8) && op.y === bar);
@@ -309,7 +392,8 @@ test('redemption’s winner has a near-square card in its blue, and 2nd and 3rd 
   expect(text(ops, 'KEXP')?.color).toBe(palette.redemption);
   const [icon] = images(ops).filter(op => op.src === '/renders/1315.webp');
   expect(icon.grade).toBe(palette.redemption);
-  expect(icon.clip).toMatchObject({ w: 78, h: 78, x: 440 - 36 - 78, y: card.y + card.h + 10 });
+  expect(icon.clip).toMatchObject({ w: 100, h: 78, x: 440 - 36 - 100, y: card.y + card.h + 10 });
+  expect([icon.x, icon.w]).toEqual([icon.clip!.x, 100]);
   expect(icon.clip!.y + 78 + 88).toBe(HEIGHT - 34);
 });
 

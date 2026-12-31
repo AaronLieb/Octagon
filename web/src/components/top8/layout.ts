@@ -1,5 +1,6 @@
 import { Top8Character, Top8Player, Top8Response } from '../../types';
 import { ordinal } from '../../utils/ordinal';
+import { FACES, Face } from './faces';
 
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
@@ -51,6 +52,8 @@ export interface Tools {
   /** An image's shape, if it loaded. */
   shape: (src: string) => Shape | undefined;
   measure: (text: string, font: string, spacing?: number) => number;
+  /** Where a text's ink starts and ends, from where it is drawn, looking only between two heights above its baseline. */
+  ink: (text: string, font: string, from: number, to: number) => { left: number; right: number };
 }
 
 const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -95,17 +98,42 @@ const ICON = 128;
 /** Random's stock icon, the one main that isn't a render, blurs if drawn much bigger. */
 const MAX_SCALE = 2.5;
 
+/** The smallest a face is drawn, as a share of its box's height, and the most a render is enlarged to reach it. */
+const FACE = { size: 0.17, closer: 1.6 };
+
 /**
  * Where a render goes in a box so that every character reads as the same size: its
- * picture covers the same share of the box whatever the render's own outline, and
- * what overflows is cut off, at the sides and at the feet but never at the head.
+ * picture covers the same share of the box whatever the render's own outline, one
+ * with a small face is enlarged, and what overflows is cut off, at the sides and at
+ * the feet but never at the face, which also stays above `covered`, where a name starts.
  */
-export function zoom(shape: Shape, box: Rect, floor: number, cover: number): Rect {
+export function zoom(shape: Shape, box: Rect, floor: number, cover: number, face?: Face, covered = floor): Rect {
   const area = shape.w * shape.h * shape.fill;
-  const k = Math.min(Math.sqrt((box.w * box.h * cover) / area), (box.h * 1.45) / shape.h, (box.w * 2.1) / shape.w, MAX_SCALE);
+  const even = Math.min(Math.sqrt((box.w * box.h * cover) / area), (box.h * 1.45) / shape.h, (box.w * 2.1) / shape.w, MAX_SCALE);
+  const k = face ? Math.max(even, Math.min(even * FACE.closer, (FACE.size * box.h) / (face.size * shape.h))) : even;
   const w = shape.w * k, h = shape.h * k;
-  const x = w <= box.w ? box.x + (box.w - w) / 2 : Math.min(box.x, Math.max(box.x + box.w - w, box.x + box.w / 2 - shape.cx * w));
-  return { x, y: Math.max(box.y + 8, floor - h), w, h };
+  const top = box.y + box.h * 0.06;
+  const between = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  let x = box.x + (box.w - w) / 2;
+  let y = Math.max(top, floor - h);
+  if (w > box.w) x = between(box.x + box.w / 2 - (face ? (shape.cx + face.x) / 2 : shape.cx) * w, box.x + box.w - w, box.x);
+  if (face) {
+    const half = (face.size * h) / 2, margin = 8;
+    // Half a face is narrower than it is tall.
+    const reach = Math.min(half * 0.8, box.w / 2 - margin);
+    x = between(x, box.x + margin + reach - face.x * w, box.x + box.w - margin - reach - face.x * w);
+    // What is above the head (a raised sword, wings) goes before the head sinks towards the name.
+    if (h > floor - top) y = Math.min(y, Math.max(floor - h, box.y + box.h * 0.3 - face.y * h));
+    y = Math.max(Math.min(y, covered - margin - half - face.y * h), box.y + margin + half - face.y * h);
+  }
+  return { x, y, w, h };
+}
+
+/** Where a render goes in a row's box to show its whole width, cut off above and below its face. */
+export function across(shape: Shape, box: Rect, face?: Face): Rect {
+  const h = (shape.h * box.w) / shape.w;
+  const y = h <= box.h ? box.y + box.h - h : Math.max(box.y + box.h - h, Math.min(box.y, box.y + box.h / 2 - (face?.y ?? 0.25) * h));
+  return { x: box.x, y, w: box.w, h };
 }
 
 /** The tournament's day where it was held, like "October 5, 2026". */
@@ -149,15 +177,19 @@ function nameOps(p: Top8Player, box: Rect, size: number, min: number, colors: { 
 function badgeOps(placement: number, box: Rect, color: string, t: Tools): { ops: Op[]; w: number } {
   const numeral = String(placement), ending = ordinal(placement).slice(numeral.length).toUpperCase();
   const big = box.h * 0.72, small = big * 0.36;
-  const numeralWidth = t.measure(numeral, font(900, big));
-  const slant = box.h * 0.2, w = 12 + numeralWidth + t.measure(ending, font(900, small)) + 10 + slant;
-  const bottom = box.y + box.h, baseline = box.y + box.h * 0.79;
+  const x = box.x + 12, baseline = box.y + box.h * 0.79, lift = big * 0.4;
+  // A numeral's own width leaves a different gap after each: 4 ends well short of its width up where the ending sits.
+  const numeralInk = t.ink(numeral, font(900, big), lift, lift + small * 0.75);
+  const endingInk = t.ink(ending, font(900, small), 0, small * 0.75);
+  const endingX = x + numeralInk.right + big * 0.01 - endingInk.left;
+  const slant = box.h * 0.2, w = endingX + endingInk.right - box.x + 6 + slant;
+  const bottom = box.y + box.h;
   return {
     w,
     ops: [
       { kind: 'poly', points: [[box.x, box.y], [box.x + w, box.y], [box.x + w - slant, bottom], [box.x, bottom]], fill: color },
-      { kind: 'text', text: numeral, x: box.x + 12, y: baseline, font: font(900, big), color: t.palette.onAccent },
-      { kind: 'text', text: ending, x: box.x + 12 + numeralWidth + big * 0.02, y: baseline - big * 0.4, font: font(900, small), color: t.palette.onAccent },
+      { kind: 'text', text: numeral, x, y: baseline, font: font(900, big), color: t.palette.onAccent },
+      { kind: 'text', text: ending, x: endingX, y: baseline - lift, font: font(900, small), color: t.palette.onAccent },
     ],
   };
 }
@@ -223,8 +255,8 @@ function cardOps(p: Top8Player, card: Rect, barH: number, color: string, border:
     { kind: 'text', text: String(p.placement), x: card.x + 10, y: card.y + card.h * 0.4, font: font(900, card.h * 0.5), color: alpha(c.text, 0.08) },
   ];
   if (shape) {
-    // The name lies over the render's feet.
-    ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, card, bar.y + barH * 0.4, 0.4), clip: card, shadow: 18, grade: color });
+    // The name lies over the render's legs.
+    ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, card, card.y + card.h, 0.4, FACES[main.id], bar.y), clip: card, shadow: 18, grade: color });
   }
   const shade = card.h * 0.36;
   ops.push(
@@ -309,7 +341,7 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
   return { ops, bottom: y + 2 };
 }
 
-const REDEMPTION = { heading: 50, height: 542, row: 78, gap: 10 };
+const REDEMPTION = { heading: 50, height: 542, row: 78, icon: 100, gap: 10 };
 
 /** Redemption's results at the sidebar's foot: its winner in a card, which takes the room of any row missing below it. Returns where they start. */
 function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: number } {
@@ -330,12 +362,12 @@ function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: numbe
     const y = card.y + card.h + R.gap + i * (R.row + R.gap);
     const main = p.characters[0];
     const shape = main && t.shape(renderOf(main));
-    const icon = { x: PAD + inner - R.row, y, w: R.row, h: R.row };
+    const icon = { x: PAD + inner - R.icon, y, w: R.icon, h: R.row };
     ops.push(
       { kind: 'rect', x: PAD, y, w: inner, h: R.row, fill: { from: [0, y], to: [0, y + R.row], stops: [[0, mix(c.bgTertiary, c.redemption, 0.22)], [1, mix(c.bg, c.redemption, 0.06)]] } },
     );
-    if (shape) ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, icon, y + R.row * 1.4, 1.15), clip: icon, shadow: 0, grade: c.redemption });
-    ops.push(...rowOps(p, { x: PAD, y, w: inner - R.row, h: R.row }, c.redemption, t));
+    if (shape) ops.push({ kind: 'image', src: renderOf(main), ...across(shape, icon, FACES[main.id]), clip: icon, shadow: 0, grade: c.redemption });
+    ops.push(...rowOps(p, { x: PAD, y, w: inner - R.icon, h: R.row }, c.redemption, t));
   });
   return { ops, top };
 }
@@ -356,15 +388,15 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
   return [...panel, ...headOps(data, Math.max(6, (redemption.top - height) / 2), HEAD.compact, t).ops, ...redemption.ops];
 }
 
-const GRID = { x: SIDE + 44, y: 44, gap: 20, top: 540, columns: 4 };
+const GRID = { x: SIDE + 44, columns: 4, gap: 20, top: 500, between: 44, bottom: 410 };
 
-/** Where the top 8's cards go: four across, the best four in the taller row. */
+/** Where the top 8's cards go: four across, the best four in the taller row, the two rows in the picture's middle. */
 export function cards(count: number): Rect[] {
   const w = (WIDTH - GRID.x - 44 - (GRID.columns - 1) * GRID.gap) / GRID.columns;
-  const bottom = HEIGHT - 2 * GRID.y - GRID.top - GRID.gap;
+  const y = (HEIGHT - GRID.top - GRID.between - GRID.bottom) / 2;
   return Array.from({ length: Math.min(count, 8) }, (_, i) => {
-    const row = Math.floor(i / GRID.columns);
-    return { x: GRID.x + (i % GRID.columns) * (w + GRID.gap), y: GRID.y + row * (GRID.top + GRID.gap), w, h: row ? bottom : GRID.top };
+    const second = i >= GRID.columns;
+    return { x: GRID.x + (i % GRID.columns) * (w + GRID.gap), y: second ? y + GRID.top + GRID.between : y, w, h: second ? GRID.bottom : GRID.top };
   });
 }
 
