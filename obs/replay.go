@@ -53,6 +53,21 @@ type Clip struct {
 	File string
 	// Last is how much of the end of the file to play: 0 plays it all.
 	Last time.Duration
+	// Cut is how much of the end of the file to leave off.
+	Cut time.Duration
+}
+
+// startsAt is the cursor, in ms, to play clip from in a file of duration ms.
+func startsAt(duration float64, clip Clip) float64 {
+	if clip.Last <= 0 {
+		return 0
+	}
+	return max(0, duration-float64(clip.Last.Milliseconds()))
+}
+
+// leavesAt is the cursor, in ms, to leave clip at, lead before its end.
+func leavesAt(duration float64, clip Clip, lead time.Duration) float64 {
+	return max(startsAt(duration, clip), duration-float64((clip.Cut+lead).Milliseconds()))
 }
 
 // clearFor: OBS takes a clear and a load closer together as one change.
@@ -137,7 +152,7 @@ func PlayClips(scene, media string, clips []Clip) error {
 		if last {
 			lead = coverLead
 		}
-		if err := waitForEnd(playing, lead); err != nil {
+		if err := waitForEnd(playing, clips[i], lead); err != nil {
 			return err
 		}
 		if last {
@@ -189,10 +204,7 @@ func seekToStart(media string, clip Clip) error {
 			time.Sleep(50 * time.Millisecond)
 			continue
 		}
-		from := 0.0
-		if clip.Last > 0 {
-			from = max(0, status.MediaDuration-float64(clip.Last.Milliseconds()))
-		}
+		from := startsAt(status.MediaDuration, clip)
 		if math.Abs(status.MediaCursor-from) < 250 {
 			return nil
 		}
@@ -255,7 +267,7 @@ func load(media string, clip Clip) error {
 			last = status.MediaCursor
 		}
 		if moving && status.MediaDuration > 0 {
-			if from := status.MediaDuration - float64(clip.Last.Milliseconds()); clip.Last > 0 && from > status.MediaCursor {
+			if from := startsAt(status.MediaDuration, clip); from > status.MediaCursor {
 				_, err := c.MediaInputs.SetMediaInputCursor(mediainputs.NewSetMediaInputCursorParams().WithInputName(media).WithMediaCursor(from))
 				warnIf(err, "Couldn't skip a replay ahead to its moment", "source", media)
 			}
@@ -307,7 +319,8 @@ func useStinger() (string, bool) {
 	return list.CurrentSceneTransitionName, true
 }
 
-func waitForEnd(media string, lead time.Duration) error {
+// waitForEnd waits for media to reach lead before the end of clip.
+func waitForEnd(media string, clip Clip, lead time.Duration) error {
 	c, err := Client()
 	if err != nil {
 		return err
@@ -324,7 +337,7 @@ func waitForEnd(media string, lead time.Duration) error {
 		case "OBS_MEDIA_STATE_ERROR":
 			return fmt.Errorf("%q couldn't play the clip", media)
 		}
-		if lead > 0 && status.MediaDuration > 0 && status.MediaCursor >= status.MediaDuration-float64(lead.Milliseconds()) {
+		if lead+clip.Cut > 0 && status.MediaDuration > 0 && status.MediaCursor >= leavesAt(status.MediaDuration, clip, lead) {
 			return nil
 		}
 		time.Sleep(100 * time.Millisecond)

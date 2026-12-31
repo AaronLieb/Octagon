@@ -134,7 +134,7 @@ func watch(ctx context.Context, cmd *cli.Command) error {
 				}
 			}
 			session.Handle(ctx, events)
-			session.Seen(tracker.Percents())
+			session.Seen(now, tracker.Percents())
 			session.Tick(ctx, now)
 		}
 	}
@@ -175,7 +175,7 @@ func (c clips) Delete(file string) error {
 func (c clips) Play(clips []watcher.Clip) error {
 	out := make([]obs.Clip, len(clips))
 	for i, clip := range clips {
-		out[i] = obs.Clip{File: clip.File, Last: clip.Last}
+		out[i] = obs.Clip{File: clip.File, Last: clip.Last, Cut: clip.Cut}
 	}
 	return obs.PlayClips(c.scene, c.media, out)
 }

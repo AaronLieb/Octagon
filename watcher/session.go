@@ -23,6 +23,11 @@ const (
 	// longestClip must stay under what OBS's replay buffer keeps.
 	stringLead  = time.Second
 	longestClip = 20 * time.Second
+	// afterMoment is how long a clip runs on after its KO or last hit: long
+	// enough to see the blast, short of the dead air after.
+	afterMoment = 1500 * time.Millisecond
+	// afterGame shows GAME!, which ends about 2 s after the last KO.
+	afterGame   = 2 * time.Second
 	statusEvery = 2 * time.Second
 	retryEvery  = 10 * time.Second
 )
@@ -83,8 +88,9 @@ type Clip struct {
 	Game    int
 	File    string
 	Caption string
-	// Last is how much of the end of the file to play.
-	Last time.Duration
+	// Last is how much of the end of the file to play from, and Cut how
+	// much of its end to leave off: the clip plays for Last-Cut.
+	Last, Cut time.Duration
 	// From orders clips, which can be saved out of order.
 	From time.Time
 	Moment
@@ -160,7 +166,16 @@ func NewSession(api Octagon, clipper Clipper, streamID int) *Session {
 }
 
 // Seen takes each side's percent, left then right, for the stream page.
-func (s *Session) Seen(percents [2]int) { s.percents = percents }
+// A rise in the percent of a combo's victim, while its clip is due, means
+// the combo goes on, and the clip with it.
+func (s *Session) Seen(at time.Time, percents [2]int) {
+	s.mu.Lock()
+	if side := s.next.onto; !s.clipDue.IsZero() && side >= 0 && s.percents[side] >= 0 && percents[side] > s.percents[side] {
+		s.next.until = latest(s.next.until, at.Add(afterMoment))
+	}
+	s.mu.Unlock()
+	s.percents = percents
+}
 
 // Handle acts on the game's events.
 func (s *Session) Handle(ctx context.Context, events []Event) {
@@ -371,7 +386,10 @@ type moment struct {
 	game    int
 	caption string
 	rank    int // a game-winning KO 3, a KO 2, a combo 1
-	from    time.Time
+	// from and until are when the clip starts and ends.
+	from, until time.Time
+	// onto is the side whose percent rising pushes until back, -1 for none.
+	onto int
 	Moment
 }
 
@@ -388,9 +406,9 @@ func (s *Session) knockOut(e Event) moment {
 	m.In = s.inGame(at)
 	if e.Stocks == 0 {
 		m.Kind = wire.ClipGame
-		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, from, m}
+		return moment{game, fmt.Sprintf("GAME %d · %s WINS IT", game, name), 3, from, at.Add(afterGame), -1, m}
 	}
-	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, from, m}
+	return moment{game, fmt.Sprintf("GAME %d · %s TAKES A STOCK", game, name), 2, from, at.Add(afterMoment), -1, m}
 }
 
 // combo credits a spike in one side's percent to the other side.
@@ -398,7 +416,7 @@ func (s *Session) combo(e Event) moment {
 	game := len(s.games) + 1
 	m := Moment{Kind: wire.ClipCombo, Side: 1 - e.Side, Dealt: e.To - e.From, KOPercent: -1, Took: spikeWithin, In: s.inGame(e.At)}
 	return moment{game, fmt.Sprintf("GAME %d · %s · %d%% COMBO", game, s.nameOn(1-e.Side), e.To-e.From),
-		1, e.At.Add(-spikeWithin - spikeLead), m}
+		1, e.At.Add(-spikeWithin - spikeLead), e.At.Add(afterMoment), e.Side, m}
 }
 
 func (s *Session) inGame(at time.Time) time.Duration {
@@ -463,6 +481,8 @@ func (s *Session) clipSoon(at time.Time, m moment) {
 		if m.from.Before(s.next.from) {
 			s.next.from = m.from
 		}
+		s.next.until = latest(s.next.until, m.until)
+		s.next.onto = m.onto
 	}
 	s.clipDue = at.Add(clipDelay)
 }
@@ -575,8 +595,18 @@ func (s *Session) saveClip(m moment, at time.Time) {
 	}
 	s.mu.Lock()
 	s.clipID++
-	s.clips = append(s.clips, Clip{ID: s.clipID, Game: m.game, File: file, Caption: m.caption, Last: at.Sub(m.from), From: m.from, Moment: m.Moment})
+	s.clips = append(s.clips, Clip{ID: s.clipID, Game: m.game, File: file, Caption: m.caption,
+		Last: at.Sub(m.from), Cut: cutAfter(m.from, m.until, at), From: m.from, Moment: m.Moment})
 	s.mu.Unlock()
+}
+
+// cutAfter is how much of the end of a replay saved at saved to leave off,
+// so it ends at until: 0 if the moment was over before the replay starts.
+func cutAfter(from, until, saved time.Time) time.Duration {
+	if until.Before(from) || !until.Before(saved) {
+		return 0
+	}
+	return saved.Sub(until)
 }
 
 // Tick saves due clips, retries saves and sends the status.
@@ -629,7 +659,7 @@ func (s *Session) status(ctx context.Context, now time.Time) {
 	st.Clips = []ClipInfo{}
 	for _, c := range s.savedClips() {
 		st.Clips = append(st.Clips, ClipInfo{
-			ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int(c.Last.Round(time.Second) / time.Second), At: c.From,
+			ID: c.ID, Game: c.Game, Caption: c.Caption, Seconds: int((c.Last - c.Cut).Round(time.Second) / time.Second), At: c.From,
 			Kind: c.Kind, Entrant: wire.Entrant(s.entrant(c.Side)), Dealt: c.Dealt, KOPercent: c.KOPercent, KOEstimated: c.KOEstimated,
 			StringMs: int(c.Took.Milliseconds()), InGame: int(c.In.Round(time.Second) / time.Second),
 		})

@@ -268,12 +268,14 @@ func TestSessionCaptionsClips(t *testing.T) {
 	select {
 	case got := <-clips.played:
 		want := []Clip{
-			{Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Last: clipDelay + 2*time.Second + spikeWithin + spikeLead, From: t0.Add(30*time.Second - spikeWithin - spikeLead),
+			// To afterMoment past the stock, counted at 32 s.
+			{Game: 1, Caption: "GAME 1 · BOB TAKES A STOCK", Last: clipDelay + 2*time.Second + spikeWithin + spikeLead, Cut: clipDelay - afterMoment, From: t0.Add(30*time.Second - spikeWithin - spikeLead),
 				Moment: Moment{Kind: "stock", Side: 0, Dealt: -1, KOPercent: -1, In: 32 * time.Second}},
-			{Game: 1, Caption: "GAME 1 · ALICE · 48% COMBO", Last: clipDelay + spikeWithin + spikeLead, From: t0.Add(time.Minute - spikeWithin - spikeLead),
+			{Game: 1, Caption: "GAME 1 · ALICE · 48% COMBO", Last: clipDelay + spikeWithin + spikeLead, Cut: clipDelay - afterMoment, From: t0.Add(time.Minute - spikeWithin - spikeLead),
 				Moment: Moment{Kind: "combo", Side: 1, Dealt: 48, KOPercent: -1, Took: spikeWithin, In: time.Minute}},
-			// From a second before the string, timed at its last hit.
-			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + 11*time.Second, From: t0.Add(109 * time.Second),
+			// From a second before the string, timed at its last hit, to
+			// afterGame past the KO, 2 s before the stock was counted.
+			{Game: 1, Caption: "GAME 1 · BOB WINS IT", Last: clipDelay + 11*time.Second, Cut: clipDelay + 2*time.Second - afterGame, From: t0.Add(109 * time.Second),
 				Moment: Moment{Kind: "game", Side: 0, Dealt: 120, KOPercent: 140, KOEstimated: true, Took: 8 * time.Second, In: 118 * time.Second}},
 		}
 		for i := range got {
@@ -443,6 +445,9 @@ func TestSessionClipsTheLastStockFromItsString(t *testing.T) {
 	}
 	if c := got[0]; !c.From.Equal(str.Start.Add(-stringLead)) || c.Last != counted.Sub(c.From) {
 		t.Errorf("clip from %s for %s, want from a second before the string, %s, to when it was saved", c.From, c.Last, str.Start.Add(-stringLead))
+	}
+	if c := got[0]; c.Cut != 9*time.Second-afterGame {
+		t.Errorf("cut = %s, want the clip to end afterGame past the KO, %s", c.Cut, 9*time.Second-afterGame)
 	}
 }
 
@@ -648,7 +653,7 @@ func TestSessionStatus(t *testing.T) {
 	ctx := context.Background()
 	at := game(s, t0, 0)
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}})
-	s.Seen([2]int{87, -1})
+	s.Seen(at, [2]int{87, -1})
 	api.saveErr = errors.New("start.gg is down")
 	s.Handle(ctx, []Event{{Kind: GameWon, At: at.Add(150 * time.Second), Side: 1, Stocks: 2}})
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: at.Add(4 * time.Minute), Stocks: 3}})
@@ -694,5 +699,78 @@ func TestSessionKeepsAButtonCheckAfterGameOne(t *testing.T) {
 	s.Handle(ctx, []Event{{Kind: GameStarted, At: at, Stocks: 3}, {Kind: GameWon, At: at.Add(80 * time.Second), Side: 1, Stocks: 3, ButtonCheck: true}})
 	if want := []save{{[]int{1}, false}, {[]int{1, 2}, false}}; fmt.Sprint(api.saves) != fmt.Sprint(want) {
 		t.Errorf("saves = %v, want game 2 counted", api.saves)
+	}
+}
+
+func TestCutAfter(t *testing.T) {
+	from := t0.Add(-10 * time.Second)
+	for _, tc := range []struct {
+		name         string
+		until, saved time.Time
+		want         time.Duration
+	}{
+		{"ends before the save", t0, t0.Add(4500 * time.Millisecond), 4500 * time.Millisecond},
+		{"ends at the save", t0, t0, 0},
+		{"ends after the save", t0.Add(time.Second), t0, 0},
+		{"over before the replay starts", from.Add(-time.Second), t0, 0},
+		{"ends as the replay starts", from, t0, 10 * time.Second},
+	} {
+		if got := cutAfter(from, tc.until, tc.saved); got != tc.want {
+			t.Errorf("%s: cutAfter = %s, want %s", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A combo's clip runs on while its victim's percent keeps rising, and ends
+// afterMoment past their last hit.
+func TestSessionClipsAComboToItsLastHit(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := newPlayingSession(api, clips, 5)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+	spike := t0.Add(time.Minute)
+	s.Seen(spike.Add(-time.Second), [2]int{10, 20})
+	s.Handle(ctx, []Event{{Kind: Spike, At: spike, Side: 1, From: 20, To: 65}})
+	s.Seen(spike, [2]int{10, 65})
+	s.Seen(spike.Add(time.Second), [2]int{10, 80})
+	// The attacker taking damage, or the victim's percent holding, doesn't.
+	s.Seen(spike.Add(1500*time.Millisecond), [2]int{25, 80})
+	s.Seen(spike.Add(2*time.Second), [2]int{25, 80})
+	s.Tick(ctx, spike.Add(clipDelay))
+	s.saving.Wait()
+	got := s.savedClips()
+	if len(got) != 1 || got[0].Cut != clipDelay-time.Second-afterMoment {
+		t.Errorf("clips = %+v, want one cut %s from its end", got, clipDelay-time.Second-afterMoment)
+	}
+}
+
+// A stock taken ends the combo before it: hits after the respawn don't
+// stretch the clip.
+func TestSessionEndsAComboClipAtTheStock(t *testing.T) {
+	api := newFake()
+	clips := &fakeClipper{played: make(chan []Clip, 1)}
+	s := newPlayingSession(api, clips, 5)
+	ctx := context.Background()
+	s.Handle(ctx, []Event{{Kind: GameStarted, At: t0, Stocks: 3}})
+	spike := t0.Add(time.Minute)
+	s.Seen(spike.Add(-time.Second), [2]int{10, 20})
+	s.Handle(ctx, []Event{{Kind: Spike, At: spike, Side: 1, From: 20, To: 65}})
+	ko := spike.Add(time.Second)
+	s.Handle(ctx, []Event{{Kind: StockLost, At: ko.Add(time.Second), Side: 1, Stocks: 2,
+		String: String{On: true, From: 20, To: 90, Start: spike.Add(-time.Second), Last: spike, KO: ko}}})
+	s.Seen(ko.Add(1500*time.Millisecond), [2]int{10, 0})
+	s.Seen(ko.Add(3*time.Second), [2]int{10, 12})
+	saved := ko.Add(time.Second + clipDelay)
+	s.Tick(ctx, saved)
+	s.saving.Wait()
+	got := s.savedClips()
+	if want := saved.Sub(ko.Add(afterMoment)); len(got) != 1 || got[0].Cut != want {
+		t.Errorf("clips = %+v, want one cut %s from its end", got, want)
+	}
+	s.Tick(ctx, saved.Add(statusEvery))
+	// It plays from koLead before the stock was counted to afterMoment past the KO: 6.5 s.
+	if st := api.statuses; len(st[len(st)-1].Clips) != 1 || st[len(st)-1].Clips[0].Seconds != 7 {
+		t.Errorf("statuses = %+v, want the clip shown as the 7 s it plays", st)
 	}
 }

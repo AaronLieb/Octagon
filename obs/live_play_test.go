@@ -40,7 +40,7 @@ func TestLivePlayClips(t *testing.T) {
 		}
 	}()
 	defer close(done)
-	clips := []Clip{{File: os.Getenv("CLIP"), Last: 6 * time.Second}}
+	clips := []Clip{{File: os.Getenv("CLIP"), Last: 6 * time.Second, Cut: 2 * time.Second}}
 	if err := PlayClips(ReplayScene, ReplayMedia, clips); err != nil {
 		t.Fatal(err)
 	}
