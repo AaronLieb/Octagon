@@ -7,6 +7,7 @@ import { SeedPreflight } from './SeedPreflight';
 import { biasMeaning, biasText } from '../utils/bias';
 import { lastSeen, remember } from '../utils/lastSeen';
 import { notify } from '../utils/notifications';
+import { SetupTabs } from './SetupTabs';
 
 const EVENTS = [
   { redemption: false, name: 'Ultimate Singles' },
@@ -213,6 +214,7 @@ const Seeds: React.FC = () => {
 
   return (
     <div className="page-container seeds">
+      <SetupTabs />
       <div className="seeds-header">
         <h1>Seeding</h1>
         <div className="event-switch" role="group" aria-label="Event">

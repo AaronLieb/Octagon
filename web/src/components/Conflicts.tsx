@@ -8,6 +8,7 @@ import './Conflicts.css';
 import { MAX_BIAS_SPR, biasMeaning, biasText } from '../utils/bias';
 import { lastSeen, remember } from '../utils/lastSeen';
 import { notify } from '../utils/notifications';
+import { SetupTabs } from './SetupTabs';
 
 const DAY = 24 * 60 * 60 * 1000;
 /** How long a conflict or bias lasts, from now. */
@@ -179,6 +180,7 @@ const Conflicts: React.FC = () => {
 
   return (
     <div className="page-container conflicts-page">
+      <SetupTabs />
       <h1>Conflicts</h1>
       {error && <ErrorMessage message={error} />}
 

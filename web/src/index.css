@@ -14,6 +14,7 @@
   --accent-hover: #c4b5fd;
   --accent-soft: rgba(167, 139, 250, 0.15);
   --on-accent: #15102e; /* text on violet, mint, amber */
+  --on-accent-soft: rgba(21, 16, 46, 0.3);
   /* Mint: paid, live, won, done. */
   --ok: #6ee7b7;
   --ok-hover: #a7f3d0;
@@ -62,12 +63,47 @@ body {
   gap: 16px;
 }
 
+.nav-slot-search {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 160px;
+}
+
+.nav-slot-status {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.nav-slot-status:empty {
+  display: none;
+}
+
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.btn-primary kbd,
+.btn-warn kbd {
+  border-color: var(--on-accent-soft);
+  color: var(--on-accent);
+}
+
 .nav-container {
   display: flex;
   align-items: stretch;
   gap: 16px;
   min-width: 0;
-  flex: 1;
+  flex: none;
 }
 
 .nav-logo {
@@ -131,6 +167,15 @@ body {
 
 .btn-secondary:hover {
   background-color: var(--secondary-hover);
+}
+
+.btn-warn {
+  background-color: var(--warn);
+  color: var(--on-accent);
+}
+
+.btn-warn:hover {
+  background-color: var(--warn-hover);
 }
 
 .btn-success {
@@ -228,6 +273,11 @@ input[type="checkbox"] {
     gap: 0 8px;
   }
 
+  .nav-slot-search {
+    order: 3;
+    flex-basis: 100%;
+  }
+
   .nav-container {
     flex-basis: 100%;
     gap: 8px;
@@ -295,7 +345,8 @@ input[type="checkbox"] {
   gap: 6px;
 }
 
-.filter-chips button {
+.filter-chips button,
+.filter-chips a {
   min-height: 32px;
   padding: 0 12px;
   border: 1px solid var(--border-color);
@@ -308,14 +359,26 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
+.filter-chips a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.filter-chips a:hover,
 .filter-chips button:hover {
   color: var(--text-primary);
 }
 
-.filter-chips button[aria-pressed='true'] {
+.filter-chips button[aria-pressed='true'],
+.filter-chips a[aria-current='page'] {
   border-color: var(--accent);
   background-color: var(--accent-soft);
   color: var(--text-primary);
+}
+
+.setup-tabs {
+  margin-bottom: 16px;
 }
 
 .filter-chips .count {

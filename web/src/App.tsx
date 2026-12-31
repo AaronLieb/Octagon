@@ -8,12 +8,13 @@ import { Stream } from './components/stream/Stream';
 import { Login } from './components/Login';
 import { NavBar } from './components/NavBar';
 import { NotificationHub } from './components/common/NotificationHub';
+import { NavSlotsProvider } from './components/common/NavSlots';
 
 function App() {
   return (
     <Routes>
       <Route path="*" element={
-        <>
+        <NavSlotsProvider>
           <NavBar />
           <Routes>
             <Route path="/" element={<Navigate to="/report" replace />} />
@@ -26,7 +27,7 @@ function App() {
             <Route path="/login" element={<Login />} />
           </Routes>
           <NotificationHub />
-        </>
+        </NavSlotsProvider>
       } />
     </Routes>
   );

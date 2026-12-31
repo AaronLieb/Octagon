@@ -82,11 +82,11 @@ const view = (name: RegExp) => within(screen.getByRole('group', { name: 'Show' }
 
 test('shows everyone, the players not here yet, or the redemption bracket', async () => {
   await renderPage();
-  expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Players (3)' })).toBeInTheDocument();
   expect(view(/Everyone 3/)).toHaveAttribute('aria-pressed', 'true');
 
   await click(view(/Redemption 2/));
-  expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Players (2)' })).toBeInTheDocument();
   expect(screen.queryByText('Alice')).not.toBeInTheDocument();
   expect(breakdown()).toHaveTextContent('0 of 3 checked in');
 
@@ -274,7 +274,7 @@ describe('redemption', () => {
     expect(JSON.parse(eventCalls()[0][1].body)).toEqual({ participantId: 'p1', event: 'redemption-bracket', in: true });
     expect(toggle('Alice')).toHaveAttribute('aria-checked', 'true');
     await click(view(/Redemption/));
-    expect(screen.getByRole('heading', { name: 'Attendees (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Players (3)' })).toBeInTheDocument();
   });
 
   test('shows where it is going while start.gg saves it', async () => {
@@ -387,7 +387,7 @@ describe('removing a player from the tournament', () => {
     await click(within(confirm('Alice')).getByRole('button', { name: 'Remove' }));
     expect(del.mock.calls[0][0]).toMatch(/\/api\/attendees\/p1$/);
     expect(screen.queryByText('Alice')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Attendees (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Players (2)' })).toBeInTheDocument();
     expect(breakdown()).toHaveTextContent('0 of 2 checked in');
 
     server = stale;

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from './NavBar';
+import { NavSlot, NavSlotsProvider } from './common/NavSlots';
 
 const originalFetch = global.fetch;
 beforeEach(() => {
@@ -19,22 +20,39 @@ function renderAt(path: string) {
 }
 
 test('marks the page you are on, and only that one', () => {
-  renderAt('/seeds');
+  renderAt('/attendees');
   const nav = screen.getByRole('navigation', { name: 'Pages' });
-  expect(screen.getByRole('link', { name: 'Seeds' })).toHaveAttribute('aria-current', 'page');
-  const others = ['Attendees', 'Conflicts', 'Report', 'Results'].map(name => screen.getByRole('link', { name }));
+  expect(screen.getByRole('link', { name: 'Players' })).toHaveAttribute('aria-current', 'page');
+  const others = ['Run', 'Setup', 'Stream', 'Results'].map(name => screen.getByRole('link', { name }));
   others.forEach(link => expect(link).not.toHaveAttribute('aria-current'));
   expect(nav).toContainElement(others[0]);
 });
 
-test('lists the pages in the order of a tournament night, conflicts last', () => {
+test('lists the pages in the order of a tournament night', () => {
   renderAt('/report');
-  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['Attendees', 'Seeds', 'Report', 'Stream', 'Results', 'Conflicts']);
+  expect(screen.getAllByRole('link').map(l => l.textContent)).toEqual(['Run', 'Players', 'Setup', 'Stream', 'Results']);
 });
 
-test('the home page is the report page', () => {
+test.each(['/seeds', '/conflicts'])('Setup covers %s', path => {
+  renderAt(path);
+  expect(screen.getByRole('link', { name: 'Setup' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the home page is the run page', () => {
   renderAt('/');
-  expect(screen.getByRole('link', { name: 'Report' })).toHaveAttribute('aria-current', 'page');
+  expect(screen.getByRole('link', { name: 'Run' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('a page puts its search in the navbar', () => {
+  render(
+    <MemoryRouter initialEntries={['/report']}>
+      <NavSlotsProvider>
+        <NavBar />
+        <NavSlot name="search"><input aria-label="Page search" /></NavSlot>
+      </NavSlotsProvider>
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('navigation', { name: 'Pages' })).toContainElement(screen.getByRole('textbox', { name: 'Page search' }));
 });
 
 test('shows which tournament the pages are about', async () => {

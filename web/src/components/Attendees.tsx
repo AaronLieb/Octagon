@@ -153,7 +153,7 @@ const Attendees: React.FC = () => {
       <div className="attendees-layout">
         <div className="attendees-main">
           <div className="attendees-header">
-            <h1>Attendees ({shown.length})</h1>
+            <h1>Players ({shown.length})</h1>
             <Freshness updatedAt={updatedAt} error={error} />
             <div className="filter-chips attendee-views" role="group" aria-label="Show">
               {views.map(([v, label, list]) => (
