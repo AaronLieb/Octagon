@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Set, READY_STATES, STARTED_STATES, COMPLETED, StartableEvent } from '../../types';
 import { ErrorMessage } from '../common/LoadingError';
 import { Freshness } from '../common/Freshness';
@@ -128,6 +129,9 @@ function StartBracket({ event, onStart, quiet }: {
         <>
           <span className="bracket-text"><strong>{event.title}</strong> hasn't started</span>
           <span className="bracket-actions">
+            {event.event === 'redemption-bracket' && !event.phase && (
+              <Link className="btn btn-secondary" to="/attendees?view=offer">Who to offer it to</Link>
+            )}
             <button type="button" className={`btn ${quiet ? 'btn-secondary' : 'btn-primary'}`} onClick={() => setConfirming(true)}>
               Start bracket
             </button>

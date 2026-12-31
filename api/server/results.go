@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"github.com/AaronLieb/octagon/results"
@@ -45,19 +46,22 @@ func newResultsHandler() *resultsHandler {
 	return &resultsHandler{slugs: newMemo[string](slugTTL), events: newMemo[results.Event](setsTTL)}
 }
 
-func (h *resultsHandler) get(c *gin.Context) {
-	short := tournamentParam(c)
-	tournamentSlug, err := h.slugs.get(c.Request.Context(), short, func(ctx context.Context) (string, error) {
+// event reads singles' or redemption's standings in the tournament with the short slug.
+func (h *resultsHandler) event(ctx context.Context, short string, redemption bool) (results.Event, error) {
+	tournamentSlug, err := h.slugs.get(ctx, short, func(ctx context.Context) (string, error) {
 		return startgg.GetTournamentSlug(ctx, short)
 	})
 	if err != nil {
-		serverError(c, "resolve tournament", err)
-		return
+		return results.Event{}, fmt.Errorf("resolving the tournament: %w", err)
 	}
-	slug := startgg.EventSlug(tournamentSlug, startgg.EventName(c.Query("redemption") == "true"))
-	event, err := h.events.get(c.Request.Context(), slug, func(ctx context.Context) (results.Event, error) {
+	slug := startgg.EventSlug(tournamentSlug, startgg.EventName(redemption))
+	return h.events.get(ctx, slug, func(ctx context.Context) (results.Event, error) {
 		return results.Fetch(ctx, slug)
 	})
+}
+
+func (h *resultsHandler) get(c *gin.Context) {
+	event, err := h.event(c.Request.Context(), tournamentParam(c), c.Query("redemption") == "true")
 	if err != nil {
 		serverError(c, "fetch results", err)
 		return

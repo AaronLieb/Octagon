@@ -89,7 +89,9 @@ func New() *gin.Engine {
 	r.POST("/api/stream/watchers/replayed", watching.replay)
 	r.GET("/api/characters", getCharacters)
 	r.GET("/api/tournament", newTournamentHandler().get)
-	r.GET("/api/results", newResultsHandler().get)
+	results := newResultsHandler()
+	r.GET("/api/results", results.get)
+	r.GET("/api/redemption/offers", (&redemptionHandler{results: results, attendees: attendees}).offers)
 	r.GET("/api/health", newHealthHandler(watching).get)
 	return r
 }

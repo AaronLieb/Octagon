@@ -531,6 +531,18 @@ export interface ResultsResponse {
   standings: ResultStanding[];
 }
 
+export interface RedemptionOffer {
+  playerId: string;
+  name: string;
+  placement: number;
+}
+
+export interface RedemptionOffersResponse {
+  entrants: number;
+  deepRun: number;
+  players: RedemptionOffer[];
+}
+
 export interface TournamentInfo {
   name: string;
   slug: string;

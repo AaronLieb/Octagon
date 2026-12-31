@@ -467,6 +467,7 @@ describe('starting a bracket', () => {
     renderReport();
     await tick(0);
     expect(brackets()).toHaveTextContent("Redemption Bracket hasn't started");
+    expect(within(brackets()).getByRole('link', { name: 'Who to offer it to' })).toHaveAttribute('href', '/attendees?view=offer');
 
     fireEvent.click(button('Start bracket'));
     expect(brackets()).toHaveTextContent("Start Redemption Bracket on start.gg? Seeding can't be changed after.");
@@ -542,6 +543,7 @@ describe('pools', () => {
     await tick(0);
     const brackets = screen.getByRole('region', { name: /Needs you/ });
     expect(brackets).toHaveTextContent("Ultimate Singles Top 16 hasn't started");
+    expect(screen.queryByRole('link', { name: 'Who to offer it to' })).not.toBeInTheDocument();
     fireEvent.click(within(brackets).getByRole('button', { name: 'Start bracket' }));
     await act(async () => { fireEvent.click(within(brackets).getByRole('button', { name: 'Start now' })); });
     expect(JSON.parse(startBracket.mock.calls[0][1].body)).toEqual({ tournament: 'octagon', event: 'ultimate-singles', phase: 'Top 16' });

@@ -2,7 +2,7 @@ import type { Mock } from 'vitest';
 import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Attendees, { REFRESH_MS, REMOVED_MS, RESULTS_REFRESH_MS, SESSION_REFRESH_MS } from './Attendees';
-import { Attendee, ResultStanding } from '../types';
+import { Attendee, RedemptionOffer, ResultStanding } from '../types';
 import { latestNotice } from '../utils/notifications';
 
 const singles = { slug: 'ultimate-singles', name: 'Ultimate Singles' };
@@ -21,6 +21,7 @@ let events: { slug: string; name: string; started?: boolean }[];
 let connected: boolean;
 let expired: boolean;
 let standings: ResultStanding[];
+let offered: RedemptionOffer[];
 
 const payment = (tag: string, label: string) =>
   within(screen.getByRole('group', { name: `Payment for ${tag}` })).getByRole('button', { name: label });
@@ -44,9 +45,14 @@ beforeEach(async () => {
   expired = false;
   server = [makeAttendee('1', 'Alice'), makeAttendee('2', 'Bob', { events: [singles, redemption] }), makeAttendee('3', 'Cat', { events: [redemption] })];
   standings = [];
+  offered = [];
   get = vi.fn(async (url: string) => {
     if (url.endsWith('/api/startgg/session')) return ok({ connected, expired, user: 'alieb' });
     if (url.includes('/api/results?')) return ok({ started: true, finished: false, standings });
+    if (url.includes('/api/redemption/offers?')) {
+      const inRedemption = (id: string) => server.some(a => a.playerId === id && a.events.some(e => e.slug === redemption.slug));
+      return ok({ entrants: 20, deepRun: 8, players: offered.filter(p => !inRedemption(p.playerId)) });
+    }
     return ok({ slug: 'tournament/octagon-7', events, attendees: server });
   });
   put = vi.fn(async (url: string, init) => {
@@ -321,6 +327,49 @@ describe('redemption', () => {
     expect(toggle('Bob')).toBeDisabled();
     expect(toggle('Bob')).toHaveAttribute('aria-checked', 'true'); // still shows who is in it
     expect(toggle('Alice')).toHaveAttribute('title', 'Redemption Bracket has started');
+  });
+
+  test('lists who to offer it to, best placed first, until they are in', async () => {
+    server = [...server, makeAttendee('4', 'Dan')];
+    offered = [{ playerId: '1', name: 'Alice', placement: 9 }, { playerId: '4', name: 'Dan', placement: 13 }];
+    await renderPage();
+    expect(get.mock.calls.some(([url]) => /\/api\/redemption\/offers\?tournament=octagon$/.test(url))).toBe(true);
+    await click(view(/Offer redemption 2/));
+    expect(screen.getByText('Out of singles, not in redemption, and placed below the top 8 (20 entrants). Best placed first.')).toBeInTheDocument();
+    const rows = screen.getAllByRole('row').slice(1).map(r => [
+      within(r).getAllByRole('cell')[0].textContent, within(r).getAllByRole('cell')[2].textContent,
+    ]);
+    expect(rows).toEqual([['Alice', '9th'], ['Dan', '13th']]);
+
+    // Alice stays where she was, so Dan's row doesn't move under the pointer.
+    await click(toggle('Alice'));
+    expect(toggle('Alice')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getAllByRole('row').slice(1).map(r => within(r).getAllByRole('cell')[0].textContent)).toEqual(['Alice', 'Dan']);
+    expect(view(/Offer redemption 1/)).toHaveAttribute('aria-pressed', 'true');
+
+    await click(view(/Everyone/));
+    await click(view(/Offer redemption 1/));
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+  });
+
+  test('says when there is no one to offer it to', async () => {
+    await renderPage();
+    await click(view(/Offer redemption 0/));
+    expect(screen.getByText(/placed below the top 8 \(20 entrants\)\. No one right now\./)).toBeInTheDocument();
+  });
+
+  test('opens on the view a link asks for', async () => {
+    window.history.pushState({}, '', '/attendees?view=offer');
+    await renderPage();
+    expect(view(/Offer redemption/)).toHaveAttribute('aria-pressed', 'true');
+    window.history.pushState({}, '', '/');
+  });
+
+  test('has no one to offer it to once it has started', async () => {
+    events = [singles, { ...redemption, started: true }];
+    offered = [{ playerId: '1', name: 'Alice', placement: 9 }];
+    await renderPage();
+    expect(screen.queryByRole('button', { name: /Offer redemption/ })).not.toBeInTheDocument();
   });
 
   test('is only offered when the tournament has a redemption bracket', async () => {

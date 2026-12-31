@@ -125,6 +125,8 @@ var wireTypes = []wireType{
 	wt[resultLoss]("ResultLoss"),
 	wt[resultStanding]("ResultStanding"),
 	wt[resultsResponse]("ResultsResponse"),
+	wt[redemptionOffer]("RedemptionOffer"),
+	wt[redemptionOffersResponse]("RedemptionOffersResponse"),
 
 	wt[tournamentInfo]("TournamentInfo"),
 	wt[healthResponse]("HealthResponse"),
