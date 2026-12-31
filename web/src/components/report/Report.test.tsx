@@ -218,6 +218,28 @@ describe('keys and Needs you', () => {
     expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
   });
 
+  test('k highlights a set in progress, and Enter opens it to report, as its card shows', async () => {
+    renderReport();
+    await tick(0);
+    const playingCard = () => within(column(/In progress/)).getByRole('button', { name: 'Report Alice vs Bob' });
+    expect(playingCard()).not.toHaveTextContent('Enter');
+    key('j');
+    key('j');
+    expect(playingCard()).toHaveTextContent('Enter');
+    key('Enter');
+    expect(await screen.findByRole('heading', { name: /WR1/ })).toBeInTheDocument();
+  });
+
+  test('Enter on a focused button presses that button, not the highlighted set', async () => {
+    renderReport();
+    await tick(0);
+    key('j');
+    const playing = within(column(/In progress/)).getByRole('button', { name: 'Report Alice vs Bob' });
+    act(() => playing.focus());
+    key('Enter');
+    expect(screen.getByRole('region', { name: /Ready to call/ })).toBeInTheDocument();
+  });
+
   test('keys do nothing while typing in the search, and C is not shown then', async () => {
     renderReport();
     await tick(0);

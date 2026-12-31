@@ -144,7 +144,7 @@ interface SetCardProps {
   highlighted: boolean;
   onSelect: (set: Set) => void;
   onCall?: (set: Set) => void;
-  /** Show C, the key that calls it, on its Call button. */
+  /** Show the keys that act on it: Enter to report, and C on its Call button. */
   showKey?: boolean;
 }
 
@@ -181,6 +181,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
           {set.sideBracket && <span className="tag side" title={set.sideBracket}>{set.sideBracket}</span>}
           {set.pool && <span className="tag pool">{set.pool}</span>}
           <span className="tag">{set.round}</span>
+          {showKey && <kbd aria-hidden="true">Enter</kbd>}
           {!onCall && <span className="chevron" aria-hidden="true">›</span>}
         </span>
       </button>
@@ -188,7 +189,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
         <button type="button" className="btn btn-primary set-action" aria-label={`Call ${players}`} aria-busy={calling}
           disabled={calling} onClick={() => onCall(set)}>
           <CallLabel calling={calling} busy={busy} />
-          {showKey && !calling && <kbd aria-hidden="true">C</kbd>}
+          {showKey && READY_STATES.includes(set.state) && !calling && <kbd aria-hidden="true">C</kbd>}
         </button>
       )}
     </li>
@@ -253,13 +254,15 @@ export function SetList({
   const callable = highlighted && READY_STATES.includes(highlighted.state) ? highlighted : undefined;
 
   // Keys for the page, while not typing in a field: j/k or the arrows move the
-  // highlight, C calls the highlighted set, N goes to what needs the TO.
+  // highlight, Enter reports and C calls the highlighted set, N goes to what needs the TO.
   const keys = useRef<(e: KeyboardEvent) => void>(() => {});
   keys.current = (e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || typingIn(document.activeElement)) return;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (key === 'j' || key === 'ArrowDown' || key === 'k' || key === 'ArrowUp') {
       move(key === 'j' || key === 'ArrowDown');
+    } else if (key === 'Enter' && highlighted && !(document.activeElement instanceof HTMLButtonElement || document.activeElement instanceof HTMLAnchorElement)) {
+      onSelectSet(highlighted);
     } else if (key === 'c' && callable) {
       onStartSet(callable);
     } else if (key === 'n' && needsRef.current) {
@@ -301,7 +304,7 @@ export function SetList({
       highlighted={set === highlighted}
       onSelect={onSelectSet}
       onCall={onCall}
-      showKey={!!onCall && set === callable && !typing}
+      showKey={set === highlighted && !typing}
     />
   );
   const nothingOpen = sets !== null && sets.length === 0;

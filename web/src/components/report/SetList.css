@@ -68,6 +68,10 @@
   font-size: 13px;
 }
 
+.set-tags kbd {
+  margin-left: 4px;
+}
+
 .set-action kbd {
   margin-left: 6px;
 }
