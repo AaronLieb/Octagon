@@ -226,15 +226,15 @@ describe('free drink wheel', () => {
   test('counts who brought a setup', async () => {
     server = server.map(a => ({ ...a, setup: a.gamerTag !== 'Alice' }));
     await renderPage();
-    expect(panel()).toHaveTextContent('2 players brought a setup.');
+    expect(panel()).toHaveTextContent('2 brought a setup.');
     server = server.map(a => ({ ...a, setup: a.gamerTag === 'Alice' }));
     await tick(REFRESH_MS);
-    expect(panel()).toHaveTextContent('1 player brought a setup.');
+    expect(panel()).toHaveTextContent('1 brought a setup.');
   });
 
   test('says how to use it before anyone is ticked', async () => {
     await renderPage();
-    expect(panel()).toHaveTextContent('Tick “Setup” for everyone who brought one, then spin for who gets a free drink.');
+    expect(panel()).toHaveTextContent('Tick “Setup” for who brought one.');
   });
 
   test("opens in its own window, for the page's tournament", async () => {

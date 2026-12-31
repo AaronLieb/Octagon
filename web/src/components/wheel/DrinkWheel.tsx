@@ -25,10 +25,7 @@ export function DrinkWheel({ random }: { random?: Random }) {
 
   return (
     <main className="drink-wheel-page">
-      <header className="wheel-header">
-        <p className="wheel-kicker">Brought a setup?</p>
-        <h1>Spin for a free drink</h1>
-      </header>
+      <h1 className="wheel-title">Free drink!</h1>
       {value ? <Wheel names={names} random={random} /> : (
         <p className="wheel-count" role={error ? 'alert' : 'status'}>
           {error ? `Can't load the players: ${error}. Trying again…` : 'Loading the players…'}

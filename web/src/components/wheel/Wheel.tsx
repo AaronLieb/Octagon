@@ -5,8 +5,9 @@ import { Random, spin } from './spin';
 /** How long a spin takes, matching the transition in Wheel.css. */
 export const SPIN_MS = 7000;
 
-const RADIUS = 95;
+const RADIUS = 88;
 const HUB = 22;
+const BULBS = 24;
 const TEXT_AT = (RADIUS + HUB) / 2;
 const TEXT_ROOM = RADIUS - HUB - 8;
 const COLORS = 6;
@@ -82,8 +83,10 @@ export function Wheel({ names: live, random = Math.random }: WheelProps) {
 
   return (
     <div className="wheel-area">
-      <div className={`wheel-stage ${names.length === 0 ? 'empty' : ''}`}>
-        <div className="wheel-pointer" aria-hidden="true" />
+      <div className={`wheel-stage ${names.length === 0 ? 'empty' : ''} ${turning ? 'turning' : ''}`}>
+        <svg className="wheel-pointer" viewBox="0 0 40 52" aria-hidden="true">
+          <path d="M5 5 H35 L20 46 Z" />
+        </svg>
         <svg
           className={`wheel ${animated ? 'animated' : ''}`}
           viewBox="-100 -100 200 200"
@@ -91,7 +94,16 @@ export function Wheel({ names: live, random = Math.random }: WheelProps) {
           role="img"
           aria-label={names.length ? `Wheel of ${names.join(', ')}` : 'Empty wheel'}
         >
-          <circle r={RADIUS + 3} className="wheel-rim" />
+          <circle r={RADIUS + 10} className="wheel-rim" />
+          {Array.from({ length: BULBS }, (_, i) => (
+            <circle
+              key={i}
+              className={`wheel-bulb ${i % 2 ? 'odd' : ''}`}
+              cy={-(RADIUS + 5)}
+              r={1.8}
+              transform={`rotate(${(i * 360) / BULBS})`}
+            />
+          ))}
           {names.length === 1 && <circle r={RADIUS} className="wheel-segment color-0" />}
           {names.length > 1 && names.map((name, i) => (
             <path
@@ -104,7 +116,7 @@ export function Wheel({ names: live, random = Math.random }: WheelProps) {
             <text
               key={i}
               className="wheel-name"
-              transform={`rotate(${(i + 0.5) * size - 90}) translate(${TEXT_AT} 0)`}
+              transform={`rotate(${(i + 0.5) * size - 90}) translate(${TEXT_AT} 0)${(i + 0.5) * size > 180 ? ' rotate(180)' : ''}`}
               fontSize={fontSize(name, names.length).toFixed(2)}
               textAnchor="middle"
               dominantBaseline="central"
@@ -116,25 +128,20 @@ export function Wheel({ names: live, random = Math.random }: WheelProps) {
         <button
           type="button"
           className="wheel-hub"
+          aria-label="Spin"
           disabled={names.length === 0 || turning}
           onClick={winner ? () => { clear(); start(); } : start}
         >
-          {turning ? '…' : 'Spin'}
+          {names.length === 0 ? '🫗' : turning ? '🍹' : 'Spin!'}
         </button>
       </div>
-      <p className="wheel-count" aria-live="polite">
-        {turning ? 'Spinning…' : names.length === 0
-          ? 'Nobody has brought a setup yet: tick “Setup” beside them on the Players page.'
-          : names.length === 1 ? `Only ${names[0]} brought a setup` : `${names.length} players brought a setup`}
-      </p>
       {winner && (
         <div className="wheel-winner" role="status" aria-label={`${winner} wins a free drink`}>
-          <p className="wheel-winner-kicker">Free drink for</p>
+          <p className="wheel-winner-drink" aria-hidden="true">🍹</p>
           <p className="wheel-winner-name">{winner}</p>
-          <p className="wheel-winner-thanks">Thanks for bringing a setup!</p>
           <div className="wheel-winner-actions">
             <button type="button" className="wheel-button" onClick={() => { clear(); start(); }}>Spin again</button>
-            <button type="button" className="wheel-button quiet" onClick={clear}>Back to the wheel</button>
+            <button type="button" className="wheel-button quiet" aria-label="Back to the wheel" onClick={clear}>✕</button>
           </div>
         </div>
       )}

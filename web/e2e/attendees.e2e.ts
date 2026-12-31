@@ -62,7 +62,7 @@ test('players who brought a setup are kept, and the free drink wheel picks one o
   await expect(page.getByRole('checkbox', { name: 'test2 brought a setup' })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: 'test3 brought a setup' })).not.toBeChecked();
   const panel = page.getByRole('region', { name: 'Free drink' });
-  await expect(panel).toContainText('3 players brought a setup.');
+  await expect(panel).toContainText('3 brought a setup.');
 
   const popupOpened = page.waitForEvent('popup');
   await panel.getByRole('button', { name: 'Open the free drink wheel' }).click();

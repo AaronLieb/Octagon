@@ -1,15 +1,15 @@
 /* The stream's own palette: the wheel is a show, so its colours carry no meaning. */
 .drink-wheel-page {
-  --wheel-1: #a78bfa;
-  --wheel-2: #6ee7b7;
-  --wheel-3: #fbbf24;
-  --wheel-4: #7dd3fc;
-  --wheel-5: #f9a8d4;
-  --wheel-6: #fdba74;
-  --wheel-sparkle: #ffffff;
-  --wheel-ink: #15102e;
-  --wheel-night: #070a1f;
-  --wheel-glow: rgba(167, 139, 250, 0.28);
+  --wheel-1: #9b6bff;
+  --wheel-2: #b6f03c;
+  --wheel-3: #ffd23f;
+  --wheel-4: #3fd0ff;
+  --wheel-5: #ff4fa3;
+  --wheel-6: #ff8a3d;
+  --wheel-sparkle: #fff7d6;
+  --wheel-ink: #1a0f2e;
+  --wheel-night: #12082b;
+  --wheel-ray: rgba(155, 107, 255, 0.13);
 
   position: relative;
   box-sizing: border-box;
@@ -17,38 +17,42 @@
   flex-direction: column;
   align-items: center;
   min-height: 100vh;
-  padding: 3vmin 3vmin 2vmin;
+  padding: 2vmin 3vmin;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 55%, var(--wheel-glow), transparent 60%),
-    var(--wheel-night);
-  color: var(--text-primary);
+  background: var(--wheel-night);
+  color: var(--wheel-sparkle);
+  font-family: ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', system-ui, sans-serif;
   text-align: center;
 }
 
-.wheel-header {
-  margin-bottom: 2vmin;
+.drink-wheel-page::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200vmax;
+  height: 200vmax;
+  margin: -100vmax 0 0 -100vmax;
+  background: repeating-conic-gradient(var(--wheel-ray) 0deg 10deg, transparent 10deg 20deg);
+  animation: rays 80s linear infinite;
+  pointer-events: none;
 }
 
-.wheel-kicker {
-  margin: 0;
-  font-size: max(14px, 2.6vmin);
-  font-weight: 700;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--wheel-3);
-}
-
-.wheel-header h1 {
-  margin: 0.2vmin 0 0;
-  font-size: max(28px, 7vmin);
+.wheel-title {
+  position: relative;
+  margin: 0 0 1vmin;
+  font-size: max(30px, 8vmin);
   font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.02em;
-  text-transform: uppercase;
+  color: var(--wheel-3);
+  transform: rotate(-4deg);
+  -webkit-text-stroke: 0.5vmin var(--wheel-ink);
+  paint-order: stroke fill;
+  text-shadow: 0.7vmin 0.7vmin 0 var(--wheel-5);
 }
 
 .wheel-area {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -59,7 +63,7 @@
 
 .wheel-stage {
   position: relative;
-  width: min(72vmin, 92vw);
+  width: min(78vmin, 92vw);
   aspect-ratio: 1;
 }
 
@@ -67,7 +71,7 @@
   display: block;
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 1.5vmin 3vmin rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(1.2vmin 1.6vmin 0 rgba(0, 0, 0, 0.45));
 }
 
 .wheel.animated {
@@ -75,12 +79,27 @@
 }
 
 .wheel-rim {
+  fill: var(--wheel-ink);
+  stroke: var(--wheel-sparkle);
+  stroke-width: 1.5;
+}
+
+.wheel-bulb {
   fill: var(--wheel-sparkle);
 }
 
+.wheel-stage.turning .wheel-bulb {
+  animation: blink 0.25s steps(1) infinite;
+}
+
+.wheel-stage.turning .wheel-bulb.odd {
+  animation-delay: 0.125s;
+}
+
 .wheel-segment {
-  stroke: var(--wheel-night);
-  stroke-width: 0.6;
+  stroke: var(--wheel-ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
 }
 
 .wheel-segment.color-0 { fill: var(--wheel-1); }
@@ -92,79 +111,88 @@
 
 .wheel-name {
   fill: var(--wheel-ink);
-  font-weight: 800;
+  font-weight: 900;
   pointer-events: none;
 }
 
-.wheel-stage.empty .wheel-rim {
-  fill: var(--border-color);
+.wheel-stage.empty .wheel-bulb {
+  opacity: 0.3;
 }
 
 .wheel-pointer {
   position: absolute;
   z-index: 1;
-  top: -2.5%;
+  top: -4%;
   left: 50%;
-  width: 9%;
-  aspect-ratio: 0.8;
-  transform: translateX(-50%);
-  background: var(--wheel-sparkle);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  filter: drop-shadow(0 0.5vmin 0.6vmin rgba(0, 0, 0, 0.5));
+  width: 11%;
+  transform: translateX(-50%) rotate(-6deg);
+  overflow: visible;
+  filter: drop-shadow(0.5vmin 0.7vmin 0 rgba(0, 0, 0, 0.45));
+}
+
+.wheel-pointer path {
+  fill: var(--wheel-5);
+  stroke: var(--wheel-ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+.wheel-stage.turning .wheel-pointer {
+  animation: flap 0.12s ease-in-out infinite alternate;
 }
 
 .wheel-hub {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 24%;
+  width: 26%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  border: 0.8vmin solid var(--wheel-sparkle);
+  border: 0.9vmin solid var(--wheel-ink);
   border-radius: 50%;
-  background: var(--wheel-night);
-  color: var(--text-primary);
+  background: var(--wheel-3);
+  color: var(--wheel-ink);
   font: inherit;
-  font-size: max(16px, 3.6vmin);
+  font-size: max(18px, 4.6vmin);
   font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 0 0 0.4vmin var(--wheel-night), 0 1vmin 2vmin rgba(0, 0, 0, 0.5);
+  box-shadow: 0.6vmin 0.8vmin 0 var(--wheel-ink);
   transition: transform 0.15s;
 }
 
 .wheel-hub:hover:not(:disabled) {
-  transform: translate(-50%, -50%) scale(1.05);
+  transform: translate(-50%, -50%) rotate(-8deg) scale(1.08);
 }
 
 .wheel-hub:focus-visible,
 .wheel-button:focus-visible {
-  outline: 3px solid var(--wheel-3);
+  outline: 3px solid var(--wheel-sparkle);
   outline-offset: 4px;
 }
 
 .wheel-hub:disabled {
   cursor: default;
-  color: var(--text-secondary);
 }
 
-.wheel-count {
-  min-height: 1.4em;
-  margin: 2.5vmin 0 0;
-  font-size: max(14px, 2.6vmin);
-  font-weight: 600;
+.wheel-stage.empty .wheel-hub {
+  background: var(--wheel-night);
+  border-color: var(--wheel-sparkle);
+}
+
+.wheel-count,
+.wheel-stale {
+  position: relative;
+  margin: 1vmin 0 0;
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
 .wheel-stale {
-  margin: 1vmin 0 0;
-  font-size: 13px;
   color: var(--warn);
 }
 
 .wheel-winner {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 2;
   display: flex;
@@ -172,69 +200,63 @@
   align-items: center;
   justify-content: center;
   padding: 4vmin;
-  background: radial-gradient(circle, rgba(7, 10, 31, 0.82) 0%, rgba(7, 10, 31, 0.94) 70%);
-  animation: winner-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
+  background: rgba(18, 8, 43, 0.96);
 }
 
 .wheel-winner p {
   margin: 0;
 }
 
-.wheel-winner-kicker {
-  font-size: max(18px, 4vmin);
-  font-weight: 800;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: var(--wheel-3);
+.wheel-winner-drink {
+  font-size: max(56px, 16vmin);
+  line-height: 1;
+  animation: bob 0.9s ease-in-out infinite alternate;
 }
 
 .wheel-winner .wheel-winner-name {
   max-width: 100%;
-  margin: 1vmin 0;
+  margin-top: 2vmin;
   font-size: max(48px, 15vmin);
   font-weight: 900;
   line-height: 1;
-  letter-spacing: -0.03em;
   overflow-wrap: anywhere;
-  background: linear-gradient(100deg, var(--wheel-1), var(--wheel-5) 50%, var(--wheel-6));
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
-.wheel-winner-thanks {
-  font-size: max(16px, 3vmin);
-  font-weight: 600;
-  color: var(--text-primary);
+  color: var(--wheel-3);
+  -webkit-text-stroke: 0.8vmin var(--wheel-ink);
+  paint-order: stroke fill;
+  text-shadow: 1vmin 1vmin 0 var(--wheel-5);
+  transform: rotate(-5deg);
+  animation: pop 0.6s cubic-bezier(0.2, 1.8, 0.4, 1);
 }
 
 .wheel-winner-actions {
+  position: absolute;
+  right: 3vmin;
+  bottom: 3vmin;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 5vmin;
+  gap: 8px;
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.wheel-winner-actions:hover,
+.wheel-winner-actions:focus-within {
+  opacity: 1;
 }
 
 .wheel-button {
-  padding: 10px 22px;
+  padding: 6px 14px;
   border: 2px solid var(--wheel-sparkle);
   border-radius: 999px;
-  background: var(--wheel-sparkle);
-  color: var(--wheel-ink);
+  background: transparent;
+  color: var(--wheel-sparkle);
   font: inherit;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 800;
   cursor: pointer;
 }
 
-.wheel-button.quiet {
-  background: transparent;
-  color: var(--text-primary);
-}
-
 .wheel-confetti {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 3;
   width: 100%;
@@ -242,15 +264,35 @@
   pointer-events: none;
 }
 
-@keyframes winner-in {
+@keyframes rays {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes blink {
+  50% { fill: var(--wheel-3); }
+}
+
+@keyframes flap {
+  to { transform: translateX(-50%) rotate(8deg); }
+}
+
+@keyframes bob {
+  to { transform: translateY(-1.5vmin) rotate(8deg); }
+}
+
+@keyframes pop {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: rotate(-20deg) scale(0.3);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .wheel-winner {
+  .drink-wheel-page::before,
+  .wheel-stage.turning .wheel-bulb,
+  .wheel-stage.turning .wheel-pointer,
+  .wheel-winner-drink,
+  .wheel-winner .wheel-winner-name {
     animation: none;
   }
 

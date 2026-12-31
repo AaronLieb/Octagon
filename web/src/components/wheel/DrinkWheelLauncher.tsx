@@ -16,8 +16,7 @@ export function DrinkWheelLauncher({ tournament, attendees }: { tournament: stri
     <section className="drink-wheel" aria-labelledby="drink-wheel-title">
       <h2 id="drink-wheel-title">Free drink</h2>
       <p>
-        {count === 0 ? 'Tick “Setup” for everyone who brought one, then spin for who gets a free drink.'
-          : `${count} ${count === 1 ? 'player' : 'players'} brought a setup. The wheel opens in its own window, to capture on stream.`}
+        {count === 0 ? 'Tick “Setup” for who brought one.' : `${count} brought a setup.`}
       </p>
       <button type="button" className="btn btn-primary" onClick={open}>Open the free drink wheel</button>
     </section>

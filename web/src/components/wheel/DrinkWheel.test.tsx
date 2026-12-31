@@ -16,7 +16,7 @@ let fail: boolean;
 
 const tick = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); });
 const click = (el: HTMLElement) => act(async () => { fireEvent.click(el); });
-const spinButton = () => screen.getByRole('button', { name: /^(Spin|…)$/ });
+const spinButton = () => screen.getByRole('button', { name: 'Spin' });
 
 const renderWheel = async (random?: () => number, path = '/wheel?tournament=octagon-7') => {
   render(<MemoryRouter initialEntries={[path]}><DrinkWheel random={random} /></MemoryRouter>);
@@ -51,7 +51,6 @@ afterEach(() => {
 test('the wheel holds only the players who brought a setup, and names its window', async () => {
   await renderWheel();
   expect(screen.getByRole('img', { name: 'Wheel of Alice, Cat, Dan' })).toBeInTheDocument();
-  expect(screen.getByText('3 players brought a setup')).toBeInTheDocument();
   expect(document.title).toBe(TITLE);
 });
 
@@ -60,13 +59,12 @@ test('spins to the player the random draw picks, then names them', async () => {
   await renderWheel(() => 0.5);
   await click(spinButton());
   expect(spinButton()).toBeDisabled();
-  expect(screen.getByText('Spinning…')).toBeInTheDocument();
   expect(screen.queryByRole('status', { name: /wins a free drink/ })).not.toBeInTheDocument();
 
   await tick(SPIN_MS - 1);
   expect(screen.queryByRole('status', { name: /wins a free drink/ })).not.toBeInTheDocument();
   await tick(1);
-  expect(screen.getByRole('status', { name: 'Cat wins a free drink' })).toHaveTextContent('Free drink forCatThanks for bringing a setup!');
+  expect(screen.getByRole('status', { name: 'Cat wins a free drink' })).toHaveTextContent('Cat');
 });
 
 test('turns the wheel so the winner stops under the pointer', async () => {
@@ -88,7 +86,6 @@ test('keeps the names it spun while a refresh changes who brought a setup', asyn
   await click(screen.getByRole('button', { name: 'Back to the wheel' }));
   expect(screen.queryByRole('status', { name: /wins a free drink/ })).not.toBeInTheDocument();
   expect(screen.getByRole('img', { name: 'Wheel of Bob' })).toBeInTheDocument();
-  expect(screen.getByText('Only Bob brought a setup')).toBeInTheDocument();
 });
 
 test('spins again from the winner, with a new draw', async () => {
@@ -110,12 +107,11 @@ test('with one player, they win', async () => {
   expect(screen.getByRole('status', { name: 'Alice wins a free drink' })).toBeInTheDocument();
 });
 
-test("with nobody, there's nothing to spin and it says how to add players", async () => {
+test("with nobody, there's nothing to spin", async () => {
   attendees = [player('2', 'Bob', false)];
   await renderWheel();
   expect(spinButton()).toBeDisabled();
   expect(screen.getByRole('img', { name: 'Empty wheel' })).toBeInTheDocument();
-  expect(screen.getByText('Nobody has brought a setup yet: tick “Setup” beside them on the Players page.')).toBeInTheDocument();
 });
 
 test('with reduced motion, names the winner at once without turning', async () => {
@@ -138,4 +134,12 @@ test('uses the tournament chosen in the app when the link names none', async () 
   localStorage.setItem('tournament', 'octagon-7');
   await renderWheel(undefined, '/wheel');
   expect(screen.getByRole('img', { name: 'Wheel of Alice, Cat, Dan' })).toBeInTheDocument();
+});
+
+test('names on the left half of the wheel are turned to read upright', async () => {
+  attendees = ['Alice', 'Bob', 'Cat', 'Dan'].map((tag, i) => player(String(i), tag, true));
+  await renderWheel();
+  const turned = Array.from(document.querySelectorAll('.wheel-name'))
+    .map(name => [name.textContent, name.getAttribute('transform')?.endsWith('rotate(180)')]);
+  expect(turned).toEqual([['Alice', false], ['Bob', false], ['Cat', true], ['Dan', true]]);
 });
