@@ -203,6 +203,7 @@ Keys make the computers fast for the top tasks. They are shortcuts to visible co
   - Phones have no keys, so the controls must be enough there.
 - **No key is both a page's and a prefix:** `g` starts navigation everywhere, so no page uses `g` alone.
 - **Typing fields come first:** global single keys (`n`, `/`, `?`, `g`) do nothing while a field has focus.
+- **Shown inline:** a key sits inside the control it triggers (a button, a search box, a section heading), as a `<kbd>` badge that looks the same everywhere, whatever the control's colour.
 - **One layout of keys,** the same on every page where a context repeats (a list of sets behaves the same in Run, Stream and Results).
 
 ### Global
@@ -283,6 +284,8 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 - **Contrast:** text and the meaningful marks meet WCAG AA contrast on the dark background (4.5:1 for text, 3:1 for marks and control borders), in every state including hover and disabled.
 - **Colour is never the only signal:** a state also has a word, icon or shape (for colour-blind TOs, and for glances in bad light).
 - **Restraint:** at most one bright, saturated colour per card at a time.
+- **Selection** is shown by the row's or card's own background and border, not a stripe down one edge.
+- **No labels for the obvious:** a section whose content says what it is (the bracket) needs no heading; it keeps an accessible name.
 
 ### Type and numbers
 
