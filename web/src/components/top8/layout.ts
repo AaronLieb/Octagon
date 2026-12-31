@@ -1,12 +1,18 @@
 import { Top8Character, Top8Player, Top8Response } from '../../types';
 import { ordinal } from '../../utils/ordinal';
-import { FACES, Face } from './faces';
+import { Face, faceOf } from './faces';
 
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 
 /** start.gg's ID for Random, which has no render. */
 const RANDOM = 1746;
+
+/** The Miis' costumes are made by each player, and Random is no one: they have one each. */
+const ONE_COSTUME = new Set([1311, 1414, 1415, RANDOM]);
+
+/** How many costumes a character has to choose from. */
+export const costumes = (id: number) => (ONE_COSTUME.has(id) ? 1 : 8);
 
 export const LOGO = '/octagon-logo.png';
 
@@ -44,7 +50,15 @@ export type Op =
   | { kind: 'lines'; lines: [number, number, number, number][]; color: string }
   | { kind: 'poly'; points: [number, number][]; fill?: Fill; stroke?: string; lineWidth?: number }
   | { kind: 'text'; text: string; x: number; y: number; font: string; color: string; align?: 'center'; spacing?: number }
-  | ({ kind: 'image'; src: string; clip?: Rect; shadow: number; grade?: string } & Rect);
+  | ({ kind: 'image'; src: string; clip?: Rect; shadow: number; grade?: string } & Rect)
+  | ({ kind: 'hit' } & Hit);
+
+/** Where a player's character is drawn, for the TO to click and choose its costume. Nothing is drawn for it. */
+export interface Hit extends Rect {
+  player: string;
+  character: number;
+  costume: number;
+}
 
 export interface Tools {
   palette: Palette;
@@ -79,8 +93,8 @@ export const font: Type = (weight, size) => `italic ${upright(weight, size)}`;
 /** The faces the graphic is drawn in, to load before drawing. */
 export const FONTS = [font(900, 100), font(800, 100), font(700, 100), upright(900, 100), upright(800, 100), upright(700, 100), upright(600, 100)];
 
-export const iconOf = (c: Top8Character) => (c.id === RANDOM ? `/characters/${c.id}.webp` : `/characters/${c.id}/1.webp`);
-export const renderOf = (c: Top8Character) => (c.id === RANDOM ? iconOf(c) : `/renders/${c.id}/1.webp`);
+export const iconOf = (c: Pick<Top8Character, 'id' | 'costume'>) => (c.id === RANDOM ? `/characters/${c.id}.webp` : `/characters/${c.id}/${c.costume}.webp`);
+export const renderOf = (c: Top8Character) => (c.id === RANDOM ? iconOf(c) : `/renders/${c.id}/${c.costume}.webp`);
 
 /** What an image is kept under once drawn in a colour's light. */
 export const gradedKey = (src: string, grade: string) => `${src} ${grade}`;
@@ -219,6 +233,11 @@ function plateOps(p: Top8Player, bar: Rect, t: Tools): Op[] {
   ];
 }
 
+/** Where a character is drawn, to choose its costume, if it has more than one. */
+function hitOps(p: Top8Player, c: Top8Character, area: Rect): Op[] {
+  return costumes(c.id) > 1 ? [{ kind: 'hit', player: p.id, character: c.id, costume: c.costume, ...area }] : [];
+}
+
 /** A player's other characters, as stock icons down the card's top right, the more played the bigger. */
 function secondaryOps(p: Top8Player, card: Rect, t: Tools): Op[] {
   const [main, ...others] = p.characters;
@@ -231,6 +250,7 @@ function secondaryOps(p: Top8Player, card: Rect, t: Tools): Op[] {
     ops.push(
       { kind: 'rect', x, y, w: size, h: size, fill: alpha(t.palette.bg, 0.72), stroke: alpha(t.palette.accent, 0.7), lineWidth: 2 },
       { kind: 'image', src: iconOf(c), x: x + 5, y: y + 5, w: size - 10, h: size - 10, shadow: 0 },
+      ...hitOps(p, c, { x, y, w: size, h: size }),
     );
     y += size + 8;
   }
@@ -257,8 +277,10 @@ function cardOps(p: Top8Player, card: Rect, barH: number, t: Tools): Op[] {
   ];
   if (shape) {
     // The name lies over the render's legs.
-    ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, card, card.y + card.h, 0.4, FACES[main.id], bar.y), clip: card, shadow: 30, grade: color });
+    ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, card, card.y + card.h, 0.4, faceOf(main.id, main.costume), bar.y), clip: card, shadow: 30, grade: color });
   }
+  // The card is the main's: the secondaries' own, after it, are over it.
+  if (shape) ops.push(...hitOps(p, main, card));
   const shade = card.h * 0.36;
   ops.push(
     {
@@ -378,7 +400,10 @@ function redemptionOps(players: Top8Player[], t: Tools): Op[] {
       ...badge.ops,
       ...nameOps(p, { ...row, x: row.x + badge.w + 12, w: inner - badge.w - 12 - R.icon - 2 * inset }, 36, 20, { tag: c.text, sponsor: c.redemption }, t, upright).ops,
     );
-    if (main && t.shape(iconOf(main))) ops.push({ kind: 'image', src: iconOf(main), x: PAD + inner - R.icon - inset, y: y + inset, w: R.icon, h: R.icon, shadow: 0 });
+    if (main && t.shape(iconOf(main))) {
+      const icon = { x: PAD + inner - R.icon - inset, y: y + inset, w: R.icon, h: R.icon };
+      ops.push({ kind: 'image', src: iconOf(main), ...icon, shadow: 0 }, ...hitOps(p, main, icon));
+    }
   });
   return ops;
 }
@@ -421,6 +446,17 @@ export function layout(data: Top8Response, t: Tools): Op[] {
     { kind: 'text', ...link, x: WIDTH - 44 - t.measure(link.text, link.font, link.spacing), y: HEIGHT - 30, color: linkColor(c) },
     ...sidebarOps(data, t),
   ];
+}
+
+/** Where the TO can choose a costume, back to front. */
+export function hits(ops: Op[]): Hit[] {
+  return ops.flatMap(op => (op.kind === 'hit' ? [{ player: op.player, character: op.character, costume: op.costume, x: op.x, y: op.y, w: op.w, h: op.h }] : []));
+}
+
+/** The graphic with a player's costume for a character changed, wherever it is drawn. */
+export function withCostume(data: Top8Response, player: string, character: number, costume: number): Top8Response {
+  const change = (p: Top8Player) => (p.id !== player ? p : { ...p, characters: p.characters.map(c => (c.id === character ? { ...c, costume } : c)) });
+  return { ...data, top8: data.top8.map(change), redemption: data.redemption.map(change) };
 }
 
 /** The players whose characters nobody reported, whom the graphic can't show. */

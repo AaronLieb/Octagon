@@ -6,12 +6,18 @@ import '@fontsource/barlow-condensed/latin-900.css';
 import '@fontsource/barlow-condensed/latin-700-italic.css';
 import '@fontsource/barlow-condensed/latin-800-italic.css';
 import '@fontsource/barlow-condensed/latin-900-italic.css';
-import { Top8Response } from '../../types';
+import { AltRequest, Top8Response } from '../../types';
 import { api, errorMessage } from '../../utils/api';
+import { loadCharacters } from '../../utils/characters';
 import { notify } from '../../utils/notifications';
-import { HEIGHT, WIDTH, withoutCharacters } from './layout';
+import { CostumePicker } from './CostumePicker';
+import { HEIGHT, Hit, WIDTH, withCostume, withoutCharacters } from './layout';
 import { paint } from './paint';
 import './Top8Graphic.css';
+
+const percent = (value: number, of: number) => `${(value / of) * 100}%`;
+
+const hitKey = (hit: Hit) => `${hit.player} ${hit.character} ${hit.x} ${hit.y}`;
 
 function names(tags: string[]) {
   return tags.length > 1 ? `${tags.slice(0, -1).join(', ')} and ${tags[tags.length - 1]}` : tags[0];
@@ -24,8 +30,13 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
   const [loading, setLoading] = useState(true);
   const [drawn, setDrawn] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [hits, setHits] = useState<Hit[]>([]);
+  const [picking, setPicking] = useState<Hit | null>(null);
+  const [characterNames, setCharacterNames] = useState<Map<number, string>>(new Map());
   const canvas = useRef<HTMLCanvasElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const targets = useRef(new Map<string, HTMLButtonElement>());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,6 +56,10 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
 
   useEffect(() => {
     dialog.current?.focus();
+    loadCharacters().then(
+      list => setCharacterNames(new Map(list.map(c => [c.id, c.name]))),
+      () => {}, // the costumes are then named without their character
+    );
   }, []);
 
   useEffect(() => {
@@ -52,7 +67,11 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
     let current = true;
     setDrawn(false);
     paint(canvas.current, data).then(
-      () => current && setDrawn(true),
+      found => {
+        if (!current) return;
+        setHits(found);
+        setDrawn(true);
+      },
       err => current && setError(errorMessage(err)),
     );
     return () => {
@@ -61,6 +80,32 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
   }, [data]);
 
   const missing = data ? withoutCharacters(data).map(p => p.tag) : [];
+
+  const labelOf = (hit: Hit) => {
+    const tag = data ? [...data.top8, ...data.redemption].find(p => p.id === hit.player)?.tag : undefined;
+    const name = characterNames.get(hit.character) ?? 'character';
+    return `${tag ?? 'This player'}’s ${name}`;
+  };
+
+  const closePicker = useCallback((refocus: boolean) => {
+    if (refocus && picking) targets.current.get(hitKey(picking))?.focus();
+    setPicking(null);
+  }, [picking]);
+
+  const choose = async (hit: Hit, costume: number) => {
+    closePicker(true);
+    if (costume === hit.costume) return;
+    const label = labelOf(hit);
+    setData(d => d && withCostume(d, hit.player, hit.character, costume));
+    const body: AltRequest = { playerId: hit.player, character: hit.character, costume };
+    try {
+      await api('/api/alts', { method: 'PUT', body: JSON.stringify(body) });
+      notify('ok', `${label} is costume ${costume} from now on`);
+    } catch (err) {
+      setData(d => d && withCostume(d, hit.player, hit.character, hit.costume));
+      notify('error', `${label}’s costume couldn't be saved: ${errorMessage(err)}. Try again`);
+    }
+  };
   const ready = !!data?.finished && drawn && missing.length === 0;
 
   const download = () => {
@@ -99,8 +144,32 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
           <button type="button" className="btn btn-secondary" onClick={onClose}>Close <kbd>Esc</kbd></button>
         </div>
 
-        <div className="top8-preview">
+        <div className="top8-preview" ref={preview}>
           <canvas ref={canvas} width={WIDTH} height={HEIGHT} aria-label="Top 8 graphic preview" hidden={!data?.finished} />
+          {data?.finished && hits.map(hit => (
+            <button
+              key={hitKey(hit)}
+              ref={node => {
+                if (node) targets.current.set(hitKey(hit), node);
+                else targets.current.delete(hitKey(hit));
+              }}
+              type="button"
+              className="top8-hit"
+              style={{ left: percent(hit.x, WIDTH), top: percent(hit.y, HEIGHT), width: percent(hit.w, WIDTH), height: percent(hit.h, HEIGHT) }}
+              aria-label={`${labelOf(hit)}: costume ${hit.costume}. Choose the costume`}
+              aria-expanded={picking !== null && hitKey(picking) === hitKey(hit)}
+              onClick={() => setPicking(hit)}
+            />
+          ))}
+          {picking && (
+            <CostumePicker
+              hit={picking}
+              label={labelOf(picking)}
+              preview={preview.current}
+              onPick={costume => void choose(picking, costume)}
+              onClose={closePicker}
+            />
+          )}
           {!data && !error && <p className="top8-wait">Loading the top 8…</p>}
           {data && !data.finished && (
             <p className="top8-wait">Ultimate Singles isn't finished yet. The graphic is ready once every set is reported.</p>
@@ -117,6 +186,7 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
             </p>
           )}
           {data?.redemptionUnfinished && <p className="top8-note">Redemption isn't finished, so the graphic leaves it out.</p>}
+          {hits.length > 0 && <p className="top8-note">Click a character to choose the costume its player uses: it is kept for next time.</p>}
         </div>
 
         <div className="top8-actions">

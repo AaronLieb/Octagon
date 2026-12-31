@@ -48,6 +48,7 @@
 }
 
 .top8-preview {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -83,4 +84,66 @@
 
 .top8-note {
   color: var(--text-secondary);
+}
+
+.top8-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.top8-hit:hover,
+.top8-hit:focus-visible,
+.top8-hit[aria-expanded='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.top8-costumes {
+  position: absolute;
+  z-index: 1;
+  padding: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background-color: var(--bg-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.top8-costumes-label {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.top8-costumes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+}
+
+.top8-costumes button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.top8-costumes button:hover,
+.top8-costumes button:focus-visible {
+  outline: none;
+  background-color: var(--bg-tertiary);
+}
+
+.top8-costumes button[aria-pressed='true'] {
+  border-color: var(--accent);
 }

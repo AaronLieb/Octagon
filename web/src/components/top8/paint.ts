@@ -1,7 +1,7 @@
 import { Top8Response } from '../../types';
 import { draw } from './draw';
 import { grade, shapeOf } from './grade';
-import { FONTS, Palette, Shape, gradedKey, layout, sources } from './layout';
+import { FONTS, Hit, Palette, Shape, gradedKey, hits, layout, sources } from './layout';
 
 const VARIABLES: Record<keyof Palette, string> = {
   bg: '--bg-primary',
@@ -60,8 +60,8 @@ function loadImage(src: string): Promise<[string, HTMLImageElement] | null> {
   });
 }
 
-/** Draws the graphic on a canvas, once its fonts and images have loaded. */
-export async function paint(canvas: HTMLCanvasElement, data: Top8Response) {
+/** Draws the graphic on a canvas, once its fonts and images have loaded, and says where its characters are. */
+export async function paint(canvas: HTMLCanvasElement, data: Top8Response): Promise<Hit[]> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error("This browser can't draw the graphic");
   // The canvas draws a fallback font, without saying so, for a face that hasn't loaded.
@@ -87,4 +87,5 @@ export async function paint(canvas: HTMLCanvasElement, data: Top8Response) {
     if (!images.has(key)) images.set(key, grade(image, op.grade, palette.bg));
   }
   draw(ctx, ops, images);
+  return hits(ops);
 }

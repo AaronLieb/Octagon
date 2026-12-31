@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import Results, { ordinal, sprText } from './Results';
 import { ResultStanding, ResultsResponse } from '../types';
 
-vi.mock('./top8/paint', () => ({ paint: async () => {} }));
+vi.mock('./top8/paint', () => ({ paint: async () => [] }));
 
 const originalFetch = global.fetch;
 const ok = (body: any) => ({ ok: true, json: async () => body });

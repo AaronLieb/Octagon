@@ -18,6 +18,32 @@ test('a finished Octagon\'s top 8 graphic downloads as a 1920×1080 PNG', async 
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1920, 1080]);
 });
 
+test('a player’s costume is chosen on the graphic and drawn again the next time', async ({ page }) => {
+  await openOn(page, '/results', 'octagon-188');
+  await page.getByRole('button', { name: 'Top 8 graphic' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Top 8 graphic' });
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+  const targets = dialog.getByRole('button', { name: /: costume \d\. Choose the costume$/ });
+  const first = targets.first();
+  const name = (await first.getAttribute('aria-label'))!;
+  expect(name).toMatch(/: costume 1\. /);
+  const before = await dialog.locator('canvas').evaluate(c => (c as HTMLCanvasElement).toDataURL());
+
+  await first.click();
+  const picker = dialog.getByRole('group', { name: `Costume for ${name.split(':')[0]}` });
+  await expect(picker.getByRole('button', { name: 'Costume 1' })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Costume 5' }).click();
+  await expect(picker).toBeHidden();
+  const chosen = dialog.getByRole('button', { name: name.replace('costume 1.', 'costume 5.') });
+  await expect(chosen).toBeFocused();
+  await expect.poll(() => dialog.locator('canvas').evaluate(c => (c as HTMLCanvasElement).toDataURL())).not.toBe(before);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Top 8 graphic' }).click();
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+  await expect(chosen).toBeVisible();
+});
+
 test('the top 8 graphic waits for the bracket to finish', async ({ page }) => {
   await openOn(page, '/results', 'octagon-193');
   await expect(page.getByLabel('Summary')).toContainText('still in');

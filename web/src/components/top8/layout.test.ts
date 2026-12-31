@@ -1,7 +1,7 @@
 import { Top8Player, Top8Response } from '../../types';
-import { HEIGHT, Op, Palette, Shape, Tools, WIDTH, alpha, cards, dateText, gradedKey, layout, mix, secondaryScale, sources, withoutCharacters, zoom } from './layout';
+import { HEIGHT, Op, Palette, Shape, Tools, WIDTH, alpha, cards, costumes, dateText, gradedKey, hits, layout, mix, secondaryScale, sources, withCostume, withoutCharacters, zoom } from './layout';
 import { existsSync, readdirSync } from 'node:fs';
-import { FACES } from './faces';
+import { COSTUME_FACES, FACES, faceOf } from './faces';
 
 const palette: Palette = {
   bg: '#000000', bgTertiary: '#222222', text: '#ffffff', textSecondary: '#aaaaaa',
@@ -16,8 +16,8 @@ const tools = (shapes: Record<string, Shape> = {}, more: Partial<Tools> = {}): T
 /** An image whose picture fills `fill` of it, around its middle unless said. */
 const shape = (w: number, h: number, fill = 0.5, cx = 0.5): Shape => ({ w, h, fill, cx, cy: 0.5 });
 
-const player = (placement: number, tag: string, characters: [number, number][] = [[1302, 5]], sponsor?: string): Top8Player => ({
-  id: tag, placement, tag, sponsor, characters: characters.map(([id, games]) => ({ id, games, costume: 1 })),
+const player = (placement: number, tag: string, characters: [number, number, number?][] = [[1302, 5]], sponsor?: string): Top8Player => ({
+  id: tag, placement, tag, sponsor, characters: characters.map(([id, games, costume = 1]) => ({ id, games, costume })),
 });
 
 const data = (more: Partial<Top8Response> = {}): Top8Response => ({
@@ -289,15 +289,30 @@ test('every character has a render and a stock icon for each of its costumes, an
   expect(renders.length).toBeGreaterThan(80);
   expect(Object.keys(FACES).map(Number).sort()).toEqual(renders);
   for (const id of renders) {
-    const count = Array.from({ length: [1311, 1414, 1415].includes(id) ? 1 : 8 }, (_, i) => `${i + 1}.webp`);
+    const count = Array.from({ length: costumes(id) }, (_, i) => `${i + 1}.webp`);
     expect(readdirSync(`public/renders/${id}`).sort()).toEqual(count);
     expect(readdirSync(`public/characters/${id}`).sort()).toEqual(count);
     expect(existsSync(`public/characters/${id}.webp`)).toBe(true);
   }
-  for (const { x, y, size } of Object.values(FACES)) {
+  for (const [id, faces] of Object.entries(COSTUME_FACES)) {
+    expect(renders).toContain(Number(id));
+    for (const costume of Object.keys(faces).map(Number)) {
+      expect(costume).toBeGreaterThan(1);
+      expect(costume).toBeLessThanOrEqual(costumes(Number(id)));
+    }
+  }
+  for (const { x, y, size } of [...Object.values(FACES), ...Object.values(COSTUME_FACES).flatMap(Object.values)]) {
     expect(Math.min(x, y, size)).toBeGreaterThan(0);
     expect(Math.max(x, y, size)).toBeLessThan(1);
   }
+});
+
+test('a costume framed apart from its character’s first has its own face, and the rest share the first’s', () => {
+  const [id, faces] = Object.entries(COSTUME_FACES)[0];
+  const [costume, face] = Object.entries(faces)[0];
+  expect(faceOf(Number(id), Number(costume))).toBe(face);
+  expect(faceOf(1302, 4)).toBe(FACES[1302]);
+  expect(faceOf(1302, 1)).toBe(FACES[1302]);
 });
 
 test('every placement’s ending is as far from its numeral’s ink, however wide the numeral’s own space', () => {
@@ -389,6 +404,8 @@ test('Random is drawn from its stock icon, and an image that didn’t load is le
   expect(sources(d)).toEqual(['/octagon-logo.png', '/characters/1746.webp', '/characters/1302/1.webp']);
   const ops = layout(d, tools({ '/characters/1746.webp': shape(64, 64) }));
   expect(images(ops).map(op => op.src)).toEqual(['/characters/1746.webp', '/octagon-logo.png']);
+  // Random has one costume: there is none to choose.
+  expect(hits(ops)).toEqual([]);
 });
 
 test('an image drawn in a colour’s light is kept apart from the plain one', () => {
@@ -468,6 +485,52 @@ test('with fewer than three finishers, redemption’s rows stay at the sidebar�
   }
   expect(one.above).toBeGreaterThan(two.above + 40);
   expect(two.above).toBeGreaterThan(three.above + 40);
+});
+
+test('each character is drawn in its player’s costume, in its render and its stock icons', () => {
+  const d = data({
+    top8: [player(1, 'Ann', [[1766, 9, 7], [1302, 3, 4]]), player(2, 'Bo', [[1302, 5, 2]])],
+    redemption: [player(1, 'Dee', [[1338, 4, 6]])],
+  });
+  expect(sources(d)).toEqual(['/octagon-logo.png', '/renders/1766/7.webp', '/renders/1302/2.webp', '/characters/1302/4.webp', '/characters/1338/6.webp']);
+  const shapes = Object.fromEntries(sources(d).map(src => [src, shape(64, 64)]));
+  expect(images(layout(d, tools(shapes))).map(op => op.src)).toEqual(['/renders/1766/7.webp', '/characters/1302/4.webp', '/renders/1302/2.webp', '/octagon-logo.png', '/characters/1338/6.webp']);
+});
+
+test('every character drawn can be clicked to choose its costume: a main by its card, the others by their icons', () => {
+  const d = data({
+    top8: [player(1, 'Ann', [[1766, 9, 7], [1302, 3]]), player(2, 'Bo', [[1311, 5]]), player(3, 'Cy', [[1338, 5], [1295, 1]])],
+    redemption: [player(1, 'Dee', [[1338, 4, 6]]), player(2, 'Eli', [[1315, 1]])],
+  });
+  const loaded = ['/renders/1766/7.webp', '/renders/1311/1.webp', '/renders/1338/1.webp', '/characters/1302/1.webp', '/characters/1338/6.webp'];
+  const ops = layout(d, tools(Object.fromEntries(loaded.map(src => [src, shape(64, 64)]))));
+  const [ann, , cy] = cards(3);
+  const icon = images(ops).find(op => op.src === '/characters/1302/1.webp')!;
+  const row = images(ops).find(op => op.src === '/characters/1338/6.webp')!;
+  // Bo's Mii has one costume, and Cy's Kirby and Eli's Pac-Man didn't load.
+  expect(hits(ops)).toEqual([
+    { player: 'Ann', character: 1766, costume: 7, ...ann },
+    { player: 'Ann', character: 1302, costume: 1, x: icon.x - 5, y: icon.y - 5, w: icon.w + 10, h: icon.h + 10 },
+    { player: 'Cy', character: 1338, costume: 1, ...cy },
+    { player: 'Dee', character: 1338, costume: 6, x: row.x, y: row.y, w: row.w, h: row.h },
+  ]);
+});
+
+test('a costume chosen for a player’s character changes it wherever it is drawn, and nobody else’s', () => {
+  const d = data({
+    top8: [player(1, 'Ann', [[1766, 9], [1302, 3]]), player(2, 'Bo', [[1766, 5]])],
+    redemption: [player(1, 'Dee', [[1766, 4]])],
+  });
+  const changed = withCostume(d, 'Ann', 1766, 5);
+  expect(changed.top8.map(p => p.characters.map(c => c.costume))).toEqual([[5, 1], [1]]);
+  expect(changed.redemption[0].characters[0].costume).toBe(1);
+  expect(d.top8[0].characters[0].costume).toBe(1);
+  expect(withCostume(d, 'Dee', 1766, 3).redemption[0].characters[0].costume).toBe(3);
+});
+
+test('a Mii and Random have one costume, everyone else eight', () => {
+  expect([1311, 1414, 1415, 1746].map(costumes)).toEqual([1, 1, 1, 1]);
+  expect([1302, 1766, 1272].map(costumes)).toEqual([8, 8, 8]);
 });
 
 test('players with no characters reported are the ones the graphic can’t show', () => {

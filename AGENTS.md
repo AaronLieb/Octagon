@@ -203,6 +203,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Colours mean one thing each: use the variables in `web/src/index.css` (`--accent`, `--ok`, `--warn`, `--danger`, `--redemption`, `--live`), never colour codes.
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.
 - The top 8 graphic (`web/src/components/top8`) is drawn on a canvas, not from HTML: `layout.ts` turns `GET /api/results/top8` into drawing operations (pure, tested), `draw.ts` draws them, `paint.ts` loads the fonts (Barlow Condensed, from `@fontsource`) and images first, and `grade.ts` measures each render (so every main is zoomed to cover the same share of its card) and lights it in its card's colour. Its colours are the CSS variables, read when it is drawn.
+- Each character in the top 8 graphic is drawn in its player's costume: a TO clicks it (a button over the canvas, from `layout.ts`'s `hit` operations) to choose, and `PUT /api/alts` saves it in `alts.json` by start.gg player ID and character, so `GET /api/results/top8` returns it every week after. A Mii and Random have one costume.
 - `GET /api/results/top8` reads every game of singles and redemption (`results.FetchCharacters`, about 15 requests for a big Octagon), and only once singles is finished. A player with no character reported blocks the download: the dialog names them.
 
 ## Cache
@@ -229,7 +230,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - A player has at most one rating bias (`config.SaveBias` replaces it), measured in placement groups, applied by `seeding.applyBiases`.
 - Side brackets are every event other than singles and redemption (`tournament.SideEvents`). Each costs a request per refresh.
 - Redemption is offered to start only with `tournament.MinRedemptionEntrants` entrants.
-- Adding a character to `characters.Characters` needs its 64x64 stock icon at `web/public/characters/<id>.webp`, and, for each costume 1 to 8, its full-body render at `web/public/renders/<id>/<costume>.webp` and stock icon at `web/public/characters/<id>/<costume>.webp` (`tools/renders/fetch.py`; Random has none), with its face in `web/src/components/top8/faces.ts`.
+- Adding a character to `characters.Characters` needs its 64x64 stock icon at `web/public/characters/<id>.webp`, and, for each costume 1 to 8, its full-body render at `web/public/renders/<id>/<costume>.webp` and stock icon at `web/public/characters/<id>/<costume>.webp` (`tools/renders/fetch.py`; Random has none), with its face in `web/src/components/top8/faces.ts` (`FACES`, and `COSTUME_FACES` for a costume framed apart).
 - `cmd/attendees add` is broken (the public API can't register players) and only warns; registration goes through `startgg/prod`.
 
 ## Stream watcher

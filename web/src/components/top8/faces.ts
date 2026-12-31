@@ -102,3 +102,24 @@ export const FACES: Record<number, Face> = {
   1846: face(0.62, 0.1, 0.11),
   1897: face(0.45, 0.12, 0.14),
 };
+
+/**
+ * The faces of the costumes framed apart from their character's first, by character id and
+ * costume: another character (Alex, the Koopalings, Alph), or the same one in another pose.
+ */
+export const COSTUME_FACES: Record<number, Record<number, Face>> = {
+  1275: { 2: face(0.51, 0.15, 0.13), 4: face(0.51, 0.15, 0.13), 6: face(0.51, 0.15, 0.13), 8: face(0.51, 0.15, 0.13) },
+  1453: { 7: face(0.48, 0.1, 0.1), 8: face(0.48, 0.1, 0.1) },
+  1526: {
+    2: face(0.56, 0.25, 0.12), 3: face(0.45, 0.24, 0.12), 4: face(0.48, 0.14, 0.12),
+    6: face(0.56, 0.25, 0.12), 7: face(0.45, 0.24, 0.12), 8: face(0.48, 0.14, 0.12),
+  },
+  1777: { 7: face(0.69, 0.1, 0.1), 8: face(0.69, 0.1, 0.1) },
+  1897: {
+    2: face(0.49, 0.23, 0.12), 3: face(0.47, 0.3, 0.12), 4: face(0.45, 0.13, 0.12),
+    6: face(0.49, 0.23, 0.12), 7: face(0.47, 0.3, 0.12), 8: face(0.45, 0.13, 0.12),
+  },
+};
+
+/** Where a costume's face is in its render. */
+export const faceOf = (id: number, costume: number): Face | undefined => COSTUME_FACES[id]?.[costume] ?? FACES[id];
