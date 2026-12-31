@@ -42,6 +42,11 @@
   gap: 12px;
 }
 
+.top8-share {
+  display: flex;
+  gap: 8px;
+}
+
 .top8-head h2 {
   margin: 0;
   font-size: 18px;

@@ -13,6 +13,7 @@ import { notify } from '../../utils/notifications';
 import { CostumePicker } from './CostumePicker';
 import { HEIGHT, Hit, WIDTH, withCostume, withoutCharacters } from './layout';
 import { paint } from './paint';
+import { tweetText, tweetUrl } from './tweet';
 import './Top8Graphic.css';
 
 const percent = (value: number, of: number) => `${(value / of) * 100}%`;
@@ -37,6 +38,7 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
   const dialog = useRef<HTMLDivElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const targets = useRef(new Map<string, HTMLButtonElement>());
+  const picture = useRef<Blob | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,11 +68,15 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
     if (!data?.finished || !canvas.current) return;
     let current = true;
     setDrawn(false);
+    picture.current = null;
     paint(canvas.current, data).then(
       found => {
         if (!current) return;
         setHits(found);
         setDrawn(true);
+        canvas.current?.toBlob(blob => {
+          if (current) picture.current = blob;
+        }, 'image/png');
       },
       err => current && setError(errorMessage(err)),
     );
@@ -126,6 +132,37 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       notify('ok', `Top 8 graphic downloaded as ${link.download}`);
     }, 'image/png');
+  };
+
+  const tweet = async () => {
+    const drawing = canvas.current;
+    if (!drawing || !data) return;
+    const text = tweetText(data);
+    const ready = picture.current;
+    // On a phone the share sheet hands the picture and text to the X app; X's web composer can't take a picture.
+    if (ready && window.matchMedia?.('(pointer: coarse)').matches && navigator.canShare) {
+      const files = [new File([ready], `${data.slug}-top8.png`, { type: 'image/png' })];
+      if (navigator.canShare({ files, text })) {
+        try {
+          await navigator.share({ files, text });
+        } catch (err) {
+          if ((err as Error).name !== 'AbortError') notify('error', `The top 8 graphic couldn't be shared: ${errorMessage(err)}`);
+        }
+        return;
+      }
+    }
+    const png = ready ?? new Promise<Blob>((resolve, reject) => {
+      drawing.toBlob(blob => (blob ? resolve(blob) : reject(new Error('no picture'))), 'image/png');
+    });
+    // Both start before anything is awaited: browsers block a new tab, and refuse to copy, once the click is past.
+    const copying = navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    window.open(tweetUrl(text), '_blank', 'noopener');
+    try {
+      await copying;
+      notify('ok', 'The top 8 graphic is copied: paste it into the post');
+    } catch {
+      notify('error', "The top 8 graphic couldn't be copied: download it and attach it to the post");
+    }
   };
 
   return (
@@ -193,9 +230,14 @@ export function Top8Graphic({ tournament, onClose }: { tournament: string; onClo
           <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={loading}>
             {loading ? 'Checking…' : 'Check again'}
           </button>
-          <button type="button" className="btn btn-primary" onClick={download} disabled={!ready || saving}>
-            Download PNG
-          </button>
+          <div className="top8-share">
+            <button type="button" className="btn btn-secondary" onClick={() => void tweet()} disabled={!ready}>
+              Tweet
+            </button>
+            <button type="button" className="btn btn-primary" onClick={download} disabled={!ready || saving}>
+              Download PNG
+            </button>
+          </div>
         </div>
       </div>
     </div>

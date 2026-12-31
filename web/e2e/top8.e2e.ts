@@ -49,3 +49,26 @@ test('the top 8 graphic waits for the bracket to finish', async ({ page }) => {
   await expect(page.getByLabel('Summary')).toContainText('still in');
   await expect(page.getByRole('button', { name: 'Top 8 graphic' })).toBeDisabled();
 });
+
+test('Tweet copies the graphic and opens X’s composer with the placements', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.route('https://x.com/**', route => route.fulfill({ contentType: 'text/html', body: '<p>composer</p>' }));
+  await openOn(page, '/results', 'octagon-188');
+  await page.getByRole('button', { name: 'Top 8 graphic' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Top 8 graphic' });
+  await expect(dialog.getByRole('button', { name: 'Download PNG' })).toBeEnabled();
+
+  const [composer] = await Promise.all([context.waitForEvent('page'), dialog.getByRole('button', { name: 'Tweet' }).click()]);
+  const text = new URL(composer.url()).searchParams.get('text')!;
+  expect(composer.url()).toMatch(/^https:\/\/x\.com\/intent\/post\?/);
+  expect(text).toMatch(/^Congratulations to the top 8 of The Octagon #188!\n\n1st \S.*\n2nd /);
+  expect(text.split('\n').filter(line => /^\d+(st|nd|rd|th) /.test(line))).toHaveLength(8);
+  expect(text).toMatch(/\n\nRedemption winner: \S/);
+
+  const size = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const bitmap = await createImageBitmap(await item.getType('image/png'));
+    return [bitmap.width, bitmap.height];
+  });
+  expect(size).toEqual([1920, 1080]);
+});

@@ -236,3 +236,74 @@ test('choosing the costume already drawn, or clicking elsewhere, changes nothing
   expect(puts()).toEqual([]);
   expect(paint).toHaveBeenCalledTimes(1);
 });
+
+describe('Tweet', () => {
+  const tweetButton = () => screen.getByRole('button', { name: 'Tweet' });
+  const text = 'Congratulations to the top 8 of The Octagon #104!\n\n1st Ann\n2nd Bo\n\nRedemption winner: Dee';
+  let write: Mock;
+  let open: Mock;
+
+  beforeEach(() => {
+    write = vi.fn(async () => {});
+    open = vi.fn();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { write } });
+    vi.stubGlobal('ClipboardItem', class { constructor(public items: Record<string, Promise<Blob>>) {} });
+    vi.stubGlobal('open', open);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: undefined });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+  });
+
+  const ready = async () => {
+    render(<Top8Graphic tournament="octagon" onClose={() => {}} />);
+    await settle();
+    await settle();
+  };
+
+  test('waits, like the download, for a graphic that can be downloaded', async () => {
+    top8 = { ...top8, top8: [player(1, 'Ann', [])] };
+    await ready();
+    expect(tweetButton()).toBeDisabled();
+  });
+
+  test('copies the picture and opens X’s composer with the placements', async () => {
+    await ready();
+    await act(async () => { fireEvent.click(tweetButton()); });
+    const [[items]] = write.mock.calls;
+    expect(await items[0].items['image/png']).toBeInstanceOf(Blob);
+    expect(open).toHaveBeenCalledWith(`https://x.com/intent/post?${new URLSearchParams({ text })}`, '_blank', 'noopener');
+    expect(latestNotice()).toMatchObject({ tone: 'ok', text: 'The top 8 graphic is copied: paste it into the post' });
+  });
+
+  test('opens the composer on the click itself, without waiting for the copy', async () => {
+    write.mockReturnValue(new Promise(() => {}));
+    await ready();
+    fireEvent.click(tweetButton());
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  test('still opens the composer when the picture can’t be copied, and says to attach the download', async () => {
+    write.mockRejectedValue(new Error('denied'));
+    await ready();
+    await act(async () => { fireEvent.click(tweetButton()); });
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(latestNotice()).toMatchObject({ tone: 'error', text: "The top 8 graphic couldn't be copied: download it and attach it to the post" });
+  });
+
+  test('on a phone, shares the picture with the text instead', async () => {
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true });
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    await ready();
+    await act(async () => { fireEvent.click(tweetButton()); });
+    expect(share).toHaveBeenCalledWith({ text, files: [expect.objectContaining({ name: 'octagon-104-top8.png', type: 'image/png' })] });
+    expect(write).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+});

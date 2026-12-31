@@ -204,6 +204,7 @@ Keep comments to one or two lines. A why that needs a paragraph is a rule: put i
 - Rarely used actions go in a ⋯ menu (`common/MoreMenu.tsx`), not a button on every row.
 - The top 8 graphic (`web/src/components/top8`) is drawn on a canvas, not from HTML: `layout.ts` turns `GET /api/results/top8` into drawing operations (pure, tested), `draw.ts` draws them, `paint.ts` loads the fonts (Barlow Condensed, from `@fontsource`) and images first, and `grade.ts` measures each render (so every main is zoomed to cover the same share of its card) and lights it in its card's colour. Its colours are the CSS variables, read when it is drawn.
 - Each character in the top 8 graphic is drawn in its player's costume: a TO clicks it (a button over the canvas, from `layout.ts`'s `hit` operations) to choose, and `PUT /api/alts` saves it in `alts.json` by start.gg player ID and character, so `GET /api/results/top8` returns it every week after. A Mii and Random have one costume.
+- The top 8 dialog's Tweet button (`top8/tweet.ts`) copies the PNG and opens X's composer with the placements, as X's web composer can't be given a picture; on a phone it uses the share sheet instead.
 - `GET /api/results/top8` reads every game of singles and redemption (`results.FetchCharacters`, about 15 requests for a big Octagon), and only once singles is finished. A player with no character reported blocks the download: the dialog names them.
 
 ## Cache
