@@ -88,30 +88,50 @@ test('without redemption the sidebar’s items are bigger and sit above its midd
     return { ops, logo, title: fontSize(text(ops, 'THE OCTAGON')!), bottom: Math.max(...rules.map(op => op.y + op.h)) };
   };
   const alone = sidebar(data());
-  expect(alone.title).toBe(54);
-  expect(alone.logo.w).toBe(420);
+  expect(alone.title).toBe(78);
+  expect(alone.logo.w).toBe(400);
   // Less room above the logo than below the last rule.
-  expect(alone.logo.y).toBeGreaterThan(60);
+  expect(alone.logo.y).toBeGreaterThan(40);
   expect(alone.logo.y * 2).toBeLessThan(HEIGHT - alone.bottom);
-  expect(fontSize(text(alone.ops, 'OCTOPUS BAR, SEATTLE')!)).toBe(35);
+  expect(fontSize(text(alone.ops, 'OCTOPUS BAR, SEATTLE')!)).toBe(40);
 
   const shared = sidebar(data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] }));
   expect(shared.title).toBeLessThan(alone.title);
-  expect(shared.logo.w).toBe(372);
-  expect(shared.logo.y).toBe(-8);
+  expect(shared.title).toBe(72);
+  expect(shared.logo.w).toBe(330);
+  expect(shared.logo.y).toBe(-10);
   for (const name of ['DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON']) {
     const line = texts(shared.ops).find(op => op.text === name && op.x < 440)!;
-    expect(fontSize(line)).toBe(33);
+    expect(fontSize(line)).toBe(38);
     expect(fontSize(line)).toBeLessThan(shared.title);
   }
   const heading = text(shared.ops, 'REDEMPTION')!;
   expect(shared.bottom).toBeLessThan(heading.y - 36);
 });
 
+test('the tournament’s number has its own line under its name, as big, and nothing in the sidebar collides', () => {
+  for (const d of [data(), data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] })]) {
+    const ops = layout(d, tools());
+    const side = texts(ops).filter(op => op.x < 440 && !/^(\d|ST|ND|RD|TH|Mossy|Pete|Troll)$/.test(op.text) || op.text === '47');
+    const name = text(ops, 'THE OCTAGON')!, number = text(ops, '#104')!;
+    expect(fontSize(number)).toBe(fontSize(name));
+    expect(number.x).toBe(name.x);
+    expect(number.y).toBeGreaterThan(name.y + fontSize(name) * 0.7);
+    expect(measure(name.text, name.font)).toBeLessThanOrEqual(368);
+    const logo = images(ops).find(op => op.src === '/octagon-logo.png')!;
+    expect(name.y - fontSize(name) * 0.7).toBeGreaterThanOrEqual(logo.y + logo.h * 0.9);
+    // Each line's capitals start below the line before.
+    const lines = side.filter(op => op.text !== 'ENTRANTS').sort((a, b) => a.y - b.y);
+    expect(lines.map(op => op.text)).toEqual(['THE OCTAGON', '#104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', ...(d.redemption.length ? ['REDEMPTION'] : [])]);
+    lines.slice(1).forEach((line, i) => expect(line.y - fontSize(line) * 0.72).toBeGreaterThan(lines[i].y));
+    expect(lines[lines.length - 1].y).toBeLessThan(HEIGHT - 36);
+  }
+});
+
 test('a tournament named without a number is shown whole, shrunk to the sidebar', () => {
   const ops = layout(data({ name: 'Emerald City Regional' }), tools());
   const title = text(ops, 'EMERALD CITY REGIONAL')!;
-  expect(fontSize(title)).toBeLessThan(50);
+  expect(fontSize(title)).toBeLessThan(54);
   expect(measure(title.text, title.font)).toBeLessThanOrEqual(368);
 });
 

@@ -295,8 +295,8 @@ export const PLACE = 'Octopus Bar, Seattle';
 
 /** The sidebar's sizes: smaller when redemption's results share it. */
 const HEAD = {
-  roomy: { logo: 420, title: 54, line: 35, entrants: 84, label: 38 },
-  compact: { logo: 372, title: 50, line: 33, entrants: 62, label: 31 },
+  roomy: { logo: 400, title: 78, line: 40, entrants: 84, label: 38 },
+  compact: { logo: 330, title: 72, line: 38, entrants: 62, label: 31 },
 };
 
 const linkColor = (c: Palette) => mix(c.textSecondary, c.accent, 0.6);
@@ -319,11 +319,10 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
   const [, before, number] = /^(.*?)\s*(#\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
   const title = before.toUpperCase();
   let size = m.title;
-  const titleWidth = (s: number) => t.measure(title, upright(800, s)) + (number ? t.measure(` ${number}`, upright(800, s)) : 0);
-  while (size > 24 && titleWidth(size) > inner) size -= 1;
-  const named = line(size, m.title * 0.4);
-  ops.push({ kind: 'text', text: title, x: PAD, y: named, font: upright(800, size), color: c.text });
-  if (number) ops.push({ kind: 'text', text: number, x: PAD + t.measure(`${title} `, upright(800, size)), y: named, font: upright(800, size), color: c.accent });
+  while (size > 24 && t.measure(title, upright(800, size)) > inner) size -= 1;
+  // The number has a line of its own: beside the name, both would be a third smaller.
+  ops.push({ kind: 'text', text: title, x: PAD, y: line(size, size * (number ? 0.16 : 0.36)), font: upright(800, size), color: c.text });
+  if (number) ops.push({ kind: 'text', text: number, x: PAD, y: line(size, size * 0.36), font: upright(800, size), color: c.accent });
 
   const lines: [string, string][] = [[dateText(data.startAt), c.textSecondary], [PLACE, c.textSecondary], [LINK, linkColor(c)]];
   lines.forEach(([text, color], i) => {
@@ -385,7 +384,7 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
     return [...panel, ...headOps(data, (HEIGHT - height) * 0.3, HEAD.roomy, t).ops];
   }
   // The logo's picture starts a little below its top edge.
-  return [...panel, ...headOps(data, -8, HEAD.compact, t).ops, ...redemptionOps(data.redemption, t)];
+  return [...panel, ...headOps(data, -10, HEAD.compact, t).ops, ...redemptionOps(data.redemption, t)];
 }
 
 /** The margin under the cards holds the link. */

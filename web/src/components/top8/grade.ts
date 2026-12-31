@@ -49,19 +49,20 @@ export function grade(image: HTMLImageElement, color: string, dark: string): HTM
   wash('color', color, 0.04);
 
   const light = ctx.createLinearGradient(0, 0, w * 0.7, h * 0.7);
-  light.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-  light.addColorStop(0.45, 'rgba(255, 255, 255, 0.06)');
+  light.addColorStop(0, 'rgba(255, 255, 255, 0.5)');
+  light.addColorStop(0.45, 'rgba(255, 255, 255, 0.12)');
   light.addColorStop(1, 'rgba(255, 255, 255, 0)');
   wash('soft-light', light);
 
   // Over itself, a picture's darks get darker and its lights lighter.
-  ctx.globalCompositeOperation = 'soft-light';
-  ctx.globalAlpha = 0.55;
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.5;
   ctx.drawImage(canvas, 0, 0);
 
-  const shadow = ctx.createLinearGradient(w * 0.45, h * 0.25, w, h * 0.9);
+  const shadow = ctx.createLinearGradient(w * 0.3, h * 0.15, w, h * 0.9);
   shadow.addColorStop(0, alpha(dark, 0));
-  shadow.addColorStop(1, alpha(dark, 0.6));
+  shadow.addColorStop(0.5, alpha(dark, 0.4));
+  shadow.addColorStop(1, alpha(dark, 0.85));
   wash('multiply', shadow);
 
   const ground = ctx.createLinearGradient(0, h * 0.5, 0, h);
