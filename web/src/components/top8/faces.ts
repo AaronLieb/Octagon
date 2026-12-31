@@ -1,11 +1,18 @@
 /** Where a character's face is in their render: its middle, from 0 at the left and top to 1, and its height as a share of the render's. */
-export interface Face { x: number; y: number; size: number }
+export interface Face {
+  x: number;
+  y: number;
+  size: number;
+  /** For two faces side by side: how much of the render's width they take together. */
+  span?: number;
+}
 
-const face = (x: number, y: number, size: number): Face => ({ x, y, size });
+const face = (x: number, y: number, size: number, span?: number): Face => ({ x, y, size, span });
 
 /**
  * Every render's face, read off the render by eye, by character id. Two characters in
- * one render (Ice Climbers, Duck Hunt, Pyra and Mythra) have one face around both.
+ * one render have one face around both (Ice Climbers, Duck Hunt), or, where each face
+ * is small, one face's size and the span of both (Pyra and Mythra).
  */
 export const FACES: Record<number, Face> = {
   1271: face(0.5, 0.17, 0.09),
@@ -91,7 +98,7 @@ export const FACES: Record<number, Face> = {
   1747: face(0.42, 0.23, 0.18),
   1766: face(0.62, 0.14, 0.22),
   1777: face(0.47, 0.17, 0.1),
-  1795: face(0.47, 0.15, 0.2),
+  1795: face(0.46, 0.14, 0.13, 0.32),
   1846: face(0.62, 0.1, 0.11),
   1897: face(0.45, 0.12, 0.14),
 };

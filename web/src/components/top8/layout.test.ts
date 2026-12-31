@@ -80,7 +80,7 @@ test('the sidebar names the tournament, its day, its place, its link and its ent
   expect(text(ops, 'REDEMPTION')).toBeUndefined();
 });
 
-test('without redemption the sidebar’s items are bigger and sit in its middle; with it they are smaller, above it', () => {
+test('without redemption the sidebar’s items are bigger and sit above its middle; with it they are smaller, at its top', () => {
   const sidebar = (d: Top8Response) => {
     const ops = layout(d, tools());
     const logo = images(ops).find(op => op.src === '/octagon-logo.png')!;
@@ -90,14 +90,20 @@ test('without redemption the sidebar’s items are bigger and sit in its middle;
   const alone = sidebar(data());
   expect(alone.title).toBe(54);
   expect(alone.logo.w).toBe(420);
-  // As much room above the logo's picture as below the last rule.
-  expect(alone.logo.y + 10).toBeCloseTo(HEIGHT - alone.bottom - 10, 5);
+  // Less room above the logo than below the last rule.
+  expect(alone.logo.y).toBeGreaterThan(60);
+  expect(alone.logo.y * 2).toBeLessThan(HEIGHT - alone.bottom);
+  expect(fontSize(text(alone.ops, 'OCTOPUS BAR, SEATTLE')!)).toBe(35);
 
   const shared = sidebar(data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] }));
   expect(shared.title).toBeLessThan(alone.title);
-  expect(shared.logo.w).toBe(380);
-  expect(shared.logo.y).toBeGreaterThanOrEqual(0);
-  for (const name of ['OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON']) expect(text(shared.ops, name)).toBeTruthy();
+  expect(shared.logo.w).toBe(372);
+  expect(shared.logo.y).toBe(-8);
+  for (const name of ['DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON']) {
+    const line = texts(shared.ops).find(op => op.text === name && op.x < 440)!;
+    expect(fontSize(line)).toBe(33);
+    expect(fontSize(line)).toBeLessThan(shared.title);
+  }
   const heading = text(shared.ops, 'REDEMPTION')!;
   expect(shared.bottom).toBeLessThan(heading.y - 36);
 });
@@ -213,10 +219,13 @@ test('a render with a small face is enlarged until the face is big enough, but o
   const box = { x: 100, y: 50, w: 300, h: 500 };
   const sh = shape(600, 768, 0.3);
   const even = zoom(sh, box, 550, 0.4);
-  const closer = zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.12, size: 0.12 });
-  expect(closer.h * 0.12).toBeCloseTo(0.17 * box.h, 5);
-  expect(closer.w / closer.h).toBeCloseTo(600 / 768, 5);
-  expect(zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.1, size: 0.05 }).h).toBeCloseTo(even.h * 1.6, 5);
+  // The smaller the face, the more: each comes to the same height.
+  for (const size of [0.14, 0.12, 0.09]) {
+    const closer = zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.12, size });
+    expect(closer.h * size).toBeCloseTo(0.17 * box.h, 5);
+    expect(closer.w / closer.h).toBeCloseTo(600 / 768, 5);
+  }
+  expect(zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.1, size: 0.03 }).h).toBeCloseTo(even.h * 2.4, 5);
   // A face that is big already changes nothing.
   expect(zoom(sh, box, 550, 0.4, { x: 0.5, y: 0.3, size: 0.4 }).h).toBe(even.h);
 });
@@ -224,7 +233,7 @@ test('a render with a small face is enlarged until the face is big enough, but o
 test('a face is never cut off: not at the sides, not at the top, and not under the name', () => {
   const box = { x: 100, y: 50, w: 300, h: 500 };
   const bar = 480;
-  for (const face of [{ x: 0.05, y: 0.1, size: 0.1 }, { x: 0.95, y: 0.1, size: 0.1 }, { x: 0.5, y: 0.03, size: 0.06 }, { x: 0.5, y: 0.7, size: 0.3 }, { x: 0.3, y: 0.45, size: 0.12 }]) {
+  for (const face of [{ x: 0.46, y: 0.14, size: 0.13, span: 0.32 }, { x: 0.05, y: 0.1, size: 0.1 }, { x: 0.95, y: 0.1, size: 0.1 }, { x: 0.5, y: 0.03, size: 0.06 }, { x: 0.5, y: 0.7, size: 0.3 }, { x: 0.3, y: 0.45, size: 0.12 }]) {
     for (const sh of [shape(768, 500, 0.3), shape(400, 768, 0.4), shape(768, 768, 0.6)]) {
       const r = zoom(sh, box, 550, 0.4, face, bar);
       const half = (face.size * r.h) / 2, x = r.x + face.x * r.w, y = r.y + face.y * r.h;
@@ -365,6 +374,12 @@ test('redemption’s top three are equal rows with their mains’ stock icons, u
   expect([tops[1] - tops[0], tops[2] - tops[1]]).toEqual([94, 94]);
   expect(tops[2] + 84).toBe(HEIGHT - 34);
   expect(tops[0]).toBeGreaterThan(heading.y);
+  // Every block is as wide, with its placement in its middle.
+  for (const badge of badges) {
+    expect(badge.points[1][0] - badge.points[0][0]).toBe(84);
+    const numeral = ops[ops.indexOf(badge) + 1] as Kind<'text'>, ending = ops[ops.indexOf(badge) + 2] as Kind<'text'>;
+    expect(numeral.x - badge.points[0][0]).toBeCloseTo(badge.points[1][0] - (ending.x + measure(ending.text, ending.font)), 5);
+  }
   for (const badge of badges) {
     const [topLeft, topRight, bottomRight, bottomLeft] = badge.points;
     // Upright, like its type.
@@ -390,7 +405,7 @@ test('redemption’s top three are equal rows with their mains’ stock icons, u
   }
 });
 
-test('with fewer than three finishers, redemption’s rows stay at the sidebar’s foot and the rest moves down', () => {
+test('with fewer than three finishers, redemption’s rows stay at the sidebar’s foot and the rest at its top', () => {
   const sidebar = (redemption: Top8Player[]) => {
     const ops = layout(data({ redemption }), tools());
     const badges = ops.filter((op): op is Kind<'poly'> => op.kind === 'poly' && op.fill === palette.redemption);
@@ -401,7 +416,7 @@ test('with fewer than three finishers, redemption’s rows stay at the sidebar�
   const one = sidebar([player(1, 'Mossy')]);
   expect([one.last, two.last, three.last]).toEqual([HEIGHT - 34, HEIGHT - 34, HEIGHT - 34]);
   expect([two.heading - three.heading, one.heading - two.heading]).toEqual([94, 94]);
-  expect([two.logo - three.logo, one.logo - two.logo]).toEqual([47, 47]);
+  expect([one.logo, two.logo]).toEqual([three.logo, three.logo]);
 });
 
 test('players with no characters reported are the ones the graphic can’t show', () => {

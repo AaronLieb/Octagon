@@ -107,7 +107,7 @@ const MAX_SCALE = 2.5;
 const STAND = { height: 0.8, width: 1.35 };
 
 /** The smallest a face is drawn, as a share of its box's height, and the most a render is enlarged to reach it. */
-const FACE = { size: 0.17, closer: 1.6 };
+const FACE = { size: 0.17, closer: 2.4 };
 
 /**
  * Where a render goes in a box so that every character reads as the same size: its
@@ -131,7 +131,7 @@ export function zoom(shape: Shape, box: Rect, floor: number, cover: number, face
   if (face) {
     const half = (face.size * h) / 2, margin = 8;
     // Half a face is narrower than it is tall.
-    const reach = Math.min(half * 0.8, box.w / 2 - margin);
+    const reach = Math.min(face.span ? (face.span * w) / 2 : half * 0.8, box.w / 2 - margin);
     x = between(x, box.x + margin + reach - face.x * w, box.x + box.w - margin - reach - face.x * w);
     // What is above the head (a raised sword, wings) goes before the head sinks towards the name.
     if (h > floor - top) y = Math.min(y, Math.max(floor - h, box.y + box.h * 0.3 - face.y * h));
@@ -177,16 +177,20 @@ function nameOps(p: Top8Player, box: Rect, size: number, min: number, colors: { 
   return { ops: [{ kind: 'text', text, x: box.x, y: box.y + box.h / 2 + s * 0.35, font: type(800, s), color: colors.tag }], size: s, text };
 }
 
-/** A placement as a block rising from the foot of `box`, at its left, slanted with the cards' type: a big numeral with its ending small beside it. Returns its width. */
-function badgeOps(placement: number, box: Rect, color: string, t: Tools, type = font): { ops: Op[]; w: number } {
+/** A placement as a block rising from the foot of `box`, at its left, slanted with the cards' type and as wide as the placement unless given a width: a big numeral with its ending small beside it. Returns its width. */
+function badgeOps(placement: number, box: Rect, color: string, t: Tools, type = font, width?: number): { ops: Op[]; w: number } {
   const numeral = String(placement), ending = ordinal(placement).slice(numeral.length).toUpperCase();
   const big = box.h * 0.72, small = big * 0.36;
-  const x = box.x + 12, baseline = box.y + box.h * 0.79, lift = big * 0.4;
+  const baseline = box.y + box.h * 0.79, lift = big * 0.4;
   // A numeral's own width leaves a different gap after each: 4 ends well short of its width up where the ending sits.
   const numeralInk = t.ink(numeral, type(900, big), lift, lift + small * 0.75);
   const endingInk = t.ink(ending, type(900, small), 0, small * 0.75);
-  const endingX = x + numeralInk.right + big * (type === font ? 0.01 : 0.04) - endingInk.left;
-  const slant = type === font ? box.h * 0.2 : 0, w = endingX + endingInk.right - box.x + (slant ? 6 : 12) + slant;
+  const gap = big * (type === font ? 0.01 : 0.04);
+  const inked = numeralInk.right + gap - endingInk.left + endingInk.right;
+  const slant = type === font ? box.h * 0.2 : 0, w = width ?? 12 + inked + 6 + slant;
+  // In a block of a set width, the placement is in its middle.
+  const x = box.x + (width ? (width - inked) / 2 : 12);
+  const endingX = x + numeralInk.right + gap - endingInk.left;
   const bottom = box.y + box.h;
   return {
     w,
@@ -291,8 +295,8 @@ export const PLACE = 'Octopus Bar, Seattle';
 
 /** The sidebar's sizes: smaller when redemption's results share it. */
 const HEAD = {
-  roomy: { logo: 420, title: 54, line: 30, entrants: 84, label: 38 },
-  compact: { logo: 380, title: 50, line: 27, entrants: 64, label: 31 },
+  roomy: { logo: 420, title: 54, line: 35, entrants: 84, label: 38 },
+  compact: { logo: 372, title: 50, line: 33, entrants: 62, label: 31 },
 };
 
 const linkColor = (c: Palette) => mix(c.textSecondary, c.accent, 0.6);
@@ -323,7 +327,7 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
 
   const lines: [string, string][] = [[dateText(data.startAt), c.textSecondary], [PLACE, c.textSecondary], [LINK, linkColor(c)]];
   lines.forEach(([text, color], i) => {
-    ops.push({ kind: 'text', text: text.toUpperCase(), x: PAD, y: line(m.line, m.line * (i === lines.length - 1 ? 0.8 : 0.5)), font: upright(600, m.line), color, spacing: 3 });
+    ops.push({ kind: 'text', text: text.toUpperCase(), x: PAD, y: line(m.line, m.line * (i === lines.length - 1 ? 0.75 : 0.42)), font: upright(600, m.line), color, spacing: 2 });
   });
 
   const rule = alpha(c.text, 0.12);
@@ -340,10 +344,10 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
 }
 
 /** The stock icons are 64 px: this is as big as they stay sharp beside the names. */
-const REDEMPTION = { heading: 50, row: 84, icon: 72, gap: 10 };
+const REDEMPTION = { heading: 50, row: 84, icon: 72, badge: 84, gap: 10 };
 
-/** Redemption's top three as rows at the sidebar's foot, each with its main's stock icon. Returns where they start. */
-function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: number } {
+/** Redemption's top three as rows at the sidebar's foot, each with its main's stock icon. */
+function redemptionOps(players: Top8Player[], t: Tools): Op[] {
   const { palette: c } = t;
   const inner = SIDE - 2 * PAD;
   const R = REDEMPTION;
@@ -358,7 +362,7 @@ function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: numbe
     const row = { x: PAD, y, w: inner, h: R.row };
     const main = p.characters[0];
     const inset = (R.row - R.icon) / 2;
-    const badge = badgeOps(p.placement, row, c.redemption, t, upright);
+    const badge = badgeOps(p.placement, row, c.redemption, t, upright, R.badge);
     ops.push(
       { kind: 'rect', ...row, fill: { from: [0, y], to: [0, y + R.row], stops: [[0, mix(c.bgTertiary, c.redemption, 0.22)], [1, mix(c.bg, c.redemption, 0.06)]] } },
       ...badge.ops,
@@ -366,7 +370,7 @@ function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: numbe
     );
     if (main && t.shape(iconOf(main))) ops.push({ kind: 'image', src: iconOf(main), x: PAD + inner - R.icon - inset, y: y + inset, w: R.icon, h: R.icon, shadow: 0 });
   });
-  return { ops, top };
+  return ops;
 }
 
 function sidebarOps(data: Top8Response, t: Tools): Op[] {
@@ -375,14 +379,13 @@ function sidebarOps(data: Top8Response, t: Tools): Op[] {
     { kind: 'rect', x: 0, y: 0, w: SIDE, h: HEIGHT, fill: { from: [0, 0], to: [0, HEIGHT], stops: [[0, mix(c.bg, c.accent, 0.22)], [0.6, mix(c.bg, c.accent, 0.05)], [1, c.bg]] } },
     { kind: 'rect', x: SIDE - 4, y: 0, w: 4, h: HEIGHT, fill: c.accent },
   ];
-  // Without redemption the rest takes the sidebar, bigger and in its middle.
+  // Without redemption the rest takes the sidebar, bigger and above its middle.
   if (data.redemption.length === 0) {
     const height = headOps(data, 0, HEAD.roomy, t).bottom;
-    return [...panel, ...headOps(data, (HEIGHT - height) / 2 - 10, HEAD.roomy, t).ops];
+    return [...panel, ...headOps(data, (HEIGHT - height) * 0.3, HEAD.roomy, t).ops];
   }
-  const redemption = redemptionOps(data.redemption, t);
-  const height = headOps(data, 0, HEAD.compact, t).bottom;
-  return [...panel, ...headOps(data, Math.max(0, (redemption.top - height) / 2 - 8), HEAD.compact, t).ops, ...redemption.ops];
+  // The logo's picture starts a little below its top edge.
+  return [...panel, ...headOps(data, -8, HEAD.compact, t).ops, ...redemptionOps(data.redemption, t)];
 }
 
 /** The margin under the cards holds the link. */
