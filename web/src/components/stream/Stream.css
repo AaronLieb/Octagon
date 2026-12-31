@@ -762,7 +762,7 @@ button.game-card.chosen {
 }
 
 .stream-chat-header a {
-  color: var(--live);
+  color: var(--accent);
   font-weight: 400;
   text-decoration: none;
 }
