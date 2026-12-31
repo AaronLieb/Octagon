@@ -16,6 +16,7 @@ const LARGE_BRACKET = 20;
  */
 export function payout(attendees: Attendee[]) {
   const count = (payment: string) => attendees.filter(a => a.payment === payment).length;
+  const fives = count('5');
   const tens = count('10');
   const fifteens = count('15');
   const free = count('free');
@@ -28,12 +29,12 @@ export function payout(attendees: Attendee[]) {
     amount: (pot * percent) / 100,
   }));
 
-  const collected = tens * 10 + fifteens * 15;
+  const collected = fives * 5 + tens * 10 + fifteens * 15;
   const venue = fifteens * VENUE_PER_FIFTEEN;
   const tos = collected - pot - venue;
   return {
-    tens, fifteens, free, unpaid,
-    checkedIn: tens + fifteens + free + unpaid,
+    fives, tens, fifteens, free, unpaid,
+    checkedIn: fives + tens + fifteens + free + unpaid,
     entrants, pot, places, collected, venue, tos,
     // $10 reaches the TOs whether someone pays $10 or $15, as the other $5 is the venue's.
     tosOncePaid: tos + unpaid * 10,

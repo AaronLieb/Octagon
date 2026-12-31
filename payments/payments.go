@@ -21,6 +21,7 @@ type Payment string
 
 const (
 	None    Payment = ""
+	Five    Payment = "5" // redemption only
 	Ten     Payment = "10"
 	Fifteen Payment = "15"
 	Free    Payment = "free"
@@ -66,7 +67,7 @@ func ForTournament(tournamentSlug string) (map[string]Record, error) {
 // their notes.
 func Set(tournamentSlug, playerID string, payment Payment) error {
 	switch payment {
-	case None, Ten, Fifteen, Free, Unpaid:
+	case None, Five, Ten, Fifteen, Free, Unpaid:
 	default:
 		return fmt.Errorf("unknown payment %q", payment)
 	}

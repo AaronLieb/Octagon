@@ -335,7 +335,7 @@ export interface CharactersResponse {
   characters: Character[];
 }
 
-export type Payment = '' | '10' | '15' | 'free' | 'unpaid';
+export type Payment = '' | '5' | '10' | '15' | 'free' | 'unpaid';
 
 export interface TournamentEvent {
   name: string;

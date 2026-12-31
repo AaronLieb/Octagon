@@ -32,12 +32,12 @@ func TestSet(t *testing.T) {
 	for _, p := range []struct {
 		slug, id string
 		payment  Payment
-	}{{slug, "1", Ten}, {slug, "2", Free}, {slug, "1", Fifteen}, {slug, "3", Unpaid}, {slug, "3", None}, {"tournament/octagon-2", "1", Unpaid}} {
+	}{{slug, "1", Ten}, {slug, "2", Free}, {slug, "1", Fifteen}, {slug, "3", Unpaid}, {slug, "3", None}, {slug, "4", Five}, {"tournament/octagon-2", "1", Unpaid}} {
 		if err := Set(p.slug, p.id, p.payment); err != nil {
 			t.Fatal(err)
 		}
 	}
-	expect(t, slug, map[string]Payment{"1": Fifteen, "2": Free})
+	expect(t, slug, map[string]Payment{"1": Fifteen, "2": Free, "4": Five})
 	expect(t, "tournament/octagon-2", map[string]Payment{"1": Unpaid})
 }
 

@@ -26,6 +26,7 @@ const PAYMENTS: { value: Payment; label: string }[] = [
   { value: '15', label: '$15' },
 ];
 const OTHER_PAYMENTS: { value: Payment; label: string }[] = [
+  { value: '5', label: '$5 - Redemption' },
   { value: 'free', label: 'Free' },
   { value: 'unpaid', label: 'Unpaid' },
 ];

@@ -147,6 +147,15 @@ test('checks people in, changes how they paid, and undoes it', async () => {
   expect(breakdown()).toHaveTextContent('2 of 3 checked in');
 });
 
+test('checks in a redemption-only player at $5, from More', async () => {
+  await renderPage();
+  expect(within(other('Bob')).getByRole('option', { name: '$5 - Redemption' })).toHaveValue('5');
+  await choose('Bob', '5');
+  expect(server[1].payment).toBe('5');
+  expect(other('Bob')).toHaveValue('5');
+  expect(breakdown()).toHaveTextContent('1 of 3 checked in');
+});
+
 test('undoes a change that failed to save and says whose', async () => {
   await renderPage();
   put.mockResolvedValueOnce({ ok: false, json: async () => ({ error: 'disk full' }) });

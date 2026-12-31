@@ -23,6 +23,11 @@ test('only the main bracket adds to the pot', () => {
   expect(p).toMatchObject({ entrants: 3, pot: 15, collected: 65, venue: 15, tos: 35 });
 });
 
+test('$5 for redemption only is collected, but adds nothing to the pot', () => {
+  const p = payout([...people(3, '10'), ...people(2, '5', 'redemption-bracket')]);
+  expect(p).toMatchObject({ fives: 2, checkedIn: 5, entrants: 3, pot: 15, collected: 40, venue: 0, tos: 25 });
+});
+
 test.each([[1, 3], [19, 3], [20, 4], [21, 4], [40, 4]])('%d entrants pay out %d places', (n, places) => {
   const p = payout(people(n, '10'));
   expect(p.places).toHaveLength(places);
