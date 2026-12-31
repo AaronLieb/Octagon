@@ -1,0 +1,105 @@
+@font-face {
+  font-family: 'Silkscreen';
+  src: url('/fonts/Silkscreen-Regular.ttf') format('truetype');
+  font-display: block;
+}
+
+/* The stream's own palette: pixel art for a bar, so its colours carry no meaning. */
+.bottle-page {
+  --bar-dark: #0c0705;
+  --bar-amber: #e0a83c;
+  --bar-ink: #1a0e06;
+  --bar-chalk: #e6d8b8;
+
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--bar-dark);
+  color: var(--bar-chalk);
+  font-family: 'Silkscreen', monospace;
+}
+
+.bottle-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.bottle-stage {
+  position: relative;
+  width: min(96vmin, 96vw);
+  aspect-ratio: 1;
+}
+
+.bottle-table {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.bottle-spin {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.bottle-spin:disabled {
+  cursor: default;
+}
+
+.bottle-spin:focus-visible,
+.bottle-reset:focus-visible {
+  outline: 2px dashed var(--bar-amber);
+  outline-offset: -6px;
+}
+
+.bottle-winner {
+  position: absolute;
+  bottom: 4vmin;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: max(32px, 8vmin);
+  line-height: 1;
+  color: var(--bar-amber);
+  text-shadow: 0.6vmin 0.6vmin 0 var(--bar-ink);
+  pointer-events: none;
+}
+
+.bottle-reset {
+  position: absolute;
+  top: 2vmin;
+  right: 2vmin;
+  padding: 4px 8px;
+  border: 2px solid var(--bar-chalk);
+  background: var(--bar-dark);
+  color: var(--bar-chalk);
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.4;
+  cursor: pointer;
+}
+
+.bottle-reset:hover,
+.bottle-reset:focus-visible {
+  opacity: 1;
+}
+
+.bottle-note {
+  margin: 1vmin 0 0;
+  font-size: 13px;
+  color: var(--bar-chalk);
+}
+
+.bottle-note.stale {
+  color: var(--warn);
+}

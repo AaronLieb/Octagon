@@ -70,7 +70,7 @@ test('players who brought a setup are kept, and the free drink wheel picks one o
   await wheel.emulateMedia({ reducedMotion: 'reduce' });
   await expect(wheel).toHaveTitle('Free drink wheel');
   await expect(wheel.getByRole('navigation')).toBeHidden();
-  await expect(wheel.getByRole('img', { name: 'Wheel of alieb, test2, test7' })).toBeVisible();
+  await expect(wheel.getByRole('img', { name: 'Bottle among alieb, test2, test7' })).toBeVisible();
   await wheel.getByRole('button', { name: 'Spin' }).click();
   await expect(wheel.getByRole('status', { name: /^(alieb|test2|test7) wins a free drink$/ })).toBeVisible();
 });

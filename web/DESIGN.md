@@ -299,7 +299,7 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 
 - **Purpose only:** motion shows change (a set moving between states, a toast arriving) and stays under 200 ms. No looping animation, except a pending spinner and the live dot.
 - **Reduced motion:** honour `prefers-reduced-motion`.
-- **Stream pop-outs** (the free drink wheel, `/wheel`) are made for viewers, not the TO: no navigation, their own palette, and they may celebrate. They still honour reduced motion.
+- **Stream pop-outs** (the free drink bottle, `/wheel`) are made for viewers, not the TO: no navigation, their own palette, and they may celebrate. They still honour reduced motion.
 
 ### Icons
 

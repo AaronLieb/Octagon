@@ -45,7 +45,7 @@ describe('App', () => {
 
   test('opens the free drink wheel on its own, without the navigation', async () => {
     renderAt('/wheel?tournament=octagon-7');
-    expect(await screen.findByRole('img', { name: 'Empty wheel' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Empty table' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/api/attendees?tournament=octagon-7'), expect.anything());
   });

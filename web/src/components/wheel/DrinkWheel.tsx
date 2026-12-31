@@ -4,8 +4,8 @@ import { AttendeesResponse } from '../../types';
 import { getTournament } from '../../utils/tournament';
 import { usePolling } from '../../utils/usePolling';
 import { Random } from './spin';
-import { Wheel } from './Wheel';
-import './Wheel.css';
+import { SpinBottle } from './SpinBottle';
+import './SpinBottle.css';
 
 export const REFRESH_MS = 15_000;
 export const TITLE = 'Free drink wheel';
@@ -24,14 +24,13 @@ export function DrinkWheel({ random }: { random?: Random }) {
   const names = (value?.attendees ?? []).filter(a => a.setup).map(a => a.gamerTag);
 
   return (
-    <main className="drink-wheel-page">
-      <h1 className="wheel-title">Free drink!</h1>
-      {value ? <Wheel names={names} random={random} /> : (
-        <p className="wheel-count" role={error ? 'alert' : 'status'}>
+    <main className="bottle-page">
+      {value ? <SpinBottle names={names} random={random} /> : (
+        <p className="bottle-note" role={error ? 'alert' : 'status'}>
           {error ? `Can't load the players: ${error}. Trying again…` : 'Loading the players…'}
         </p>
       )}
-      {value && error && <p className="wheel-stale" role="alert">Can't reach the server: the wheel may be out of date.</p>}
+      {value && error && <p className="bottle-note stale" role="alert">Can't reach the server: the wheel may be out of date.</p>}
     </main>
   );
 }
