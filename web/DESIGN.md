@@ -167,8 +167,25 @@ Every view designs all four states: loading, empty, error and loaded.
 - **No hover-only information:** anything on hover is also reachable by tap or focus.
 - **Lists:**
   - Lists that change while being read (sets moving between states) animate their moves briefly (under 200 ms), so the eye can follow.
-  - The row under the pointer or focus never jumps away from it.
+  - The row under the pointer or focus never jumps away from it (see Stable targets).
   - Sort lists by what the TO does next: ready sets in call order, then by how long the players have waited.
+
+### Stable targets (no layout shift)
+
+What the TO is about to click must not move or change under them. Data arrives all the time (polling, another TO's change, search results), and a target that shifts at the last moment turns a click into the wrong action: calling the wrong set, opening the wrong player. Designers call this layout shift (Google's metric for it is Cumulative Layout Shift); the rule is spatial stability.
+
+- **Search results settle before they act.** Results update as the TO types, but once they stop typing or move toward a result, the list holds still:
+  - don't reorder or replace results within about 500 ms of the last keystroke, or while the pointer is over the list or a result is highlighted
+  - a late answer for an older query never replaces a newer one
+  - `Enter` acts on the result that was highlighted when it was pressed, never on one that just arrived
+- **New data doesn't move what's under the pointer or focus.**
+  - While the pointer is over a list, or something in it has focus, updates change rows in place but don't add, remove or reorder rows above the pointer.
+  - Hold those moves until the pointer leaves, or show a quiet "3 new · show" marker instead.
+  - When a row must go (a set someone else called), leave its space for a moment, marked, rather than pulling the next row up under the cursor.
+- **Reserve space for what loads.** Skeletons, counts, badges, images and late-loading sections take their final size from the start, so nothing below them jumps when they fill in.
+- **Buttons keep their place and size across states.** "Call" → "Calling…" → gone happens in the same box. A confirmation appears where the button was, or in a dialog, never by pushing other controls aside.
+- **Notices never cover or push a target.** Toasts sit in their own corner, and banners that appear mid-page reserve their space or slide in above the fold of what the TO is reading, without moving it.
+- **Test it:** an end-to-end test that changes data while the pointer rests on a target (a search result, a Call button) asserts the target under the pointer is still the same item.
 
 ## Keyboard
 
