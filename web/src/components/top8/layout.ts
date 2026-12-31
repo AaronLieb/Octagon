@@ -315,18 +315,21 @@ function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools
     return baseline;
   };
 
-  // "The Octagon #104": the number stands out.
-  const [, before, number] = /^(.*?)\s*(#\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
+  // "The Octagon #104": the number stands out, without its sign.
+  const [, before, number] = /^(.*?)\s*#(\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
+  const middle = PAD + inner / 2;
   const title = before.toUpperCase();
   let size = m.title;
   while (size > 24 && t.measure(title, upright(800, size)) > inner) size -= 1;
   // The number has a line of its own: beside the name, both would be a third smaller.
-  ops.push({ kind: 'text', text: title, x: PAD, y: line(size, size * (number ? 0.16 : 0.36)), font: upright(800, size), color: c.text });
-  if (number) ops.push({ kind: 'text', text: number, x: PAD, y: line(size, size * 0.36), font: upright(800, size), color: c.accent });
+  ops.push({ kind: 'text', text: title, x: middle, y: line(size, size * (number ? 0.16 : 0.36)), font: upright(800, size), color: c.text, align: 'center' });
+  if (number) ops.push({ kind: 'text', text: number, x: middle, y: line(size, size * 0.36), font: upright(800, size), color: c.accent, align: 'center' });
 
   const lines: [string, string][] = [[dateText(data.startAt), c.textSecondary], [PLACE, c.textSecondary], [LINK, linkColor(c)]];
   lines.forEach(([text, color], i) => {
-    ops.push({ kind: 'text', text: text.toUpperCase(), x: PAD, y: line(m.line, m.line * (i === lines.length - 1 ? 0.75 : 0.42)), font: upright(600, m.line), color, spacing: 2 });
+    // The link stands a little apart from the day and the place.
+    const gap = [0.42, 0.72, 0.75][i];
+    ops.push({ kind: 'text', text: text.toUpperCase(), x: middle, y: line(m.line, m.line * gap), font: upright(600, m.line), color, spacing: 2, align: 'center' });
   });
 
   const rule = alpha(c.text, 0.12);
@@ -402,11 +405,11 @@ export function cards(count: number): Rect[] {
 /** Everything the graphic draws, back to front. */
 export function layout(data: Top8Response, t: Tools): Op[] {
   const { palette: c } = t;
-  const link = { text: LINK.toUpperCase(), font: upright(600, 28), spacing: 3 };
+  const link = { text: LINK.toUpperCase(), font: upright(600, 38), spacing: 3 };
   return [
     ...backgroundOps(t),
     ...cards(data.top8.length).flatMap((box, i) => cardOps(data.top8[i], box, i < GRID.columns ? 70 : 60, t)),
-    { kind: 'text', ...link, x: WIDTH - 44 - t.measure(link.text, link.font, link.spacing), y: HEIGHT - 34, color: linkColor(c) },
+    { kind: 'text', ...link, x: WIDTH - 44 - t.measure(link.text, link.font, link.spacing), y: HEIGHT - 30, color: linkColor(c) },
     ...sidebarOps(data, t),
   ];
 }

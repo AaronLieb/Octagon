@@ -41,6 +41,7 @@ test('the cards are four across in two rows apart, the top row taller, with room
   expect([boxes[0].h, boxes[4].h]).toEqual([480, 392]);
   expect(boxes[4].y - (boxes[0].y + boxes[0].h)).toBe(44);
   const link = texts(layout(data(), tools())).filter(op => op.text === 'START.GG/OCTAGON').find(op => op.x > 440)!;
+  expect(fontSize(link)).toBe(38);
   expect(link.y - fontSize(link)).toBeGreaterThan(boxes[4].y + boxes[4].h);
   expect(link.y).toBeLessThan(HEIGHT - 20);
   expect(link.x + measure(link.text, link.font)).toBeCloseTo(boxes[3].x + boxes[3].w, 5);
@@ -69,12 +70,14 @@ test('tied places share an ordinal, and first place looks like the rest', () => 
 test('the sidebar names the tournament, its day, its place, its link and its entrants, upright', () => {
   const ops = layout(data(), tools());
   expect(text(ops, 'THE OCTAGON')?.color).toBe(palette.text);
-  expect(text(ops, '#104')?.color).toBe(palette.accent);
-  const names = ['THE OCTAGON', '#104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', 'ENTRANTS'];
+  expect(text(ops, '104')?.color).toBe(palette.accent);
+  const names = ['THE OCTAGON', '104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', 'ENTRANTS'];
   for (const name of names) expect(text(ops, name)?.font).not.toContain('italic');
-  const [day, place, link] = names.slice(2, 5).map(name => text(ops, name)!);
+  const [day, place, link] = names.slice(2, 5).map(name => texts(ops).find(op => op.text === name && op.x < 440)!);
   expect(place.y).toBeGreaterThan(day.y + fontSize(place));
-  expect(link.y).toBeGreaterThan(place.y + fontSize(link));
+  // The link stands a little apart from the grey lines.
+  expect(link.y - place.y).toBeGreaterThan(place.y - day.y + 8);
+  expect([day, place, link].map(op => [op.x, op.align])).toEqual([[220, 'center'], [220, 'center'], [220, 'center']]);
   expect(measure(place.text, place.font) + 3 * place.text.length).toBeLessThanOrEqual(368);
   expect(text(ops, 'TOP')).toBeUndefined();
   expect(text(ops, 'REDEMPTION')).toBeUndefined();
@@ -113,16 +116,17 @@ test('the tournament’s number has its own line under its name, as big, and not
   for (const d of [data(), data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] })]) {
     const ops = layout(d, tools());
     const side = texts(ops).filter(op => op.x < 440 && !/^(\d|ST|ND|RD|TH|Mossy|Pete|Troll)$/.test(op.text) || op.text === '47');
-    const name = text(ops, 'THE OCTAGON')!, number = text(ops, '#104')!;
+    const name = text(ops, 'THE OCTAGON')!, number = text(ops, '104')!;
     expect(fontSize(number)).toBe(fontSize(name));
-    expect(number.x).toBe(name.x);
+    expect([name.x, number.x]).toEqual([220, 220]);
+    expect([name.align, number.align]).toEqual(['center', 'center']);
     expect(number.y).toBeGreaterThan(name.y + fontSize(name) * 0.7);
     expect(measure(name.text, name.font)).toBeLessThanOrEqual(368);
     const logo = images(ops).find(op => op.src === '/octagon-logo.png')!;
     expect(name.y - fontSize(name) * 0.7).toBeGreaterThanOrEqual(logo.y + logo.h * 0.9);
     // Each line's capitals start below the line before.
     const lines = side.filter(op => op.text !== 'ENTRANTS').sort((a, b) => a.y - b.y);
-    expect(lines.map(op => op.text)).toEqual(['THE OCTAGON', '#104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', ...(d.redemption.length ? ['REDEMPTION'] : [])]);
+    expect(lines.map(op => op.text)).toEqual(['THE OCTAGON', '104', 'DECEMBER 29, 2026', 'OCTOPUS BAR, SEATTLE', 'START.GG/OCTAGON', '47', ...(d.redemption.length ? ['REDEMPTION'] : [])]);
     lines.slice(1).forEach((line, i) => expect(line.y - fontSize(line) * 0.72).toBeGreaterThan(lines[i].y));
     expect(lines[lines.length - 1].y).toBeLessThan(HEIGHT - 36);
   }
