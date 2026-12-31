@@ -6,10 +6,70 @@
 
 .report-toolbar {
   display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.needs-you {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
-  margin-bottom: 14px;
+  gap: 8px 10px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background-color: var(--warn-soft);
+}
+
+.needs-you h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.needs-you .count {
+  padding: 1px 7px;
+  border-radius: 10px;
+  background-color: var(--warn);
+  color: var(--on-accent);
+  font-size: 12px;
+  letter-spacing: 0;
+}
+
+.needs-you ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background-color: var(--bg-primary);
+  font-size: 14px;
+}
+
+.needs-item .btn {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.set-action kbd {
+  margin-left: 6px;
 }
 
 .report-search {
@@ -44,28 +104,6 @@
   cursor: pointer;
 }
 
-.updated-at {
-  display: inline-flex;
-}
-
-.refresh-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  /* Fits "Refreshing" too, so the toolbar doesn't shift. */
-  min-width: 118px;
-}
-
-.refresh-icon {
-  display: inline-block;
-  font-size: 16px;
-  line-height: 1;
-}
-
-.refresh-icon.spinning {
-  animation: refresh-spin 0.8s linear infinite;
-}
 
 @keyframes refresh-spin {
   to {
@@ -403,20 +441,9 @@
   .set-card-main {
     padding: 12px;
   }
-
-  /* Just the icon, so the toolbar fits on a phone. */
-  .refresh-button {
-    min-width: 44px;
-    min-height: 40px;
-  }
-
-  .refresh-label {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .refresh-icon.spinning,
   .spinner {
     animation: none;
   }

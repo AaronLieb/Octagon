@@ -3,6 +3,8 @@ import { Set, READY_STATES, STARTED_STATES, COMPLETED, StartableEvent } from '..
 import { ErrorMessage } from '../common/LoadingError';
 import { Freshness } from '../common/Freshness';
 import { CallLabel, useCalling } from './calling';
+import { NavSlot } from '../common/NavSlots';
+import { NavSearch } from '../common/NavSearch';
 import './SetList.css';
 
 interface SetListProps {
@@ -17,8 +19,6 @@ interface SetListProps {
   startable: StartableEvent[];
   onStartBracket: (event: StartableEvent) => Promise<void>;
   updatedAt: Date | null;
-  refreshing: boolean;
-  refresh: () => void;
   includeCompleted: boolean;
   onIncludeCompletedChange: (include: boolean) => void;
   onSelectSet: (set: Set) => void;
@@ -34,9 +34,6 @@ const POOL_KEY = 'report-pool';
 const poolsOf = (sets: Set[]) =>
   Array.from(new globalThis.Set(sets.map(s => s.pool).filter((p): p is string => !!p)))
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-
-/** The least time the refresh spinner shows, so that a quick answer is noticed. */
-export const MIN_SPIN_MS = 500;
 
 const matches = (query: string) => {
   const q = query.trim().toLowerCase();
@@ -69,30 +66,10 @@ const byStartTime = (a: Set, b: Set) =>
 
 const waitingLabel = (names: string[]) => `${names.join(', ')} waiting`;
 
-const hasTouchScreen = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
-
-/**
- * Whether a refresh the TO asked for is still going. Automatic refreshes don't
- * spin, or the button would flicker every few seconds.
- */
-function useRefreshSpinner(refreshing: boolean, refresh: () => void) {
-  const [clicked, setClicked] = useState(false);
-  const [shownLongEnough, setShownLongEnough] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (clicked && shownLongEnough && !refreshing) setClicked(false);
-  }, [clicked, shownLongEnough, refreshing]);
-
-  const start = () => {
-    setClicked(true);
-    setShownLongEnough(false);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setShownLongEnough(true), MIN_SPIN_MS);
-    refresh();
-  };
-  return [clicked && (refreshing || !shownLongEnough), start] as const;
+/** Whether keys typed now go into a field, so a page's single-letter keys must not act. */
+function typingIn(el: Element | null): boolean {
+  if (!(el instanceof HTMLElement)) return false;
+  return el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName);
 }
 
 function StartBracket({ event, onStart, quiet }: {
@@ -150,9 +127,11 @@ interface SetCardProps {
   highlighted: boolean;
   onSelect: (set: Set) => void;
   onCall?: (set: Set) => void;
+  /** Show C, the key that calls it, on its Call button. */
+  showKey?: boolean;
 }
 
-const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highlighted, onSelect, onCall }, ref) => {
+const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highlighted, onSelect, onCall, showKey }, ref) => {
   const players = `${set.player1.name} vs ${set.player2.name}`;
   const done = set.state === COMPLETED;
   const { calling, busy } = useCalling(set.id);
@@ -192,6 +171,7 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
         <button type="button" className="btn btn-primary set-action" aria-label={`Call ${players}`} aria-busy={calling}
           disabled={calling} onClick={() => onCall(set)}>
           <CallLabel calling={calling} busy={busy} />
+          {showKey && !calling && <kbd aria-hidden="true">C</kbd>}
         </button>
       )}
     </li>
@@ -199,10 +179,9 @@ const SetCard = React.forwardRef<HTMLLIElement, SetCardProps>(({ set, now, highl
 });
 
 export function SetList({
-  sets, error, warning, busy, notice, onDismissNotice, building, startable, onStartBracket, updatedAt, refreshing, refresh,
+  sets, error, warning, busy, notice, onDismissNotice, building, startable, onStartBracket, updatedAt,
   includeCompleted, onIncludeCompletedChange, onSelectSet, onStartSet,
 }: SetListProps) {
-  const [spinning, refreshNow] = useRefreshSpinner(refreshing, refresh);
   const now = useNow();
   const [query, setQuery] = useState('');
   // Highlight a set rather than a position, because the list changes while it is
@@ -210,9 +189,18 @@ export function SetList({
   const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const highlightedRef = useRef<HTMLLIElement>(null);
+  const needsRef = useRef<HTMLElement>(null);
 
+  // The page's keys don't act while typing, so C isn't shown then.
+  const [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (!hasTouchScreen()) searchRef.current?.focus();
+    const onFocus = () => setTyping(typingIn(document.activeElement));
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onFocus);
+    return () => {
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onFocus);
+    };
   }, []);
   useEffect(() => {
     highlightedRef.current?.scrollIntoView?.({ block: 'nearest' });
@@ -238,15 +226,45 @@ export function SetList({
   const highlightedIndex = ordered.findIndex(s => s.id === highlightedId);
   const highlighted = highlightedIndex >= 0 ? ordered[highlightedIndex] : query.trim() ? ordered[0] : undefined;
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const move = (down: boolean) => {
+    if (!ordered.length) return;
+    const from = highlighted ? ordered.indexOf(highlighted) : -1;
+    const to = down ? Math.min(from + 1, ordered.length - 1) : Math.max(from - 1, 0);
+    setHighlightedId(ordered[to].id);
+  };
+  const callable = highlighted && READY_STATES.includes(highlighted.state) ? highlighted : undefined;
+
+  // Keys for the page, while not typing in a field: j/k or the arrows move the
+  // highlight, C calls the highlighted set, N goes to what needs the TO.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || typingIn(document.activeElement)) return;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (key === 'j' || key === 'ArrowDown' || key === 'k' || key === 'ArrowUp') {
+      move(key === 'j' || key === 'ArrowDown');
+    } else if (key === 'c' && callable) {
+      onStartSet(callable);
+    } else if (key === 'n' && needsRef.current) {
+      needsRef.current.querySelector<HTMLElement>('button')?.focus();
+    } else {
+      return;
+    }
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keys.current(e);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Escape' && query) {
       setQuery('');
       setHighlightedId(null);
+    } else if (e.key === 'Escape') {
+      e.currentTarget.blur();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      if (!ordered.length) return;
-      const from = highlighted ? ordered.indexOf(highlighted) : -1;
-      const to = e.key === 'ArrowDown' ? Math.min(from + 1, ordered.length - 1) : Math.max(from - 1, 0);
-      setHighlightedId(ordered[to].id);
+      move(e.key === 'ArrowDown');
     } else if (e.key === 'Enter' && highlighted) {
       onSelectSet(highlighted);
     } else {
@@ -265,18 +283,22 @@ export function SetList({
       highlighted={set === highlighted}
       onSelect={onSelectSet}
       onCall={onCall}
+      showKey={!!onCall && set === callable && !typing}
     />
   );
   const nothingOpen = sets !== null && sets.length === 0;
   const searching = query.trim() !== '';
+  const runningLong = open
+    .filter(s => STARTED_STATES.includes(s.state) && s.startedAt && now - Date.parse(s.startedAt) > LONG_SET_MS)
+    .sort(byStartTime);
+  const toStart = nothingOpen ? startable : [];
+  const needing = runningLong.length + toStart.length;
 
   return (
     <div className="report-board">
-      <div className="report-toolbar">
-        <input
+      <NavSlot name="search">
+        <NavSearch
           ref={searchRef}
-          type="search"
-          className="report-search"
           value={query}
           onChange={e => {
             setQuery(e.target.value);
@@ -285,29 +307,34 @@ export function SetList({
           onKeyDown={onKeyDown}
           placeholder="Search players"
           aria-label="Search players"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
         />
-        <div className="report-toolbar-right">
-          <label className="completed-toggle">
-            <input type="checkbox" checked={includeCompleted} onChange={e => onIncludeCompletedChange(e.target.checked)} />
-            Show completed
-          </label>
-          <span className="updated-at">
-            <Freshness updatedAt={updatedAt} error={error} />
-          </span>
-          <button
-            type="button"
-            className="btn btn-secondary refresh-button"
-            onClick={refreshNow}
-            aria-busy={spinning}
-            aria-label={spinning ? 'Refreshing' : 'Refresh'}
-          >
-            <span className={`refresh-icon ${spinning ? 'spinning' : ''}`} aria-hidden="true">↻</span>
-            <span className="refresh-label">{spinning ? 'Refreshing' : 'Refresh'}</span>
-          </button>
-        </div>
+      </NavSlot>
+      <NavSlot name="status">
+        <span className="updated-at"><Freshness updatedAt={updatedAt} error={error} /></span>
+      </NavSlot>
+
+      {needing > 0 && (
+        <section ref={needsRef} className="needs-you" aria-labelledby="needs-heading">
+          <h2 id="needs-heading">Needs you <span className="count">{needing}</span> <kbd aria-hidden="true">N</kbd></h2>
+          <ul>
+            {toStart.map(event => <li key={event.event}><StartBracket event={event} onStart={onStartBracket} /></li>)}
+            {runningLong.map(set => (
+              <li key={set.id} className="needs-item">
+                <span><strong>{set.player1.name} vs {set.player2.name}</strong> has run {elapsed(set.startedAt!, now)}</span>
+                <button type="button" className="btn btn-warn" onClick={() => onSelectSet(set)} aria-label={`Report ${set.player1.name} vs ${set.player2.name}`}>
+                  Report
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="report-toolbar">
+        <label className="completed-toggle">
+          <input type="checkbox" checked={includeCompleted} onChange={e => onIncludeCompletedChange(e.target.checked)} />
+          Show completed
+        </label>
       </div>
 
       {pools.length > 1 && (
@@ -334,9 +361,8 @@ export function SetList({
         </div>
       )}
 
-      {(building.length > 0 || (nothingOpen && startable.length > 0)) && (
+      {building.length > 0 && (
         <div className="bracket-status" aria-label="Brackets">
-          {nothingOpen && startable.map(event => <StartBracket key={event.event} event={event} onStart={onStartBracket} />)}
           {building.map(title => (
             <div className="bracket-row" key={title} role="status">
               <span className="spinner" aria-hidden="true" />

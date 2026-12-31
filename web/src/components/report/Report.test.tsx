@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom';
 import { Report } from './Report';
 import { FOLLOW_UP_MS, REFRESH_MS, SETTING_UP_MS } from './useSets';
-import { MIN_SPIN_MS, elapsed } from './SetList';
+import { elapsed } from './SetList';
 import { setTournament } from '../../utils/tournament';
 import { Set } from '../../types';
 import { fourPlayers, p as bracketPlayer, set as bracketSet } from './bracket/fixtures';
@@ -204,6 +204,63 @@ test('a reported set leaves the list at once and stays gone', async () => {
   expect(getSets.mock.calls.length).toBeGreaterThan(calls);
 });
 
+describe('keys and Needs you', () => {
+  const key = (k: string, more: KeyboardEventInit = {}) => fireEvent.keyDown(document.activeElement ?? document.body, { key: k, ...more });
+
+  test('j highlights the first set, and C calls it from its Call button, which shows the key', async () => {
+    renderReport();
+    await tick(0);
+    const call = () => within(column(/Ready to call/)).getByRole('button', { name: 'Call Carol vs Dan' });
+    expect(call()).toHaveTextContent(/^Call$/);
+    key('j');
+    expect(call()).toHaveTextContent(/^CallC$/);
+    await act(async () => { key('c'); });
+    expect(JSON.parse(start.mock.calls[0][1].body)).toEqual({ setId: 2, entrant1: 200, entrant2: 201 });
+  });
+
+  test('keys do nothing while typing in the search, and C is not shown then', async () => {
+    renderReport();
+    await tick(0);
+    const search = screen.getByRole('searchbox', { name: 'Search players' });
+    act(() => search.focus());
+    fireEvent.change(search, { target: { value: 'car' } });
+    expect(within(column(/Ready to call/)).getByRole('button', { name: 'Call Carol vs Dan' })).toHaveTextContent(/^Call$/);
+    fireEvent.keyDown(search, { key: 'c' });
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  test('⌘K goes to the search, and Esc on an empty search leaves it', async () => {
+    renderReport();
+    await tick(0);
+    const search = screen.getByRole('searchbox', { name: 'Search players' });
+    key('k', { metaKey: true });
+    expect(search).toHaveFocus();
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(search).not.toHaveFocus();
+  });
+
+  test('lists a set running long, which N reaches and Report opens', async () => {
+    const long = makeSet(3, 'Eve', 'Fay', { startedAt: new Date(Date.now() - 27 * 60_000).toISOString() });
+    getSets.mockResolvedValue(ok({ sets: [alice, carol, long] }));
+    renderReport();
+    await tick(0);
+    const needs = screen.getByRole('region', { name: /Needs you/ });
+    expect(needs).toHaveTextContent('Eve vs Fay has run 27 min');
+    expect(needs).not.toHaveTextContent('Alice');
+    key('n');
+    const open = within(needs).getByRole('button', { name: 'Report Eve vs Fay' });
+    expect(open).toHaveFocus();
+    fireEvent.click(open);
+    expect(await screen.findByRole('heading', { name: /WR1/ })).toBeInTheDocument();
+  });
+
+  test('has nothing to show when nothing needs the TO', async () => {
+    renderReport();
+    await tick(0);
+    expect(screen.queryByRole('region', { name: /Needs you/ })).not.toBeInTheDocument();
+  });
+});
+
 describe('calling sets', () => {
   const sidebar = () => column(/Ready to call/);
   const callButton = () => within(sidebar()).getByRole('button', { name: 'Call Carol vs Dan' });
@@ -334,51 +391,6 @@ test('shows warnings, redemption rounds and every ready set', async () => {
   expect(within(column(/Ready to call/)).getAllByText('WR1')).toHaveLength(16);
 });
 
-describe('refresh button', () => {
-  const button = () => screen.getByRole('button', { name: /Refresh/ });
-
-  test('spins until the new list arrives, and long enough to be seen', async () => {
-    renderReport();
-    await tick(0);
-    expect(button()).toHaveTextContent('Refresh');
-
-    let finish: (r: any) => void = () => {};
-    getSets.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    fireEvent.click(button());
-    expect(button()).toHaveTextContent('Refreshing');
-    expect(button()).toHaveAttribute('aria-busy', 'true');
-
-    await tick(MIN_SPIN_MS);
-    expect(button()).toHaveTextContent('Refreshing'); // still waiting for start.gg
-    await act(async () => finish(ok({ sets: [carol] })));
-    expect(button()).not.toHaveTextContent('Refreshing');
-    expect(options()).toEqual(['Carol vs Dan']);
-  });
-
-  test('a quick answer still shows the spinner briefly', async () => {
-    renderReport();
-    await tick(0);
-    fireEvent.click(button());
-    await tick(0);
-    expect(button()).toHaveTextContent('Refreshing');
-    await tick(MIN_SPIN_MS);
-    expect(button()).not.toHaveTextContent('Refreshing');
-  });
-
-  test('automatic refreshes do not spin, and the button works during one', async () => {
-    renderReport();
-    await tick(0);
-    getSets.mockImplementationOnce(() => new Promise(() => {}));
-    await tick(REFRESH_MS);
-    expect(button()).toHaveTextContent('Refresh');
-    expect(button()).not.toHaveTextContent('Refreshing');
-    expect(button()).toBeEnabled();
-    const calls = getSets.mock.calls.length;
-    fireEvent.click(button());
-    expect(getSets.mock.calls.length).toBe(calls + 1);
-  });
-});
-
 test('says when start.gg is still setting up a bracket', async () => {
   getSets.mockResolvedValue(ok({ sets: [], building: ['Redemption Bracket'] }));
   renderReport();
@@ -400,7 +412,8 @@ test('says when there is nothing to report', async () => {
 
 describe('starting a bracket', () => {
   const redemption = { event: 'redemption-bracket', title: 'Redemption Bracket' };
-  const brackets = () => screen.getByLabelText('Brackets');
+  // Above the lists when nothing is open, and quietly below them while sets are going.
+  const brackets = () => screen.queryByRole('region', { name: /Needs you/ }) ?? screen.getByLabelText('Brackets');
   const button = (name: string) => within(brackets()).getByRole('button', { name });
 
   test('asks on the page before starting, and stops offering once started', async () => {
@@ -473,8 +486,7 @@ describe('pools', () => {
     expect(options()).toEqual(['Gus vs Hal', 'Ida vs Jo']);
 
     getSets.mockResolvedValue(ok({ sets: [makeSet(6, 'Kim', 'Lu', { pool: 'Top 16' })] }));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-    await tick(0);
+    await tick(REFRESH_MS);
     expect(poolFilter()).not.toBeInTheDocument();
     expect(options()).toEqual(['Kim vs Lu']);
   });
@@ -483,7 +495,7 @@ describe('pools', () => {
     getSets.mockResolvedValue(ok({ sets: [], startable: [{ event: 'ultimate-singles', title: 'Ultimate Singles Top 16', phase: 'Top 16' }] }));
     renderReport();
     await tick(0);
-    const brackets = screen.getByLabelText('Brackets');
+    const brackets = screen.getByRole('region', { name: /Needs you/ });
     expect(brackets).toHaveTextContent("Ultimate Singles Top 16 hasn't started");
     fireEvent.click(within(brackets).getByRole('button', { name: 'Start bracket' }));
     await act(async () => { fireEvent.click(within(brackets).getByRole('button', { name: 'Start now' })); });
@@ -536,8 +548,7 @@ describe('how old the sets are', () => {
     await tick(0);
     expect(screen.getByText(/^Live · updated 0s ago$/)).toBeInTheDocument();
     getSets.mockRejectedValue(new Error('Failed to fetch'));
-    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
-    await tick(0);
+    await tick(REFRESH_MS);
     expect(screen.getByText(/^Couldn't refresh · updated \d+s ago$/)).toBeInTheDocument();
   });
 });
@@ -549,7 +560,8 @@ describe('where an unstarted bracket is offered', () => {
     getSets.mockResolvedValue(ok({ sets: [], startable: [redemption] }));
     renderReport();
     await tick(0);
-    expect(screen.getByLabelText('Brackets')).not.toHaveClass('bracket-footer');
+    expect(screen.getByRole('region', { name: /Needs you/ })).toHaveTextContent("Redemption Bracket hasn't started");
+    expect(screen.queryByLabelText('Brackets')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: /Ready to call/ })).not.toBeInTheDocument();
   });
 

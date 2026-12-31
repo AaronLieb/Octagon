@@ -48,7 +48,6 @@ test('while start.gg refuses requests the bracket stays, the page says so, and c
   await expect(bracketSets(page)).toHaveCount(38);
 
   await fake.fail('*', { status: 429, forMs: 12_000 });
-  await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.locator('.report-busy')).toBeVisible({ timeout: 20_000 });
   await expect(bracketSets(page)).toHaveCount(38);
   await expect(page.getByRole('button', { name: 'Report alieb vs test14, WR2' })).toBeVisible();
@@ -96,7 +95,7 @@ test('starting redemption starts it on start.gg without publishing it, and its s
 test('a page opened again shows what it last loaded at once', async ({ page }) => {
   await openOn(page, '/report');
   await expect(ready(page).getByRole('button', { name: 'Call test2 vs test18' })).toBeVisible();
-  await page.getByRole('link', { name: 'Attendees' }).click();
+  await page.getByRole('link', { name: 'Players' }).click();
   await expect(page.getByRole('cell', { name: 'alieb' }).first()).toBeVisible();
 
   let release = () => {};
@@ -105,7 +104,7 @@ test('a page opened again shows what it last loaded at once', async ({ page }) =
     await held;
     await route.continue();
   });
-  await page.getByRole('link', { name: 'Report' }).click();
+  await page.getByRole('link', { name: 'Run' }).click();
   await expect(ready(page).getByRole('button', { name: 'Call test2 vs test18' })).toBeVisible({ timeout: 1_000 });
   await expect(bracketSets(page)).toHaveCount(38, { timeout: 1_000 });
   release();

@@ -84,15 +84,6 @@
   outline: none;
 }
 
-.bracket-search kbd {
-  padding: 0 6px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.75rem;
-}
-
 .bracket-section + .bracket-section {
   margin-top: 24px;
 }

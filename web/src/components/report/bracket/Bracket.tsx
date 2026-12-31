@@ -249,7 +249,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   return (
     <section className={`bracket-view${showPredicted ? ' show-predicted' : ''}`} aria-labelledby="bracket-heading">
       <div className="bracket-header">
-        <h2 id="bracket-heading">Bracket</h2>
+        <h2 id="bracket-heading" className="visually-hidden">Bracket</h2>
         {brackets.length > 1 && (
           <div className="filter-chips" role="group" aria-label="Event">
             {brackets.map(b => (
