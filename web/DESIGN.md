@@ -288,7 +288,9 @@ Colour carries meaning, so each meaning gets one colour and each colour one mean
 
 - **Sizes:** one font family and a small scale (about 4 sizes).
 - **Numbers that change** (scores, seeds, counts, timers) use tabular figures, so they don't shift as they change.
-- **Player tags** are shown as players know them (start.gg's current tag), never truncated so badly two players look alike. If a tag must shorten, show the whole tag on focus or tap.
+- **Player tags** are shown as players know them (start.gg's current tag), never truncated so badly two players look alike.
+  - A tag that fits its space keeps its full size, however many characters it has: fit is measured where it's drawn, never guessed from its length.
+  - One that doesn't fit steps down at most two sizes, then ends in an ellipsis, with the whole tag on hover, focus or tap.
 - **Times:** relative times for things happening now ("12 min"), clock times for things that happened earlier (on the tournament's time zone).
 
 ### Motion
