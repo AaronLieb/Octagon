@@ -25,6 +25,7 @@ let start: Mock;
 let startBracket: Mock;
 let savedGames: Mock;
 let assignStream: Mock;
+let results: Mock;
 let hidden = false;
 
 const renderReport = (url = '/report') =>
@@ -48,9 +49,11 @@ beforeEach(() => {
   start = vi.fn().mockResolvedValue(ok({}));
   startBracket = vi.fn().mockResolvedValue(ok({}));
   savedGames = vi.fn().mockResolvedValue(ok({ games: [] }));
+  results = vi.fn().mockResolvedValue(ok({ started: true, finished: false, standings: [] }));
   assignStream = vi.fn().mockResolvedValue(ok({}));
   global.fetch = vi.fn((url: any, init?: any) => {
     if (String(url).includes('/api/characters')) return Promise.resolve(ok({ characters: [] }));
+    if (String(url).includes('/api/results')) return results(url, init);
     if (String(url).includes('/api/sets/start')) return start(url, init);
     if (String(url).includes('/api/brackets/start')) return startBracket(url, init);
     if (String(url).includes('/api/sets/stream')) return assignStream(url, init);
@@ -660,6 +663,22 @@ describe('bracket view', () => {
   beforeEach(() => {
     sessionStorage.clear(); // the event chosen
     getSets.mockResolvedValue(ok({ sets: [], brackets }));
+  });
+
+  test('shows the placement of a player knocked out in losers when their set is hovered', async () => {
+    const played = fourPlayers.map(s => (s.id === 'l1'
+      ? { ...s, slots: [{ ...bracketPlayer('Dee', 4), from: 'w1' }, { ...bracketPlayer('Cal', 3), from: 'w2' }] as typeof s.slots, state: 3, winner: 2, scores: ['0', '2'] }
+      : s));
+    getSets.mockResolvedValue(ok({ sets: [], brackets: [{ ...brackets[0], sets: played }] }));
+    results.mockResolvedValue(ok({
+      started: true, finished: false,
+      standings: [{ id: '4', name: 'Dee', status: 'out', placement: 4, spr: 0, sprFinal: true, wins: 0, losses: 2, lostTo: [] }],
+    }));
+    renderReport();
+    const placed = await screen.findByText('Out · 4th');
+    expect(placed.closest('[data-set]')).toHaveAttribute('data-set', 'l1');
+    expect(screen.getAllByText(/^Out ·/)).toHaveLength(1);
+    expect(results.mock.calls[0][0]).toContain('redemption=false');
   });
 
   test('is asked for with the lists, and drawn under them', async () => {

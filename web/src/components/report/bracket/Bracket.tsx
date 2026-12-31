@@ -1,14 +1,50 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { BracketSet, BracketSlot, EventBracket, READY_STATES, STARTED_STATES, COMPLETED, Set } from '../../../types';
+import { BracketSet, BracketSlot, EventBracket, READY_STATES, STARTED_STATES, COMPLETED, ResultsResponse, Set } from '../../../types';
 import { elapsed, LONG_SET_MS, useNow } from '../SetList';
 import { COL, layoutBracket, SET_H, withoutUnplayedReset } from './layout';
 import { findPlayer, predictor, setsOf } from './predict';
 import { CallingContext, CallLabel } from '../calling';
+import { usePolling } from '../../../utils/usePolling';
+import { useTournament } from '../../../utils/tournament';
+import { ordinal } from '../../Results';
 import './Bracket.css';
 
 const EVENT_KEY = 'report-bracket-event';
 /** Whether predicted players show in every empty slot, not only the set hovered. */
 const PREDICTIONS_KEY = 'report-bracket-predictions';
+const RESULTS_REFRESH_MS = 30_000;
+const REDEMPTION = 'redemption-bracket';
+
+/** A tag's size class: long tags shrink before they're cut off. */
+export function tagSize(name: string): string {
+  if (name.length > 15) return 'longer';
+  if (name.length > 11) return 'long';
+  return '';
+}
+
+/** Whether a player in both sets reached `later` after losing `lost`. */
+function after(later: BracketSet, lost: BracketSet, laterPhases: globalThis.Set<string>): boolean {
+  if (later.phase !== lost.phase) return laterPhases.has(later.phase) && !laterPhases.has(lost.phase);
+  if (lost.roundText === 'GF' || lost.roundText === 'GFR') return lost.roundText === 'GF' && later.roundText === 'GFR';
+  if (later.round < 0) return lost.round > 0 || later.round < lost.round;
+  return lost.round < 0 && later.roundText === 'GF';
+}
+
+/**
+ * The slot and placement of the player a set knocked out: undefined unless its
+ * loser is out and played no set after it.
+ */
+export function knockedOut(sets: BracketSet[], set: BracketSet, placements: Map<string, number>): [number, number] | undefined {
+  if (set.state !== COMPLETED || !set.winner) return undefined;
+  const slot = set.winner === 1 ? 1 : 0;
+  const id = set.slots[slot].player?.id;
+  const placement = id === undefined ? undefined : placements.get(String(id));
+  if (!placement) return undefined;
+  const laterPhases = new globalThis.Set(sets.filter(s => s.slots.some(o => o.seedId || o.fromPool)).map(s => s.phase));
+  const played = (s: BracketSet) => s.state === COMPLETED || STARTED_STATES.includes(s.state);
+  const goesOn = sets.some(s => s !== set && played(s) && s.slots.some(o => o.player?.id === id) && after(s, set, laterPhases));
+  return goesOn ? undefined : [slot, placement];
+}
 
 interface BracketProps {
   brackets: EventBracket[];
@@ -55,6 +91,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
   const [flash, setFlash] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const now = useNow();
+  const [tournament] = useTournament();
 
   const bracket = brackets.find(b => b.event === chosen) ?? brackets[0];
   const choose = (event: string) => {
@@ -92,6 +129,18 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     if (elsewhere) choose(elsewhere.event);
   };
 
+  const redemption = bracket?.event === REDEMPTION;
+  const { value: results } = usePolling<ResultsResponse>(
+    `/api/results?${new URLSearchParams({ tournament, redemption: String(redemption) })}`, `results ${tournament}`, RESULTS_REFRESH_MS);
+  const placements = useMemo(() => {
+    const out = new Map<string, number>();
+    const hasStandings = bracket && (redemption || bracket.event === 'ultimate-singles');
+    for (const s of (hasStandings && results?.standings) || []) {
+      if (s.status === 'out' && s.placement) out.set(s.id, s.placement);
+    }
+    return out;
+  }, [bracket, redemption, results]);
+
   const predicted = useMemo(() => (bracket ? predictor(bracket.sets) : () => undefined), [bracket]);
   const sections = useMemo(
     () => (bracket ? layoutBracket(bracket.sets, 'sourceOf' in predicted ? predicted.sourceOf : undefined) : []),
@@ -125,7 +174,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     e.stopPropagation();
   };
 
-  const slotRow = (set: BracketSet, slot: BracketSlot, i: number) => {
+  const slotRow = (set: BracketSet, slot: BracketSlot, i: number, placed?: number) => {
     const won = set.winner === i + 1;
     const lost = !!set.winner && !won;
     // An empty slot shows who is expected there while the set is hovered.
@@ -135,7 +184,8 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
     return (
       <span key={i} className={`bk-slot ${slot.player ? '' : 'empty'} ${likely ? 'predicted' : ''} ${won ? 'won' : ''} ${lost ? 'lost' : ''}`}>
         <span className="bk-seed">{shown && seed ? seed : ''}</span>
-        <span className="bk-tag">{shown?.name ?? ''}</span>
+        <span className={`bk-tag ${tagSize(shown?.name ?? '')}`} title={shown?.name}>{shown?.name ?? ''}</span>
+        {placed && <span className="bk-placed">Out · {ordinal(placed)}</span>}
         <span className="bk-score">{set.state === COMPLETED ? set.scores?.[i] ?? (won ? 'W' : '') : ''}</span>
       </span>
     );
@@ -159,9 +209,10 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
       theirs && 'theirs', isTarget && `found flash-${flash % 2}`, toReport && 'clickable',
     ].filter(Boolean).join(' ');
     const players = `${set.slots[0].player?.name ?? 'to be decided'} vs ${set.slots[1].player?.name ?? 'to be decided'}`;
+    const out = knockedOut(bracket.sets, set, placements);
     const body = (
       <>
-        {set.slots.map((slot, i) => slotRow(set, slot, i))}
+        {set.slots.map((slot, i) => slotRow(set, slot, i, out?.[0] === i ? out[1] : undefined))}
         {(time || (set.stream && !done)) && (
           <span className="bk-side">
             {set.stream && playing && <span className="bk-live" title={set.stream.name}>LIVE</span>}
@@ -185,7 +236,7 @@ export function Bracket({ brackets, sets, onSelectSet, onStartSet }: BracketProp
         data-set={set.id}
       >
         {toReport ? (
-          <button type="button" className={className} onClick={() => onSelectSet(toReport)} aria-label={`Report ${players}, ${set.roundText}`}>
+          <button type="button" className={className} onClick={() => onSelectSet(toReport)} aria-label={`Report ${players}, ${set.roundText}${out ? `, ${set.slots[out[0]].player?.name} out in ${ordinal(out[1])}` : ''}`}>
             {body}
           </button>
         ) : (
