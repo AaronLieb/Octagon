@@ -157,9 +157,9 @@ function secondaryOps(p: Top8Player, card: Rect, color: string, t: Tools): Op[] 
   return ops;
 }
 
-function cardOps(p: Top8Player, card: Rect, barH: number, t: Tools): Op[] {
+/** A player's card: their main behind their placement and name, in the card's colour. */
+function cardOps(p: Top8Player, card: Rect, barH: number, color: string, border: string, t: Tools): Op[] {
   const { palette: c } = t;
-  const color = p.placement === 1 ? c.gold : c.accent;
   const bar = { x: card.x, y: card.y + card.h - barH, w: card.w, h: barH };
   const placeSize = barH * 0.62, placeW = placeSize * 1.9, tagSize = Math.round(barH * 0.66);
   const main = p.characters[0];
@@ -190,7 +190,7 @@ function cardOps(p: Top8Player, card: Rect, barH: number, t: Tools): Op[] {
     { kind: 'rect', ...bar, w: placeW, fill: color },
     { kind: 'text', text: ordinal(p.placement), x: bar.x + placeW / 2, y: bar.y + barH / 2 + placeSize * 0.35, font: font(900, placeSize), color: c.onAccent, align: 'center' },
     ...nameOps(p, { ...bar, x: bar.x + placeW + 12, w: bar.w - placeW - 24 }, tagSize, 24, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
-    { kind: 'rect', ...card, stroke: p.placement === 1 ? c.gold : alpha(c.accent, 0.3), lineWidth: 2 },
+    { kind: 'rect', ...card, stroke: border, lineWidth: 2 },
   );
   return ops;
 }
@@ -210,62 +210,105 @@ function backgroundOps({ palette: c }: Tools): Op[] {
   ];
 }
 
-function sidebarOps(data: Top8Response, t: Tools): Op[] {
+/** The sidebar's sizes: smaller when redemption's results share it. */
+const HEAD = {
+  roomy: { logo: 350, top8: 150, title: 52, date: 30, entrants: 84, label: 38 },
+  compact: { logo: 226, top8: 98, title: 46, date: 26, entrants: 60, label: 30 },
+};
+
+/** The logo, "TOP 8", the tournament, its day and its entrants, from `top` down, and where they end. */
+function headOps(data: Top8Response, top: number, m: typeof HEAD.roomy, t: Tools): { ops: Op[]; bottom: number } {
   const { palette: c } = t;
   const inner = SIDE - 2 * PAD;
-  const ops: Op[] = [
-    { kind: 'rect', x: 0, y: 0, w: SIDE, h: HEIGHT, fill: { from: [0, 0], to: [0, HEIGHT], stops: [[0, mix(c.bg, c.accent, 0.22)], [0.6, mix(c.bg, c.accent, 0.05)], [1, c.bg]] } },
-    { kind: 'rect', x: SIDE - 4, y: 0, w: 4, h: HEIGHT, fill: c.accent },
-    { kind: 'image', src: LOGO, x: (SIDE - 330) / 2, y: 12, w: 330, h: 330, shadow: 20 },
-    { kind: 'text', text: 'TOP', x: PAD + 4, y: 432, font: font(900, 150), color: c.text },
-    { kind: 'text', text: '8', x: PAD + 4 + t.measure('TOP ', font(900, 150)), y: 432, font: font(900, 150), color: c.accent },
-  ];
+  const ops: Op[] = [{ kind: 'image', src: LOGO, x: (SIDE - m.logo) / 2, y: top, w: m.logo, h: m.logo, shadow: 20 }];
+  // The logo's picture stops short of its bottom edge.
+  let y = top + m.logo * 0.93;
+  // A line of capitals starting at y: its baseline, with y moved below it.
+  const line = (size: number, gap: number) => {
+    const baseline = y + size * 0.7;
+    y = baseline + gap;
+    return baseline;
+  };
+
+  const heading = line(m.top8, m.top8 * 0.2);
+  ops.push(
+    { kind: 'text', text: 'TOP', x: PAD + 2, y: heading, font: font(900, m.top8), color: c.text },
+    { kind: 'text', text: '8', x: PAD + 2 + t.measure('TOP ', font(900, m.top8)), y: heading, font: font(900, m.top8), color: c.accent },
+  );
 
   // "The Octagon #104": the number stands out.
   const [, before, number] = /^(.*?)\s*(#\d+)\s*$/.exec(data.name) ?? [undefined, data.name, ''];
   const title = before.toUpperCase();
-  let size = 50;
+  let size = m.title;
   const titleWidth = (s: number) => t.measure(title, font(800, s)) + (number ? t.measure(` ${number}`, font(800, s)) : 0);
   while (size > 24 && titleWidth(size) > inner) size -= 1;
-  ops.push({ kind: 'text', text: title, x: PAD + 4, y: 496, font: font(800, size), color: c.text });
-  if (number) ops.push({ kind: 'text', text: number, x: PAD + 4 + t.measure(`${title} `, font(800, size)), y: 496, font: font(800, size), color: c.accent });
+  const named = line(m.title, m.title * 0.34);
+  ops.push({ kind: 'text', text: title, x: PAD + 2, y: named, font: font(800, size), color: c.text });
+  if (number) ops.push({ kind: 'text', text: number, x: PAD + 2 + t.measure(`${title} `, font(800, size)), y: named, font: font(800, size), color: c.accent });
 
-  ops.push({ kind: 'text', text: 'ULTIMATE SINGLES', x: PAD, y: 538, font: font(600, 28), color: c.textSecondary, spacing: 4 });
-  ops.push({ kind: 'text', text: dateText(data.startAt).toUpperCase(), x: PAD, y: 578, font: font(600, 28), color: c.textSecondary, spacing: 4 });
+  ops.push({ kind: 'text', text: dateText(data.startAt).toUpperCase(), x: PAD, y: line(m.date, m.date * 0.7), font: font(600, m.date), color: c.textSecondary, spacing: 4 });
 
   const rule = alpha(c.text, 0.12);
   const entrants = String(data.entrants);
+  ops.push({ kind: 'rect', x: PAD, y, w: inner, h: 2, fill: rule });
+  y += m.entrants * 0.26;
+  const count = line(m.entrants, m.entrants * 0.26);
   ops.push(
-    { kind: 'rect', x: PAD, y: 604, w: inner, h: 2, fill: rule },
-    { kind: 'text', text: entrants, x: PAD, y: 682, font: font(900, 78), color: c.text },
-    { kind: 'text', text: 'ENTRANTS', x: PAD + t.measure(entrants, font(900, 78)) + 16, y: 682, font: font(800, 36), color: c.accent, spacing: 2 },
-    { kind: 'rect', x: PAD, y: 700, w: inner, h: 2, fill: rule },
+    { kind: 'text', text: entrants, x: PAD, y: count, font: font(900, m.entrants), color: c.text },
+    { kind: 'text', text: 'ENTRANTS', x: PAD + t.measure(entrants, font(900, m.entrants)) + 14, y: count, font: font(800, m.label), color: c.accent, spacing: 2 },
+    { kind: 'rect', x: PAD, y, w: inner, h: 2, fill: rule },
   );
+  return { ops, bottom: y + 2 };
+}
 
-  if (data.redemption.length > 0) {
-    const CHIP = 80, GAP = 10;
-    const top = HEIGHT - PAD + 2 - data.redemption.length * (CHIP + GAP);
-    const heading = t.measure('REDEMPTION', font(900, 38), 1);
+const REDEMPTION = { heading: 50, height: 542, row: 78, gap: 10 };
+
+/** Redemption's results at the sidebar's foot: its winner in a card, which takes the room of any row missing below it. Returns where they start. */
+function redemptionOps(players: Top8Player[], t: Tools): { ops: Op[]; top: number } {
+  const { palette: c } = t;
+  const inner = SIDE - 2 * PAD;
+  const [winner, ...rest] = players;
+  const R = REDEMPTION;
+  const top = HEIGHT - PAD + 2 - R.height;
+  const winnerHeight = R.height - R.heading - rest.length * (R.row + R.gap);
+  const heading = t.measure('REDEMPTION', font(900, 38), 1);
+  const card = { x: PAD, y: top + R.heading, w: inner, h: winnerHeight };
+  const ops: Op[] = [
+    { kind: 'text', text: 'REDEMPTION', x: PAD, y: top + 32, font: font(900, 38), color: c.redemption, spacing: 1 },
+    { kind: 'rect', x: PAD + heading + 14, y: top + 18, w: inner - heading - 14, h: 3, fill: alpha(c.redemption, 0.5) },
+    ...cardOps({ ...winner, characters: winner.characters.slice(0, 1) }, card, 64, c.redemption, alpha(c.redemption, 0.6), t),
+  ];
+  rest.forEach((p, i) => {
+    const y = card.y + card.h + R.gap + i * (R.row + R.gap);
+    const main = p.characters[0];
+    const shape = main && t.shape(renderOf(main));
+    const icon = { x: PAD + inner - R.row, y, w: R.row, h: R.row };
     ops.push(
-      { kind: 'text', text: 'REDEMPTION', x: PAD, y: top - 6, font: font(900, 38), color: c.redemption, spacing: 1 },
-      { kind: 'rect', x: PAD + heading + 14, y: top - 20, w: inner - heading - 14, h: 3, fill: alpha(c.redemption, 0.5) },
+      { kind: 'rect', x: PAD, y, w: inner, h: R.row, fill: c.text },
+      { kind: 'rect', x: PAD, y, w: 84, h: R.row, fill: c.redemption },
+      { kind: 'text', text: ordinal(p.placement), x: PAD + 42, y: y + R.row / 2 + 14, font: font(900, 40), color: c.onAccent, align: 'center' },
+      ...nameOps(p, { x: PAD + 98, y, w: inner - 98 - R.row - 10, h: R.row }, 38, 20, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
+      { kind: 'rect', ...icon, fill: { from: [0, y], to: [0, y + R.row], stops: [[0, mix(c.bgTertiary, c.redemption, 0.25)], [1, c.bg]] } },
     );
-    data.redemption.forEach((p, i) => {
-      const y = top + GAP + i * (CHIP + GAP);
-      const main = p.characters[0];
-      const shape = main && t.shape(renderOf(main));
-      const icon = { x: PAD + inner - CHIP, y, w: CHIP, h: CHIP };
-      ops.push(
-        { kind: 'rect', x: PAD, y, w: inner, h: CHIP, fill: c.text },
-        { kind: 'rect', x: PAD, y, w: 84, h: CHIP, fill: c.redemption },
-        { kind: 'text', text: ordinal(p.placement), x: PAD + 42, y: y + CHIP / 2 + 14, font: font(900, 40), color: c.onAccent, align: 'center' },
-        ...nameOps(p, { x: PAD + 98, y, w: inner - 98 - CHIP - 10, h: CHIP }, 38, 20, { tag: c.onAccent, sponsor: mix(c.accent, c.onAccent, 0.55) }, t).ops,
-        { kind: 'rect', ...icon, fill: { from: [0, y], to: [0, y + CHIP], stops: [[0, mix(c.bgTertiary, c.redemption, 0.25)], [1, c.bg]] } },
-      );
-      if (shape) ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, icon, y + CHIP * 1.4, 1.15), clip: icon, shadow: 0, grade: c.redemption });
-    });
+    if (shape) ops.push({ kind: 'image', src: renderOf(main), ...zoom(shape, icon, y + R.row * 1.4, 1.15), clip: icon, shadow: 0, grade: c.redemption });
+  });
+  return { ops, top };
+}
+
+function sidebarOps(data: Top8Response, t: Tools): Op[] {
+  const { palette: c } = t;
+  const panel: Op[] = [
+    { kind: 'rect', x: 0, y: 0, w: SIDE, h: HEIGHT, fill: { from: [0, 0], to: [0, HEIGHT], stops: [[0, mix(c.bg, c.accent, 0.22)], [0.6, mix(c.bg, c.accent, 0.05)], [1, c.bg]] } },
+    { kind: 'rect', x: SIDE - 4, y: 0, w: 4, h: HEIGHT, fill: c.accent },
+  ];
+  // Without redemption the rest takes the sidebar, bigger and in its middle.
+  if (data.redemption.length === 0) {
+    const height = headOps(data, 0, HEAD.roomy, t).bottom;
+    return [...panel, ...headOps(data, (HEIGHT - height) / 2 - 10, HEAD.roomy, t).ops];
   }
-  return ops;
+  const redemption = redemptionOps(data.redemption, t);
+  const height = headOps(data, 0, HEAD.compact, t).bottom;
+  return [...panel, ...headOps(data, Math.max(6, (redemption.top - height) / 2), HEAD.compact, t).ops, ...redemption.ops];
 }
 
 const GRID = { x: SIDE + 44, y: 44, gap: 20, top: 540, columns: 4 };
@@ -282,10 +325,14 @@ export function cards(count: number): Rect[] {
 
 /** Everything the graphic draws, back to front. */
 export function layout(data: Top8Response, t: Tools): Op[] {
+  const { palette: c } = t;
   const boxes = cards(data.top8.length);
   return [
     ...backgroundOps(t),
-    ...boxes.flatMap((box, i) => cardOps(data.top8[i], box, i < GRID.columns ? 70 : 60, t)),
+    ...boxes.flatMap((box, i) => {
+      const first = data.top8[i].placement === 1;
+      return cardOps(data.top8[i], box, i < GRID.columns ? 70 : 60, first ? c.gold : c.accent, first ? c.gold : alpha(c.accent, 0.3), t);
+    }),
     ...sidebarOps(data, t),
   ];
 }

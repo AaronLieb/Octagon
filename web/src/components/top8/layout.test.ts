@@ -55,14 +55,36 @@ test('tied places share an ordinal, and the winner is gold', () => {
   expect(border(1).stroke).toBe(alpha(palette.accent, 0.3));
 });
 
-test('the sidebar names the tournament, its day and its entrants', () => {
+test('the sidebar names the tournament, its day and its entrants, and no longer the event', () => {
   const ops = layout(data(), tools());
   expect(text(ops, 'THE OCTAGON')?.color).toBe(palette.text);
   expect(text(ops, '#104')?.color).toBe(palette.accent);
   expect(text(ops, 'DECEMBER 29, 2026')).toBeTruthy();
   expect(text(ops, '47')).toBeTruthy();
   expect(text(ops, 'ENTRANTS')).toBeTruthy();
+  expect(text(ops, 'ULTIMATE SINGLES')).toBeUndefined();
   expect(text(ops, 'REDEMPTION')).toBeUndefined();
+});
+
+test('without redemption the sidebar’s items are bigger and sit in its middle; with it they are smaller, above it', () => {
+  const sidebar = (d: Top8Response) => {
+    const ops = layout(d, tools());
+    const logo = images(ops).find(op => op.src === '/octagon-logo.png')!;
+    const rules = ops.filter((op): op is Kind<'rect'> => op.kind === 'rect' && op.h === 2 && op.x === 36);
+    return { ops, logo, top8: fontSize(text(ops, 'TOP')!), bottom: Math.max(...rules.map(op => op.y + op.h)) };
+  };
+  const alone = sidebar(data());
+  expect(alone.top8).toBe(150);
+  expect(alone.logo.w).toBe(350);
+  // As much room above the logo's picture as below the last rule.
+  expect(alone.logo.y + 10).toBeCloseTo(HEIGHT - alone.bottom - 10, 5);
+
+  const shared = sidebar(data({ redemption: [player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')] }));
+  expect(shared.top8).toBeLessThan(alone.top8);
+  expect(shared.logo.w).toBeLessThan(alone.logo.w);
+  expect(shared.logo.y).toBeGreaterThanOrEqual(6);
+  const heading = text(shared.ops, 'REDEMPTION')!;
+  expect(shared.bottom).toBeLessThan(heading.y - 38);
 });
 
 test('a tournament named without a number is shown whole, shrunk to the sidebar', () => {
@@ -198,26 +220,46 @@ test('an image drawn in a colour’s light is kept apart from the plain one', ()
   expect(gradedKey('/renders/1.webp', '#a78bfa')).not.toBe('/renders/1.webp');
 });
 
-test('redemption’s top 3 are listed in the sidebar with their mains', () => {
+test('redemption’s winner has a near-square card in its blue, and 2nd and 3rd are rows below it', () => {
   const redemption = [player(1, 'Mossy', [[1338, 4], [1295, 1]]), player(2, 'Pete', [[1315, 2]], 'KEXP'), player(3, 'Troll', [[1406, 2]])];
   const d = data({ redemption });
   expect(sources(d)).toEqual(['/octagon-logo.png', '/renders/1302.webp', '/renders/1338.webp', '/renders/1315.webp', '/renders/1406.webp']);
-  const ops = layout(d, tools({ '/renders/1338.webp': shape(300, 600) }));
-  const heading = text(ops, 'REDEMPTION')!;
-  expect(heading.color).toBe(palette.redemption);
-  // Clear of the entrants above it.
-  expect(heading.y - 38).toBeGreaterThan(702);
-  const names = ['Mossy', 'Pete', 'Troll'].map(name => text(ops, name)!);
-  expect(names.every(op => op.x < 440)).toBe(true);
-  expect(names[1].y - names[0].y).toBe(90);
-  expect(names[2].y - names[1].y).toBe(90);
-  expect(names[2].y).toBeLessThan(HEIGHT - 36);
+  const shapes = { '/renders/1338.webp': shape(300, 600), '/renders/1315.webp': shape(300, 600), '/characters/1295.webp': shape(64, 64) };
+  const ops = layout(d, tools(shapes));
+  expect(text(ops, 'REDEMPTION')?.color).toBe(palette.redemption);
+
+  const card = ops.find((op): op is Kind<'rect'> => op.kind === 'rect' && op.stroke === alpha(palette.redemption, 0.6))!;
+  expect(card).toMatchObject({ x: 36, w: 368, h: 316 });
+  const [winner] = images(ops).filter(op => op.src === '/renders/1338.webp');
+  expect(winner).toMatchObject({ grade: palette.redemption, clip: { x: card.x, y: card.y, w: card.w, h: card.h } });
+  const bar = card.y + card.h - 64;
+  expect(winner.y + winner.h).toBeGreaterThan(bar);
+  const name = text(ops, 'Mossy')!;
+  expect(name.y).toBeGreaterThan(bar);
+  expect(name.y).toBeLessThan(card.y + card.h);
+  // Only its main: the sidebar has no room for the others' icons.
+  expect(images(ops).some(op => op.src === '/characters/1295.webp')).toBe(false);
+
+  const rows = ['Pete', 'Troll'].map(tag => text(ops, tag)!);
+  expect(rows[0].y).toBeGreaterThan(card.y + card.h);
+  expect(rows[1].y - rows[0].y).toBe(88);
   expect(text(ops, 'KEXP')).toBeTruthy();
-  const [icon] = images(ops).filter(op => op.src === '/renders/1338.webp');
+  const [icon] = images(ops).filter(op => op.src === '/renders/1315.webp');
   expect(icon.grade).toBe(palette.redemption);
-  expect(icon.clip).toMatchObject({ w: 80, h: 80, x: 440 - 36 - 80 });
-  expect(icon.h).toBeCloseTo(80 * 1.45, 5);
-  expect(icon.y).toBe(icon.clip!.y + 8);
+  expect(icon.clip).toMatchObject({ w: 78, h: 78, x: 440 - 36 - 78, y: card.y + card.h + 10 });
+  expect(icon.clip!.y + 78 + 88).toBe(HEIGHT - 34);
+});
+
+test('with fewer than three finishers, redemption’s winner takes the room of the missing rows', () => {
+  const card = (redemption: Top8Player[]) =>
+    layout(data({ redemption }), tools()).find((op): op is Kind<'rect'> => op.kind === 'rect' && op.stroke === alpha(palette.redemption, 0.6))!;
+  const three = card([player(1, 'Mossy'), player(2, 'Pete'), player(3, 'Troll')]);
+  const two = card([player(1, 'Mossy'), player(2, 'Pete')]);
+  const one = card([player(1, 'Mossy')]);
+  expect([two.y, one.y]).toEqual([three.y, three.y]);
+  expect(two.h).toBe(three.h + 88);
+  expect(one.h).toBe(three.h + 176);
+  expect(one.y + one.h).toBe(HEIGHT - 34);
 });
 
 test('players with no characters reported are the ones the graphic can’t show', () => {
