@@ -229,11 +229,11 @@ describe('keys and Needs you', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  test('⌘O goes to the search, and Esc on an empty search leaves it', async () => {
+  test('Esc on an empty search leaves it', async () => {
     renderReport();
     await tick(0);
     const search = screen.getByRole('searchbox', { name: 'Search players' });
-    key('o', { metaKey: true });
+    act(() => search.focus());
     expect(search).toHaveFocus();
     fireEvent.keyDown(search, { key: 'Escape' });
     expect(search).not.toHaveFocus();

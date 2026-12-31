@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NavBar } from './NavBar';
 import { NavSlot, NavSlotsProvider } from './common/NavSlots';
@@ -58,4 +58,26 @@ test('a page puts its search in the navbar', () => {
 test('shows which tournament the pages are about', async () => {
   renderAt('/report');
   expect(await screen.findByRole('button', { name: 'Tournament: Octagon #193' })).toHaveTextContent('Tue, Dec 22 · octagon-193');
+});
+
+test('⌘O goes to the page\'s search on any page, and the browser never opens a file', () => {
+  render(
+    <MemoryRouter initialEntries={['/report']}>
+      <NavSlotsProvider>
+        <NavBar />
+        <NavSlot name="search"><input aria-label="Page search" /></NavSlot>
+      </NavSlotsProvider>
+    </MemoryRouter>,
+  );
+  const press = createEvent.keyDown(document.body, { key: 'o', code: 'KeyO', metaKey: true });
+  fireEvent(document.body, press);
+  expect(press.defaultPrevented).toBe(true);
+  expect(screen.getByRole('textbox', { name: 'Page search' })).toHaveFocus();
+});
+
+test('⌘O does nothing but stop the browser on a page without a search', () => {
+  renderAt('/stream');
+  const press = createEvent.keyDown(document.body, { key: 'o', code: 'KeyO', ctrlKey: true });
+  fireEvent(document.body, press);
+  expect(press.defaultPrevented).toBe(true);
 });
